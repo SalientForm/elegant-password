@@ -11,6 +11,9 @@ The choices of the onboarding run on 2026-11-10, for the next run to start from.
 - The workspace is a development tool: the product's production dependencies, its root `tsconfig.json` (which does
   not include `workspace/`) and its GitHub Pages build (`pnpm build`, the root `vite.config.ts`) do not change.
 - No Tailwind: `workspace/src/styles.css` imports the kit's compiled `styles.css`.
+- Theme: the kit's own, since 0.2.0 (2026-11-11). The product has no theme system (its page follows the system colour
+  scheme in CSS and has no control), so `workspace/src/main.tsx` calls the kit's `startTheme()` before it renders and
+  `workspace/src/workspace.tsx` passes the kit's `ThemeToggle` as `headerActions`, as the template does.
 - Repository: `https://github.com/SalientForm/elegant-password` (the remote's SSH alias `salientform-github` is
   `github.com`), branch `main`.
 
@@ -37,8 +40,8 @@ Installed in `.agents/skills` (the default), with a relative symlink per skill i
 ## The kit
 
 Since 2026-11-11 the kit is `@salientform/workspace-wayfinder` (SalientForm's own repository, `workspace-wayfinder`;
-proprietary), installed from the release tarball `vendor/salientform-workspace-wayfinder-0.1.0.tgz`, committed, as the
-root dev dependency `file:vendor/salientform-workspace-wayfinder-0.1.0.tgz`; there is no registry. Before its first
+proprietary), installed from the release tarball `vendor/salientform-workspace-wayfinder-0.2.0.tgz`, committed, as the
+root dev dependency `file:vendor/salientform-workspace-wayfinder-0.2.0.tgz` (0.1.0 until the theme upgrade); there is no registry. Before its first
 release it was `@nexstratus/workspace-wayfinder`. `pnpm-workspace.yaml` (settings only) excludes it from pnpm's
 release-age check, which a fresh install (CI) would otherwise fail on. To upgrade: the new release's tarball into
 `vendor/`, `pnpm add -D file:vendor/<tarball>`, the old one removed, `pnpm skills:install`, `pnpm workspace:check`.

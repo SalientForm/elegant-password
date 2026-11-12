@@ -44,7 +44,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
-    "@salientform/workspace-wayfinder": "file:vendor/salientform-workspace-wayfinder-0.1.0.tgz",
+    "@salientform/workspace-wayfinder": "file:vendor/salientform-workspace-wayfinder-0.2.0.tgz",
     "@tanstack/react-query": "^5.107.1",
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/router-core": "^1.171.39",
