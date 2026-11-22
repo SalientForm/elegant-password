@@ -1,0 +1,24 @@
+{
+  "reviewedAt": "2026-11-22",
+  "groups": [
+    {
+      "id": "dead-code",
+      "title": "Dead code",
+      "blurb": "Exports and files nothing in the product uses, found by the dead-code sweep and confirmed by reading their callers."
+    }
+  ],
+  "findings": [
+    {
+      "slug": "dead-src-lib-common",
+      "title": "isCommonPassword: an export nothing uses",
+      "kind": "dead-code",
+      "group": "dead-code",
+      "status": "open",
+      "summary": "`isCommonPassword` in `src/lib/common.ts` is referenced nowhere but its declaration: the app (`PasswordsProvider.tsx`, `TypingTest.tsx`) and `tep` call `commonRank` and test its result instead (verified with the dead-code sweep and a grep of `src/`).",
+      "files": [
+        "src/lib/common.ts"
+      ],
+      "action": "Delete the export, or keep it as part of the core package's public API in EP-M1.1 and use it in place of the `commonRank(...) !== undefined` checks."
+    }
+  ]
+}
