@@ -24,6 +24,7 @@ describe('the workflows', () => {
     expect(runs).toEqual([
       'pnpm install --frozen-lockfile',
       'pnpm typecheck',
+      'pnpm workspace:check',
       'pnpm test',
       'pnpm build:cli',
       'pnpm exec playwright install --with-deps chromium',

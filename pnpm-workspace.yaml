@@ -1,2 +1,7 @@
 # pnpm's settings for this single-package repository. The file also marks this folder as pnpm's root, so a
 # worktree under .worktrees/ never resolves to the checkout it sits in.
+
+# The Workspace Wayfinder kit is a vendored tarball, not a registry package: pnpm 11's release-age check would ask
+# the registry when it was published and fail on the 404.
+minimumReleaseAgeExclude:
+  - '@salientform/workspace-wayfinder'

@@ -1,0 +1,24 @@
+{
+  "reviewedAt": "2026-11-22",
+  "groups": [
+    {
+      "id": "dead-code",
+      "title": "Dead code",
+      "blurb": "Exports and files nothing in the web app, tep or the tests uses, found by the dead-code sweep and confirmed by grep."
+    }
+  ],
+  "findings": [
+    {
+      "slug": "dead-src-lib-common",
+      "title": "isCommonPassword: an export nothing calls",
+      "kind": "dead-code",
+      "group": "dead-code",
+      "status": "open",
+      "summary": "`isCommonPassword` in `src/lib/common.ts` is referenced nowhere but its declaration (grep over `src/`, `scripts/` and `e2e/`): every caller reads `commonRank` instead, which also gives the rank Strength needs.",
+      "files": [
+        "src/lib/common.ts"
+      ],
+      "action": "Delete the export, or keep it for the core package's API (EP-M1.1) and export it from the package's index."
+    }
+  ]
+}
