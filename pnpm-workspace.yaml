@@ -1,2 +1,6 @@
 # pnpm's settings for this single-package repository. The file also marks this folder as pnpm's root, so a
 # worktree under .worktrees/ never resolves to the checkout it sits in.
+
+# The kit is a tarball under vendor/, never in the registry, so pnpm's release-age policy cannot look it up.
+minimumReleaseAgeExclude:
+  - '@salientform/workspace-wayfinder'

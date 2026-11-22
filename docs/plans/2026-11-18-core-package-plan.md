@@ -17,6 +17,8 @@ milestone ends green on `pnpm typecheck` and `pnpm test`; P7 and the last
 also on `pnpm test:e2e`. Until P3, everything `tep` prints is unchanged,
 held by its own tests.
 
+**Milestone:** EP-M1.1
+
 ## P1 The config model moves to `src/lib/config/`
 
 A move, with no change in behaviour.
@@ -132,6 +134,6 @@ A move, with no change in behaviour.
   version 1), "One core, two front ends" (`src/lib/config/`, the index as
   the only entry), the changed typing mode, and the web app's one
   configuration.
-- `TODO.md`: the first of Dossier's items goes, and `tep`'s
+- `docs/ROADMAP.md`: EP-M1.1 moves to Completed; `docs/TODO.md`: EP-6's
   "`--mode` replaces a config's own options" becomes `--typing-mode`.
 - The spec and this plan are deleted.
