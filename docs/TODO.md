@@ -1,113 +1,127 @@
-# To do
+# TODO
 
-## Asked for by Dossier (2026-10-22)
+Reviewed: 2026-11-22
+Next ID: 21
 
-Dossier v1 will use the core as a package for its password dialog. Its
-password generator is blocked until the first item ships; the other two
-it picks up as they ship (no made-up nouns in any mode was built on
-2026-10-22, `docs/decisions.md`). Asked for by the user on 2026-10-22, first item
-most urgent.
+Ideas, tasks and small items that are not yet planned. Each entry keeps its id (`EP-<n>`) for life; ids are
+never reused. Planning or finishing an entry deletes it from this file. Order is priority, highest first. Maintained by the
+`todo` skill.
 
-- **The core as an npm package, configured by mode, preset and
-  overrides.** Publish `src/lib` as a library with a documented, stable
-  API, as `@salientform/elegant-passwords` (2026-11-03, the user's
-  choice; `tep` is taken). Today a caller has to build a
-  complete `GenerationSettings` (every field of `Requirements`, the
-  sentence options and the mapping settings); the layering that turns a
-  typing mode, a site preset and a few values into those settings lives in
-  `src/cli/resolve.ts`. Move it into the package, so a caller passes the
-  typing mode, the site preset and only the values it overrides, and every
-  value it leaves out takes the package's default (a caller can leave made-up
-  nouns alone, for example). The package resolves and checks the result
-  (`problemsOf`, `warningsOf`) and returns the problems, never fixing them
-  quietly.
-  The config format `tep` writes becomes the one way Elegant Passwords
-  manages its configuration, in the web app and the CLI alike, provided by
-  the package: the model (`version`, `app-mode`, `typing-mode`, `site`,
-  `rules`, `options`, `sentence`, `swaps`; version 2, which still reads
-  version 1's `mode` as `typing-mode`), its zod schema and version, the
-  mode and preset names, and reading and writing it as YAML text. File access and the
-  line-numbered error messages stay in `src/cli`, and the `output` section
-  (count, format, copy, explain) stays CLI-only. The web app saves the last
-  configuration in localStorage in this format, in place of its own shape,
-  and My list saves each password with the whole configuration that made it
-  (with no sentence, as a config never holds one), beside its hint.
-- **Auto picks a random symbol separator.** Today Auto is a fixed order:
-  `;` when the site allows it, else a space, else the first allowed and
-  comfortable of `. - , _`, else none. Make Auto choose at random among
-  the symbols the rules allow and the comfort rules permit (pinky stretch,
-  Shift reach), falling back to a space and then none when no symbol is
-  allowed. One separator for the whole password, drawn once (2026-11-03,
-  the user's decision): one per gap would add memory load the scorer
-  charges for. The choice comes from `crypto.getRandomValues` and counts
-  toward the bits exactly (log2 of the choices, once per password). Space, None and a
-  fixed symbol stay as they are.
-- **One sentence mode: one UI and one algorithm.** Merge "Make up a
-  sentence" and "Use my sentence" into one sentence box. Generate fills it
-  with a made-up sentence the user can edit, and passwords are always made
-  from the sentence in the box. Today these are two paths: planning and
-  sampling slots with exact bits (`generate.ts`), and fitting a given
-  sentence (`fromSentence.ts`), with an edited made-up sentence already
-  built as the user's own (`editedSentence`). An edited sentence is the
-  user's, so it shows the scores (Strength, zxcvbn) rather than exact bits
-  (2026-11-03, the user's decision, as Dossier chose). `tep`'s
-  `--sentence` and the config's `sentence` options follow; the config's
-  shape for them is settled in the package's spec, so the format does not
-  change again once the package ships.
+EP-1 and EP-2 were asked for by Dossier on 2026-10-22: Dossier v1 uses the core as a package for its password dialog,
+which is planned on the roadmap (EP-M1.1), and it picks these two up as they ship (no made-up nouns in any mode, its
+other request, was built on 2026-10-22, `docs/decisions.md`). EP-3 to EP-5 were asked for by the user on 2026-11-18.
+EP-7 to EP-19 are future considerations: not planned yet, kept here so they are not lost, roughly smallest first.
 
-## Asked for by the user (2026-11-18)
+## EP-1 Auto picks a random symbol separator
 
-- **Two modes: Sentences and Keyboard patterns.** Plan for two modes at
-  the top of the app: Sentences, which is everything the app makes today,
-  and Keyboard patterns, passwords made from patterns on the keyboard.
-  The typing modes (Ten-finger, One-handed, Two-finger, Quick) serve both:
-  each still says how the password will be typed, and Difficulty is still
-  scored for it. Call the two of them modes, never super modes. To settle
-  before building:
-  - what a keyboard-pattern password is and how it is remembered (a shape
-    on the keys, a starting key, shifts and repeats), and how its bits are
-    counted exactly, as a drawn sentence's are;
-  - how it reads on the badges: Strength charges a keyboard walk as one
-    pick of 1,000 (`qwertyuiop` reads 11 bits) and zxcvbn finds spatial
-    patterns, so a pattern password reads weak to both unless the pattern
-    is drawn from enough choices; its hint describes the pattern;
-  - the names are settled (2026-11-18, the user's decision): Sentences
-    and Keyboard patterns are the app mode (`app-mode` in the config),
-    and what is called the mode today is the typing mode (`typing-mode`).
-    The package's config format takes both names before it ships
-    (`docs/specs/2026-11-03-core-package-design.md`, §4.1), so building
-    Keyboard patterns adds a value to `app-mode`, not a key.
-- **zxcvbn-ts merged into our code, and research into a scoring algorithm
-  of our own.** Bring zxcvbn-ts's code (the maintained TypeScript rewrite
-  of zxcvbn: `@zxcvbn-ts/core` with its common and English language
-  packages) into this repository, under `src/lib`, so it is part of the
-  core and of the package. It is not a dependency: neither the app nor the
-  package lists or installs it, and the `zxcvbn` 4.4.2 dependency goes.
-  Keep its MIT licence notice with the copied files and in the package.
-  The fourth badge runs on the merged code, reversing "zxcvbn stays at
-  4.4.2" (`docs/decisions.md`, Scoring; audit L11): a bump of
-  `ZXCVBN_ESTIMATOR`, so My list's saved readings are worked out again
-  once. It still runs offline and loads on first use; measure its chunk
-  against today's 400 KB. The library is the reference at first: a test
-  holds the merged code's readings equal to the library's on a fixed set
-  of passwords, and Strength is measured against it for parity. Then
-  survey the other estimators (zxcvbn's ports
-  and forks, nbvcxz, KeePassXC's, PCFG and Markov guessers, neural
-  estimators such as Melicher et al.'s) for what each models that
-  Strength does not, and bring the elements worth having into Elegant
-  Passwords' own Strength algorithm. Each addition keeps Strength's rules:
-  from the password alone, the same reading every time, no knowledge of
-  this app, a hint never raising it, and no dictionary of English words
-  (the common-password list is its only list), so an element that needs
-  a dictionary is the user's decision.
+- **Area:** core
+- **Source:** dossier
+- **Added:** 2026-10-22
 
-- **Register the `salientform` organisation on npm.** The user's step:
-  sign in on npmjs.com, Add Organization, `salientform`, the free plan.
-  It reserves the `@salientform` scope for `@salientform/elegant-passwords`
-  (free on 2026-11-03) and later packages. Publishing itself stays a
-  separate decision (`docs/specs/2026-11-03-core-package-design.md`, §10).
+Today Auto is a fixed order:
+`;` when the site allows it, else a space, else the first allowed and
+comfortable of `. - , _`, else none. Make Auto choose at random among
+the symbols the rules allow and the comfort rules permit (pinky stretch,
+Shift reach), falling back to a space and then none when no symbol is
+allowed. One separator for the whole password, drawn once (2026-11-03,
+the user's decision): one per gap would add memory load the scorer
+charges for. The choice comes from `crypto.getRandomValues` and counts
+toward the bits exactly (log2 of the choices, once per password). Space, None and a
+fixed symbol stay as they are.
 
-## tep CLI: decisions to revisit
+## EP-2 One sentence mode: one UI and one algorithm
+
+- **Area:** core
+- **Source:** dossier
+- **Added:** 2026-10-22
+
+Merge "Make up a
+sentence" and "Use my sentence" into one sentence box. Generate fills it
+with a made-up sentence the user can edit, and passwords are always made
+from the sentence in the box. Today these are two paths: planning and
+sampling slots with exact bits (`generate.ts`), and fitting a given
+sentence (`fromSentence.ts`), with an edited made-up sentence already
+built as the user's own (`editedSentence`). An edited sentence is the
+user's, so it shows the scores (Strength, zxcvbn) rather than exact bits
+(2026-11-03, the user's decision, as Dossier chose). `tep`'s
+`--sentence` and the config's `sentence` options follow; the config's
+shape for them is settled in the package's spec, so the format does not
+change again once the package ships.
+
+## EP-3 Two modes: Sentences and Keyboard patterns
+
+- **Area:** app
+- **Source:** user
+- **Added:** 2026-11-18
+
+Plan for two modes at
+the top of the app: Sentences, which is everything the app makes today,
+and Keyboard patterns, passwords made from patterns on the keyboard.
+The typing modes (Ten-finger, One-handed, Two-finger, Quick) serve both:
+each still says how the password will be typed, and Difficulty is still
+scored for it. Call the two of them modes, never super modes. To settle
+before building:
+
+- what a keyboard-pattern password is and how it is remembered (a shape
+  on the keys, a starting key, shifts and repeats), and how its bits are
+  counted exactly, as a drawn sentence's are;
+- how it reads on the badges: Strength charges a keyboard walk as one
+  pick of 1,000 (`qwertyuiop` reads 11 bits) and zxcvbn finds spatial
+  patterns, so a pattern password reads weak to both unless the pattern
+  is drawn from enough choices; its hint describes the pattern;
+- the names are settled (2026-11-18, the user's decision): Sentences
+  and Keyboard patterns are the app mode (`app-mode` in the config),
+  and what is called the mode today is the typing mode (`typing-mode`).
+  The package's config format takes both names before it ships
+  (`docs/specs/2026-11-03-core-package-design.md`, §4.1), so building
+  Keyboard patterns adds a value to `app-mode`, not a key.
+
+## EP-4 zxcvbn-ts merged into our code, and research into a scoring algorithm of our own
+
+- **Area:** core
+- **Source:** user
+- **Added:** 2026-11-18
+
+Bring zxcvbn-ts's code (the maintained TypeScript rewrite
+of zxcvbn: `@zxcvbn-ts/core` with its common and English language
+packages) into this repository, under `src/lib`, so it is part of the
+core and of the package. It is not a dependency: neither the app nor the
+package lists or installs it, and the `zxcvbn` 4.4.2 dependency goes.
+Keep its MIT licence notice with the copied files and in the package.
+The fourth badge runs on the merged code, reversing "zxcvbn stays at
+4.4.2" (`docs/decisions.md`, Scoring; audit L11): a bump of
+`ZXCVBN_ESTIMATOR`, so My list's saved readings are worked out again
+once. It still runs offline and loads on first use; measure its chunk
+against today's 400 KB. The library is the reference at first: a test
+holds the merged code's readings equal to the library's on a fixed set
+of passwords, and Strength is measured against it for parity. Then
+survey the other estimators (zxcvbn's ports
+and forks, nbvcxz, KeePassXC's, PCFG and Markov guessers, neural
+estimators such as Melicher et al.'s) for what each models that
+Strength does not, and bring the elements worth having into Elegant
+Passwords' own Strength algorithm. Each addition keeps Strength's rules:
+from the password alone, the same reading every time, no knowledge of
+this app, a hint never raising it, and no dictionary of English words
+(the common-password list is its only list), so an element that needs
+a dictionary is the user's decision.
+
+## EP-5 Register the `salientform` organisation on npm
+
+- **Area:** repo
+- **Source:** user
+- **Added:** 2026-11-18
+
+The user's step:
+sign in on npmjs.com, Add Organization, `salientform`, the free plan.
+It reserves the `@salientform` scope for `@salientform/elegant-passwords`
+(free on 2026-11-03) and later packages. Publishing itself stays a
+separate decision (`docs/specs/2026-11-03-core-package-design.md`, §10).
+
+## EP-6 Revisit the tep CLI's low-confidence decisions
+
+- **Area:** cli
+- **Source:** docs/decisions.md
+- **Added:** 2026-10-20
 
 The CLI was designed on 2026-10-20 with these decisions taken on the
 recommendation alone, with low confidence; `docs/decisions.md` ("The
@@ -136,20 +150,20 @@ most uncertain first.
   everywhere.
 - **Arrow-key menus** for the questions and a typed line number on the
   review screen. Two input styles in one wizard.
-- **No clipboard clearing** after `--copy`: see "Clear the clipboard after
-  a copy" below.
+- **No clipboard clearing** after `--copy`: see EP-7, "Clear the clipboard after
+  a copy", below.
 - **`tep` is not on npm; `pnpm link:cli` links a checkout's build**. The
   core goes to npm first, as `@salientform/elegant-passwords` (Dossier's
-  first item above); shipping `tep` as that package's bin is a separate
+  first item, EP-M1.1 on the roadmap); shipping `tep` as that package's bin is a separate
   choice, for once the package is out.
 - **Commands left out of v1**: `tep score <password>`, `tep list`,
   `tep config show`, shell completions.
 
-## Future considerations
+## EP-7 Clear the clipboard after a copy
 
-Not planned yet; kept here so they are not lost. Roughly smallest first.
-
-### Clear the clipboard after a copy
+- **Area:** cli
+- **Source:** audit
+- **Added:** 2026-10-22
 
 Accepted for now on 2026-10-22 (audit L16), to revisit. Neither Copy
 button nor `tep --copy` clears the clipboard, so the password stays there
@@ -173,7 +187,11 @@ managers clear it 10-90 seconds after a copy.
 The recommendation when this is revisited: clear in `tep` only, as above,
 and leave the web app as it is, with the reason recorded.
 
-### What knowing the app is worth
+## EP-8 What knowing the app is worth
+
+- **Area:** app
+- **Source:** user
+- **Added:** 2026-10-20
 
 Asked for by the user on 2026-10-20, when the badges were split by attacker
 knowledge (Raw: nothing; Strength: English and the usual habits; bits: this
@@ -183,7 +201,11 @@ bits for the same password, or the two side by side with the difference
 named. It needs the session (the bits do), so it would show beside the bits
 figure, never be saved, and never feed a score.
 
-### Strength below a card's bits
+## EP-9 Strength below a card's bits
+
+- **Area:** core
+- **Source:** audit
+- **Added:** 2026-10-22
 
 Left open when audit L17 was built (2026-10-22; the figures are in
 `docs/decisions.md`, Scoring). Two ways to narrow what remains, each for
@@ -204,7 +226,11 @@ the user to decide:
   but also 0.1 to 0.2 % of English words (`halfway`, `briefcase`,
   `pyjamas`), which would then read too high.
 
-### Deliberate swaps for more words
+## EP-10 Deliberate swaps for more words
+
+- **Area:** core
+- **Source:** idea
+- **Added:** 2026-11-03
 
 180 of the 2,242 list words have a deliberate swap (`src/lib/ease.ts`;
 the measurement is in `docs/decisions.md`, Generation). Most awkward moves
@@ -214,7 +240,11 @@ left are cross-hand reaches the model charges heavily (`l-e`, `a-p`,
 rewards alternating hands, would be needed before relaxing the comfort
 filter.
 
-### A CLI with no dependencies
+## EP-11 A CLI with no dependencies
+
+- **Area:** cli
+- **Source:** idea
+- **Added:** 2026-10-20
 
 `tep` v1 uses `yaml`, `zod` and `@clack/prompts`, all inlined into the
 bundle, so the built file needs only Node. Next, let it run from the
@@ -224,7 +254,11 @@ reader and writer for the small YAML subset the config uses (maps,
 scalars, comments). The spec keeps those dependencies inside `src/cli/`
 so they can be swapped out without touching `src/lib`.
 
-### Keyboard layouts, and phones
+## EP-12 Keyboard layouts, and phones
+
+- **Area:** core
+- **Source:** idea
+- **Added:** 2026-10-15
 
 The typing model assumes QWERTY on a physical keyboard. Add Dvorak, Colemak,
 AZERTY and QWERTZ. More distinctive is a phone keyboard model: there the cost
@@ -236,7 +270,11 @@ still scored for physical keyboards, so phone results are not claimed to be
 reliable; test on real Android and iOS keyboards before building a model
 (left open by the 2026-10-20 audit).
 
-### Protect the saved list
+## EP-13 Protect the saved list
+
+- **Area:** app
+- **Source:** idea
+- **Added:** 2026-10-15
 
 My list keeps passwords in localStorage in plain text, and since
 2026-10-20 only on the app's own origin (`src/state/origin.ts`; on the
@@ -254,7 +292,11 @@ refused before any script runs, which the meta tag cannot do, and the
 start-up check in `src/frameGuard.ts` can go (audit L7, 2026-10-22;
 `docs/decisions.md`, "Build and deploy").
 
-### A worker again, once everything works without one
+## EP-14 A worker again, once everything works without one
+
+- **Area:** app
+- **Source:** user
+- **Added:** 2026-10-21
 
 Asked for by the user on 2026-10-21, when the audit's bet was taken: the
 engine is bounded first and the worker removed on that measurement
@@ -272,46 +314,69 @@ structured clone still hits (L2); no replacement of a busy worker that
 re-ranks every pool (L3); one copy of the common-password list across the
 chunks (L10).
 
-### Recall practice
+## EP-15 Recall practice
+
+- **Area:** app
+- **Source:** idea
+- **Added:** 2026-10-15
 
 The typing test measures typing, not memory. A spaced-repetition drill would
 show the hint, ask for the password, and schedule the next try further out
 after each success (a day, three days, a week), all stored locally. It aims
 at the real failure: forgetting the password, not mistyping it.
 
-### Offline and installable
+## EP-16 Offline and installable
+
+- **Area:** app
+- **Source:** idea
+- **Added:** 2026-10-15
 
 Everything already runs in the browser. A service worker and manifest make it
 installable and usable offline, which turns "never sent anywhere" from a
 promise into something a user can check by switching the network off.
 
-### Browser extension
+## EP-17 Browser extension
+
+- **Area:** app
+- **Source:** idea
+- **Added:** 2026-10-15
 
 Read a site's rules from the `passwordrules` attribute or Apple's public
 password-rules quirks list, suggest a password that fits, and fill it in.
 Cold scoring already depends only on the password and hint, so the engine
 needs no changes to run there.
 
-### Other languages
+## EP-18 Other languages
+
+- **Area:** core
+- **Source:** idea
+- **Added:** 2026-10-15
 
 Word lists in other languages, paired with their keyboard layouts (Spanish
 on Spanish QWERTY, German on QWERTZ). The grammar, comfort model and padding
 all assume English today, so this is real work, but it would show the design
 generalises.
 
-### Master password mode
+## EP-19 Master password mode
+
+- **Area:** app
+- **Source:** idea
+- **Added:** 2026-10-15
 
 A separate flow for the one password typed every day (a password manager's,
 a laptop's): longer sentences, 70 bits or more, and recall practice built in,
 since this is the password people actually forget.
 
-## From the 2026-10-20 follow-up audit: still open
+## EP-20 Keep splitting the large modules
 
-The rest of the audit was done on 2026-10-20; its decisions are in
-`docs/decisions.md`.
+- **Area:** core
+- **Source:** audit
+- **Added:** 2026-10-20
 
-- Keep splitting the large modules (`generate.ts`, `score.ts`,
-  `fromSentence.ts`, `ruleText.ts`) a responsibility at a time; `checks.ts`
-  was the first. One sentence mode (above) merges the paths of
-  `generate.ts` and `fromSentence.ts`, so split those two as part of it.
+Still open from the 2026-10-20 follow-up audit; the rest of the audit was done on 2026-10-20, and its decisions are
+in `docs/decisions.md`.
 
+Keep splitting the large modules (`generate.ts`, `score.ts`,
+`fromSentence.ts`, `ruleText.ts`) a responsibility at a time; `checks.ts`
+was the first. One sentence mode (EP-2) merges the paths of
+`generate.ts` and `fromSentence.ts`, so split those two as part of it.

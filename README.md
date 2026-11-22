@@ -343,7 +343,7 @@ delete it to remove the rest. `pnpm unlink:cli` removes just the link
 project's dependencies, which puts `node_modules` out of step with the
 lockfile, so every later `pnpm` script stops to reinstall. If that
 happened, undo it with
-`git checkout -- package.json pnpm-lock.yaml && rm -f pnpm-workspace.yaml && pnpm install`.
+`git checkout -- package.json pnpm-lock.yaml pnpm-workspace.yaml && pnpm install`.
 
 - **Settings** come from the defaults, then a config file (`./tep.yml`, or
   `-c`), then flags: a site preset, the site's rules (or their wording with
@@ -395,6 +395,9 @@ cold scoring.
     pnpm test:e2e   # browser smoke tests (Playwright) against the build on 4272 and the dev server on 4273
     pnpm build && pnpm preview   # http://127.0.0.1:4271
     pnpm build:cli  # the command line, dist-cli/tep.mjs; pnpm tep g runs it
+    pnpm workspace:dev   # the Engineering Workspace (Workspace Wayfinder), http://127.0.0.1:4274
+    pnpm workspace:build && pnpm workspace:preview   # http://127.0.0.1:4275
+    pnpm workspace:check # the workspace's checks: its reviews, registries and documents
 
 Run `pnpm test:e2e` after each iteration: it builds, starts its own servers
 on this project's spare ports, drives a real Chromium through loading,
@@ -496,3 +499,5 @@ Build and docs:
 - `scripts/linkCli.mjs`: `pnpm link:cli` and `unlink:cli`
 - `docs/algorithm-flow.md`: the algorithm flow
 - `docs/decisions.md`: the design decisions, with why, kept current
+- `docs/ABOUT.md`: where the document set starts (about, skills, architecture, roadmap, features, TODO, setup, issues): it links the other seven
+- `wayfinder/`: the Engineering Workspace, a Workspace Wayfinder app (`@salientform/workspace-wayfinder`, from `vendor/`) over the documents, the feature catalogue and the reviews in `docs/reviews/`; its skills are in `.agents/skills/`, linked from `.claude/skills/`

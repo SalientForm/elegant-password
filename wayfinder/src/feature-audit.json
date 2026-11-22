@@ -1,0 +1,36 @@
+{
+  "reviewedAt": "2026-11-22",
+  "groups": [
+    {
+      "id": "dead-code",
+      "title": "Dead code",
+      "blurb": "Exports nothing in the product uses: no caller in the app, tep or the core, confirmed by reading each one."
+    }
+  ],
+  "findings": [
+    {
+      "slug": "dead-is-common-password",
+      "title": "isCommonPassword: called nowhere",
+      "kind": "dead-code",
+      "group": "dead-code",
+      "status": "open",
+      "summary": "The dead-code sweep finds no reference to `isCommonPassword` in `src/lib/common.ts`, and `git grep` finds none anywhere, tests included: its callers (`checks.ts`, `fromSentence.ts`, `TypingTest.tsx`) call `commonRank`, since they need the rank.",
+      "files": [
+        "src/lib/common.ts"
+      ],
+      "action": "Delete `isCommonPassword`."
+    },
+    {
+      "slug": "test-only-load-requirements",
+      "title": "loadRequirements: used only by its test",
+      "kind": "dead-code",
+      "group": "dead-code",
+      "status": "open",
+      "summary": "`loadRequirements` in `src/state/settingsStore.ts` is called only by `settingsStore.test.ts`; the provider loads the requirements through `loadRequirementsReport`, which also reports the repairs.",
+      "files": [
+        "src/state/settingsStore.ts"
+      ],
+      "action": "Test `loadRequirementsReport` in its place and delete `loadRequirements`, or keep it as the test's shorthand and say so beside it."
+    }
+  ]
+}
