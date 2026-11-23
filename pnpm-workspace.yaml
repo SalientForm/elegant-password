@@ -1,2 +1,5 @@
 # pnpm's settings for this single-package repository. The file also marks this folder as pnpm's root, so a
 # worktree under .worktrees/ never resolves to the checkout it sits in.
+
+minimumReleaseAgeExclude:
+  - '@salientform/workspace-wayfinder'
