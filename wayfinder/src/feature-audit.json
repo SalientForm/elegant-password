@@ -1,0 +1,24 @@
+{
+  "reviewedAt": "2026-11-23",
+  "groups": [
+    {
+      "id": "dead-code",
+      "title": "Dead code",
+      "blurb": "Exports and files nothing in the product uses, found by the dead-code sweep."
+    }
+  ],
+  "findings": [
+    {
+      "slug": "dead-src-lib-common",
+      "title": "isCommonPassword: an export nothing calls",
+      "kind": "dead-code",
+      "group": "dead-code",
+      "status": "open",
+      "summary": "`isCommonPassword` in `src/lib/common.ts` has no reference outside its declaration (the dead-code sweep, confirmed by grep over the repository): every caller uses `commonRank` and checks for `undefined` itself.",
+      "files": [
+        "src/lib/common.ts"
+      ],
+      "action": "Delete `isCommonPassword`, or make it the one test the callers use; P4 of EP-M1.1 may instead export it from the package's API."
+    }
+  ]
+}
