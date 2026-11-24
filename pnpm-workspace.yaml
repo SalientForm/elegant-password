@@ -1,2 +1,7 @@
 # pnpm's settings for this single-package repository. The file also marks this folder as pnpm's root, so a
 # worktree under .worktrees/ never resolves to the checkout it sits in.
+
+# The Workspace Wayfinder kit is installed from its tarball in vendor/, never from the registry, so pnpm cannot ask
+# the registry when it was published.
+minimumReleaseAgeExclude:
+  - '@salientform/workspace-wayfinder'
