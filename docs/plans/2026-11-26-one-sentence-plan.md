@@ -5,6 +5,7 @@ summary: >
   they do not fit, the drawing options on the user's own sentence, the web app's one box, tep and the package, and the
   documentation.
 spec: docs/specs/2026-11-26-one-sentence-design.md
+evidence: Branch feature/core-package (2026-11-27), S1 built.
 ---
 
 # Plan: one sentence, one box, one set of options
@@ -19,27 +20,31 @@ one entry.
 
 ## S1 One check (spec §6)
 
-On `feature/core-package`, so the package ships with it.
+On `feature/core-package`, so the package ships with it. Built on
+2026-11-27.
 
-- `src/lib/consistency.ts`: the gate is `ruleProblems`. `planProblem`
-  becomes a warning, `drawWarning(req)`, on the fields it names:
-  "Generate cannot draw a sentence that fits these rules. Type your own
-  sentence." (S3 rewords it once the nearest one is fitted.)
-  `warningsOf` gives the target warning and the drawing warning.
-  `problemsOf` goes once nothing calls it.
-- The package: `resolveConfig` refuses on `ruleProblems` and warns on
-  `warningsOf`, each with its keys. `generate` with no sentence returns
-  the planner's problem as its own, as today.
-- `tep g` (`src/cli/generate.ts`): the same check with or without
-  `--sentence`; the target and drawing warnings print only when drawing.
-  `src/cli/messages.ts` and `src/cli/constraints.ts`: the wizard refuses
-  an answer only for a rule problem and says the drawing warning for the
-  rest. The Fun page's CLI prompt (`src/prompts/cliPrompt.ts`) and the
-  rebuild prompt (`src/prompts/specPrompt.ts`) name the new calls.
-- Tests: `consistency.test.ts`; `api.test.ts` (rules that cannot be drawn
-  resolve with a warning on `rules.min-length` and `rules.max-length`,
-  and `generate` without a sentence fails while `generate` with one
-  succeeds); `tep g`'s message tests, the wizard's constraint tests.
+- `src/lib/consistency.ts`: `configProblems(req)` is the gate, what
+  `ruleProblems` finds, which holds whatever the sentence.
+  `drawProblems(req)` is what stops a sentence being drawn: the rules,
+  then `planProblem`. `problemsOf` is gone. `warningsOf` is the target
+  warning, for a sentence that can be drawn.
+- The package: `resolveConfig` refuses on `configProblems`, and warns on
+  `drawProblems`, on the keys it names ("No sentence can be drawn for
+  these rules; generate still makes passwords from a sentence it is
+  given."). `generate` with no sentence returns the planner's problem as
+  its own, as before; with a sentence it fits it.
+- `tep g` (`src/cli/generate.ts`): `configProblems` with or without
+  `--sentence`; without it, `drawProblems` fails with its own error
+  (`drawingError`, `src/cli/report.ts`: "tep cannot draw a sentence for
+  these settings"), no longer "these settings contradict each other".
+  The Fun page's CLI prompt and the rebuild prompt describe the two.
+- The wizard keeps `drawProblems` until S3: until then Generate cannot
+  draw for such an answer, so the wizard could not show its sample.
+- Tests: `consistency.test.ts` (each planning problem passes
+  `configProblems`), `api.test.ts` (rules of 4 to 6 characters resolve
+  with the warning on `rules.min-length` and `rules.max-length`, cannot
+  draw, and fit a sentence given), `src/cli/generate.test.ts` (the
+  drawing error, and the same rules with `--sentence`).
 
 ## S2 One engine entry (spec §5.1)
 
@@ -73,9 +78,14 @@ A change of shape, with no change in what is generated.
   letters run short, and `runInputs` draws it and fits it as above, with
   "No sentence the tool draws fits these rules, so the nearest was fitted
   and its bits are estimated." Only `fromSentence`'s own failure fails.
-  `drawWarning` takes S1's place: "Generate cannot draw a sentence that
-  fits these rules exactly, so it fits the nearest one and estimates its
-  bits."
+  The package's warning becomes "No sentence the tool draws fits these
+  rules exactly, so it fits the nearest one and estimates its bits."
+- The wizard (`src/cli/constraints.ts`, `messages.ts`): with drawing no
+  longer failing on a planning problem, an answer is refused only for
+  `configProblems`; the review shows the drawing warning in place of the
+  refusal, and the sample is the fitted one. `drawProblems` stays for
+  the warning and for the fixes `messages.ts` finds ("a maximum length of
+  14 would work"). `tep g` without `--sentence` no longer fails for it.
 - Compress toward N for a drawn sentence: the planner cuts each shape's
   window to the lengths nearest N that the rules allow, and the bits are
   counted over that window. With N set, Shortest does not cut the window

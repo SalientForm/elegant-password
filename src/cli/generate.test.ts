@@ -151,9 +151,14 @@ describe('tep g: contradictions (exit 3)', () => {
     expect(io.err()).toMatch(/\n {2}2\. 2 symbols are required, but no symbols are allowed\./);
   });
 
-  it('what only planning finds: no sentence fits', async () => {
-    const { code, io } = await run(['g', '--min-length', '4', '--max-length', '6', '--min-uppercase', '0', '--min-digits', '0', '--min-symbols', '0']);
+  it('what only planning finds: no sentence fits, which is no contradiction, since a sentence of your own may still fit', async () => {
+    const window = ['--min-length', '4', '--max-length', '6', '--min-uppercase', '0', '--min-digits', '0', '--min-symbols', '0'];
+    const { code, io } = await run(['g', ...window]);
     expect(code).toBe(EXIT.contradiction);
+    expect(io.err()).toMatch(/^tep g: error: tep cannot draw a sentence for these settings, so no passwords were made:/);
+    expect(io.err()).not.toContain('contradict');
+    const own = await run(['g', '--sentence', '-', ...window], { stdin: 'big red fox\n' });
+    expect(own.code).toBe(EXIT.ok);
     expect(io.err()).toContain('No made-up sentence fits between 4 and 6 characters.');
     expect(io.err()).toContain('Or use your own sentence with --sentence -');
   });

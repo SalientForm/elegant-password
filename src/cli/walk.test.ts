@@ -7,7 +7,7 @@
 
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { problemsOf } from '../lib/consistency';
+import { drawProblems } from '../lib/consistency';
 import { randomInt, type RandomSource } from '../lib/random';
 import { seeded } from '../lib/testRandom';
 import { layerOf, loadConfig } from './config';
@@ -25,9 +25,9 @@ vi.mock('../lib/consistency', async (importOriginal) => {
   const m = await importOriginal<typeof import('../lib/consistency')>();
   return {
     ...m,
-    problemsOf: (...args: Parameters<typeof m.problemsOf>) => {
+    drawProblems: (...args: Parameters<typeof m.drawProblems>) => {
       work.plannings++;
-      return m.problemsOf(...args);
+      return m.drawProblems(...args);
     },
   };
 });
@@ -168,7 +168,7 @@ async function walkAll(): Promise<Gap[]> {
     // Saved, or quit by a "no" to overwriting (only when a file exists, so never here): either way, a saved file is consistent.
     const loaded = loadConfig(join(cwd, 'tep.yml'), 'tep.yml');
     const r = resolve(layerOf(loaded), flagsLayer({}), { tty: true });
-    expect(problemsOf(r.generation.req), `seed ${seed}`).toEqual([]);
+    expect(drawProblems(r.generation.req), `seed ${seed}`).toEqual([]);
     gaps.push(...prompter.gaps.map((g) => ({ ...g, message: `seed ${seed}: ${g.message}` })));
   }
   return gaps;
@@ -181,7 +181,7 @@ describe('random walks through tep config', () => {
     const gaps = await walkAll();
     expect(gaps.filter((g) => g.plannings > MAX_PLANNINGS_PER_QUESTION), `questions over ${MAX_PLANNINGS_PER_QUESTION} plannings`).toEqual([]);
     expect(gaps.filter((g) => g.models > MAX_MODELS_PER_QUESTION), `questions over ${MAX_MODELS_PER_QUESTION} length models`).toEqual([]);
-    // The counters count: planning still goes through problemsOf, models through LengthModel.
+    // The counters count: planning still goes through drawProblems, models through LengthModel.
     expect(most(gaps, 'plannings')).toBeGreaterThan(0);
     expect(most(gaps, 'models')).toBeGreaterThan(0);
   }, 300_000);

@@ -13,7 +13,7 @@ import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
 import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
 import { capitalise } from '../lib/text';
 import { MAX_LENGTH, MAX_TARGET_BITS } from '../lib/validation';
-import { problemsOf, warningsOf } from '../lib/consistency';
+import { configProblems, drawProblems, warningsOf } from '../lib/consistency';
 import testTitles from '../lib/testTitles.json';
 import { clipboardTools } from '../cli/clipboardTools';
 import { emptyModel } from '../cli/configModel';
@@ -27,7 +27,7 @@ import { CONFIG_HELP, generateHelp, OVERVIEW } from '../cli/help';
 import { explainWarning, renderExplained } from '../cli/messages';
 import { MODE_NAMES, SITE_NAMES, siteName } from '../lib/config/names';
 import { PLAIN } from '../cli/output';
-import { contradictionError, renderError, renderNotice } from '../cli/report';
+import { contradictionError, drawingError, renderError, renderNotice } from '../cli/report';
 import { emptyLayer, resolve, type Layer } from '../cli/resolve';
 import type { Source } from '../cli/sources';
 import { answersOf, formatReview, reviewLines } from '../cli/wizard';
@@ -45,7 +45,7 @@ export const SHARED_CORE: readonly { module: string; names: string[]; for: strin
   { module: 'pipeline', names: ['inputsFor', 'presentSuggestions'], for: 'settings to engine inputs, and suggestions rescored for the typing mode and ordered' },
   { module: 'readings', names: ['scoreReadings'], for: 'the Strength, Raw, Difficulty and Memorability figures, bands and sentences' },
   { module: 'explain', names: ['typingLines', 'twistLine', 'twistOptionsLine', 'easedIn', 'easedLine'], for: 'the "Why?" sentences, for --explain' },
-  { module: 'consistency', names: ['problemsOf', 'warningsOf', 'reachableBits'], for: 'contradictions (rules, then planning) and the unreachable-target warning' },
+  { module: 'consistency', names: ['configProblems', 'drawProblems', 'warningsOf', 'reachableBits'], for: 'contradictions (the rules alone, whatever the sentence), what stops a sentence being drawn (the rules, then planning), and the unreachable-target warning' },
   { module: 'generate', names: ['planProblem', 'shortfallWarning', 'checkRequirements', 'DEFAULT_REQUIREMENTS', 'STRENGTH_PRESETS'], for: 'what stops planning, early exit; the engine\'s own shortfall warning, to drop as a duplicate' },
   { module: 'validation', names: ['ruleProblems', 'FIELD_LABELS', 'MIN_LENGTH', 'MAX_LENGTH', 'MIN_COUNT', 'MAX_COUNT'], for: 'rule contradictions with codes, labels and limits' },
   { module: 'sitePresets', names: ['SITE_PRESETS', 'DEFAULT_SITE_PRESET', 'RULE_KEYS', 'ALL_SYMBOLS'], for: 'the site presets, named by slugs of their labels, and the one that is the defaults' },
@@ -128,7 +128,13 @@ function flagged(values: Record<string, unknown>, extra: { site?: string; mode?:
 /** A real tep g contradiction, as stderr shows it. */
 function contradictionExample(file: Layer | undefined, flags: Layer): string {
   const r = resolve(file, flags, { tty: true });
-  return renderError('tep g', contradictionError(problemsOf(r.generation.req), r), PLAIN);
+  return renderError('tep g', contradictionError(configProblems(r.generation.req), r), PLAIN);
+}
+
+/** A real tep g refusal to draw, as stderr shows it. */
+function drawingExample(flags: Layer): string {
+  const r = resolve(undefined, flags, { tty: true });
+  return renderError('tep g', drawingError(drawProblems(r.generation.req), r), PLAIN);
 }
 
 function examples(): string {
@@ -136,7 +142,7 @@ function examples(): string {
   fileLayer.values['min-length'] = { value: 20, source: { kind: 'file', file: 'tep.yml', line: 3, key: 'rules.min-length' } };
   const one = contradictionExample(fileLayer, flagged({ 'max-length': 16 }));
   const two = contradictionExample(undefined, flagged({ 'min-length': 40, symbols: '', 'min-symbols': 2 }));
-  const plan = contradictionExample(undefined, flagged({ 'min-length': 4, 'max-length': 6, 'min-uppercase': 0, 'min-digits': 0, 'min-symbols': 0 }));
+  const plan = drawingExample(flagged({ 'min-length': 4, 'max-length': 6, 'min-uppercase': 0, 'min-digits': 0, 'min-symbols': 0 }));
   const short = resolve(undefined, flagged({ strength: 50 }, { site: 'short-max-16' }), { tty: true });
   const refer = { source: (f: CliField) => short.sources[f.name]! };
   const warning = warningsOf(short.generation.req).map((w) => renderNotice('tep g', 'warning', renderExplained(explainWarning(w, short.generation.req, refer)), PLAIN)).join('');
@@ -145,7 +151,7 @@ function examples(): string {
     block(one),
     'Two problems at once (`tep g --min-length 40 --symbols= --min-symbols 2`):',
     block(two),
-    'What only planning finds, with the nearest window that works found by the engine (`tep g --min-length 4 --max-length 6 --min-uppercase 0 --min-digits 0 --min-symbols 0`):',
+    'What only planning finds, not a contradiction, since a sentence of the user\'s own may still fit, with the nearest window that works found by the engine (`tep g --min-length 4 --max-length 6 --min-uppercase 0 --min-digits 0 --min-symbols 0`):',
     block(plan),
     'The unreachable target, a warning on stderr; the passwords are still printed (`tep g --site short-max-16 --strength strong`):',
     block(warning),
@@ -196,7 +202,7 @@ This is the second of two prompts. **Build the app from the first prompt first.*
 
 ${SHARED_CORE.map((m) => `  - ${code(`src/lib/${m.module}.ts`)}: ${m.names.map(code).join(', ')}: ${m.for}.`).join('\n')}
 
-- **No contradictions.** tep never generates from, saves or carries forward settings that contradict themselves, and never fixes one quietly (the web app's ${code('settleRules')} fixes are never applied). A set of settings is consistent when ${code('problemsOf(req)')} is empty: ${code('ruleProblems')} first, then ${code('planProblem')}. A strength target the rules cannot reach is a **warning**, not a contradiction: the engine makes the strongest passwords the rules allow.
+- **No contradictions.** tep never generates from, saves or carries forward settings that contradict themselves, and never fixes one quietly (the web app's ${code('settleRules')} fixes are never applied). A set of settings is consistent when ${code('configProblems(req)')} is empty: what ${code('ruleProblems')} finds, which holds whatever the sentence. What stops a sentence being drawn (${code('drawProblems')}: the rules, then ${code('planProblem')}) is not a contradiction, since a sentence of the user's own may still fit: it refuses only ${code('tep g')} without ${code('--sentence')}, with its own error, and the wizard (6.2) offers only answers a sentence can be drawn for. A strength target the rules cannot reach is a **warning**, not a contradiction: the engine makes the strongest passwords the rules allow.
 - **Every message says what is wrong, where each value came from (a flag, a file and line, a preset and what chose it, a review line), and how to fix it**, with the value that would work where the engine can find it.
 - **Stack**: Node 24, the app's TypeScript and Vitest; ${code('yaml')} and ${code('zod')} (for reading a configuration, kept inside ${code('src/lib/config/')} and out of the web app's bundle) and ${code('@clack/prompts')} (kept inside ${code('src/cli/')}) as dependencies; ${code('tsdown')} bundles ${code('src/cli/bin.ts')} to one ESM file, ${code('dist-cli/tep.mjs')}, with a ${code('#!/usr/bin/env node')} line and every dependency inlined; ${code('package.json')} gets ${code('"bin": { "tep": "dist-cli/tep.mjs" }')} and ${code('build:cli')} (tsdown, then chmod +x). Not published; ${code('pnpm link:cli')} builds it and links ${code('~/.local/bin/tep')} (or ${code('$TEP_BIN_DIR/tep')}) to the bundle, saying if that directory is off the PATH or another ${code('tep')} comes first, and ${code('tep uninstall')} or ${code('pnpm unlink:cli')} removes the link; in a fresh clone ${code('pnpm link:cli')} is the one command, as pnpm installs the dependencies before running it (not ${code('pnpm link')}, which from pnpm 10 adds a directory to the project's dependencies). No network, no telemetry, no update check. Randomness is the core's ${code('crypto.getRandomValues')}.
 
@@ -223,7 +229,7 @@ ${code('tep uninstall')} removes each ${code('tep')} in ${code('$TEP_BIN_DIR')},
 
 Lowest to highest, each layer replacing only the fields it states: the core's defaults (${code('DEFAULT_REQUIREMENTS')}, ${code('DEFAULT_SENTENCE_OPTIONS')}, all built-in swaps); the config file (${code('-c <file>')}, else ${code('./tep.yml')} if present; no parent-directory search, no global file); then the flags. Within the file, then within the flags: the site preset, the rules text (${code('--rules')}, flags only, read with ${code('parseRuleText')}: only the fields the text states, symbols it rules out removed; text with no rules is exit ${EXIT.usage}, and so is text stating a rule tep cannot keep (a length past ${MAX_LENGTH}, "no digits", "at most 2 symbols"), each named, "Not kept: exactly 300 characters: this tool makes at most ${MAX_LENGTH}.", rather than made into passwords that break it; a choice of kinds ("at least 3 of the following 4: ...") is kept as that many named kinds, as in the web app; a text past ${MAX_RULES_TEXT_LENGTH} characters (${code('MAX_RULES_TEXT_LENGTH')}) is exit ${EXIT.usage} too, refused whole, never cut: "${RULES_TOO_LONG.title}" then "${RULES_TOO_LONG.details[0]}"; what it read is a note on stderr), the rule values, the typing mode's preset (${code('profileValues(mode, rules)')}: its "space if allowed" separator resolves by whether spaces are allowed), then the option values. A ${code('--typing-mode')} on the command line replaces the file's own options, as picking a typing mode does in the web app. Then the sentence options and the output. The count defaults to ${COUNT_AT_TERMINAL} when stdout is a terminal and ${COUNT_PIPED} when it is piped. Every field remembers where its value came from. Options set by hand that the mode has no use for (${code('unusedIn')}) are warnings ("${resolve(undefined, flagged({ 'avoid-pinky': true }, { mode: 'two-finger' }), { tty: true }).warnings[0]}"), not errors.
 
-Then ${code('problemsOf')} (only ${code('ruleProblems')} with ${code('--sentence')}, as there is no made-up sentence to plan); any problem is exit ${EXIT.contradiction} with no password made. Then ${code('runInputs(inputsFor(settings))')} and ${code('presentSuggestions(suggestions, typingMode, sort)')}. An engine failure marked unexpected is exit ${EXIT.unexpected}; any other (a sentence that cannot be fitted) is exit ${EXIT.contradiction}.
+Then ${code('configProblems')}, the same with or without ${code('--sentence')}, and without it ${code('drawProblems')} ("tep cannot draw a sentence for these settings", whose explanation offers --sentence); any problem is exit ${EXIT.contradiction} with no password made. Then ${code('runInputs(inputsFor(settings))')} and ${code('presentSuggestions(suggestions, typingMode, sort)')}. An engine failure marked unexpected is exit ${EXIT.unexpected}; any other (a sentence that cannot be fitted) is exit ${EXIT.contradiction}.
 
 ### 4.2 Flags
 
@@ -276,7 +282,7 @@ Then the review (6.3).
 
 ### 6.2 No answer can contradict another
 
-A choice is allowed when the answers so far, the choice, and the loosest value of every question not yet answered pass ${code('problemsOf')}; an unanswered glue and separator are tried every way (glue on or off, separator Auto or none), as neither is always looser, and the choice is allowed if any way works. An allowed answer therefore always leaves a way to finish. The loosest values:
+A choice is allowed when the answers so far, the choice, and the loosest value of every question not yet answered pass ${code('drawProblems')}; an unanswered glue and separator are tried every way (glue on or off, separator Auto or none), as neither is always looser, and the choice is allowed if any way works. An allowed answer therefore always leaves a way to finish. The loosest values:
 
 | Setting | Loosest |
 | --- | --- |
