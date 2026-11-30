@@ -874,7 +874,7 @@
       },
       {
         "kind": "test",
-        "title": "what only planning finds: no sentence fits"
+        "title": "what only planning finds: no sentence fits, which is no contradiction, since a sentence of your own may still fit"
       },
       {
         "kind": "test",
@@ -2372,6 +2372,10 @@
       },
       {
         "kind": "test",
+        "title": "resolves rules no sentence can be drawn for, with a warning on their keys: generate needs a sentence of the caller's own"
+      },
+      {
+        "kind": "test",
         "title": "warns of a target out of reach and of an option the typing mode has no use for, and still resolves"
       },
       {
@@ -2673,7 +2677,19 @@
     "titles": [
       {
         "kind": "group",
-        "title": "problemsOf"
+        "title": "configProblems"
+      },
+      {
+        "kind": "test",
+        "title": "refuses a configuration for the rules alone, tagged as the rules"
+      },
+      {
+        "kind": "test",
+        "title": "does not refuse what only stops a sentence being drawn (${code}): a sentence of the user's own may still fit"
+      },
+      {
+        "kind": "group",
+        "title": "drawProblems"
       },
       {
         "kind": "test",

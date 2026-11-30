@@ -7,19 +7,29 @@ import { explainProblem, renderExplained, type Refer } from './messages';
 import type { Paint } from './output';
 import type { Resolved } from './resolve';
 
-/** Every contradiction in resolved settings, as one error: each problem with its values, their sources and a fix. */
-export function contradictionError(problems: Problem[], r: Resolved): CliError {
+/** Each problem with its values, their sources and a fix, numbered when there are several. */
+function explainedLines(problems: Problem[], r: Resolved): string[] {
   const refer: Refer = { source: (f) => r.sources[f.name]! };
   const details = problems.flatMap((p, i) => {
     const [title, ...rest] = renderExplained(explainProblem(p, r.generation.req, refer), '     ');
     return [`${problems.length > 1 ? `${i + 1}. ` : ''}${title}`, ...rest, ''];
   });
   details.pop();
+  return details;
+}
+
+/** Every contradiction in resolved settings, as one error: each problem with its values, their sources and a fix. */
+export function contradictionError(problems: Problem[], r: Resolved): CliError {
   return new CliError(
     EXIT.contradiction,
     `these settings contradict each other${problems.length > 1 ? ` (${problems.length} problems)` : ''}, so no passwords were made:`,
-    details,
+    explainedLines(problems, r),
   );
+}
+
+/** Settings that agree but that tep cannot draw a sentence for: not a contradiction, since a sentence of the user's own (--sentence) may still fit. */
+export function drawingError(problems: Problem[], r: Resolved): CliError {
+  return new CliError(EXIT.contradiction, 'tep cannot draw a sentence for these settings, so no passwords were made:', explainedLines(problems, r));
 }
 
 /** An error as main prints it, under the command's name. */

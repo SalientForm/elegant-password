@@ -5,12 +5,11 @@
 
 import { existsSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
-import { problemsOf, warningsOf } from '../lib/consistency';
+import { configProblems, drawProblems, warningsOf } from '../lib/consistency';
 import { runInputs } from '../lib/engine';
 import { shortfallWarning } from '../lib/generate';
 import { inputsFor, presentSuggestions } from '../lib/pipeline';
 import { sentenceProblem } from '../lib/text';
-import { ruleProblems } from '../lib/validation';
 import { copyToClipboard } from './clipboard';
 import { DEFAULT_CONFIG_FILE, layerOf, loadConfig } from './config';
 import { CliError, EXIT, ISSUES, usageError } from './errors';
@@ -18,7 +17,7 @@ import { parseGenerateArgs } from './flags';
 import { generateHelp } from './help';
 import type { Io } from './io';
 import { explainWarning, renderExplained, type Refer } from './messages';
-import { contradictionError, renderNotice } from './report';
+import { contradictionError, drawingError, renderNotice } from './report';
 import { COLOR, configLine, PLAIN, render, useColor, type Config } from './output';
 import { resolve, type Layer } from './resolve';
 
@@ -62,9 +61,11 @@ export async function generateCommand(argv: string[], io: Io): Promise<number> {
   const req = r.generation.req;
   const refer: Refer = { source: (f) => r.sources[f.name]! };
 
-  // Sentence mode does not plan a made-up sentence, so only the rules themselves can contradict.
-  const problems = r.generation.mode === 'sentence' ? ruleProblems(req).map((p) => ({ ...p, source: 'rules' as const })) : problemsOf(req);
+  // One check for every configuration, whatever the sentence: the rules themselves. Then, only when drawing, what stops a sentence being drawn.
+  const problems = configProblems(req);
   if (problems.length) throw contradictionError(problems, r);
+  const drawing = r.generation.mode === 'generated' ? drawProblems(req) : [];
+  if (drawing.length) throw drawingError(drawing, r);
 
   const err = useColor(io.stderr.isTTY, io.env, flags.color) ? COLOR : PLAIN;
   const say = (kind: 'warning' | 'note', lines: string[]) => {

@@ -11,7 +11,7 @@ import { SITE_NAMES } from '../config/names';
 import { changedOptions, emptyLayer, layerSettings, type Layer, type Origin } from '../config/resolve';
 import { configToText } from '../config/text';
 import { configFromYaml as readYaml } from '../config/yaml';
-import { problemsOf, warningsOf } from '../consistency';
+import { configProblems, drawProblems, warningsOf } from '../consistency';
 import type { TypingMode } from '../difficulty';
 import type { SentenceOptions } from '../fromSentence';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../generate';
@@ -48,7 +48,7 @@ export type Resolved =
   | {
       ok: true;
       settings: Settings;
-      /** Worth saying, but passwords can be made: a strength target out of reach, an option the typing mode has no use for. */
+      /** Worth saying, but passwords can be made: no sentence can be drawn (only one of the caller's own), a strength target out of reach, an option the typing mode has no use for. */
       warnings: Message[];
       /** What the reading took as it is: a version 1 configuration read as version 2. */
       notes: string[];
@@ -77,10 +77,12 @@ export function resolveConfig(config: unknown): Resolved {
   const { req, typingMode } = layered;
   const keysOf = (fields: readonly (keyof Requirements)[]) => [...new Set(fields.flatMap((k) => (reqField(k) ? [keyPath(reqField(k)!)] : [])))];
 
-  const problems = problemsOf(req);
+  // Refused only for what holds whatever the sentence: the rules. What stops a sentence being drawn is a warning, since one of the caller's own may still fit.
+  const problems = configProblems(req);
   if (problems.length) return { ok: false, problems: problems.map((p) => ({ keys: keysOf(p.fields), message: p.message })) };
 
   const warnings: Message[] = [
+    ...drawProblems(req).map((p) => ({ keys: keysOf(p.fields), message: `No sentence can be drawn for these rules; generate still makes passwords from a sentence it is given. ${p.message}` })),
     ...warningsOf(req).map((w) => ({ keys: keysOf(['targetBits', 'maxLength']), message: w.message })),
     ...layered.unused
       .filter((u) => u.source.kind === 'key')

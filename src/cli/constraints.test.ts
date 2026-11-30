@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { problemsOf } from '../lib/consistency';
+import { drawProblems } from '../lib/consistency';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { profileValues } from '../lib/modeProfiles';
 import { ALL_SYMBOLS } from '../lib/sitePresets';
@@ -38,7 +38,7 @@ describe('problemsWith', () => {
   it('tries glue and no separator for an unanswered glue and separator, since neither way is always looser', () => {
     // A maximum so short that only words run together fit.
     const tight = answers({ rules: { 'min-length': 1, 'max-length': 7, 'min-uppercase': 0, 'min-digits': 0, 'min-symbols': 0 } });
-    const loosestOnly = problemsOf(reqOf(tight));
+    const loosestOnly = drawProblems(reqOf(tight));
     const anyWay = problemsWith(tight);
     expect(anyWay.length).toBeLessThanOrEqual(loosestOnly.length);
   });

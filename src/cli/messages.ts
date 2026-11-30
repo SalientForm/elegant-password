@@ -2,11 +2,11 @@
 // wrong, the values involved and where each came from, and how to fix it,
 // with the flag or key to change and, where the engine can tell, the value
 // that would work ("raise the maximum length to 14 or more"). The facts
-// come from the shared core (problemsOf, warningsOf); only the words are
+// come from the shared core (drawProblems, warningsOf); only the words are
 // the CLI's.
 
 import type { Problem, TargetWarning } from '../lib/consistency';
-import { problemsOf } from '../lib/consistency';
+import { drawProblems } from '../lib/consistency';
 import { plan, type Requirements } from '../lib/generate';
 import { capitalise, plural } from '../lib/text';
 import { allowedSymbolSet, MAX_LENGTH, MIN_LENGTH } from '../lib/validation';
@@ -27,7 +27,7 @@ export interface Refer {
   source(f: CliField): Source;
 }
 
-const ok = (req: Requirements) => problemsOf(req).length === 0;
+const ok = (req: Requirements) => drawProblems(req).length === 0;
 const valueIn = (req: Requirements, f: CliField) => (f.target.kind === 'req' ? req[f.target.key] : undefined);
 
 /** The smallest maximum length above the current one at which the requirements work, holding the rest; undefined when none does. */

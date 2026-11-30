@@ -8,7 +8,7 @@
 
 import type { AppMode } from '../lib/appModes';
 import { SLOW_MS } from '../lib/budget';
-import { problemsOf, reachableBits, type Problem } from '../lib/consistency';
+import { drawProblems, reachableBits, type Problem } from '../lib/consistency';
 import { DEFAULT_TYPING_MODE, TYPING_MODES, type TypingMode } from '../lib/difficulty';
 import { separatorChoices } from '../lib/choices';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
@@ -142,7 +142,7 @@ export function problemsWith(a: Answers): Problem[] {
 }
 
 /**
- * problemsOf, remembered: the same requirements come up again and again (a
+ * drawProblems, remembered: the same requirements come up again and again (a
  * question's choices, the review, the next question), and planning a set
  * that fails walks every sentence shape.
  */
@@ -152,7 +152,7 @@ export function problemsFor(req: Requirements): Problem[] {
   const key = keyOf(req);
   let problems = known.get(key);
   if (!problems) {
-    problems = problemsOf(req);
+    problems = drawProblems(req);
     if (known.size > 5000) known.clear();
     known.set(key, problems);
   }

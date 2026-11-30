@@ -1,7 +1,7 @@
 import {existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { problemsOf } from '../lib/consistency';
+import { drawProblems } from '../lib/consistency';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { MAX_RULES_TEXT_LENGTH, rulesTextLengthProblem } from '../lib/ruleText';
 import { layerOf, parseConfig } from './config';
@@ -416,7 +416,7 @@ describe('tep config: an existing file', () => {
     const a = answersOf(model);
     const g = resolve(layerOf({ model, lines: {}, file: 'x' }), flagsLayer({}), { tty: true }).generation.req;
     expect(reviewLines(a).length).toBeGreaterThan(10);
-    expect(problemsOf(g)).toEqual([]);
+    expect(drawProblems(g)).toEqual([]);
     expect(a.rules['max-length']).toBe(20);
     expect(a.options.swaps).toBe(3);
   });

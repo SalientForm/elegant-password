@@ -110,6 +110,18 @@ describe('resolveConfig', () => {
     expect(!sep.ok && sep.problems.map((p) => p.keys)).toEqual([['options.separator']]);
   });
 
+  it('resolves rules no sentence can be drawn for, with a warning on their keys: generate needs a sentence of the caller\'s own', () => {
+    const config = { version: 2, rules: { 'min-length': 4, 'max-length': 6, 'min-uppercase': 0, 'min-digits': 0, 'min-symbols': 0 } };
+    const r = settingsFor(config);
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]!.keys).toEqual(['rules.min-length', 'rules.max-length']);
+    expect(r.warnings[0]!.message).toMatch(/^No sentence can be drawn for these rules; generate still makes passwords from a sentence it is given\. No sentence fits between 4 and 6 characters/);
+    const drawn = generate(r.settings);
+    expect(drawn.ok).toBe(false);
+    const own = generate(r.settings, { sentence: 'big red fox' });
+    expect(own.ok && own.suggestions[0]!.password.length).toBeLessThanOrEqual(6);
+  });
+
   it('warns of a target out of reach and of an option the typing mode has no use for, and still resolves', () => {
     const r = settingsFor({ version: 2, site: 'short-max-16', 'typing-mode': 'two-finger', options: { strength: 'master-password', 'avoid-pinky': true } });
     expect(r.warnings.map((w) => w.keys)).toEqual([['options.strength', 'rules.max-length'], ['options.avoid-pinky']]);
