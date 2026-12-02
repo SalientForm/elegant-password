@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { compressions, DEFAULT_SENTENCE_OPTIONS, dropVowels, fromSentence, MAX_ATTEMPTS_PER_SUGGESTION, normalizeSentence, trimInterior, type SentenceOptions, type ShrinkStyle } from './fromSentence';
+import { compressions, DEFAULT_SENTENCE_OPTIONS, dropVowels, fitDrawn, fromSentence, MAX_ATTEMPTS_PER_SUGGESTION, normalizeSentence, trimInterior, type SentenceOptions, type ShrinkStyle } from './fromSentence';
 import { DEFAULT_REQUIREMENTS, RequirementsError, type Requirements } from './generate';
 import { easedText } from './ease';
 import { scoreCold } from './score';
@@ -9,13 +9,15 @@ import { seeded } from './testRandom';
 import { applyTwists, BUILT_IN_MAPPINGS, type Mapping } from './twists';
 import { MAX_HINT_LENGTH } from './text';
 import { ADJECTIVES, NOUNS, VERBS } from './words';
+import { isMadeUpNoun, twoLetter } from './grammar';
 
 // The scorers and the twist step are spied on, calling through, so the budget tests below can count them.
 vi.mock('./score', { spy: true });
 vi.mock('./strength', { spy: true });
 vi.mock('./twists', { spy: true });
 
-const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, minLength: 8, ...over });
+// Without the leading number the defaults ask for, so each test sees only the step it is about; the drawing options have their own tests below.
+const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, minLength: 8, includeNumber: false, ...over });
 
 describe('normalizing', () => {
   it('lowercases and strips accents and punctuation', () => {
@@ -136,7 +138,7 @@ describe('fromSentence', () => {
     const forced = none.suggestions[0]!;
     expect(forced.bits).toBe(scoreCold(forced.password, forced.hint).bits);
     expect(forced.bits).toBeGreaterThan(0);
-    const some = fromSentence('four little words here', req({ twists: 2, count: 1 }), undefined, { rng: seeded() });
+    const some = fromSentence('four little words here', req({ twists: 2, count: 1 }), undefined, { rng: seeded(2) }); // a seed that meets the digit rule by a swap
     expect(some.suggestions[0]!.bits).toBeGreaterThan(3);
     expect(some.suggestions[0]!.hint).toBe('four little words here');
   });
@@ -175,7 +177,7 @@ describe('padding', () => {
 
   it('adds a whole word only when more than 3 characters short, and uses repeats, digits and marks for the rest', () => {
     // "Hi;th3re" is 8 characters; 12 wants 4 more: too few for a word, so one repeat and the tag.
-    const small = short({ minLength: 12, maxLength: 32 }).suggestions[0]!;
+    const small = short({ minLength: 12, maxLength: 32 }, {}, 'hi there', 2).suggestions[0]!; // a seed that meets the digit rule by a swap
     expect(small.password).toHaveLength(12);
     expect(small.words.some((w) => w.slot === 'fluff')).toBe(false);
     // 30 wants 22 more: words fill most of it.
@@ -438,7 +440,7 @@ describe('a rule the most compressed state cannot meet', () => {
   });
 
   it('never compresses away the letters the uppercase rule needs, dropping vowels included', () => {
-    const word = (text: string) => ({ text, original: text, kind: 'word' as const, small: false });
+    const word = (text: string) => ({ text, original: text, kind: 'word' as const, small: false, role: 'yours' as const });
     const states = (words: string[], minUppercase: number) =>
       [...compressions(words.map(word), req({ minUppercase }), DEFAULT_SENTENCE_OPTIONS)].map((st) => st.map((t) => t.text).join(' '));
     expect(states(['ducks'], 5)).toEqual(['ducks']);
@@ -568,5 +570,85 @@ describe('the budget: what a batch may cost', () => {
     // Each attempt finishes the same candidates, so the twist step is called the same number of times per attempt.
     expect(MAX_ATTEMPTS_PER_SUGGESTION).toBe(3);
     expect(many.twistCalls).toBe(MAX_ATTEMPTS_PER_SUGGESTION * 20 * one.twistCalls);
+  });
+});
+
+describe('the drawing options on any sentence', () => {
+  const sentence = 'Sally paints otters with brushes on Sundays';
+  const met = (r: ReturnType<typeof fromSentence>) => r.suggestions.every((x) => x.checks.every((c) => c.met));
+
+  it('puts a leading number first, in the hint too, unless the sentence has a number', () => {
+    const r = fromSentence(sentence, req({ includeNumber: true, minDigits: 0, count: 3 }), undefined, { rng: seeded(1) });
+    const n = r.words[0]!;
+    expect(n).toMatch(/^[0-9]+$/);
+    for (const x of r.suggestions) {
+      expect(x.hint).toBe(`${n} ${sentence}`);
+      expect(x.steps[0]).toBe(`added ${n} in front: a leading number`);
+    }
+    const has = fromSentence('Sally paints 3 otters', req({ includeNumber: true, minDigits: 0 }), undefined, { rng: seeded(1) });
+    expect(has.words).toEqual(['sally', 'paints', '3', 'otters']);
+    expect(met(r) && met(has)).toBe(true);
+  });
+
+  it('types random words of four or more letters as their first and last consonant, the hint keeping the word', () => {
+    const r = fromSentence(sentence, req({ shorthand: 2, count: 5, maxLength: 64, minDigits: 0 }), { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none', smallWordInitials: false }, { rng: seeded(2) });
+    const picked = new Set<string>();
+    for (const x of r.suggestions) {
+      const short = x.words.filter((w) => w.text.toLowerCase() !== w.original && w.text.toLowerCase() === twoLetter(w.original));
+      expect(short.length, x.password).toBe(2);
+      for (const w of short) {
+        expect(w.original.length).toBeGreaterThanOrEqual(4);
+        picked.add(w.original);
+      }
+      expect(x.hint).toBe(sentence);
+      expect(x.steps.join(' ')).toMatch(/typed as two letters, first and last consonant/);
+    }
+    expect(picked.size).toBeGreaterThan(2); // random words, not always the same ones
+    expect(met(r)).toBe(true);
+  });
+
+  it('never takes the letters the uppercase rule needs for shorthand', () => {
+    const r = fromSentence('otters paint', req({ shorthand: 2, minUppercase: 8, minLength: 1 }), { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none' }, { rng: seeded(3) });
+    expect(met(r)).toBe(true);
+  });
+
+  it('makes nouns the tool knows into made-up nouns, shown in the hint, and says when there are too few', () => {
+    const r = fromSentence(sentence, req({ madeUp: 1, count: 3, maxLength: 64, minDigits: 0 }), undefined, { rng: seeded(4) });
+    const made = r.words.filter(isMadeUpNoun);
+    expect(made).toHaveLength(1);
+    const before = normalizeSentence(sentence);
+    const replaced = before.filter((w, i) => r.words[i] !== w);
+    expect(replaced).toHaveLength(1);
+    expect(NOUNS).toContain(replaced[0]);
+    for (const x of r.suggestions) {
+      expect(x.hint).toContain(made[0]);
+      expect(x.password).toContain(made[0]); // typed as it is: never shrunk, swapped or recased
+    }
+    const none = fromSentence('Sally paints quickly', req({ madeUp: 2 }), undefined, { rng: seeded(4) });
+    expect(none.warnings.join(' ')).toMatch(/Only 1 noun in this sentence is on the tool's noun list, so only 1 of the 2 made-up nouns asked for was used/);
+    expect(met(r)).toBe(true);
+  });
+
+  it('compresses toward the shortest password that still reaches the target with Shortest on; a length to compress toward wins', () => {
+    const opts = { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none' as const };
+    const plain = fromSentence(sentence, req({ count: 3, targetBits: 30 }), opts, { rng: seeded(5) });
+    const short = fromSentence(sentence, req({ count: 3, targetBits: 30, shortest: true }), opts, { rng: seeded(5) });
+    const longest = (r: ReturnType<typeof fromSentence>) => Math.max(...r.suggestions.map((x) => x.password.length));
+    expect(longest(short)).toBeLessThan(longest(plain));
+    for (const x of short.suggestions) expect(x.bits).toBeGreaterThanOrEqual(30);
+    const toward = fromSentence(sentence, req({ count: 3, targetBits: 30, shortest: true }), { ...opts, targetLength: 30 }, { rng: seeded(5) });
+    for (const x of toward.suggestions) expect(x.steps.join(' ')).not.toMatch(/the shortest that still reaches/);
+  });
+
+  it('fits a drawn sentence as drawn: its made-up nouns keep their capitals, its words their parts of speech', () => {
+    const drawn = { slots: ['num', 'adj', 'noun', 'verb', 'noun'] as const, words: ['63', 'silver', 'QWERTY', 'post', 'surfers'] };
+    const known = isMadeUpNoun('QWERTY') ? drawn : { ...drawn, words: ['63', 'silver', 'lasers', 'post', 'surfers'] };
+    const r = fitDrawn({ slots: [...known.slots], words: known.words }, { ...DEFAULT_REQUIREMENTS, count: 3 }, undefined, { rng: seeded(6) });
+    for (const x of r.suggestions) {
+      expect(x.hint).toBe(known.words.join(' '));
+      expect(x.words.map((w) => w.slot)).toEqual([...known.slots]);
+      if (known === drawn) expect(x.password).toContain('QWERTY');
+      expect(x.checks.every((c) => c.met)).toBe(true);
+    }
   });
 });

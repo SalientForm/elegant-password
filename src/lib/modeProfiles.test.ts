@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TYPING_MODE, difficultyIn, TYPING_MODE_IDS, type TypingMode } from './difficulty';
-import { DEFAULT_REQUIREMENTS, generate, ruleProblems, STRENGTH_PRESETS, type Requirements } from './generate';
+import { DEFAULT_REQUIREMENTS, ruleProblems, STRENGTH_PRESETS, type Requirements } from './generate';
+import { generate } from './engine';
 import { formatProfileValue, matchesProfile, MODE_MEASURES, MODE_PROFILES, PROFILE_KEYS, profileValues, unusedIn, withProfile } from './modeProfiles';
 import { RULE_KEYS, SITE_PRESETS, withRules } from './sitePresets';
 import { seeded } from './testRandom';
@@ -88,7 +89,7 @@ export function measure(req: Requirements, batches: number, count: number) {
     const r = generate({ ...req, count }, { rng: seeded(1000 + k) });
     for (const s of r.suggestions) {
       sums.n++;
-      sums.bits += r.plan.bits;
+      sums.bits += r.plan!.bits;
       sums.memorability += s.memorability;
       sums.length += s.password.length;
       for (const m of TYPING_MODE_IDS) byMode[m] += difficultyIn(s.password, s.difficulty, m).score;

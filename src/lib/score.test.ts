@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REQUIREMENTS, generate, type Requirements } from './generate';
+import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
+import { generate } from './engine';
 import { fromSentence } from './fromSentence';
 import { difficultyAlone, editMatch, editsToTry, inferredHint, scoreCold, twistsToTry, wordBitsFromText } from './score';
 import { BUILT_IN_MAPPINGS, twistOutcomes, type Mapping } from './twists';
@@ -35,7 +36,7 @@ describe('scoreCold', () => {
   it('stays within the plan: never above the unconstrained sentence space', () => {
     for (const comfort of ['strict', 'balanced', 'relaxed'] as const) {
       const r = generate(req({ comfort, twists: 0, maxLength: 80, count: 5 }), { rng: seeded(4) });
-      const unconstrained = r.plan.bits + r.plan.lengthPenaltyBits;
+      const unconstrained = r.plan!.bits + r.plan!.lengthPenaltyBits;
       for (const s of r.suggestions) {
         const cold = scoreCold(s.password, s.hint);
         expect(cold.template, s.hint).toBeDefined();
@@ -372,7 +373,7 @@ describe('deliberate swaps in cold scoring', () => {
     for (const easeSwaps of [false, true]) {
       for (const comfort of ['strict', 'balanced', 'relaxed'] as const) {
         const r = generate(req({ comfort, easeSwaps, twists: 0, maxLength: 80, count: 10 }), { rng: seeded(14) });
-        const unconstrained = r.plan.bits + r.plan.lengthPenaltyBits;
+        const unconstrained = r.plan!.bits + r.plan!.lengthPenaltyBits;
         for (const s of r.suggestions) {
           const cold = scoreCold(s.password, s.hint);
           expect(cold.template, s.hint).toBeDefined();

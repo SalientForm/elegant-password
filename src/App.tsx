@@ -9,15 +9,14 @@ import { SelectedList } from './components/SelectedList';
 import { SessionControls } from './components/SessionControls';
 import { SiteRules } from './components/SiteRules';
 import { CopyButton } from './components/CopyButton';
-import { GeneratedSentenceField, SentenceInput, SentenceStrength } from './components/SentenceMode';
+import { FittingOptions, SentenceField, SentenceStrength } from './components/SentenceMode';
 import { StrengthPanel } from './components/StrengthPanel';
 import { SuggestionCard, type CardContext } from './components/SuggestionCard';
-import { MenuIcon, RefreshIcon } from './components/icons';
-import { panelId, TabPanel, Tabs, tabId } from './components/Tabs';
+import { DiceIcon, MenuIcon, RefreshIcon } from './components/icons';
+import { panelId, Tabs, tabId } from './components/Tabs';
 import { relevantTo, TwistsPanel } from './components/TwistsPanel';
 import { TypingMode } from './components/TypingMode';
 import { TypingTest } from './components/TypingTest';
-import type { Mode } from './lib/engine';
 import { SORT_CHOICES } from './lib/choices';
 import { presentSuggestions } from './lib/pipeline';
 import { normalizeSentence } from './lib/text';
@@ -57,11 +56,6 @@ const COLUMNS: { id: Column; label: string }[] = [
 ];
 /** A column's element id: the panel the matching tab in the phone bar controls. */
 const columnId = (id: Column) => panelId('section', id);
-
-const MODE_TABS: { id: Mode; label: string }[] = [
-  { id: 'generated', label: 'Generated Sentence' },
-  { id: 'sentence', label: 'Custom Sentence' },
-];
 
 export function App() {
   const [page, setPage] = useState<Page>(pageFromHash);
@@ -259,20 +253,15 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
     () => (outcome?.ok ? { separator: outcome.separator, minUppercase: applied.req.minUppercase, source: outcome.source } : undefined),
     [outcome, applied.req.minUppercase],
   );
-  // The made-up sentence as the draft holds it: as drawn, or as the user edited it.
-  const madeUp = draft.editedSentence ?? p.generated?.words.join(' ') ?? '';
-  const madeUpField = useRef<HTMLTextAreaElement>(null);
-  const emptySentence = p.mode === 'sentence' && !applied.sentence.trim();
-  const nothingToRun = p.mode === 'sentence' && !draft.sentence.trim();
+  const sentenceField = useRef<HTMLTextAreaElement>(null);
+  const custom = p.sentenceSource === 'custom';
   // Difficulty is for the chosen typing mode, so "Difficulty" order follows it too.
   const typingMode = p.typingMode;
   const ordered = useMemo(() => (outcome?.ok ? presentSuggestions(outcome.suggestions, typingMode, p.sort) : []), [outcome, typingMode, p.sort]);
-  // In sentence mode, swaps whose letters are not in the sentence cannot apply; show them disabled.
-  // Kept until the mode or the sentence changes, so the swaps panel's memo holds.
-  const relevant = useMemo(() => {
-    const sentenceWords = p.mode === 'sentence' ? normalizeSentence(draft.sentence) : [];
-    return sentenceWords.length ? relevantTo(sentenceWords) : undefined;
-  }, [p.mode, draft.sentence]);
+  // For a custom sentence, swaps whose letters are not in it cannot apply; show them disabled. (A generated sentence
+  // keeps them all: the rules can draw a new one.) Kept until the sentence changes, so the swaps panel's memo holds.
+  const ownWords = custom ? normalizeSentence(p.sentence).join(' ') : '';
+  const relevant = useMemo(() => (ownWords ? relevantTo(ownWords.split(' ')) : undefined), [ownWords]);
   // Keys follow the password so a card keeps its open "Why?" when the order changes; a repeated password gets a suffix.
   const seen = new Map<string, number>();
   const keys = ordered.map((s) => {
@@ -303,54 +292,68 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
           <SiteRules value={draft.req} onChange={p.setReq} />
         </section>
         <RequirementsForm value={draft.req} onChange={p.setReq} typingMode={draft.typingMode} />
+        <FittingOptions options={draft.sentenceOptions} onOptionsChange={p.setSentenceOptions} req={draft.req} />
         <TwistsPanel req={draft.req} onReqChange={p.setReq} settings={draft.mappingSettings} onSettingsChange={p.setMappingSettings} relevant={relevant} />
     </>
   );
   const centre = (
     <>
-      {/* The sentence card: how to make the sentence, and the sentence itself (generated, or the user's own). */}
+      {/* The sentence card: one box, generated into or typed in, labelled by where its sentence comes from. */}
       <section className="panel sentence-card" aria-labelledby="source-text">
         <h2 id="source-text">Source text</h2>
-        <Tabs tabs={MODE_TABS} value={p.mode} onChange={p.setMode} label="How to make the sentence" idPrefix="mode" />
-        <TabPanel idPrefix="mode" id="generated" active={p.mode === 'generated'}>
-          <div className="sentence">
-            <label className="field-label" htmlFor="generated-sentence">
-              Generated sentence
+        <div className="sentence">
+          <div className="sentence-label">
+            <label className="field-label" htmlFor="sentence">
+              Sentence
             </label>
-            <div className="generated-row">
-              <GeneratedSentenceField
-                value={madeUp}
-                disabled={!p.generated}
-                onChange={p.setEditedSentence}
-                onSubmit={p.apply}
-                ref={madeUpField}
-              />
-              <CopyButton text={madeUp} fallback={madeUpField} label="Copy sentence" icon />
-              <button
-                type="button"
-                className="icon-button"
-                onClick={p.newSentence}
-                disabled={blocked}
-                aria-label="New sentence"
-                title={blocked ? 'Fix the problems in the options first' : p.dirty ? 'Draw a new sentence (submits your changes too)' : 'Draw a new sentence'}
-              >
-                <RefreshIcon />
-              </button>
-            </div>
-            <details className="more">
-              <summary>About this sentence</summary>
-              <p className="hint">
-                The sentence behind every suggestion below, drawn at random from the word lists. It stays the same until you
-                draw a new one with the button beside it or apply a new Mode; changing the rules or refreshing the suggestions keeps it.
-                You can edit it and submit the change (Enter submits): an edited sentence is no longer a random draw, so it is built and
-                scored like your own sentence, with the options under “Custom Sentence”. Clear it and submit to go back to the drawn one.
-              </p>
-            </details>
+            {p.sentenceSource && (
+              <span id="sentence-source" className={`badge sentence-source ${p.sentenceSource}`} data-testid="sentence-source">
+                {custom ? 'Custom' : 'Generated'}
+              </span>
+            )}
           </div>
-        </TabPanel>
-        <TabPanel idPrefix="mode" id="sentence" active={p.mode === 'sentence'}>
-          <SentenceInput value={draft.sentence} onChange={p.setSentence} options={draft.sentenceOptions} onOptionsChange={p.setSentenceOptions} onSubmit={p.apply} req={draft.req} />
-        </TabPanel>
+          <div className="sentence-row">
+            <SentenceField
+              value={p.sentence}
+              onChange={p.setSentence}
+              onSubmit={p.apply}
+              describedBy={p.sentenceSource ? 'sentence-source' : undefined}
+              ref={sentenceField}
+            />
+            <CopyButton text={p.sentence} fallback={sentenceField} label="Copy sentence" icon />
+            <button
+              type="button"
+              className="icon-button"
+              onClick={p.newSentence}
+              disabled={blocked}
+              aria-label="Generate sentence"
+              title={
+                blocked
+                  ? 'Fix the problems in the options first'
+                  : `Generate a new sentence${custom ? ', replacing yours' : ''}${p.dirty ? ' (submits your changes too)' : ''}`
+              }
+            >
+              <DiceIcon />
+            </button>
+          </div>
+          <details className="more">
+            <summary>About this sentence</summary>
+            <p className="hint">
+              Every suggestion below is built from the sentence in this box, and every sentence is fitted to the rules the
+              same way, with the options under “Fitting the sentence”. The die generates one at random from the word lists,
+              sized to the rules, and it is labelled Generated: the bits panel counts the draw exactly, for an attacker who
+              knows this tool. It stays until you generate another, submit the box empty, or apply a new typing mode;
+              changing the rules or refreshing the suggestions keeps it, fitted to the new rules.
+            </p>
+            <p className="hint">
+              Type your own sentence, or edit the generated one, and submit it (Enter submits): it is then labelled Custom. A
+              custom sentence is no longer a random draw, so its bits are counted from the text, an estimate. Edit it back to
+              the generated words and it is Generated again.
+              The sentence stays in this tab until you close it and is never sent anywhere; it is only kept longer if you add
+              a password to your list, as that password’s hint.
+            </p>
+          </details>
+        </div>
       </section>
 
       {/* The suggestions card: the heading, the order and Refresh row, messages, and a card per password. */}
@@ -377,7 +380,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
               type="button"
               className="icon-button primary"
               onClick={p.regenerate}
-              disabled={nothingToRun || blocked}
+              disabled={blocked}
               aria-label="Refresh"
               title={
                 blocked
@@ -390,8 +393,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
           </div>
         </div>
 
-        {emptySentence && !outcome?.ok && <p className="hint">Type a sentence to turn into a password, then submit it.</p>}
-        {outcome && !outcome.ok && !emptySentence && (
+        {outcome && !outcome.ok && (
           <p className="error" role="alert">
             {outcome.unexpected ? `Unexpected error: ${outcome.error}` : outcome.error}
           </p>
@@ -425,7 +427,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
           {outcome.plan ? (
             <StrengthPanel plan={outcome.plan} target={applied.req.targetBits} />
           ) : (
-            <SentenceStrength suggestions={outcome.suggestions} sentence={outcome.suggestions[0]?.hint ?? applied.sentence} />
+            <SentenceStrength suggestions={outcome.suggestions} sentence={outcome.suggestions[0]?.hint ?? applied.editedSentence ?? ''} />
           )}
         </div>
       )}

@@ -43,19 +43,24 @@ const settled = async () => {
   await waitFor(() => expect(screen.queryByText('Working…')).toBeNull(), { timeout: 10_000 });
   await waitFor(() => expect(screen.queryAllByRole('img', { name: 'zxcvbn: checking…' })).toHaveLength(0), { timeout: 10_000 });
 };
-const typeInMadeUpSentence = () => {
-  const field = screen.getByLabelText('Generated sentence') as HTMLTextAreaElement;
+const typeInSentence = () => {
+  const field = screen.getByLabelText('Sentence') as HTMLTextAreaElement;
   fireEvent.change(field, { target: { value: `${field.value}x` } });
 };
 
 describe('App: what renders', () => {
-  it('a keystroke in the made-up sentence renders no card, strength panel, requirements form, swaps panel or site rules', { timeout: 30_000 }, async () => {
+  it('a keystroke in the sentence renders no card, strength panel, requirements form or site rules, and the swaps panel only when its words change', { timeout: 30_000 }, async () => {
     render(<App />);
     await settled();
+    typeInSentence(); // now Custom: the swaps follow its words
     renders.counts.clear();
-    typeInMadeUpSentence();
+    typeInSentence();
     expect(screen.getByRole('region', { name: 'Unapplied changes' })).toBeTruthy(); // the page did take the key
-    for (const name of ['SuggestionCard', 'StrengthPanel', 'RequirementsForm', 'TwistsPanel', 'SiteRules']) expect([name, renders.count(name)]).toEqual([name, 0]);
+    for (const name of ['SuggestionCard', 'StrengthPanel', 'RequirementsForm', 'SiteRules']) expect([name, renders.count(name)]).toEqual([name, 0]);
+    renders.counts.clear();
+    const field = screen.getByLabelText('Sentence') as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: `${field.value} ` } }); // a space changes no word
+    expect(renders.count('TwistsPanel')).toBe(0);
   });
 
   it('starting a batch renders no card; the batch renders its own cards when it lands', { timeout: 30_000 }, async () => {
@@ -85,11 +90,10 @@ describe('App: what renders', () => {
     for (const c of cards()) expect(within(c).getByText(/^Difficulty \d+$/).getAttribute('aria-label')).toMatch(/\(one-handed\)$/);
   });
 
-  it('in sentence mode the swaps follow the sentence as it is typed', { timeout: 30_000 }, async () => {
+  it('for a custom sentence the swaps follow the sentence as it is typed', { timeout: 30_000 }, async () => {
     render(<App />);
     await settled();
-    fireEvent.click(screen.getByRole('tab', { name: 'Custom Sentence' }));
-    const sentence = screen.getByLabelText('Your sentence') as HTMLTextAreaElement;
+    const sentence = screen.getByLabelText('Sentence') as HTMLTextAreaElement;
     fireEvent.change(sentence, { target: { value: 'sally eats sweets' } });
     const ph = () => screen.getByRole('button', { name: 'ph→f' }) as HTMLButtonElement;
     expect(ph().disabled).toBe(true);
@@ -97,7 +101,7 @@ describe('App: what renders', () => {
     expect(ph().disabled).toBe(false);
   });
 
-  it('a keystroke in the made-up sentence renders no row of My list; a new typing mode renders every row', { timeout: 30_000 }, async () => {
+  it('a keystroke in the sentence renders no row of My list; a new typing mode renders every row', { timeout: 30_000 }, async () => {
     render(<App />);
     await settled();
     fireEvent.click(within(cards()[0]!).getByRole('button', { name: 'Add' }));
@@ -106,7 +110,7 @@ describe('App: what renders', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     await settled(); // the rows' readings are in
     renders.counts.clear();
-    typeInMadeUpSentence();
+    typeInSentence();
     expect(renders.count('ListEntry')).toBe(0);
     fireEvent.click(within(screen.getByRole('region', { name: 'Mode' })).getByRole('button', { name: 'One-handed' }));
     expect(renders.count('ListEntry')).toBeGreaterThanOrEqual(2);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyTwists, BUILT_IN_KINDS, BUILT_IN_MAPPINGS, cachedSpellingCount, mappingKey, spellingsOf, VARIANT_CACHE_LIMIT, twistOutcomes, validateMapping, type Mapping, type TwistOptions } from './twists';
 import { seeded } from './testRandom';
-import { DEFAULT_REQUIREMENTS, generate } from './generate';
+import { DEFAULT_REQUIREMENTS } from './generate';
+import { generate } from './engine';
 
 const m = (from: string, to: string): Mapping => ({ from, to, kind: 'custom' });
 const opts = (over: Partial<TwistOptions>): TwistOptions => ({

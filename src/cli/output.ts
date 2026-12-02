@@ -114,7 +114,7 @@ export function renderJson(shown: Shown, explain: boolean): string {
   const context = { separator: outcome.separator, minUppercase: shown.minUppercase };
   return `${JSON.stringify(
     {
-      mode: outcome.source,
+      mode: outcome.source === 'own' ? 'sentence' : 'generated', // tep's documented values, from before the one engine
       typingMode: shown.typingMode,
       separator: outcome.separator,
       sort: shown.sort,

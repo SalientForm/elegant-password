@@ -27,7 +27,7 @@ import { CONFIG_HELP, generateHelp, OVERVIEW } from '../cli/help';
 import { explainWarning, renderExplained } from '../cli/messages';
 import { MODE_NAMES, SITE_NAMES, siteName } from '../lib/config/names';
 import { PLAIN } from '../cli/output';
-import { contradictionError, drawingError, renderError, renderNotice } from '../cli/report';
+import { contradictionError, drawingWarning, renderError, renderNotice } from '../cli/report';
 import { emptyLayer, resolve, type Layer } from '../cli/resolve';
 import type { Source } from '../cli/sources';
 import { answersOf, formatReview, reviewLines } from '../cli/wizard';
@@ -131,10 +131,10 @@ function contradictionExample(file: Layer | undefined, flags: Layer): string {
   return renderError('tep g', contradictionError(configProblems(r.generation.req), r), PLAIN);
 }
 
-/** A real tep g refusal to draw, as stderr shows it. */
+/** A real tep g warning that no drawn sentence fits, as stderr shows it. */
 function drawingExample(flags: Layer): string {
   const r = resolve(undefined, flags, { tty: true });
-  return renderError('tep g', drawingError(drawProblems(r.generation.req), r), PLAIN);
+  return renderNotice('tep g', 'warning', drawingWarning(drawProblems(r.generation.req), r), PLAIN);
 }
 
 function examples(): string {
@@ -151,7 +151,7 @@ function examples(): string {
     block(one),
     'Two problems at once (`tep g --min-length 40 --symbols= --min-symbols 2`):',
     block(two),
-    'What only planning finds, not a contradiction, since a sentence of the user\'s own may still fit, with the nearest window that works found by the engine (`tep g --min-length 4 --max-length 6 --min-uppercase 0 --min-digits 0 --min-symbols 0`):',
+    'What only planning finds, not a contradiction: a warning on stderr, with the nearest window that works found by the engine; the nearest sentence is drawn and fitted, and the passwords are still printed (`tep g --min-length 4 --max-length 6 --min-uppercase 0 --min-digits 0 --min-symbols 0`):',
     block(plan),
     'The unreachable target, a warning on stderr; the passwords are still printed (`tep g --site short-max-16 --strength strong`):',
     block(warning),
@@ -202,7 +202,7 @@ This is the second of two prompts. **Build the app from the first prompt first.*
 
 ${SHARED_CORE.map((m) => `  - ${code(`src/lib/${m.module}.ts`)}: ${m.names.map(code).join(', ')}: ${m.for}.`).join('\n')}
 
-- **No contradictions.** tep never generates from, saves or carries forward settings that contradict themselves, and never fixes one quietly (the web app's ${code('settleRules')} fixes are never applied). A set of settings is consistent when ${code('configProblems(req)')} is empty: what ${code('ruleProblems')} finds, which holds whatever the sentence. What stops a sentence being drawn (${code('drawProblems')}: the rules, then ${code('planProblem')}) is not a contradiction, since a sentence of the user's own may still fit: it refuses only ${code('tep g')} without ${code('--sentence')}, with its own error, and the wizard (6.2) offers only answers a sentence can be drawn for. A strength target the rules cannot reach is a **warning**, not a contradiction: the engine makes the strongest passwords the rules allow.
+- **No contradictions.** tep never generates from, saves or carries forward settings that contradict themselves, and never fixes one quietly (the web app's ${code('settleRules')} fixes are never applied). A set of settings is consistent when ${code('configProblems(req)')} is empty: what ${code('ruleProblems')} finds, which holds whatever the sentence. What stops a sentence being drawn to fit (${code('drawProblems')}: the rules, then ${code('planProblem')}) is not a contradiction: the nearest sentence is drawn and fitted, so ${code('tep g')} without ${code('--sentence')} warns, naming the rules and the fixes, and still makes passwords; the wizard (6.2) still offers only answers a sentence can be drawn to fit, so its sample needs no nearest. A strength target the rules cannot reach is a **warning**, not a contradiction: the engine makes the strongest passwords the rules allow.
 - **Every message says what is wrong, where each value came from (a flag, a file and line, a preset and what chose it, a review line), and how to fix it**, with the value that would work where the engine can find it.
 - **Stack**: Node 24, the app's TypeScript and Vitest; ${code('yaml')} and ${code('zod')} (for reading a configuration, kept inside ${code('src/lib/config/')} and out of the web app's bundle) and ${code('@clack/prompts')} (kept inside ${code('src/cli/')}) as dependencies; ${code('tsdown')} bundles ${code('src/cli/bin.ts')} to one ESM file, ${code('dist-cli/tep.mjs')}, with a ${code('#!/usr/bin/env node')} line and every dependency inlined; ${code('package.json')} gets ${code('"bin": { "tep": "dist-cli/tep.mjs" }')} and ${code('build:cli')} (tsdown, then chmod +x). Not published; ${code('pnpm link:cli')} builds it and links ${code('~/.local/bin/tep')} (or ${code('$TEP_BIN_DIR/tep')}) to the bundle, saying if that directory is off the PATH or another ${code('tep')} comes first, and ${code('tep uninstall')} or ${code('pnpm unlink:cli')} removes the link; in a fresh clone ${code('pnpm link:cli')} is the one command, as pnpm installs the dependencies before running it (not ${code('pnpm link')}, which from pnpm 10 adds a directory to the project's dependencies). No network, no telemetry, no update check. Randomness is the core's ${code('crypto.getRandomValues')}.
 
@@ -229,7 +229,7 @@ ${code('tep uninstall')} removes each ${code('tep')} in ${code('$TEP_BIN_DIR')},
 
 Lowest to highest, each layer replacing only the fields it states: the core's defaults (${code('DEFAULT_REQUIREMENTS')}, ${code('DEFAULT_SENTENCE_OPTIONS')}, all built-in swaps); the config file (${code('-c <file>')}, else ${code('./tep.yml')} if present; no parent-directory search, no global file); then the flags. Within the file, then within the flags: the site preset, the rules text (${code('--rules')}, flags only, read with ${code('parseRuleText')}: only the fields the text states, symbols it rules out removed; text with no rules is exit ${EXIT.usage}, and so is text stating a rule tep cannot keep (a length past ${MAX_LENGTH}, "no digits", "at most 2 symbols"), each named, "Not kept: exactly 300 characters: this tool makes at most ${MAX_LENGTH}.", rather than made into passwords that break it; a choice of kinds ("at least 3 of the following 4: ...") is kept as that many named kinds, as in the web app; a text past ${MAX_RULES_TEXT_LENGTH} characters (${code('MAX_RULES_TEXT_LENGTH')}) is exit ${EXIT.usage} too, refused whole, never cut: "${RULES_TOO_LONG.title}" then "${RULES_TOO_LONG.details[0]}"; what it read is a note on stderr), the rule values, the typing mode's preset (${code('profileValues(mode, rules)')}: its "space if allowed" separator resolves by whether spaces are allowed), then the option values. A ${code('--typing-mode')} on the command line replaces the file's own options, as picking a typing mode does in the web app. Then the sentence options and the output. The count defaults to ${COUNT_AT_TERMINAL} when stdout is a terminal and ${COUNT_PIPED} when it is piped. Every field remembers where its value came from. Options set by hand that the mode has no use for (${code('unusedIn')}) are warnings ("${resolve(undefined, flagged({ 'avoid-pinky': true }, { mode: 'two-finger' }), { tty: true }).warnings[0]}"), not errors.
 
-Then ${code('configProblems')}, the same with or without ${code('--sentence')}, and without it ${code('drawProblems')} ("tep cannot draw a sentence for these settings", whose explanation offers --sentence); any problem is exit ${EXIT.contradiction} with no password made. Then ${code('runInputs(inputsFor(settings))')} and ${code('presentSuggestions(suggestions, typingMode, sort)')}. An engine failure marked unexpected is exit ${EXIT.unexpected}; any other (a sentence that cannot be fitted) is exit ${EXIT.contradiction}.
+Then ${code('configProblems')}, the same with or without ${code('--sentence')}; any problem is exit ${EXIT.contradiction} with no password made. Without ${code('--sentence')}, ${code('drawProblems')} is a warning ("no sentence tep draws fits these settings, so the nearest was drawn and fitted to them", with each problem's values, sources and fixes), and the engine's own note that the nearest was drawn is dropped as a duplicate. Then ${code('runInputs(inputsFor(settings))')} and ${code('presentSuggestions(suggestions, typingMode, sort)')}. An engine failure marked unexpected is exit ${EXIT.unexpected}; any other (a sentence that cannot be fitted) is exit ${EXIT.contradiction}.
 
 ### 4.2 Flags
 

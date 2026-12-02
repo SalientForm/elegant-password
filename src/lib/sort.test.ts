@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REQUIREMENTS, generate } from './generate';
+import { DEFAULT_REQUIREMENTS } from './generate';
+import { generate } from './engine';
 import { DEFAULT_SORT, sortSuggestions } from './sort';
 import { seeded } from './testRandom';
 

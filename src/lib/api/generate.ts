@@ -78,11 +78,11 @@ export function generate(settings: Settings, request: GenerateRequest = {}): Out
   }
   const drawn = own === undefined && given !== undefined ? (given as unknown as DrawnData) : null;
 
-  const generation: GenerationSettings = { mode: own === undefined ? 'generated' : 'sentence', req: { ...req, count }, sentence: own ?? '', sentenceOptions, mappingSettings };
+  const generation: GenerationSettings = { req: { ...req, count }, sentence: own ?? '', sentenceOptions, mappingSettings };
   const outcome = runInputs(inputsFor(generation, drawn ? { slots: [...drawn.slots], words: [...drawn.words] } : null));
   if (!outcome.ok) return failed(outcome.error);
 
-  const exact = outcome.source === 'generated';
+  const exact = outcome.source === 'drawn';
   const suggestions = presentSuggestions(outcome.suggestions, typingMode, DEFAULT_SORT).map(
     (s): Suggestion => ({
       password: s.password,

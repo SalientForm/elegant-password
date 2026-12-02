@@ -1,5 +1,7 @@
-// Turns a set of site requirements into sentence passwords plus the
-// reasoning behind each one.
+// Draws sentences for a set of site requirements: plans the sentence shape
+// that meets the strength target in the fewest characters, counts its bits
+// exactly, and draws the words. fromSentence.ts makes every password from
+// the sentence; generate() puts the two together.
 
 import type { Difficulty } from './difficulty';
 import {
@@ -22,17 +24,15 @@ import {
   type Slot,
   type Template,
 } from './grammar';
-import { FAR_SHIFT_LETTERS, isFarShift, isPinkyStretch, type TypingProfile } from './keyboard';
+import { isFarShift, isPinkyStretch, type TypingProfile } from './keyboard';
 import { LengthModel } from './lengthModel';
 import { cryptoRandom, randomInt, weightedIndex, type RandomSource } from './random';
-import { scoreCold } from './score';
-import { rawBits, strengthBits } from './strength';
-import { easedText, plainOf } from './ease';
-import { letterCount, plural } from './text';
-import { checkRequirements, countUpper } from './checks';
+import { plainOf } from './ease';
+import { letterCount } from './text';
+import { countUpper } from './checks';
 import type { RequirementCheck, Requirements } from './requirements';
-import { applyTwists, BUILT_IN_MAPPINGS, type AppliedTwist, type Mapping } from './twists';
-import { allowedSymbolSet, isSymbol, MAX_DIGITS, MAX_TWISTS, RequirementsError, separatorProblem, validate } from './validation';
+import type { AppliedTwist, Mapping } from './twists';
+import { allowedSymbolSet, isSymbol, MAX_DIGITS, MAX_LENGTH, RequirementsError, separatorProblem, validate } from './validation';
 
 // The requirements' shape and defaults live in requirements.ts; re-exported so callers keep one import for requirements.
 export { DEFAULT_REQUIREMENTS, type RequirementCheck, type Requirements, type Separator } from './requirements';
@@ -150,7 +150,9 @@ export interface Suggestion {
 }
 
 export interface GenerateResult {
-  plan: Plan;
+  /** The plan the sentence was drawn from (a kept sentence's shape under these rules); absent when its shape no longer fits them. */
+  plan?: Plan;
+  separator: string;
   suggestions: Suggestion[];
   warnings: string[];
   /** The sentence every suggestion was built from: the one passed in, or a new draw. */
@@ -588,7 +590,7 @@ function noPlan(req: Requirements, ctx: PlanContext, noClosing: boolean, tooFewL
         code: 'no-fit',
         message:
           `No sentence fits between ${req.minLength} and ${req.maxLength} characters${withCounts(req)}. Try widening the length range${req.minUppercase + req.minLowercase + req.minDigits + req.minSymbols > 0 ? ' or requiring fewer characters' : ''}, ` +
-          'or use your own sentence (Custom Sentence), which can be shortened further.',
+          'or write your own sentence, which can be shortened further.',
       };
 }
 
@@ -702,34 +704,10 @@ export function applyUppercase(
   return out;
 }
 
-/**
- * The word that takes the opening capital, chosen from the words as typed,
- * before any swap: only when the rule needs one capital and the words have
- * none. Swaps keep its first character a letter, so the capital is always a
- * word's first character, never after a swapped-in symbol ("@Corns").
- */
-function capitalWord(words: readonly string[], minUppercase: number, fixedCase: (i: number) => boolean, nearShift: boolean): number | undefined {
-  if (minUppercase !== 1 || countUpper(words.join('')) > 0) return undefined;
-  return capitalOrder(words, fixedCase, undefined, nearShift)[0];
-}
-
-function render(words: string[], variant: Variant, plan: Plan, endSymbol = variant.endSymbol, capitalAt?: number): string {
-  const cased =
-    capitalAt === undefined
-      ? applyUppercase(words, plan.minUppercase, (i) => variant.shape.madeUp.includes(i))
-      : words.map((w, j) => (j === capitalAt ? w.replace(/[a-z]/, (c) => c.toUpperCase()) : w));
-  return trimSeparators(joinTokens(cased, variant.shape.glue, plan.separator) + endSymbol, plan.separator);
-}
-
 export interface GenerateOptions {
   rng?: RandomSource;
   /** Mappings twists are drawn from. Defaults to all built-in mappings. */
   mappings?: readonly Mapping[];
-}
-
-export interface MakeUpOptions extends GenerateOptions {
-  /** The sentence to build the batch from. A new one is drawn only when there is none. */
-  sentence?: GeneratedSentence;
 }
 
 /**
@@ -781,212 +759,87 @@ export function couldBeDrawn(slots: readonly Slot[], words: readonly string[]): 
   });
 }
 
-/**
- * The plan, variant and typed words for a kept sentence under these rules.
- * Initials, two-letter words and deliberate swaps are worked out again from
- * the words as written, so they follow the rules; the words themselves never
- * change. The sentence must be one this tool could have drawn. A
- * RequirementsError says why when the sentence cannot fit.
- */
-function keptSentence(sentence: GeneratedSentence, req: Requirements): { candidate: Candidate; variant: Variant; typed: string[] } {
-  plan(req); // rules no sentence can meet get the general message, not one about this sentence
-  const ctx = planContext(req);
-  const doesNotFit = (why: string) =>
-    new RequirementsError(`The sentence does not fit these rules: ${why}. Draw a new sentence with the button beside it, or change the rules back.`);
-  if (!couldBeDrawn(sentence.slots, sentence.words)) {
-    throw new RequirementsError('The kept sentence is not one this tool makes: its shape, or a word in it, is not from the tool\'s lists. Draw a new sentence with the button beside it.');
-  }
-  const hasNumber = sentence.slots.includes('num');
-  if (hasNumber && !ctx.withNumber) throw doesNotFit('it has a number, and these rules leave numbers out');
-  if (!hasNumber && ctx.withNumber) throw doesNotFit('these rules need a number, and it has none');
-  const template = templates().find((t) => same(t.slots, sentence.slots.filter((slot) => slot !== 'num')))!;
-  const t = candidateFor(template, req, ctx);
-  const variant = t.candidate?.variants.find((v) => same(v.shape.slots, sentence.slots));
-  if (!t.candidate || !variant) {
-    if (t.noClosing) throw new RequirementsError(noClosingProblem(ctx.allowed, ctx.separator));
-    throw doesNotFit(t.tooFewLetters ? `it has too few letters for ${req.minUppercase} capitals${req.minLowercase ? ` and ${req.minLowercase} lowercase letters` : ''}` : `no sentence of its shape fits ${req.minLength}-${req.maxLength} characters`);
-  }
-  const { shape } = variant;
-  const madeUp = sentence.words.flatMap((w, j) => (shape.slots[j] === 'noun' && isMadeUpNoun(w) ? [j] : []));
-  if (!same(madeUp, shape.madeUp)) {
-    throw doesNotFit(`it has ${plural(madeUp.length, 'made-up noun')}, and these rules ask for ${shape.madeUp.length}`);
-  }
-  const typed = sentence.words.map((w, j) => {
-    if (shape.initials.includes(j)) return w[0]!.toUpperCase();
-    if (shape.shorthand.includes(j)) return twoLetter(w);
-    return req.easeSwaps && isWholeWord(shape, j) ? easedText(w) : w;
-  });
-  const length = render(typed, variant, t.candidate.plan).length;
-  if (length < req.minLength || length > req.maxLength) {
-    throw doesNotFit(`it comes to ${length} characters, and these rules allow ${req.minLength}-${req.maxLength}`);
-  }
-  return { candidate: t.candidate, variant, typed };
+/** A drawn sentence and the plan it was drawn from. */
+export interface Draw {
+  sentence: GeneratedSentence;
+  plan: Plan;
+  /** Set when no sentence the tool draws fits the rules, so the nearest was drawn for fitting to finish. */
+  nearest?: boolean;
 }
 
-/** No version of one sentence meets a rule (a lowercase minimum its capitals leave no room for): a newly drawn sentence is drawn again. */
-class UnmetRule extends RequirementsError {}
+/** The nearest rules a sentence can be drawn for: no letter or symbol counts (fitting meets those), then the shortest sentence at any length. */
+function nearestRules(req: Requirements): Requirements[] {
+  const counts = { ...req, minUppercase: 0, minLowercase: 0, minSymbols: 0 };
+  return [counts, { ...counts, minLength: 1, maxLength: MAX_LENGTH, shortest: true, targetBits: 0 }];
+}
 
 /**
- * The most sentences one batch draws, the first included, while every
- * version of each one drawn misses a rule: then the last one's error stands.
+ * Draw a sentence for these rules: the plan that meets the strength target in
+ * the fewest characters (plan), then a variant in proportion to its count and
+ * words uniformly within its length window. When no sentence fits the rules,
+ * the nearest is drawn and fitting does the rest; only rules that contradict
+ * each other throw.
+ */
+export function drawSentence(req: Requirements, rng: RandomSource = cryptoRandom): Draw {
+  const drawing = req;
+  let candidate: Candidate | undefined;
+  let nearest = false;
+  try {
+    candidate = plan(drawing);
+  } catch (e) {
+    if (!(e instanceof RequirementsError) || planProblem(drawing)?.code === 'rules') throw e;
+    for (const r of nearestRules(drawing)) {
+      if (planProblem(r)) continue;
+      candidate = plan(r);
+      nearest = true;
+      break;
+    }
+    if (!candidate) throw e;
+  }
+  const variant = candidate.variants[weightedIndex(candidate.variants.map((v) => v.count), rng)]!;
+  const { shape, model } = variant;
+  // Drawn as typed (with deliberate swaps on, a whole word's pool holds its swapped spelling), kept as written.
+  const typed = model.sample(variant.lo, variant.hi, rng);
+  // The plan counts initials and two-letter words where its shape puts them, so the sentence is long enough to
+  // reach the target once fitting types some words that way; the sentence itself holds a whole word for each,
+  // drawn among those that type the same, and fitting chooses which words to type short.
+  const p = pools(req.comfort, req.minDigits, req.easeSwaps);
+  const words = typed.map((w, j) => {
+    const matches = shape.initials.includes(j) ? (x: string) => x[0]!.toUpperCase() === w : shape.shorthand.includes(j) ? (x: string) => twoLetter(x) === w : undefined;
+    if (!matches) return req.easeSwaps && isWholeWord(shape, j) ? plainOf(w) : w;
+    const options = p[shape.slots[j]!].filter(matches);
+    const word = options[randomInt(options.length, rng)] ?? w;
+    return req.easeSwaps ? plainOf(word) : word;
+  });
+  return { sentence: { slots: [...shape.slots], words }, plan: candidate.plan, ...(nearest ? { nearest } : {}) };
+}
+
+/** The plan a kept sentence's shape has under these rules, for the strength panel; undefined when its shape no longer fits them. */
+export function keptPlan(sentence: GeneratedSentence, req: Requirements): Plan | undefined {
+  const drawing = req;
+  if (planProblem(drawing)) return undefined;
+  const ctx = planContext(drawing);
+  const template = templates().find((t) => same(t.slots, sentence.slots.filter((slot) => slot !== 'num')));
+  if (!template || sentence.slots.includes('num') !== ctx.withNumber) return undefined;
+  const t = candidateFor(template, drawing, ctx);
+  return t.candidate?.variants.some((v) => same(v.shape.slots, sentence.slots)) ? t.candidate.plan : undefined;
+}
+
+/** The warning when no sentence the tool draws fits the rules. */
+export const NEAREST_WARNING = 'No sentence the tool draws fits these rules, so the nearest was drawn and fitted to them.';
+
+/**
+ * The most sentences one batch draws, the first included, while fitting
+ * each one fails: then the last one's error stands.
  */
 export const MAX_SENTENCE_DRAWS = 8;
 
-/** A batch draws a closing symbol and swaps at most this many times per card asked for (count × this in all); one that keeps repeating a password stops there, with fewer cards. */
-export const DRAWS_PER_CARD = 10;
-
-export function generate(req: Requirements, options: MakeUpOptions = {}): GenerateResult {
-  if (options.sentence) return generateOnce(req, options);
-  for (let i = 1; ; i++) {
-    try {
-      return generateOnce(req, options);
-    } catch (e) {
-      if (!(e instanceof UnmetRule) || i >= MAX_SENTENCE_DRAWS) throw e;
-    }
-  }
-}
-
-function generateOnce(req: Requirements, options: MakeUpOptions): GenerateResult {
-  const { rng = cryptoRandom, mappings = BUILT_IN_MAPPINGS, sentence: kept } = options;
-  // One sentence per batch: every card is built from the same words and hint, so the cards differ only in
-  // their swaps and closing marks. A kept sentence stays whatever the rules; a new one is drawn only without one.
-  const drawn = kept ? keptSentence(kept, req) : undefined;
-  const { plan: chosen, variants } = drawn?.candidate ?? plan(req);
-  const p = pools(req.comfort, req.minDigits, req.easeSwaps);
-  const warnings: string[] = [];
-  const twistMappings = usableMappings(mappings, req, chosen.separator);
-  if (req.twists > 0 && twistMappings.length === 0) {
-    const because = [req.avoidPinkyStretch ? 'needs a pinky stretch' : '', req.shiftReach ? "needs a Shift key out of one hand's reach" : ''].filter(Boolean);
-    warnings.push(`Twists are on, but every enabled mapping uses a symbol this site does not allow${because.length ? ` or that ${because.join(' or ')}` : ''}.`);
-  }
-  if (!chosen.meetsTarget) warnings.push(shortfallWarning(chosen.bits, req));
-  if (chosen.endSymbol && req.avoidPinkyStretch && isPinkyStretch(chosen.endSymbol[0]!)) {
-    warnings.push(`Every allowed symbol needs a pinky stretch, so the sentence ends with "${chosen.endSymbol}".`);
-  }
-  if (chosen.endSymbol && req.shiftReach && isFarShift(chosen.endSymbol[0]!)) {
-    warnings.push(`Every allowed symbol needs a Shift key out of one hand's reach, so the sentence ends with "${chosen.endSymbol}".`);
-  }
-  if (chosen.separator === '' && chosen.template.slots.length > 1 && !req.glue) {
-    warnings.push('No separator is available, so the words run together. Spaces or a symbol make it easier to read.');
-  }
-
-  const variant = drawn?.variant ?? variants[weightedIndex(variants.map((v) => v.count), rng)]!;
-  const { shape, model } = variant;
-  // Drawn as typed: with deliberate swaps on, awkward whole words come out already swapped ("wyse").
-  const typed = drawn?.typed ?? model.sample(variant.lo, variant.hi, rng);
-  const original = typed.map((w, j) => (req.easeSwaps && isWholeWord(shape, j) ? plainOf(w) : w));
-  const length = render(typed, variant, chosen).length;
-  // A kept sentence is never shortened (it stays until the user draws a new one), only said to be longer than the plan.
-  if (drawn && req.shortest && length > chosen.maxLength) {
-    warnings.push(`The kept sentence makes ${length} characters, longer than the ${chosen.maxLength} the shortest plan needs. Draw a new sentence for a shorter one.`);
-  }
-  const capitalAt = capitalWord(typed, chosen.minUppercase, (j) => shape.madeUp.includes(j), req.shiftReach);
-  if (req.shiftReach && capitalAt !== undefined && !nearCapital(typed[capitalAt]!)) {
-    warnings.push(`No word in this sentence starts with a letter one hand can capitalise while holding Shift (${FAR_SHIFT_LETTERS.join(' ')} are out of reach).`);
-  }
-  // Twists never touch the number, initials, made-up nouns or two-letter
-  // words, so what the card says about those stays true.
-  const fixed = (j: number) => !isWholeWord(shape, j);
-  // Letters the uppercase rule can count on without touching the twisted words.
-  const fixedLetters = typed.reduce((n, w, j) => {
-    if (!fixed(j) || shape.slots[j] === 'num') return n;
-    if (shape.madeUp.includes(j)) return n + (w === w.toUpperCase() ? letterCount(w) : 0);
-    return n + letterCount(w);
-  }, 0);
-  // Initials and two-letter forms only fix some letters; offer a word to picture so they are easy to remember.
-  const pictured = kept?.words ?? original.map((w, j) => {
-    const matches = shape.initials.includes(j)
-      ? (x: string) => x[0]!.toUpperCase() === w
-      : shape.shorthand.includes(j)
-        ? (x: string) => twoLetter(x) === w
-        : undefined;
-    if (!matches) return w;
-    const options = p[shape.slots[j]!].filter(matches);
-    return options[randomInt(options.length, rng)] ?? w;
-  });
-  const named = (positions: number[]) => positions.map((j) => `${original[j]} (${pictured[j]})`).join(', ');
-  const shapeSteps = [
-    shape.initials.length ? `typed as capital initials: ${named(shape.initials)}` : '',
-    shape.shorthand.length ? `typed as two letters, first and last consonant: ${named(shape.shorthand)}` : '',
-    shape.madeUp.length ? `made-up nouns from key rolls: ${shape.madeUp.map((j) => original[j]).join(', ')}` : '',
-  ].filter(Boolean);
-  const hint = pictured.join(' ');
-
-  // Each password draws its own closing symbol and swaps, so a batch does not all end in the same mark.
-  // A draw that repeats a password already in the batch is skipped; a sentence with little to vary
-  // (no swaps, one closing mark) gives fewer cards rather than copies.
-  const closings = closingChoices(req, allowedSymbolSet(req), chosen.separator);
-  const suggestions: Suggestion[] = [];
-  const seen = new Set<string>();
-  let unmet: string | undefined;
-  for (let tries = 0; suggestions.length < req.count && tries < req.count * DRAWS_PER_CARD; tries++) {
-    const endSymbol = variant.endSymbol ? closings[randomInt(closings.length, rng)]!.repeat(variant.endSymbol.length) : '';
-    // Random swaps land on the words as typed, deliberate swaps included, and are counted from there.
-    const twisted = applyTwists(
-      typed,
-      {
-        // The minimum, or half the time one more (never above the setting's maximum): variety across a batch at no cost to the rules.
-        count: Math.min(MAX_TWISTS, req.twists + (req.twists > 0 ? randomInt(2, rng) : 0)),
-        mappings: twistMappings,
-        skip: fixed,
-        // The word that takes the opening capital keeps a letter first.
-        capitalAt,
-        minDelta: req.minLength - length,
-        // The shortest plan never lets a swap lengthen the password ("f" to "ph").
-        maxDelta: req.shortest ? 0 : req.maxLength - length,
-        minLetters: Math.max(0, req.minUppercase - fixedLetters),
-      },
-      rng,
-    );
-    // The opening capital goes on the word chosen before the swaps: the first word, a sentence-like start, unless Shift reach moves it to a word in reach.
-    const password = render(twisted.words, variant, chosen, endSymbol, capitalAt);
-    if (seen.has(password)) continue;
-    seen.add(password);
-    const score = scoreCold(password, hint, mappings);
-    const checks = checkRequirements(password, req, {
-      separator: chosen.separator,
-      endSymbol,
-      uppercaseHow:
-        shape.initials.length && countUpper(original.join('')) >= req.minUppercase
-          ? `capital initials: ${shape.initials.map((j) => original[j]).join(' ')}`
-          : shape.madeUp.length && countUpper(shape.madeUp.map((j) => original[j]).join('')) >= req.minUppercase
-            ? `made-up nouns in capitals: ${shape.madeUp.filter((j) => /[A-Z]/.test(original[j]!)).map((j) => original[j]).join(' ')}`
-            : undefined,
-    });
-    // A kept sentence can miss a rule it was not drawn for (a 2-digit minimum and its "5"); a drawn one should never
-    // miss one, and if it does the card is dropped rather than shown breaking a rule.
-    if (!checks.every((c) => c.met)) {
-      unmet ??= checks.find((c) => !c.met)!.rule;
-      continue;
-    }
-    suggestions.push({
-      password,
-      hint,
-      words: twisted.words.map((text, j) => ({ text, original: pictured[j]!, slot: shape.slots[j]! })),
-      steps: shapeSteps,
-      twists: twisted.applied,
-      twistBits: score.twistBits,
-      twistOptions: score.twistOptions,
-      bits: score.bits,
-      strength: strengthBits(password),
-      raw: rawBits(password),
-      typing: score.typing,
-      difficulty: score.difficulty,
-      memorability: score.memorability.score,
-      checks,
-    });
-  }
-  if (suggestions.length === 0 && unmet) {
-    throw new UnmetRule(
-      `The sentence does not fit these rules: no version of it meets "${unmet}". Draw a new sentence with the button beside it, or change the rules back.`,
-    );
-  }
-  if (suggestions.length < req.count) {
-    warnings.push(`Only ${suggestions.length} different versions of this sentence fit; add swaps or allow more symbols for more variety.`);
-  }
-  const short = suggestions.filter((s) => s.twists.length < req.twists).length;
-  if (short) warnings.push(fewerSwapsWarning(short, req.twists));
-  return { plan: chosen, suggestions, warnings, sentence: { slots: [...shape.slots], words: [...pictured] } };
+/** The warning when the sentence could reach the target but its fitted passwords do not: fitting typed it shorter than the plan counted on. */
+export function fittedShortfallWarning(bits: number, req: Requirements): string {
+  return (
+    `Fitted to the rules and the fitting options, these passwords reach at most ${bits.toFixed(1)} bits, below the ${req.targetBits}-bit target. ` +
+    'Shrink fewer words, compress toward a longer length, or use fewer initials and two-letter words.'
+  );
 }
 
 /** The warning for a plan short of the target, so a front end that says it its own way can tell it apart. */

@@ -285,3 +285,18 @@ recommended:
    after the core package plan's P5 (the built package) and before its P6
    (the web app keeps one configuration), so P6 moves a store that has
    one sentence.
+5. **One engine (2026-12-01, the user's, superseding §4's last two rows
+   and §5's two-engine shape).** Every sentence is fitted: drawing only
+   supplies a sentence (`drawSentence`, planned and counted exactly as
+   before, initials and two-letter words included so it is long enough),
+   and fitting (`fromSentence.ts`) makes every password from it with every
+   option, the fitting options always in force on a drawn sentence (the
+   defaults shrink its long words). The leading number, two-letter words,
+   made-up nouns and Shortest are fitting steps for every sentence, so
+   §5.2 is not a copy of the drawing engine. The strength panel's exact
+   figure is the draw's; each card's figure is counted from its fitted
+   password and can be lower, with a warning when the passwords fall below
+   a target the plan reaches. The opening capital goes on the first word,
+   for every sentence. Rejected: fitting options only when a drawn
+   sentence does not fit (§4 as first written), which left them doing
+   nothing for a generated sentence.

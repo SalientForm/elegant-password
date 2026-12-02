@@ -77,12 +77,12 @@ export function resolveConfig(config: unknown): Resolved {
   const { req, typingMode } = layered;
   const keysOf = (fields: readonly (keyof Requirements)[]) => [...new Set(fields.flatMap((k) => (reqField(k) ? [keyPath(reqField(k)!)] : [])))];
 
-  // Refused only for what holds whatever the sentence: the rules. What stops a sentence being drawn is a warning, since one of the caller's own may still fit.
+  // Refused only for what holds whatever the sentence: the rules. What stops a sentence being drawn to fit is a warning: generate draws the nearest and fits it.
   const problems = configProblems(req);
   if (problems.length) return { ok: false, problems: problems.map((p) => ({ keys: keysOf(p.fields), message: p.message })) };
 
   const warnings: Message[] = [
-    ...drawProblems(req).map((p) => ({ keys: keysOf(p.fields), message: `No sentence can be drawn for these rules; generate still makes passwords from a sentence it is given. ${p.message}` })),
+    ...drawProblems(req).map((p) => ({ keys: keysOf(p.fields), message: `No sentence the tool draws fits these rules exactly, so generate draws the nearest one and fits it. ${p.message}` })),
     ...warningsOf(req).map((w) => ({ keys: keysOf(['targetBits', 'maxLength']), message: w.message })),
     ...layered.unused
       .filter((u) => u.source.kind === 'key')

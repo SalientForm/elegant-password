@@ -73,7 +73,6 @@ export function resolve(file: Layer | undefined, flags: Layer, env: ResolveEnv):
 
   return {
     generation: {
-      mode: env.sentence === undefined ? 'generated' : 'sentence',
       req,
       sentence: env.sentence ?? '',
       sentenceOptions: layered.sentenceOptions,

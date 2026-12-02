@@ -120,11 +120,13 @@ describe('tep g: contradictions (exit 3)', () => {
     expect(short.code).toBe(EXIT.contradiction);
     expect(short.io.err()).toMatch(/Fix: Raise the maximum length to \d+ or more \(--max-length\)\./); // found by the engine: 12 alone would not fit the default counts either
     expect(short.io.err()).not.toContain('Lower the minimum length');
+    // No drawn sentence fits 12 characters with 8 capitals: the nearest is drawn and fitted, with a warning that names the squeeze.
     const squeeze = await run(['g', '--min-uppercase', '8', '--max-length', '12']);
-    expect(squeeze.code).toBe(EXIT.contradiction);
-    expect(squeeze.io.err()).toMatch(/No made-up sentence fits between 12 and 12 characters with 8 uppercase letters, 1 digit and 1 symbol\./);
+    expect(squeeze.code).toBe(EXIT.ok);
+    expect(squeeze.io.err()).toMatch(/warning: no sentence tep draws fits these settings, so the nearest was drawn and fitted to them:\n {2}No made-up sentence fits between 12 and 12 characters with 8 uppercase letters, 1 digit and 1 symbol\./);
     expect(squeeze.io.err()).toMatch(/required uppercase letters: 8 \(from --min-uppercase\)/); // the counts are among the values, with their sources
     expect(squeeze.io.err()).toMatch(/Fix: Raise the maximum length to \d+ or more \(--max-length\)\./); // fewer capitals alone would not help here, so that is not offered
+    for (const p of squeeze.io.out().trim().split('\n')) expect(checkRequirements(p, { ...DEFAULT_REQUIREMENTS, minUppercase: 8, maxLength: 12 }).every((c) => c.met), p).toBe(true);
   });
 
   it('names each problem, its values and where each came from, and a fix; nothing on stdout', async () => {
@@ -151,12 +153,13 @@ describe('tep g: contradictions (exit 3)', () => {
     expect(io.err()).toMatch(/\n {2}2\. 2 symbols are required, but no symbols are allowed\./);
   });
 
-  it('what only planning finds: no sentence fits, which is no contradiction, since a sentence of your own may still fit', async () => {
+  it('what only planning finds: no drawn sentence fits, which is no contradiction: the nearest is drawn and fitted, with a warning', async () => {
     const window = ['--min-length', '4', '--max-length', '6', '--min-uppercase', '0', '--min-digits', '0', '--min-symbols', '0'];
     const { code, io } = await run(['g', ...window]);
-    expect(code).toBe(EXIT.contradiction);
-    expect(io.err()).toMatch(/^tep g: error: tep cannot draw a sentence for these settings, so no passwords were made:/);
+    expect(code).toBe(EXIT.ok);
+    expect(io.err()).toMatch(/tep g: warning: no sentence tep draws fits these settings, so the nearest was drawn and fitted to them:/);
     expect(io.err()).not.toContain('contradict');
+    for (const p of io.out().trim().split('\n')) expect(p.length).toBeLessThanOrEqual(6);
     const own = await run(['g', '--sentence', '-', ...window], { stdin: 'big red fox\n' });
     expect(own.code).toBe(EXIT.ok);
     expect(io.err()).toContain('No made-up sentence fits between 4 and 6 characters.');

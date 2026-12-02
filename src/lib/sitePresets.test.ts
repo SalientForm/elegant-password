@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REQUIREMENTS, generate, ruleProblems, separatorProblem, validate } from './generate';
+import { DEFAULT_REQUIREMENTS, ruleProblems, separatorProblem, validate } from './generate';
+import { generate } from './engine';
 import { seeded } from './testRandom';
 import { applyPreset, DEFAULT_SITE_PRESET, matchingPreset, RULE_KEYS, rulesOf, sameRules, SITE_PRESETS, withRules } from './sitePresets';
 

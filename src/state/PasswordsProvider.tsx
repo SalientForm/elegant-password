@@ -1,5 +1,5 @@
 // One provider owns everything the app knows: the settings (the typing mode
-// among them), the mode, the sentence, the current passwords, and the user's
+// among them), the sentence in the box, the current passwords, and the user's
 // own list. Edits are a draft until the user applies them; applied settings
 // are what generation uses and what is persisted, so a reload brings back
 // exactly what was applied. Picking a typing mode is a draft too: it fills
@@ -16,7 +16,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { commonPasswordProblem, commonRank } from '../lib/common';
 import type { TypingMode } from '../lib/difficulty';
-import { inputsKey, runInputs, type GenerateInputs, type Mode, type Outcome } from '../lib/engine';
+import { inputsKey, runInputs, type GenerateInputs, type Outcome } from '../lib/engine';
 import { timed } from './slow';
 import type { SentenceOptions } from '../lib/fromSentence';
 import type { GeneratedSentence, Requirements, Suggestion } from '../lib/generate';
@@ -29,17 +29,16 @@ import { inputsFor } from '../lib/pipeline';
 import { changeSelected, loadSelected, SELECTED_KEY, withEntry, withoutEntry, withReading, type SelectedEntry } from './selectedStore';
 import { clearSession, loadSession, saveSession, SESSION_KEY } from './sessionStore';
 import {
-  loadMode,
   loadRequirementsReport,
   loadSentenceOptions,
   loadSort,
   loadTypingMode,
   resetNotice,
-  saveMode,
   saveRequirements,
   saveSentenceOptions,
   saveSort,
   saveTypingMode,
+  takeLegacyMode,
 } from './settingsStore';
 import type { SortOrder } from '../lib/sort';
 import { browserStore, memoryStore, removeKey, watchKey, type KeyValueStore } from './storage';
@@ -75,8 +74,11 @@ export interface Settings {
   req: Requirements;
   sentenceOptions: SentenceOptions;
   mappingSettings: MappingSettings;
-  sentence: string;
-  /** The made-up sentence as the user edited it; null while it is as drawn. A new draw clears it. */
+  /**
+   * The sentence box's text when it is not the generated sentence as drawn:
+   * the user's own, typed or edited from the generated one. Null while the
+   * box holds the generated sentence untouched. A new draw clears it.
+   */
   editedSentence: string | null;
   /** How the passwords will be typed. Generation never reads it; the options it fills in are what change the passwords. */
   typingMode: TypingMode;
@@ -100,14 +102,18 @@ export interface PasswordsContextValue {
   setReq: (next: Requirements) => void;
   setSentenceOptions: (next: SentenceOptions) => void;
   setMappingSettings: (next: MappingSettings) => void;
+  /** The sentence box's text, as the draft holds it: the generated sentence, or the user's own. */
+  sentence: string;
+  /**
+   * Where the sentence in the box comes from: 'generated' while it is the
+   * drawn sentence untouched, 'custom' once the user has typed or edited it,
+   * null while the box is empty.
+   */
+  sentenceSource: SentenceSource | null;
+  /** Edit the sentence box, in the draft. Edited back to the words as drawn, it is the generated sentence again. */
   setSentence: (next: string) => void;
-  /** Edit the made-up sentence, in the draft. Back to the words as drawn, it is unedited again. */
-  setEditedSentence: (next: string) => void;
   /** Every mapping switched on in the draft. */
   mappings: Mapping[];
-  /** Which mode is open. Takes effect at once; it is navigation, not a setting. */
-  mode: Mode;
-  setMode: (next: Mode) => void;
   /** How suggestions are ordered on screen. Takes effect at once. */
   sort: SortOrder;
   setSort: (next: SortOrder) => void;
@@ -126,9 +132,9 @@ export interface PasswordsContextValue {
   stale: boolean;
   /** Apply any draft and ask for a fresh batch from the same sentence. Refused while the draft has problems. */
   regenerate: () => void;
-  /** The made-up sentence every batch is built from, kept until newSentence; null before the first draw. */
+  /** The generated sentence, kept until newSentence; null before the first draw. A custom sentence in the box takes its place. */
   generated: GeneratedSentence | null;
-  /** Apply any draft and draw a new made-up sentence, the only way it changes. Refused while the draft has problems. */
+  /** Apply any draft and generate a new sentence into the box, replacing what is there. Refused while the draft has problems. */
   newSentence: () => void;
   selected: SelectedEntry[];
   /** Whether the list and the current batch are meant to go to the browser's storage: only on the app's own origin (src/state/origin.ts). Whether they did is `persistence`. */
@@ -149,8 +155,8 @@ export interface PasswordsContextValue {
   /** Make this password the one under test in the typing test. */
   practise: (s: Pick<Suggestion, 'password' | 'hint'>) => void;
   /**
-   * Forget this session: the passwords on screen, the made-up sentence and
-   * your own sentence, and the password under test, from memory and from
+   * Forget this session: the passwords on screen, the sentence in the box
+   * and the generated one, and the password under test, from memory and from
    * this tab's storage. A new batch is drawn. My list and the settings stay.
    */
   forgetSession: () => void;
@@ -184,6 +190,19 @@ interface Result {
 
 const sameSettings = (a: Settings, b: Settings) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
+/** Where the sentence in the box comes from. */
+export type SentenceSource = 'generated' | 'custom';
+
+/** The same words in the same order: spaces at the ends and between words do not make a sentence the user's own. */
+const sameWords = (text: string, drawn: string) => text.trim().split(/\s+/).join(' ') === drawn;
+const drawnText = (g: GeneratedSentence | null) => g?.words.join(' ') ?? null;
+
+/** Whether a box holding `edited` (null: untouched) over the drawn sentence `drawn` holds the user's own sentence. */
+export function isCustom(edited: string | null, drawn: string | null): boolean {
+  if (edited === null || !edited.trim()) return false;
+  return drawn === null || !sameWords(edited, drawn);
+}
+
 export function PasswordsProvider({ children, engine = runInputs, local, session, debounceMs = 120, persistSecrets, zxcvbn = checkWithZxcvbn }: PasswordsProviderProps) {
   const [secretsPersisted] = useState(() => persistSecrets ?? isOwnOrigin());
   const [localStore] = useState(() => local ?? browserStore('local'));
@@ -199,7 +218,13 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     removeKey(session ?? browserStore('session'), SESSION_KEY);
     return memoryStore();
   });
-  const [restored] = useState(() => loadSession(sessionStore));
+  const [restored] = useState(() => {
+    const stored = loadSession(sessionStore);
+    // Before one box, a tab chose the sentence. A session saved with Custom Sentence open puts its sentence in the
+    // box; one saved with Generated Sentence open has its edit there already. The tab is forgotten either way.
+    const tab = takeLegacyMode(localStore);
+    return stored && tab === 'sentence' && stored.sentence?.trim() ? { ...stored, edited: stored.sentence } : stored;
+  });
 
   const [loaded] = useState(() => loadRequirementsReport(localStore));
   const [notice, setNotice] = useState(() => resetNotice(loaded.reset));
@@ -207,12 +232,10 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     req: loaded.req,
     sentenceOptions: loadSentenceOptions(localStore),
     mappingSettings: loadMappingSettings(localStore),
-    sentence: restored?.sentence ?? '',
     editedSentence: restored?.edited ?? null,
     typingMode: loadTypingMode(localStore),
   }));
   const [draft, setDraft] = useState<Settings>(applied);
-  const [mode, setMode] = useState(() => loadMode(localStore));
   const [sort, setSort] = useState(() => loadSort(localStore));
   const [selected, setSelected] = useState(() => loadSelected(listStore));
   // Whether the last write of the list worked; a store the browser would not give us has never worked.
@@ -228,6 +251,8 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     restored?.outcome ? { key: restored.key, round: restored.round, outcome: restored.outcome } : null,
   );
   const [busy, setBusy] = useState(false);
+  const generatedRef = useRef(generated);
+  generatedRef.current = generated;
   const engineRef = useRef(engine);
   engineRef.current = engine;
 
@@ -241,11 +266,16 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
   const apply = useCallback(() => {
     let next = draftRef.current;
     if (ruleProblems(next.req).length) return false;
-    // A new typing mode reshapes the sentence (its made-up nouns, its number), so it draws a new one rather than refusing the kept one, and drops any edit to it.
-    const redraw = next.typingMode !== appliedRef.current.typingMode;
+    const edited = next.editedSentence;
+    // A box submitted empty generates a new sentence, as the Generate button does.
+    const blank = edited !== null && !edited.trim();
+    // A new typing mode reshapes the generated sentence (its made-up nouns, its number), so it draws a new one rather
+    // than refusing the kept one. A custom sentence is the user's own and stays.
+    const redraw = blank || next.typingMode !== appliedRef.current.typingMode;
+    const drawn = drawnText(generatedRef.current);
     if (redraw) setGenerated(null);
-    // A blank edit goes back to the sentence as drawn.
-    if (next.editedSentence !== null && (redraw || !next.editedSentence.trim())) {
+    // An edit that is only spacing is the generated sentence as drawn.
+    if (edited !== null && (blank || !isCustom(edited, drawn))) {
       next = { ...next, editedSentence: null };
       setDraft(next);
     }
@@ -258,20 +288,18 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
   const setReq = useCallback((next: Requirements) => edit('req', next), [edit]);
   const setSentenceOptions = useCallback((next: SentenceOptions) => edit('sentenceOptions', next), [edit]);
   const setMappingSettings = useCallback((next: MappingSettings) => edit('mappingSettings', next), [edit]);
-  const setSentence = useCallback((next: string) => edit('sentence', next), [edit]);
-  const generatedRef = useRef(generated);
-  generatedRef.current = generated;
-  const setEditedSentence = useCallback(
-    (next: string) => edit('editedSentence', next === generatedRef.current?.words.join(' ') ? null : next),
-    [edit],
-  );
+  const setSentence = useCallback((next: string) => edit('editedSentence', next === drawnText(generatedRef.current) ? null : next), [edit]);
   // A mode brings its options with it: the strength, comfort and style that suit it, over whatever the draft held (visible in the form, undone by Discard).
   const setTypingMode = useCallback((next: TypingMode) => setDraft((d) => ({ ...d, typingMode: next, req: withProfile(d.req, next).req })), []);
 
   const mappings = useMemo(() => activeMappings(draft.mappingSettings), [draft.mappingSettings]);
   // One list object for every batch until the mappings themselves change, so the caches keyed on it hold.
   const appliedMappings = useMemo(() => activeMappings(applied.mappingSettings), [applied.mappingSettings]);
-  const inputs = useMemo<GenerateInputs>(() => inputsFor({ ...applied, mode }, generated, appliedMappings), [mode, applied, generated, appliedMappings]);
+  // One box, one engine: the box's text as the user's own when it differs from the drawn sentence, else the drawn sentence.
+  const inputs = useMemo<GenerateInputs>(
+    () => inputsFor({ req: applied.req, sentence: applied.editedSentence ?? '', sentenceOptions: applied.sentenceOptions, mappingSettings: applied.mappingSettings }, generated, appliedMappings),
+    [applied, generated, appliedMappings],
+  );
   const key = useMemo(() => inputsKey(inputs), [inputs]);
 
   /** Note whether the write under `key` worked, keeping the same set when nothing changed. */
@@ -289,7 +317,6 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
   useEffect(() => report('requirements', saveRequirements(localStore, applied.req)), [report, localStore, applied.req, retries]);
   useEffect(() => report('sentence options', saveSentenceOptions(localStore, applied.sentenceOptions)), [report, localStore, applied.sentenceOptions, retries]);
   useEffect(() => report('mappings', saveMappingSettings(applied.mappingSettings, localStore)), [report, localStore, applied.mappingSettings, retries]);
-  useEffect(() => report('mode', saveMode(localStore, mode)), [report, localStore, mode, retries]);
   useEffect(() => report('sort', saveSort(localStore, sort)), [report, localStore, sort, retries]);
   useEffect(() => report('typing mode', saveTypingMode(localStore, applied.typingMode)), [report, localStore, applied.typingMode, retries]);
 
@@ -339,9 +366,9 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
       const request = inputsRef.current;
       const outcome = timed('Making passwords', () => engineRef.current(request));
       // A new draw becomes the kept sentence, and the batch is filed under the inputs with it, so it is not made again.
-      const drawn = request.mode === 'generated' && !request.generated && outcome.ok ? outcome.generated : undefined;
+      const drawn = request.sentence === null && outcome.ok ? outcome.generated : undefined;
       if (drawn) setGenerated(drawn);
-      setResult({ key: drawn ? inputsKey({ ...request, generated: drawn }) : key, round, outcome });
+      setResult({ key: drawn ? inputsKey({ ...request, sentence: drawn }) : key, round, outcome });
       setBusy(false);
     }, debounceMs);
     return () => clearTimeout(timer);
@@ -352,12 +379,11 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     report('session', saveSession(sessionStore, {
       key: result?.key ?? key,
       round: result?.round ?? round,
-      sentence: applied.sentence,
       outcome: result?.outcome ?? null,
       ...(generated ? { generated } : {}),
-      ...(generated && applied.editedSentence !== null ? { edited: applied.editedSentence } : {}),
+      ...(applied.editedSentence !== null ? { edited: applied.editedSentence } : {}),
     }));
-  }, [report, sessionStore, result, applied.sentence, applied.editedSentence, key, round, generated, retries]);
+  }, [report, sessionStore, result, applied.editedSentence, key, round, generated, retries]);
 
   const regenerate = useCallback(() => {
     if (apply()) setRound((r) => r + 1);
@@ -412,7 +438,7 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     clearSession(sessionStore);
     setResult(null); // a timer pending for the old sentence is cleared when the inputs change
     setGenerated(null);
-    const blank = (s: Settings) => (s.sentence === '' && s.editedSentence === null ? s : { ...s, sentence: '', editedSentence: null });
+    const blank = (s: Settings) => (s.editedSentence === null ? s : { ...s, editedSentence: null });
     setApplied(blank);
     setDraft(blank);
     setRound(0);
@@ -429,6 +455,10 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     [secretsPersisted, listSaved, failedWrites],
   );
 
+  const drawn = drawnText(generated);
+  const sentence = draft.editedSentence ?? drawn ?? '';
+  const sentenceSource: SentenceSource | null = isCustom(draft.editedSentence, drawn) ? 'custom' : sentence.trim() && drawn !== null ? 'generated' : null;
+
   const value = useMemo<PasswordsContextValue>(
     () => ({
       draft,
@@ -441,11 +471,10 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
       setReq,
       setSentenceOptions,
       setMappingSettings,
+      sentence,
+      sentenceSource,
       setSentence,
-      setEditedSentence,
       mappings,
-      mode,
-      setMode,
       sort,
       setSort,
       typingMode: draft.typingMode,
@@ -470,7 +499,7 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
       forgetSession,
       sessionEpoch,
     }),
-    [draft, applied, dirty, problems, notice, apply, discard, setReq, setSentenceOptions, setMappingSettings, setSentence, setEditedSentence, setTypingMode, mappings, mode, sort, result, busy, key, regenerate, generated, newSentence, selected, secretsPersisted, persistence, retrySaving, addSelected, removeSelected, clearSelected, isSelected, zxcvbnFailed, practice, practise, forgetSession, sessionEpoch],
+    [draft, applied, dirty, problems, notice, apply, discard, setReq, setSentenceOptions, setMappingSettings, sentence, sentenceSource, setSentence, setTypingMode, mappings, sort, result, busy, key, regenerate, generated, newSentence, selected, secretsPersisted, persistence, retrySaving, addSelected, removeSelected, clearSelected, isSelected, zxcvbnFailed, practice, practise, forgetSession, sessionEpoch],
   );
 
   return <PasswordsContext.Provider value={value}>{children}</PasswordsContext.Provider>;

@@ -8,7 +8,6 @@ import { inputsFor, presentSuggestions, type GenerationSettings } from './pipeli
 import { sortSuggestions } from './sort';
 
 const settings: GenerationSettings = {
-  mode: 'generated',
   req: { ...DEFAULT_REQUIREMENTS, count: 6 },
   sentence: '',
   sentenceOptions: DEFAULT_SENTENCE_OPTIONS,
@@ -18,18 +17,20 @@ const settings: GenerationSettings = {
 describe('inputsFor', () => {
   it('passes the settings through and turns mapping settings into the active mappings', () => {
     const inputs = inputsFor(settings);
-    expect(inputs).toEqual({ ...settings, mappingSettings: undefined, mappings: activeMappings(settings.mappingSettings), generated: null, edited: null });
+    expect(inputs).toEqual({ req: settings.req, sentenceOptions: settings.sentenceOptions, mappings: activeMappings(settings.mappingSettings), sentence: null });
     expect(inputs.mappings.some((m) => m.from === 'a' && m.to === '@')).toBe(false);
     expect(inputs.mappings.at(-1)).toEqual({ from: 'cat', to: 'k@', kind: 'custom' });
   });
 
-  it('passes an edited made-up sentence on, for the engine to build as the user\'s own', () => {
-    expect(inputsFor({ ...settings, editedSentence: 'sleepy otters paint boats' }).edited).toBe('sleepy otters paint boats');
+  it('passes the user\'s own sentence on over a drawn one, and a blank one is none', () => {
+    const generated = { slots: ['adj' as const], words: ['sleepy'] };
+    expect(inputsFor({ ...settings, sentence: 'sleepy otters paint boats' }, generated).sentence).toBe('sleepy otters paint boats');
+    expect(inputsFor({ ...settings, sentence: '  ' }, generated).sentence).toBe(generated);
   });
 
-  it('keeps a made-up sentence when given one', () => {
+  it('keeps a drawn sentence when given one', () => {
     const generated = { slots: ['adj' as const], words: ['sleepy'] };
-    expect(inputsFor(settings, generated).generated).toBe(generated);
+    expect(inputsFor(settings, generated).sentence).toBe(generated);
   });
 });
 

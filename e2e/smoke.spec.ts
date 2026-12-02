@@ -96,9 +96,10 @@ test('"Refresh" rolls a fresh batch and applies any draft', async ({ page }) => 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('elegant-passwords:requirements:v1') ?? '{}').comfort)).toBe('relaxed');
 });
 
-test('the sentence stays through Refresh, a rule change and a reload; only "New sentence" draws another', async ({ page }) => {
+test('the sentence stays through Refresh, a rule change and a reload; only "Generate sentence" draws another', async ({ page }) => {
   const before = await settledPasswords(page);
-  const sentence = page.getByTestId('generated-sentence');
+  const sentence = page.getByTestId('sentence');
+  await expect(page.getByTestId('sentence-source')).toHaveText('Generated');
   const shown = await sentence.inputValue();
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect.poll(async () => passwords(page)).not.toEqual(before);
@@ -110,7 +111,7 @@ test('the sentence stays through Refresh, a rule change and a reload; only "New 
   await page.reload();
   await settledPasswords(page);
   await expect(sentence).toHaveValue(shown);
-  await page.getByRole('button', { name: 'New sentence', exact: true }).click();
+  await page.getByRole('button', { name: 'Generate sentence', exact: true }).click();
   await expect(sentence).not.toHaveValue(shown);
 });
 
@@ -151,12 +152,12 @@ test('adds a password to my list, scores it the same, and keeps the list across 
 
 test('turns my own sentence into passwords, applied with Ctrl+Enter, and keeps them across a reload', async ({ page }) => {
   await settledPasswords(page);
-  await page.getByRole('tab', { name: 'Generated Sentence' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: 'Custom Sentence' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText('Type a sentence to turn into a password, then submit it.')).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveCount(0); // one box, no sentence tabs
+  const source = page.getByTestId('sentence-source');
+  await expect(source).toHaveText('Generated');
 
-  await page.getByLabel('Your sentence', { exact: true }).fill(SENTENCE);
+  await page.getByLabel('Sentence', { exact: true }).fill(SENTENCE);
+  await expect(source).toHaveText('Custom');
   await expect(applyBar(page)).toBeVisible();
   await page.keyboard.press('Control+Enter');
   await expect(applyBar(page)).toHaveCount(0);
@@ -167,8 +168,14 @@ test('turns my own sentence into passwords, applied with Ctrl+Enter, and keeps t
 
   await page.reload();
   expect(await settledPasswords(page)).toEqual(mine);
-  await expect(page.getByLabel('Your sentence', { exact: true })).toHaveValue(SENTENCE);
-  await expect(page.getByRole('tab', { name: 'Custom Sentence' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('Sentence', { exact: true })).toHaveValue(SENTENCE);
+  await expect(source).toHaveText('Custom');
+
+  // Cleared and submitted, the box gets a newly generated sentence.
+  await page.getByLabel('Sentence', { exact: true }).fill('');
+  await page.keyboard.press('Enter');
+  await expect(source).toHaveText('Generated');
+  await expect(page.getByLabel('Sentence', { exact: true })).not.toHaveValue('');
 });
 
 test('a desktop has no Copy button on a card (the password is selected like text), and a password cut short reveals on click', async ({ page }) => {
@@ -177,8 +184,7 @@ test('a desktop has no Copy button on a card (the password is selected like text
   await expect(page.getByRole('button', { name: 'Copy sentence' })).toBeVisible(); // the sentence is not a password: its Copy button stays
   // A long own sentence under a wide length limit makes a password wider than its column: it ends in an ellipsis and is a button.
   await page.getByLabel('Maximum', { exact: true }).fill('120');
-  await page.getByRole('tab', { name: 'Custom Sentence' }).click();
-  await page.getByLabel('Your sentence', { exact: true }).fill('Sally eats sweets on Sundays with her friends and family every single week of the whole year');
+  await page.getByLabel('Sentence', { exact: true }).fill('Sally eats sweets on Sundays with her friends and family every single week of the whole year');
   await page.keyboard.press('Control+Enter');
   await expect(applyBar(page)).toHaveCount(0);
   const password = cards(page).first().locator('.password');
@@ -342,17 +348,16 @@ test('the Fun page shows both specs, the app first, and downloads each', async (
 
 test('pads a short sentence to the minimum with a length tag that states the length', async ({ page }) => {
   await settledPasswords(page);
-  await page.getByRole('tab', { name: 'Custom Sentence' }).click();
-  await page.getByLabel('Your sentence', { exact: true }).fill('Hi there');
+  await page.getByLabel('Sentence', { exact: true }).fill('Hi there');
   await page.keyboard.press('Enter'); // Enter in the sentence field submits at once
   const mine = await settledPasswords(page);
   await openWhy(page);
   await expect(cards(page).first()).toContainText('padded to the 12-character minimum');
   for (const p of mine) {
-    // Exactly 12 when the pieces allow; when the gap is smaller than the tag (a number of its own met the digit rule),
-    // the tag alone covers it and states the true total.
+    // Exactly 12 when the pieces allow; when the gap is smaller than the tag (the leading number, or a number of its
+    // own for the digit rule, took most of it), the tag alone covers it and states the true total: at most a "%NN" over.
     expect(p.length).toBeGreaterThanOrEqual(12);
-    expect(p.length).toBeLessThanOrEqual(13);
+    expect(p.length).toBeLessThanOrEqual(15);
     expect(p).toMatch(new RegExp(`%${p.length}$`));
   }
 });

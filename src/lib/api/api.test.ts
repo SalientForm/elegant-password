@@ -110,14 +110,14 @@ describe('resolveConfig', () => {
     expect(!sep.ok && sep.problems.map((p) => p.keys)).toEqual([['options.separator']]);
   });
 
-  it('resolves rules no sentence can be drawn for, with a warning on their keys: generate needs a sentence of the caller\'s own', () => {
+  it('resolves rules no sentence is drawn to fit, with a warning on their keys: generate fits the nearest', () => {
     const config = { version: 2, rules: { 'min-length': 4, 'max-length': 6, 'min-uppercase': 0, 'min-digits': 0, 'min-symbols': 0 } };
     const r = settingsFor(config);
     expect(r.warnings).toHaveLength(1);
     expect(r.warnings[0]!.keys).toEqual(['rules.min-length', 'rules.max-length']);
-    expect(r.warnings[0]!.message).toMatch(/^No sentence can be drawn for these rules; generate still makes passwords from a sentence it is given\. No sentence fits between 4 and 6 characters/);
+    expect(r.warnings[0]!.message).toMatch(/^No sentence the tool draws fits these rules exactly, so generate draws the nearest one and fits it\. No sentence fits between 4 and 6 characters/);
     const drawn = generate(r.settings);
-    expect(drawn.ok).toBe(false);
+    expect(drawn.ok && drawn.suggestions[0]!.password.length).toBeLessThanOrEqual(6);
     const own = generate(r.settings, { sentence: 'big red fox' });
     expect(own.ok && own.suggestions[0]!.password.length).toBeLessThanOrEqual(6);
   });

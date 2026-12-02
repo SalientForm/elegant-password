@@ -5,7 +5,7 @@ summary: >
   they do not fit, the drawing options on the user's own sentence, the web app's one box, tep and the package, and the
   documentation.
 spec: docs/specs/2026-11-26-one-sentence-design.md
-evidence: Branch feature/core-package (2026-11-27), S1 built.
+evidence: Branch feature/core-package (2026-11-27), S1 built; S5's web app box built early (2026-11-30); S2-S4 built as one engine (2026-12-01).
 ---
 
 # Plan: one sentence, one box, one set of options
@@ -46,84 +46,86 @@ On `feature/core-package`, so the package ships with it. Built on
   draw, and fit a sentence given), `src/cli/generate.test.ts` (the
   drawing error, and the same rules with `--sentence`).
 
-## S2 One engine entry (spec §5.1)
+## S2-S4 One engine (spec §5, decision 5)
 
-A change of shape, with no change in what is generated.
+Built on 2026-12-01, after S5, at the user's direction: in place of S2's
+one entry over two engines, S3's fitting of a drawn sentence only when it
+does not fit, and S4's copy of the drawing options into fitting, there is
+one engine. Drawing supplies a sentence; fitting makes every password.
 
-- `src/lib/engine.ts`: `GenerateInputs.sentence` is
-  `GeneratedSentence | string | null`; `mode`, `generated` and `edited`
-  go, and with them `Mode` and `MODES`. `Outcome.source` is
-  `'drawn' | 'own'`. `inputsKey` keys on the sentence.
-- `src/lib/pipeline.ts`: `GenerationSettings` loses `mode` and
-  `editedSentence` and gains `sentence: GeneratedSentence | string | null`;
-  `inputsFor` passes it through.
-- Callers: the package's `generate`, `tep g` and the wizard, and the web
-  app's `PasswordsProvider`, which builds the sentence from its open tab
-  (the typed sentence, the edited text, or the drawn sentence) until S5.
-  `SuggestionCard` and the strength panels read the new `source`.
-- Tests: the engine and pipeline tests move to the new shape;
-  `inputsKey`'s tests keep their cases (typing in a box that is not used
-  does not change the key, now because the sentence is one value).
-
-## S3 Drawn sentences take the fitting options (spec §4, §5.3, §5.4)
-
-- `src/lib/generate.ts`, `keptSentence`: a kept sentence that cannot be
-  built as drawn returns no candidate rather than throwing, and
-  `runInputs` fits its words with `fromSentence`, adding "The rules
-  changed since this sentence was drawn, so it was fitted like your own
-  and its bits are estimated. Draw a new sentence for exact bits."
-  Source `'own'`, no `plan`.
-- `plan` with no fitting candidate returns the nearest: the smallest shape
-  when the window is too short, the one with the most letters when
-  letters run short, and `runInputs` draws it and fits it as above, with
-  "No sentence the tool draws fits these rules, so the nearest was fitted
-  and its bits are estimated." Only `fromSentence`'s own failure fails.
-  The package's warning becomes "No sentence the tool draws fits these
-  rules exactly, so it fits the nearest one and estimates its bits."
-- The wizard (`src/cli/constraints.ts`, `messages.ts`): with drawing no
-  longer failing on a planning problem, an answer is refused only for
-  `configProblems`; the review shows the drawing warning in place of the
-  refusal, and the sample is the fitted one. `drawProblems` stays for
-  the warning and for the fixes `messages.ts` finds ("a maximum length of
-  14 would work"). `tep g` without `--sentence` no longer fails for it.
-- Compress toward N for a drawn sentence: the planner cuts each shape's
-  window to the lengths nearest N that the rules allow, and the bits are
-  counted over that window. With N set, Shortest does not cut the window
-  (decision 2).
-- Tests: a kept sentence after `min-digits` rises and after
-  `max-length` falls (fitted, warned, no bits); rules of 8 to 10
-  characters draw and fit; too few letters and no closing symbol do the
-  same; rules even fitting cannot meet still fail; Compress toward N moves
-  a drawn sentence's length and its exact bits; Shortest is ignored with
-  N set. The engine's budget tests (`docs/decisions.md`, "Where generation
-  runs") still hold for the new paths.
-
-## S4 The user's sentence takes the drawing options (spec §4, §5.2)
-
-In `src/lib/fromSentence.ts`, each a step in the order its header comment
-lists, each counted in the estimate as random initials are, and each
-skipping the letters the uppercase and lowercase rules need:
-
-- Leading number: a number drawn as the drawing engine draws its number
-  slot goes first, unless the sentence has a number.
-- Shorthand: `req.shorthand` random words of four or more letters are
-  typed as their first and last consonant; the hint keeps the word.
-- Made-up nouns: `req.madeUp` words found on `NOUNS` (`words.ts`) become
-  made-up nouns of at most two key rolls, drawn as the drawing engine
-  draws them; the hint shows the made-up noun. Fewer nouns than asked
-  warns.
-- Shortest: with no Compress toward N, the sentence is compressed toward
-  the shortest length whose estimate reaches the target.
-- Tests: each option on a typed sentence and on an edited drawn one;
-  each estimate figure; none of them breaking an uppercase or lowercase
-  rule; the warning for a sentence with no nouns; N winning over
-  Shortest. At Ten-finger's profile (made-up nouns 0, shorthand 0) a
-  typed sentence comes out as today. Two-finger and One-handed set
-  shorthand to 1, so a typed sentence in those modes now gets one
-  shorthand word: their tests change, and the change is said in S7's
-  decisions entry.
+- `src/lib/engine.ts`: `GenerateInputs` is `{ req, sentenceOptions,
+  mappings, sentence: GeneratedSentence | string | null }`; `Mode` and
+  `MODES` go, and `Outcome.source` is `SentenceKind`, `'drawn' | 'own'`.
+  `inputsKey` keys on the sentence and the fitting options, always.
+  `generate(req, { sentence?, sentenceOptions?, mappings?, rng? })` moved
+  here from `generate.ts` (it needs both halves, and the two files may not
+  import each other): it draws when there is no sentence, then fits with
+  `fitDrawn`, drawing again (up to `MAX_SENTENCE_DRAWS`) when fitting a
+  new draw fails. A kept sentence the tool could not have drawn is still
+  refused.
+- `src/lib/generate.ts` is the drawing half: `drawSentence` (the plan, a
+  variant in proportion to its count, words uniformly within its window,
+  a whole word for each planned initial or two-letter word) and
+  `keptPlan` (a kept sentence's plan for the strength panel, while its
+  shape fits the rules). No plan fits: the nearest is drawn (the letter
+  and symbol counts dropped, then the shortest sentence at any length),
+  with `NEAREST_WARNING`. `fittedShortfallWarning` says when the fitted
+  passwords fall below a target the plan reaches. The password building
+  (`generateOnce`, `keptSentence`, `render`, `capitalWord`,
+  `DRAWS_PER_CARD`) is gone.
+- `src/lib/fromSentence.ts` is the one engine: `fromSentence` (a typed
+  sentence) and `fitDrawn` (a drawn one, its words and parts of speech as
+  drawn, made-up nouns in capitals kept). New steps, for every sentence:
+  1a, once per batch, a leading number and made-up nouns from the noun
+  list (both in the hint, a warning when too few nouns); two-letter words
+  after the random initials, backed off before them; Shortest, a binary
+  search down the ladder on the cold-scored figure, with a compress-toward
+  length winning. The opening capital goes on the first word (it was a
+  random word for a typed sentence), as drawing did. The warnings drawing
+  gave (swaps unusable, no separator, no word in Shift's reach, a closing
+  mark out of comfort) are fitting's now; its messages say "your
+  sentence" or "the sentence" by kind.
+- `src/lib/pipeline.ts`: `GenerationSettings` is `{ req, sentence,
+  sentenceOptions, mappingSettings }`, `sentence` the user's own or blank;
+  `inputsFor` passes it, or the drawn sentence.
+- Callers: the web app's provider passes the box (`editedSentence ?? ''`);
+  `tep g` makes `drawProblems` a warning (`drawingWarning`, the rules,
+  their sources and the fixes) and still makes passwords; its JSON keeps
+  `mode: generated | sentence`; the package's `resolveConfig` warns "No
+  sentence the tool draws fits these rules exactly, so generate draws the
+  nearest one and fits it." The wizard still offers only answers a
+  sentence can be drawn to fit.
+- Tests: `engine.test.ts` (one entry, the nearest, the fitting options on a
+  drawn sentence, the key), `fromSentence.test.ts` ("the drawing options
+  on any sentence"; its other tests run without the leading number),
+  `generate.test.ts` (fits with words kept whole, so it tests what is
+  drawn; a kept sentence fitted to rules it was not drawn for; the audit's
+  rules now fitted), `generate.modes.test.ts` (Shortest compresses a kept
+  sentence), the provider's error and nearest tests, `tep`'s contradiction
+  tests.
 
 ## S5 The web app: one box (spec §3, §7)
+
+Built early, on 2026-11-30, at the user's request, before the one engine.
+What was built, and how it differs from the list below:
+
+- The box is labelled by a pill, **Generated** or **Custom** (the user's
+  words, in place of the spec's "drawn" and "the user's"), from the draft:
+  Custom the moment the text differs from the drawn words, spacing aside.
+- The button beside the box is **Generate sentence**, with a die icon of
+  its own so it is not mistaken for Refresh; its title says when it
+  replaces a custom sentence.
+- The fitting options are the Options column's **Fitting the sentence**
+  card (`FittingOptions`), after the Requirement options, in force for
+  every sentence since the one engine.
+- A new typing mode keeps a custom sentence and draws a new generated one
+  behind it; before, it dropped an edit.
+- Swaps are disabled for a custom sentence only, as Custom Sentence did.
+- The two strength panels stay, chosen by the outcome's plan: the draw's
+  exact count (which now says a card's figure can be lower) or the
+  estimate for the user's own.
+- `MODE_KEY` is read once (`takeLegacyMode`) to carry a session over and
+  removed; the session's `sentence` is read, never written.
 
 - `src/App.tsx`: the Source text card holds the box with Copy and New
   sentence; `MODE_TABS`, the tabs and their panels go. Refresh draws
