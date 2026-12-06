@@ -115,7 +115,7 @@ rules:                      # over the site preset
   max-length: 20
   symbols: "!@#$%"
 options: preset             # or option values over the mode's preset
-sentence:                   # how a sentence the user wrote or edited is fitted
+sentence:                   # how every sentence is fitted to the rules
   shrink: vowels
 swaps:
   off: [o>0]
@@ -226,21 +226,25 @@ generate(settings: Settings, request?: {
 }): Outcome
 ```
 
-- No `sentence`: draw a made-up sentence and make `count` passwords from
-  it, each with its exact bits.
-- A `DrawnSentence` (from a previous outcome): keep it, for Refresh. Exact
-  bits.
-- A string: the user's own sentence, or a drawn one they edited. Fitted as
-  today's "Custom Sentence"; scores, no exact bits. A string equal to the
-  drawn sentence's text is still a string: the caller keeps the
-  `DrawnSentence` while the box is unedited.
-- `Outcome` is `{ ok: true, sentence?: DrawnSentence, suggestions, warnings }`
-  or `{ ok: false, problem }`. A suggestion has the password, its hint,
-  its rule checks, its readings (Strength, Raw, Difficulty for the
-  configuration's typing mode, Memorability, each with its value, band and
-  sentence) and, from a drawn sentence only, its bits.
+Every sentence goes through one engine (`docs/decisions.md`, "One
+sentence, one engine"): it is fitted to the rules with every option.
+
+- No `sentence`: draw a made-up sentence (the nearest, with a warning,
+  when none fits the rules exactly) and make `count` passwords from it.
+- A `DrawnSentence` (from a previous outcome): keep it, for Refresh,
+  fitted to the rules as they are now.
+- A string: the user's own sentence, or a drawn one they edited. A string
+  equal to the drawn sentence's text is still a string: the caller keeps
+  the `DrawnSentence` while the box is unedited.
+- `Outcome` is `{ ok: true, sentence?: DrawnSentence, drawnBits?,
+  suggestions, warnings }` or `{ ok: false, problem }`. `drawnBits` is the
+  draw's exact figure, absent for the user's own sentence. A suggestion has
+  the password, its hint, its rule checks, its readings (Strength, Raw,
+  Difficulty for the configuration's typing mode, Memorability, each with
+  its value, band and sentence) and its bits, counted from the password
+  and hint for every sentence.
 - `generate` never throws for a configuration's problem: `resolveConfig`
-  has found those.
+  has found those. It fails only when a sentence cannot be fitted.
 
 For seal-by-rotation the caller calls `generate` with no sentence and
 shows nothing; the checks and readings are the proof.
@@ -324,8 +328,9 @@ CLI: decisions to revisit").
 
 ## 9. Out of scope
 
-- One sentence mode's screen and algorithm (`TODO.md`); §4.2 settles only
-  its format.
+- The one sentence box and its one engine: built on its own
+  (`docs/decisions.md`, "One sentence, one engine"); §4.2 settles only the
+  config format.
 - `tep` on npm, and a CLI with no dependencies.
 - A worker: the engine answers within its budget on the caller's thread
   (`docs/decisions.md`, "Where generation runs"); Dossier may run it in

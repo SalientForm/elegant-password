@@ -23,7 +23,7 @@ function fieldFlag(f: CliField): string {
 const GROUP_TITLES: Record<FieldGroup, string> = {
   rules: 'The site\'s rules (config: rules.<name>)',
   options: 'How passwords are made; --typing-mode fills these in (config: options.<name>)',
-  sentence: 'Your own sentence, with --sentence - (config: sentence.<name>)',
+  sentence: 'Fitting the sentence, drawn or your own (config: sentence.<name>)',
   output: 'Output (config: output.<name>)',
 };
 

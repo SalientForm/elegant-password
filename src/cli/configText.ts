@@ -12,7 +12,6 @@ export function serializeConfig(model: ConfigModel, today: string): string {
   return configToText(model, {
     header: [`tep config, written by \`tep config\` on ${today}.`, 'Run `tep g` in this directory, or `tep g -c <this file>`. Edit it by hand or run `tep config` again.'],
     presetNote: (label) => `the ${label} options as tep sets them, now and as they change`,
-    sentenceNote: 'for --sentence',
     afterOptions: output.length ? ['', ...output] : [],
   });
 }

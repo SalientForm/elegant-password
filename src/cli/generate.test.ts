@@ -163,7 +163,7 @@ describe('tep g: contradictions (exit 3)', () => {
     const own = await run(['g', '--sentence', '-', ...window], { stdin: 'big red fox\n' });
     expect(own.code).toBe(EXIT.ok);
     expect(io.err()).toContain('No made-up sentence fits between 4 and 6 characters.');
-    expect(io.err()).toContain('Or use your own sentence with --sentence -');
+    expect(io.err()).not.toContain('--sentence'); // the nearest is already fitted: no need to send the user to their own sentence
   });
 
   it('a sentence the engine cannot fit', async () => {
@@ -211,7 +211,16 @@ describe('tep g: the command line (exit 2)', () => {
     expect((await run(['g', '-n', '1', '--format', 'JSON'])).io.out()).toMatch(/^\{/); // a choice is matched regardless of case
     expect((await run(['g', '-n', '1', '--comfort', 'Strict', '--sort', 'Strength'])).code).toBe(EXIT.ok);
   });
-  it('sentence options without --sentence', () => usage(['--shrink', 'ends', '--no-padding'], '--shrink, --padding are for your own sentence, and --sentence - is not given.'));
+  it('fitting flags without --sentence fit the drawn sentence', async () => {
+    const shortened = async (shrink: string) => {
+      const { code, io } = await run(['g', '-n', '5', '--format', 'json', '--explain', '--shrink', shrink, '--shrink-from', '4', '--no-padding']);
+      expect(code).toBe(EXIT.ok);
+      const { suggestions } = JSON.parse(io.out()) as { suggestions: { explain: string[] }[] };
+      return suggestions.some((s) => s.explain.some((l) => l.startsWith('Step: shortened:')));
+    };
+    expect(await shortened('ends')).toBe(true); // every drawn sentence has a word of four letters or more
+    expect(await shortened('none')).toBe(false);
+  });
   it('the sentence as an argument, refused with why', () =>
     usage(['--sentence', 'Sally eats sweets'], '--sentence takes "-", not the sentence itself.', /shell history .* ps/));
   it('--explain with plain output', () => usage(['--explain', '--format', 'plain'], '--explain and --format plain contradict each other: plain output is the passwords alone.'));

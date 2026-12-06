@@ -42,21 +42,6 @@ most urgent.
   charges for. The choice comes from `crypto.getRandomValues` and counts
   toward the bits exactly (log2 of the choices, once per password). Space, None and a
   fixed symbol stay as they are.
-- **One sentence mode: one UI and one algorithm.** Merge "Generated
-  Sentence" and "Custom Sentence" into one sentence box. Generate fills it
-  with a made-up sentence the user can edit, and passwords are always made
-  from the sentence in the box. Today these are two paths: planning and
-  sampling slots with exact bits (`generate.ts`), and fitting a given
-  sentence (`fromSentence.ts`), with an edited made-up sentence already
-  built as the user's own (`editedSentence`). An edited sentence is the
-  user's, so it shows the scores (Strength, zxcvbn) rather than exact bits
-  (2026-11-03, the user's decision, as Dossier chose). `tep`'s
-  `--sentence` and the config's `sentence` options follow; the config's
-  shape for them is settled in the package's spec, so the format does not
-  change again once the package ships.
-  Specified in `docs/specs/2026-11-26-one-sentence-design.md`, with the
-  user's decision of 2026-11-26 that every option works on every
-  sentence, drawn or the user's own.
 
 ## Asked for by the user (2026-11-18)
 
@@ -315,6 +300,7 @@ The rest of the audit was done on 2026-10-20; its decisions are in
 
 - Keep splitting the large modules (`generate.ts`, `score.ts`,
   `fromSentence.ts`, `ruleText.ts`) a responsibility at a time; `checks.ts`
-  was the first. One sentence mode (above) merges the paths of
-  `generate.ts` and `fromSentence.ts`, so split those two as part of it.
+  was the first. The one engine (2026-12-01) split `generate.ts` into
+  drawing and `fromSentence.ts` into fitting, with `engine.ts` joining
+  them.
 

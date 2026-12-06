@@ -121,6 +121,11 @@ export const DEFAULT_SENTENCE_OPTIONS: SentenceOptions = {
 };
 
 export interface SentenceResult {
+  /**
+   * The batch's sentence after step 1a (the leading number, made-up nouns
+   * swapped in), lowercase but for made-up nouns in capitals: every word a
+   * swap can land in is one of these, or what is left of one.
+   */
   words: string[];
   separator: string;
   suggestions: Suggestion[];

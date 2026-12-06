@@ -89,7 +89,10 @@ A move, with no change in behaviour.
 ## P5 Building and packing
 
 - `packages/core/`: `package.json` (spec §8; dependencies `zod`, `yaml`
-  and `zxcvbn`), a README with the API and an example configuration, and
+  and `zxcvbn`), a README with the API and an example configuration (it
+  describes the one engine: every option on every sentence, `bits` on
+  every suggestion and `drawnBits` for a draw, as `src/lib/api/generate.ts`
+  documents them), and
   `tsdown.config.ts` building `src/lib/index.ts` and
   `src/lib/zxcvbnEntry.ts` to ESM with type declarations.
 - `pnpm build:package` and `pnpm pack:package`.

@@ -5,7 +5,7 @@
 // said at once, and the question is asked again without it.
 
 import { DEFAULT_APP_MODE } from '../lib/appModes';
-import { warningsOf } from '../lib/consistency';
+import { drawProblems, warningsOf } from '../lib/consistency';
 import { DEFAULT_TYPING_MODE } from '../lib/difficulty';
 import { runInputs } from '../lib/engine';
 import { DEFAULT_SENTENCE_OPTIONS, type SentenceOptions } from '../lib/fromSentence';
@@ -453,8 +453,14 @@ export class Wizard {
     const body = formatReview(lines, width);
     const req = reqOf(a);
     const where = whereIn(lines);
+    const refer = { source: (f: CliField) => ({ kind: 'wizard' as const, line: where.lineOf(f) ?? 0, label: f.label }) };
+    // No sentence can be drawn for these answers: not a contradiction, since tep draws the nearest and fits it.
+    for (const problem of drawProblems(req)) {
+      const e = explainProblem(problem, req, refer);
+      body.push('', ...wrapHanging(`Warning: no sentence tep draws fits these answers, so the nearest is drawn and fitted to them. ${e.title}`, width, 'Warning: '.length), ...wrapHanging(`  ${e.fix}`, width, 2));
+    }
     for (const w of warningsOf(req)) {
-      const e = explainWarning(w, req, { source: (f) => ({ kind: 'wizard', line: where.lineOf(f) ?? 0, label: f.label }) });
+      const e = explainWarning(w, req, refer);
       body.push('', ...wrapHanging(`Warning: ${e.title}`, width, 'Warning: '.length), ...wrapHanging(`  ${e.fix}`, width, 2));
     }
     const dropped = (a.dropped ?? []).filter((d) => valueIn(a, fieldNamed(d.field)!) !== d.value);

@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
 import { DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
 import { BUILT_IN_MAPPINGS } from '../lib/twists';
-import { relevantTo, TwistsPanel } from './TwistsPanel';
+import { MADE_UP_NOUNS } from '../lib/grammar';
+import { relevantTo, swapWords, TwistsPanel } from './TwistsPanel';
 
 afterEach(cleanup);
 
@@ -103,9 +104,18 @@ describe('TwistsPanel', () => {
     render(<Harness relevant={relevant} />);
     const ph = screen.getByRole('button', { name: 'ph→f' }) as HTMLButtonElement;
     expect(ph.disabled).toBe(true);
-    expect(ph.title).toMatch(/not in your sentence/);
+    expect(ph.title).toMatch(/not in the sentence/);
     expect((screen.getByRole('button', { name: 'ee→ea' }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(ph);
     expect(state().disabled).toEqual([]); // a disabled chip cannot be toggled
+  });
+
+  it('finds the words a swap could land in for any sentence in the box, drawn or custom', () => {
+    const noun = MADE_UP_NOUNS.find((w) => w === w.toLowerCase())!;
+    expect(swapWords('3 red foxes nap', 0, undefined)).toEqual(['3', 'red', 'foxes', 'nap']); // no batch yet: the box's own words
+    expect(swapWords('3 red foxes nap', 0, ['7', 'red', noun, 'nap'])).toEqual(['7', 'red', noun, 'nap']); // the batch's sentence, made-up noun and all, when made from this box
+    expect(swapWords('3 red foxes nap', 1, undefined)).toBeUndefined(); // a made-up noun still to come may bring letters in: grey nothing
+    expect(swapWords('My brother sang', 1, undefined)).toEqual(['my', 'brother', 'sang']); // no noun on the list to replace, so none can come
+    expect(swapWords('   ', 0, undefined)).toBeUndefined();
   });
 });

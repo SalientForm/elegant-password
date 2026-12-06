@@ -118,6 +118,8 @@ describe('resolveConfig', () => {
     expect(r.warnings[0]!.message).toMatch(/^No sentence the tool draws fits these rules exactly, so generate draws the nearest one and fits it\. No sentence fits between 4 and 6 characters/);
     const drawn = generate(r.settings);
     expect(drawn.ok && drawn.suggestions[0]!.password.length).toBeLessThanOrEqual(6);
+    expect(drawn.ok && drawn.drawnBits).toBeGreaterThan(0); // the nearest draw's own exact count
+    expect(drawn.ok && drawn.suggestions[0]!.bits).toBeGreaterThan(0);
     const own = generate(r.settings, { sentence: 'big red fox' });
     expect(own.ok && own.suggestions[0]!.password.length).toBeLessThanOrEqual(6);
   });
@@ -153,7 +155,7 @@ describe('resolveConfig', () => {
 describe('generate', () => {
   const { settings } = settingsFor({ version: 2 });
 
-  it('draws a made-up sentence and gives one password with exact bits, readings and rule checks', () => {
+  it('draws a made-up sentence and gives one password with bits, the draw\'s exact bits, readings and rule checks', () => {
     const o = generate(settings);
     expect(o.ok).toBe(true);
     if (!o.ok) return;
@@ -161,6 +163,7 @@ describe('generate', () => {
     const [s] = o.suggestions;
     expect(s!.hint).toBe(o.sentence!.text);
     expect(s!.bits).toBeGreaterThan(0);
+    expect(o.drawnBits).toBeGreaterThan(0);
     expect(s!.checks.every((c) => c.met)).toBe(true);
     expect(Object.keys(s!.readings)).toEqual(['strength', 'raw', 'difficulty', 'memorability']);
     expect(s!.readings.difficulty.text).toContain('(ten-finger)');
@@ -172,17 +175,19 @@ describe('generate', () => {
     const again = generate(settings, { sentence: JSON.parse(JSON.stringify(first.sentence)), count: 3 });
     expect(again.ok && again.suggestions.map((s) => s.hint)).toEqual(Array(again.ok ? again.suggestions.length : 0).fill(first.sentence!.text));
     expect(again.ok && again.sentence!.text).toBe(first.sentence!.text);
+    expect(again.ok && again.drawnBits).toBe(first.drawnBits); // the same sentence under the same rules: the same draw
   });
 
-  it('fits a string as the user\'s own sentence: scores, no exact bits, no drawn sentence', () => {
+  it('fits a string as the user\'s own sentence: scores and bits, but no drawn bits and no drawn sentence', () => {
     const o = generate(settings, { sentence: 'Sally eats sweets on Sundays', count: 2 });
     expect(o.ok).toBe(true);
     if (!o.ok) return;
     expect(o.sentence).toBeUndefined();
+    expect(o.drawnBits).toBeUndefined();
     expect(o.suggestions.length).toBeGreaterThan(0);
     for (const s of o.suggestions) {
       expect(s.hint).toContain('Sally eats sweets on Sundays'); // padding may add to it
-      expect(s.bits).toBeUndefined();
+      expect(s.bits).toBeGreaterThan(0);
       expect(s.readings.memorability.value).not.toBe('n/a');
     }
   });

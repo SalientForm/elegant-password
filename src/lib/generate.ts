@@ -157,6 +157,8 @@ export interface GenerateResult {
   warnings: string[];
   /** The sentence every suggestion was built from: the one passed in, or a new draw. */
   sentence: GeneratedSentence;
+  /** That sentence as fitting typed it, after step 1a (fromSentence.ts's SentenceResult.words). */
+  words: string[];
 }
 
 /**
@@ -589,8 +591,7 @@ function noPlan(req: Requirements, ctx: PlanContext, noClosing: boolean, tooFewL
     : {
         code: 'no-fit',
         message:
-          `No sentence fits between ${req.minLength} and ${req.maxLength} characters${withCounts(req)}. Try widening the length range${req.minUppercase + req.minLowercase + req.minDigits + req.minSymbols > 0 ? ' or requiring fewer characters' : ''}, ` +
-          'or write your own sentence, which can be shortened further.',
+          `No sentence fits between ${req.minLength} and ${req.maxLength} characters${withCounts(req)}. Try widening the length range${req.minUppercase + req.minLowercase + req.minDigits + req.minSymbols > 0 ? ' or requiring fewer characters' : ''}.`,
       };
 }
 

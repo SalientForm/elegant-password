@@ -19,16 +19,16 @@ export interface TextWording {
   header: readonly string[];
   /** The comment after `options: preset`, given the typing mode's label. */
   presetNote: (modeLabel: string) => string;
-  /** The comment on the sentence section. */
-  sentenceNote: string;
   /** Lines added after the options, as YAML (tep's output section). */
   afterOptions?: readonly string[];
 }
 
+/** The comment on the sentence section: its keys fit every sentence, drawn or the user's own. */
+const SENTENCE_NOTE = 'how every sentence is fitted to the rules';
+
 export const DEFAULT_WORDING: TextWording = {
   header: [],
   presetNote: (label) => `the ${label} options as Elegant Passwords sets them, now and as they change`,
-  sentenceNote: 'for a sentence of your own',
 };
 
 /**
@@ -63,7 +63,7 @@ export function configToText(model: ConfigModel, wording: TextWording = DEFAULT_
   }
   out.push(...(wording.afterOptions ?? []));
   if (Object.keys(model.sentence).length) {
-    out.push('', ...sectionLines('sentence', fieldsIn('sentence'), model.sentence, wording.sentenceNote));
+    out.push('', ...sectionLines('sentence', fieldsIn('sentence'), model.sentence, SENTENCE_NOTE));
   }
   if (model.swaps && (model.swaps.disabled.length || model.swaps.custom.length)) {
     out.push('', 'swaps:');

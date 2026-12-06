@@ -180,7 +180,9 @@ explanation for each:
 - **Swaps (twists)**: 64 built-in symbol swaps, number swaps and misspellings
   (`a>@`, `e>3`, `ph>f`, ...), each switchable, plus your own. Mapping
   choices are saved in localStorage. Twist strength is counted exactly from
-  the number of distinct ways the twists could land.
+  the number of distinct ways the twists could land. A swap whose letters
+  are in no word of the sentence in the box, generated or your own, is
+  greyed out, as it cannot apply.
 - **Deliberate swaps for typing ease** (on by default): instead of being
   filtered out, a word with a same-finger jump (`e-d`) or a long reach (six
   key widths or more, `w-i`) is typed with one fixed sound-alike
@@ -364,19 +366,23 @@ happened, undo it with
   passwords (exit 3), and nothing is quietly fixed. Every message says what
   is wrong, where each value came from (a flag, a file and line, a preset),
   and how to fix it, with the value that would work where the engine can
-  find it. A strength the rules cannot reach is a warning, as in the app.
+  find it. A strength the rules cannot reach is a warning, as in the app,
+  and so are rules no drawn sentence fits: tep draws the nearest and fits
+  it.
 - **Output**: a table with the Strength, Raw, Difficulty and Memorability
   badges and the session's bits at a terminal, the passwords alone when
   piped, or JSON; `--explain` adds the card's "Why?"; `--copy` uses the
   platform's clipboard tool.
 - **Your own sentence** is read from stdin or typed at a hidden prompt
   (`--sentence -`), never taken as an argument, where shell history and
-  `ps` would keep it.
+  `ps` would keep it. The sentence options (`--shrink`, `--padding` and the
+  rest) fit every sentence, so they work with or without it.
 - **`tep config`** asks the typing mode, the site's rules (a preset, pasted
   wording, or each rule), the options and the output, then shows every
   answer with a line number to change or save. Each question only offers
   what fits the answers before it; a choice ruled out is shown with the
-  answer that rules it out.
+  answer that rules it out, and one no sentence can be drawn for is offered
+  with a warning.
 - **Which config file** the settings came from is always said: the table's
   first line, a `config` object in the JSON, and a note on stderr when the
   output is piped (`--quiet` hides the note).

@@ -271,6 +271,10 @@
       },
       {
         "kind": "test",
+        "title": "greys the swaps a generated sentence cannot use, as it does for a custom one"
+      },
+      {
+        "kind": "test",
         "title": "keeps the sentence when Refresh makes new passwords; only Generate beside the sentence draws a new one"
       },
       {
@@ -684,7 +688,11 @@
       },
       {
         "kind": "test",
-        "title": "counts: a count the other answers rule out is not allowed, with why, and the ones below it are"
+        "title": "counts: a count the rules rule out is not allowed, with why, and the ones below it are"
+      },
+      {
+        "kind": "test",
+        "title": "counts: a count no sentence can be drawn for is allowed, with a warning"
       },
       {
         "kind": "test",
@@ -950,7 +958,7 @@
       },
       {
         "kind": "test",
-        "title": "sentence options without --sentence"
+        "title": "fitting flags without --sentence fit the drawn sentence"
       },
       {
         "kind": "test",
@@ -1498,6 +1506,10 @@
       {
         "kind": "test",
         "title": "rules that do not fit together: says why, then asks each rule from the text's values"
+      },
+      {
+        "kind": "test",
+        "title": "rules no sentence can be drawn for are kept, with a warning on the review and a fitted sample"
       },
       {
         "kind": "group",
@@ -2168,6 +2180,10 @@
       {
         "kind": "test",
         "title": "disables mappings that cannot apply to the sentence"
+      },
+      {
+        "kind": "test",
+        "title": "finds the words a swap could land in for any sentence in the box, drawn or custom"
       }
     ]
   },
@@ -2392,7 +2408,7 @@
       },
       {
         "kind": "test",
-        "title": "draws a made-up sentence and gives one password with exact bits, readings and rule checks"
+        "title": "draws a made-up sentence and gives one password with bits, the draw's exact bits, readings and rule checks"
       },
       {
         "kind": "test",
@@ -2400,7 +2416,7 @@
       },
       {
         "kind": "test",
-        "title": "fits a string as the user's own sentence: scores, no exact bits, no drawn sentence"
+        "title": "fits a string as the user's own sentence: scores and bits, but no drawn bits and no drawn sentence"
       },
       {
         "kind": "test",
@@ -2919,6 +2935,10 @@
       {
         "kind": "test",
         "title": "fits a drawn sentence with the fitting options: compress toward a length, and no shrinking"
+      },
+      {
+        "kind": "test",
+        "title": "gives the batch's sentence as fitted, made-up nouns in, and every swap lands in one of its words"
       },
       {
         "kind": "test",

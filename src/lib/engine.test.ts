@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { inputsKey, runInputs, type GenerateInputs } from './engine';
 import { DEFAULT_SENTENCE_OPTIONS } from './fromSentence';
 import { DEFAULT_REQUIREMENTS, NEAREST_WARNING } from './generate';
+import { isMadeUpNoun } from './grammar';
 import { BUILT_IN_MAPPINGS } from './twists';
 
 const base: GenerateInputs = { req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS };
@@ -40,6 +41,18 @@ describe('engine', () => {
     expect(toward.ok && toward.generated).toEqual(drawn.generated);
     const whole = runInputs({ ...base, sentence: drawn.generated, sentenceOptions: { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none', smallWordInitials: false } });
     expect(whole.ok && whole.suggestions.every((s) => s.steps.every((step) => !step.startsWith('shortened')))).toBe(true);
+  });
+
+  it('gives the batch\'s sentence as fitted, made-up nouns in, and every swap lands in one of its words', () => {
+    const req = { ...DEFAULT_REQUIREMENTS, madeUp: 1, twists: 3, count: 10 };
+    for (const sentence of [null, 'my brother keeps seven cats in a barn']) {
+      const o = runInputs({ ...base, req, sentence });
+      if (!o.ok) throw new Error(o.error);
+      const words = o.typedWords!;
+      expect(words.filter(isMadeUpNoun)).toHaveLength(1); // "cats" is on the noun list, so the user's sentence gets one too
+      if (typeof sentence === 'string') expect(words).not.toContain('cats');
+      for (const s of o.suggestions) for (const t of s.twists) expect(words.some((w) => w.includes(t.mapping.from))).toBe(true);
+    }
   });
 
   it('keys the sentence, the rules, the fitting options and the swaps', () => {

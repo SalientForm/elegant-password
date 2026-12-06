@@ -55,7 +55,7 @@ export function generate(req: Requirements, options: MakeUpOptions = {}): Genera
             : []),
         ...fitted.warnings,
       ];
-      return { ...(draw.plan ? { plan: draw.plan } : {}), separator: fitted.separator, suggestions: fitted.suggestions, warnings, sentence: draw.sentence };
+      return { ...(draw.plan ? { plan: draw.plan } : {}), separator: fitted.separator, suggestions: fitted.suggestions, warnings, sentence: draw.sentence, words: fitted.words };
     } catch (e) {
       if (kept || !(e instanceof RequirementsError) || i >= MAX_SENTENCE_DRAWS) throw e;
     }
@@ -86,6 +86,13 @@ export type Outcome =
       plan?: Plan;
       /** The drawn sentence every suggestion was built from (a drawn sentence only). */
       generated?: GeneratedSentence;
+      /**
+       * The batch's sentence as fitting typed it, after its leading number and
+       * made-up nouns, for every sentence: a swap whose letters are in none of
+       * these words cannot apply to it. Always set by the engine; absent only in
+       * an outcome a session saved before it existed.
+       */
+      typedWords?: string[];
     }
   | {
       ok: false;
@@ -100,10 +107,10 @@ export function runInputs(inputs: GenerateInputs): Outcome {
     const { req, sentenceOptions, mappings, sentence } = inputs;
     if (typeof sentence === 'string') {
       const r = fromSentence(sentence, req, sentenceOptions, { mappings });
-      return { ok: true, source: 'own', separator: r.separator, suggestions: r.suggestions, warnings: r.warnings };
+      return { ok: true, source: 'own', separator: r.separator, suggestions: r.suggestions, warnings: r.warnings, typedWords: r.words };
     }
     const r = generate(req, { mappings, sentence: sentence ?? undefined, sentenceOptions });
-    return { ok: true, source: 'drawn', separator: r.separator, suggestions: r.suggestions, warnings: r.warnings, ...(r.plan ? { plan: r.plan } : {}), generated: r.sentence };
+    return { ok: true, source: 'drawn', separator: r.separator, suggestions: r.suggestions, warnings: r.warnings, ...(r.plan ? { plan: r.plan } : {}), generated: r.sentence, typedWords: r.words };
   } catch (e) {
     if (e instanceof RequirementsError) return { ok: false, error: e.message };
     return { ok: false, error: e instanceof Error ? e.message : String(e), unexpected: true };

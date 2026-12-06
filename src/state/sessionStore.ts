@@ -118,6 +118,7 @@ export function isOutcome(x: unknown): x is Outcome {
     x.suggestions.every(isSuggestion) &&
     isStringArray(x.warnings) &&
     (x.generated === undefined || isGeneratedSentence(x.generated)) &&
+    (x.typedWords === undefined || isStringArray(x.typedWords)) &&
     (x.plan === undefined ||
       (isRecord(x.plan) && isFiniteNumber(x.plan.bits) && Array.isArray(x.plan.breakdown) && x.plan.breakdown.every((b) => isRecord(b) && isString(b.label) && isFiniteNumber(b.poolSize) && isFiniteNumber(b.bits))))
   );

@@ -14,7 +14,7 @@ import { StrengthPanel } from './components/StrengthPanel';
 import { SuggestionCard, type CardContext } from './components/SuggestionCard';
 import { DiceIcon, MenuIcon, RefreshIcon } from './components/icons';
 import { panelId, Tabs, tabId } from './components/Tabs';
-import { relevantTo, TwistsPanel } from './components/TwistsPanel';
+import { relevantTo, swapWords, TwistsPanel } from './components/TwistsPanel';
 import { TypingMode } from './components/TypingMode';
 import { TypingTest } from './components/TypingTest';
 import { SORT_CHOICES } from './lib/choices';
@@ -258,10 +258,13 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   // Difficulty is for the chosen typing mode, so "Difficulty" order follows it too.
   const typingMode = p.typingMode;
   const ordered = useMemo(() => (outcome?.ok ? presentSuggestions(outcome.suggestions, typingMode, p.sort) : []), [outcome, typingMode, p.sort]);
-  // For a custom sentence, swaps whose letters are not in it cannot apply; show them disabled. (A generated sentence
-  // keeps them all: the rules can draw a new one.) Kept until the sentence changes, so the swaps panel's memo holds.
-  const ownWords = custom ? normalizeSentence(p.sentence).join(' ') : '';
-  const relevant = useMemo(() => (ownWords ? relevantTo(ownWords.split(' ')) : undefined), [ownWords]);
+  // Swaps whose letters are in no word of the sentence in the box, drawn or custom, cannot apply: show them disabled.
+  // The batch's sentence as fitted is exact when the batch was made from this box with the same made-up nouns asked
+  // for; otherwise the box's own words serve (swapWords). Kept until those words change, so the swaps panel's memo holds.
+  const madeFrom = outcome?.ok ? (outcome.source === 'own' ? (applied.editedSentence ?? '') : (outcome.generated?.words.join(' ') ?? '')) : '';
+  const fitted = outcome?.ok && outcome.typedWords && draft.req.madeUp === applied.req.madeUp && normalizeSentence(madeFrom).join(' ') === normalizeSentence(p.sentence).join(' ') ? outcome.typedWords : undefined;
+  const swappable = swapWords(p.sentence, draft.req.madeUp, fitted)?.join(' ');
+  const relevant = useMemo(() => (swappable ? relevantTo(swappable.split(' ')) : undefined), [swappable]);
   // Keys follow the password so a card keeps its open "Why?" when the order changes; a repeated password gets a suffix.
   const seen = new Map<string, number>();
   const keys = ordered.map((s) => {

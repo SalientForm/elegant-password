@@ -277,6 +277,17 @@ describe('App: order and pages', () => {
     }
   });
 
+  it('greys the swaps a generated sentence cannot use, as it does for a custom one', { timeout: 30_000 }, async () => {
+    render(<App />);
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    const words = (screen.getByTestId('sentence') as HTMLTextAreaElement).value.toLowerCase();
+    const swaps = screen.getAllByRole('button', { name: /^[a-z]+→/ }) as HTMLButtonElement[];
+    const greyed = swaps.filter((b) => b.disabled);
+    expect(greyed.length).toBeGreaterThan(0); // a few words never hold every swap's letters
+    for (const b of swaps) expect(b.disabled).toBe(!words.includes(b.textContent!.split('→')[0]!)); // greyed exactly when its letters are not in the sentence
+    expect(screen.getByText('A greyed swap\'s letters are not in the sentence, so it cannot apply.')).toBeTruthy();
+  });
+
   it('keeps the sentence when Refresh makes new passwords; only Generate beside the sentence draws a new one', { timeout: 30_000 }, async () => {
     render(<App />);
     await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
