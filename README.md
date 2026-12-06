@@ -368,7 +368,12 @@ happened, undo it with
   and how to fix it, with the value that would work where the engine can
   find it. A strength the rules cannot reach is a warning, as in the app,
   and so are rules no drawn sentence fits: tep draws the nearest and fits
-  it.
+  it. When even that cannot be made short enough, the error lists the
+  single changes that would make passwords, each tried first ("Set the
+  separator to none (--separator)", "Raise the maximum length to 11
+  (--max-length)"); the web app lists them under its error, and the
+  `tep config` review shows them by line and does not save until one is
+  made.
 - **Output**: a table with the Strength, Raw, Difficulty and Memorability
   badges and the session's bits at a terminal, the passwords alone when
   piped, or JSON; `--explain` adds the card's "Why?"; `--copy` uses the
@@ -478,6 +483,7 @@ Shared core, `src/lib/`:
 - `score.ts`: cold scoring of a password from its hint: memorability, difficulty, and the session's bits
 - `strength.ts`: the Strength and Raw scores, from the password alone
 - `engine.ts`: generation as one pure function of plain inputs: draw when there is no sentence, then fit
+- `fitFixes.ts`: when no password can be made, the single changes that would make some, each tried with the engine
 - `pipeline.ts`: settings to engine inputs, and suggestions as shown (rescored for the typing mode, ordered)
 - `readings.ts`: how the four scores read (badge label, figure, band, sentence)
 - `choices.ts`: the choice lists and their words (comfort, separators, sort orders)

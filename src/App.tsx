@@ -19,7 +19,8 @@ import { TypingMode } from './components/TypingMode';
 import { TypingTest } from './components/TypingTest';
 import { SORT_CHOICES } from './lib/choices';
 import { presentSuggestions } from './lib/pipeline';
-import { normalizeSentence } from './lib/text';
+import { describeFix } from './lib/fitFixes';
+import { capitalise, normalizeSentence } from './lib/text';
 import { PasswordsProvider, usePasswords } from './state/PasswordsProvider';
 import { SESSION_KEY } from './state/sessionStore';
 import { browserStore, removeKey } from './state/storage';
@@ -397,9 +398,19 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
         </div>
 
         {outcome && !outcome.ok && (
-          <p className="error" role="alert">
-            {outcome.unexpected ? `Unexpected error: ${outcome.error}` : outcome.error}
-          </p>
+          <div className="error" role="alert">
+            <p>{outcome.unexpected ? `Unexpected error: ${outcome.error}` : outcome.error}</p>
+            {p.fixes.length > 0 && (
+              <>
+                <p>Any one of these makes passwords:</p>
+                <ul className="fixes">
+                  {p.fixes.map((f) => (
+                    <li key={`${f.kind}.${f.key}`}>{capitalise(describeFix(f))}.</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
         )}
 
         {outcome?.ok && context && (

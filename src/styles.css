@@ -311,6 +311,10 @@ button.ghost { border-color: transparent; color: var(--muted); }
 .panel.suggestions { container-type: inline-size; } /* the order row's narrowest rules go by the card's width */
 .error, .warning { margin: 0; padding: 0.7rem 0.9rem; border-radius: var(--radius); font-size: 0.9rem; }
 .error { background: var(--bad-soft); color: var(--bad); }
+/* A batch that made no passwords: the reason, then the changes that would make some. */
+div.error > p { margin: 0; }
+div.error > * + * { margin-top: 0.4rem; }
+.error .fixes { margin-bottom: 0; padding-left: 1.2rem; }
 .warning { background: var(--warn-soft); color: var(--warn); }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }

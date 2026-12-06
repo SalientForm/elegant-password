@@ -3,7 +3,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { dismissSlow, reportSlow } from './state/slow';
-import { REQUIREMENTS_KEY, TYPING_MODE_KEY } from './state/settingsStore';
+import { REQUIREMENTS_KEY, REQUIREMENTS_VERSION, TYPING_MODE_KEY } from './state/settingsStore';
+import { DEFAULT_REQUIREMENTS } from './lib/generate';
+import { profileValues } from './lib/modeProfiles';
 import { MEDIUM, NARROW, PHONE } from './components/useMediaQuery';
 
 afterEach(cleanup);
@@ -286,6 +288,21 @@ describe('App: order and pages', () => {
     expect(greyed.length).toBeGreaterThan(0); // a few words never hold every swap's letters
     for (const b of swaps) expect(b.disabled).toBe(!words.includes(b.textContent!.split('→')[0]!)); // greyed exactly when its letters are not in the sentence
     expect(screen.getByText('A greyed swap\'s letters are not in the sentence, so it cannot apply.')).toBeTruthy();
+  });
+
+  it('when no passwords can be made, says why and lists the changes that would make some', { timeout: 30_000 }, async () => {
+    // 4 uppercase letters and 4 digits fit in 10 characters on paper; even the nearest sentence, compressed, makes 11.
+    const tight = { ...DEFAULT_REQUIREMENTS, minLength: 8, maxLength: 10, minUppercase: 4, minDigits: 4, minSymbols: 0, allowSpaces: false };
+    window.localStorage.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...tight, ...profileValues('ten-finger', tight), version: REQUIREMENTS_VERSION }));
+    window.localStorage.setItem(TYPING_MODE_KEY, '"ten-finger"');
+    render(<App />);
+    const error = await screen.findByText(/^Even compressed, the sentence makes 11 characters, over the 10 maximum\./, {}, { timeout: 10_000 });
+    const box = error.closest('[role="alert"]') as HTMLElement;
+    expect(within(box).getByText('Any one of these makes passwords:')).toBeTruthy();
+    const fixes = within(box).getAllByRole('listitem').map((li) => li.textContent);
+    expect(fixes).toContain('Set the separator to none.');
+    expect(fixes).toContain('Raise the maximum length to 11.');
+    expect(screen.queryAllByRole('article')).toEqual([]);
   });
 
   it('keeps the sentence when Refresh makes new passwords; only Generate beside the sentence draws a new one', { timeout: 30_000 }, async () => {

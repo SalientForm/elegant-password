@@ -10,7 +10,8 @@ import { drawProblems } from '../lib/consistency';
 import { plan, type Requirements } from '../lib/generate';
 import { capitalise, plural } from '../lib/text';
 import { allowedSymbolSet, MAX_LENGTH, MIN_LENGTH } from '../lib/validation';
-import { describeValue, reqField, type CliField } from './fields';
+import { describeFix, type FitFix } from '../lib/fitFixes';
+import { describeValue, FIELDS, reqField, type CliField } from './fields';
 import { describeSource, howToChange, type Source } from './sources';
 
 export interface Explained {
@@ -221,3 +222,22 @@ export function explainWarning(w: TargetWarning, req: Requirements, refer: Refer
 export function renderExplained(e: Explained, indent = '  '): string[] {
   return [e.title, ...e.values.map((v) => `${indent}${v}`), `${indent}Fix: ${e.fix}`];
 }
+
+/** The setting a fit fix changes. */
+export const fixField = (fix: FitFix): CliField | undefined =>
+  fix.kind === 'req' ? reqField(fix.key) : FIELDS.find((f) => f.target.kind === 'sentence' && f.target.key === fix.key);
+
+/**
+ * The ways to make passwords where none could be made (lib/fitFixes.ts),
+ * one per line, each with where to change it: "set the separator to none
+ * (line 11)". Empty when there are none.
+ */
+export function fitFixLines(fixes: readonly FitFix[], refer: Refer): string[] {
+  return fixes.flatMap((fix) => {
+    const f = fixField(fix);
+    return f ? [`${capitalise(describeFix(fix))} (${howToChange(f, refer.source(f))}).`] : [];
+  });
+}
+
+/** What introduces the fix lines. */
+export const FIT_FIXES_INTRO = 'Any one of these makes passwords:';

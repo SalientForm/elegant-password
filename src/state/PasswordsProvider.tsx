@@ -26,6 +26,7 @@ import { activeMappings, type MappingSettings } from '../lib/mappingSettings';
 import { loadMappingSettings, saveMappingSettings } from './mappingStore';
 import { withProfile } from '../lib/modeProfiles';
 import { inputsFor } from '../lib/pipeline';
+import { fitFixes, type FitFix } from '../lib/fitFixes';
 import { changeSelected, loadSelected, SELECTED_KEY, withEntry, withoutEntry, withReading, type SelectedEntry } from './selectedStore';
 import { clearSession, loadSession, saveSession, SESSION_KEY } from './sessionStore';
 import {
@@ -126,6 +127,8 @@ export interface PasswordsContextValue {
   setTypingMode: (next: TypingMode) => void;
   /** The last finished batch, kept on screen while the next one is made. */
   outcome: Outcome | null;
+  /** When the last batch made no passwords: single changes, each tried with the engine, that would (lib/fitFixes.ts). Empty otherwise, and after a reload. */
+  fixes: FitFix[];
   /** True while a batch is being generated. */
   busy: boolean;
   /** True when the batch on screen was made from different inputs than the applied ones. */
@@ -186,7 +189,11 @@ interface Result {
   key: string;
   round: number;
   outcome: Outcome;
+  /** The ways out of a failed batch, worked out with it; not saved with the session. */
+  fixes?: FitFix[];
 }
+
+const NO_FIXES: FitFix[] = [];
 
 const sameSettings = (a: Settings, b: Settings) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
@@ -365,10 +372,12 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     const timer = setTimeout(() => {
       const request = inputsRef.current;
       const outcome = timed('Making passwords', () => engineRef.current(request));
+      // No passwords: try the ways out now, while "Working…" still shows, rather than when the error is drawn.
+      const fixes = !outcome.ok && !outcome.unexpected ? timed('Finding fixes', () => fitFixes(request, { engine: engineRef.current })) : undefined;
       // A new draw becomes the kept sentence, and the batch is filed under the inputs with it, so it is not made again.
       const drawn = request.sentence === null && outcome.ok ? outcome.generated : undefined;
       if (drawn) setGenerated(drawn);
-      setResult({ key: drawn ? inputsKey({ ...request, sentence: drawn }) : key, round, outcome });
+      setResult({ key: drawn ? inputsKey({ ...request, sentence: drawn }) : key, round, outcome, ...(fixes ? { fixes } : {}) });
       setBusy(false);
     }, debounceMs);
     return () => clearTimeout(timer);
@@ -480,6 +489,7 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
       typingMode: draft.typingMode,
       setTypingMode,
       outcome: result?.outcome ?? null,
+      fixes: result?.fixes ?? NO_FIXES,
       busy,
       stale: !!result && result.key !== key,
       regenerate,

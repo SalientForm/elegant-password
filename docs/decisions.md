@@ -143,6 +143,25 @@ accepted or declined; each item's decisions are recorded here.
   Only a sentence fitting cannot make fit is an error. A configuration is
   refused only for its rules (`configProblems`); what stops a sentence
   being drawn (`drawProblems`) is a warning everywhere.
+- **When fitting cannot make a password, the error names what would**
+  (the user's decision, 2026-12-06, after UAT found `tep config` saving
+  8-10 characters with 4 uppercase letters and 4 digits: fine on paper,
+  but even the nearest sentence compresses no shorter than 11).
+  `fitFixes` (`src/lib/fitFixes.ts`) tries single changes with the engine
+  and offers only those that make passwords: up to three to the options
+  first (the separator, glue, the leading number, made-up nouns, initials,
+  two-letter words, and in `tep g` and the page the fitting options),
+  since a site's rules usually cannot change; then up to two to the rules,
+  each the nearest value that works (the lowest maximum, the highest
+  minimum or count). It stops after a second, half the line for slow
+  work, with what it has found. `tep g` lists them with the flag or
+  config key; the page lists them under the error, worked out while
+  "Working…" shows; the `tep config` review shows the problem and the
+  fixes by line in place of the sample, leaves out the drawing warning
+  (whose fix would be a second, different answer), and refuses to save,
+  since `tep g` would make nothing from the file. Rejected: marking each
+  choice in the wizard by generating for it, which costs a generation per
+  choice and is random while answers are still open.
 - **Compress toward N wins over Shortest** when both are set: N is a
   length the user asked for, Shortest a policy. Shortest shows as
   overridden beside it.
