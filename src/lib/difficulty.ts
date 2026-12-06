@@ -181,6 +181,8 @@ export interface CriterionScore {
   points: number;
 }
 
+export const isCriterionId = (id: string): id is keyof Measurements => Object.hasOwn(CRITERIA, id);
+
 /** The rubric entry a score refers to, in a mode. */
 export function criterionOf(id: keyof Measurements, mode: TypingMode = DEFAULT_TYPING_MODE): Criterion {
   return RUBRICS[mode].find((c) => c.id === id) ?? { ...CRITERIA[id], weight: 0, cutPoints: [0, 0, 0, 0] };

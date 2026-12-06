@@ -11,8 +11,8 @@ import { SelectedList } from './SelectedList';
 afterEach(cleanup);
 
 const ENTRIES = [
-  { password: '13;Worthy;storks;openly;pet;twisty;toys', hint: '13 worthy storks openly pet twisty toys', addedAt: '2026-10-15T12:00:00.000Z' },
-  { password: 'jr;B;5ls;Fpc', hint: 'jupiter brings 5 leds for piece', addedAt: '1970-01-01T00:00:00.000Z' },
+  { password: '13;Worthy;storks;openly;pet;twisty;toys', hint: '13 worthy storks openly pet twisty toys' },
+  { password: 'jr;B;5ls;Fpc', hint: 'jupiter brings 5 leds for piece' },
 ];
 
 function mount(entries = ENTRIES) {
@@ -28,7 +28,7 @@ function mount(entries = ENTRIES) {
 
 describe('SelectedList', () => {
   it('shows each entry with its hint and its cold score, and keeps the date out of sight', async () => {
-    const local = mount();
+    mount();
     const items = within(screen.getByRole('list', { name: 'My passwords' })).getAllByRole('listitem');
     expect(items).toHaveLength(2);
     const first = within(items[0]!);
@@ -52,7 +52,6 @@ describe('SelectedList', () => {
     fireEvent.mouseEnter(first.getByText(`Memorability ${score.memorability.score}`).parentElement!);
     expect(screen.getByRole('tooltip').textContent).toMatch(/^Memorability \d+ of 100/);
     expect(first.queryByText(/Added/)).toBeNull(); // stored, never displayed
-    expect(JSON.parse(local.getItem(SELECTED_KEY)!)[0].addedAt).toBe(ENTRIES[0]!.addedAt);
   });
 
   it('shows the whole of a password cut short by its column on a click, and folds it back on the next', () => {
@@ -105,7 +104,7 @@ describe('SelectedList', () => {
 
 describe('SelectedList with characters off the US keyboard', () => {
   it('shows an entry such as “naïve;otters” restored from storage, scored, instead of crashing the page', () => {
-    mount([{ password: 'naïve;otters', hint: 'naive otters', addedAt: '2026-10-15T12:00:00.000Z' }]);
+    mount([{ password: 'naïve;otters', hint: 'naive otters' }]);
     const item = within(screen.getByRole('list', { name: 'My passwords' })).getByRole('listitem');
     expect(within(item).getByText('naïve;otters')).toBeTruthy();
     const score = scoreCold('naïve;otters', 'naive otters');

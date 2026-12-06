@@ -6,7 +6,7 @@
 
 import { SENTENCE_KINDS, type Outcome, type SentenceKind } from '../lib/engine';
 import type { GeneratedSentence, Suggestion } from '../lib/generate';
-import { LEVELS, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
+import { isCriterionId, LEVELS, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
 import { couldBeDrawn, ROLE_LABELS } from '../lib/generate';
 import { SLOT_LABELS } from '../lib/grammar';
 import { MAPPING_KIND_LABELS } from '../lib/twists';
@@ -49,7 +49,7 @@ const isDifficulty = (d: unknown): boolean =>
   isString(d.label) &&
   (d.mode === undefined || TYPING_MODE_IDS.includes(d.mode as TypingMode)) && // a mode the core does not know has no rubric to show
   Array.isArray(d.criteria) &&
-  d.criteria.every((c) => isRecord(c) && isString(c.id) && isFiniteNumber(c.value) && isLevel(c.level) && isFiniteNumber(c.points)) &&
+  d.criteria.every((c) => isRecord(c) && isString(c.id) && isCriterionId(c.id) && isFiniteNumber(c.value) && isLevel(c.level) && isFiniteNumber(c.points)) &&
   isRecord(d.measurements) &&
   Object.values(d.measurements).every(isFiniteNumber);
 

@@ -34,9 +34,12 @@ type Options = NonNullable<Parameters<typeof parseArgs>[0]>['options'];
 
 function options(): Options {
   const out: Record<string, { type: 'string' | 'boolean'; short?: string }> = {};
-  for (const f of FIELDS) out[f.name] = { type: f.kind.type === 'bool' ? 'boolean' : 'string', ...(SHORT[f.name] ? { short: SHORT[f.name] } : {}) };
+  for (const f of FIELDS) {
+    const boolean = f.kind.type === 'bool';
+    out[f.name] = { type: boolean ? 'boolean' : 'string', ...(SHORT[f.name] ? { short: SHORT[f.name] } : {}) };
+    if (boolean) out[`no-${f.name}`] = { type: 'boolean' };
+  }
   for (const m of META_FLAGS) {
-    if (m.name === 'no-config' || m.name === 'no-color') continue; // read before parsing, below
     out[m.name] = { type: m.value ? 'string' : 'boolean', ...('short' in m ? { short: m.short } : {}) };
   }
   return out;
@@ -80,6 +83,10 @@ function reword(e: unknown, args: string[]): never {
       const flag = named ?? '?';
       // Config version 2 renamed the typing mode: the old flag names the new one rather than a near miss.
       if (flag === '--mode') throw usageError('--mode is now --typing-mode.', `For example: ${example('typing-mode')}`);
+      const positive = flag.slice(5);
+      if (flag.startsWith('--no-') && META_FLAGS.some((m) => m.name === positive && !m.value)) {
+        throw usageError(`unknown flag ${flag}.`, `${positive} is off unless --${positive} is given; there is no ${flag}.`);
+      }
       const near = closest(flag, ALL_FLAGS);
       throw usageError(`unknown flag ${flag}.${near ? ` Did you mean ${near}?` : ''}`, 'Run "tep help g" for every flag.');
     }
@@ -123,14 +130,11 @@ function reword(e: unknown, args: string[]): never {
 
 /** Parse tep g's arguments. Throws a usage error (exit 2) that names the flag at fault. */
 export function parseGenerateArgs(argv: string[]): GenerateFlags {
-  const noConfig = argv.includes('--no-config');
-  const noColor = argv.includes('--no-color');
-  const args = argv.filter((a) => a !== '--no-config' && a !== '--no-color');
   let parsed: ReturnType<typeof parseArgs>;
   try {
-    parsed = parseArgs({ args, options: options(), strict: true, allowPositionals: false, allowNegative: true, tokens: true });
+    parsed = parseArgs({ args: argv, options: options(), strict: true, allowPositionals: false, tokens: true });
   } catch (e) {
-    reword(e, args);
+    reword(e, argv);
   }
   const values = parsed.values as Record<string, string | boolean | undefined>;
 
@@ -139,12 +143,12 @@ export function parseGenerateArgs(argv: string[]): GenerateFlags {
   const seen = new Map<string, string[]>();
   for (const t of parsed.tokens ?? []) {
     if (t.kind !== 'option') continue;
-    if (t.rawName.startsWith('--no-') && fieldNamed(t.name)?.kind.type !== 'bool') {
-      throw usageError(`unknown flag ${t.rawName}.`, `${t.name} is off unless --${t.name} is given; there is no --no-${t.name}.`);
-    }
-    const forms = seen.get(t.name) ?? [];
+    const setting = t.name.startsWith('no-') ? fieldNamed(t.name.slice(3)) : undefined;
+    const name = setting?.kind.type === 'bool' ? setting.name : t.name;
+    if (name !== t.name) values[name] = false;
+    const forms = seen.get(name) ?? [];
     forms.push(t.value !== undefined ? `${t.rawName} ${t.value}` : t.rawName);
-    seen.set(t.name, forms);
+    seen.set(name, forms);
   }
   for (const [name, forms] of seen) {
     if (forms.length < 2) continue;
@@ -155,13 +159,14 @@ export function parseGenerateArgs(argv: string[]): GenerateFlags {
       both ? `Keep one: --${name} for on, --no-${name} for off.` : 'Give it once, with the value you mean.',
     );
   }
+  const noConfig = values['no-config'] === true;
   if (noConfig && values.config !== undefined) {
     throw usageError('-c and --no-config contradict each other: one names a config file, the other says to read none.', 'Keep one.');
   }
 
   const layer = emptyLayer();
   const flagSource = (name: string): Source => {
-    const t = (parsed.tokens ?? []).find((x) => x.kind === 'option' && x.name === name);
+    const t = (parsed.tokens ?? []).find((x) => x.kind === 'option' && (x.name === name || x.name === `no-${name}`));
     return { kind: 'flag', flag: t && t.kind === 'option' ? (t.rawName.startsWith('--') ? t.rawName : `${t.rawName} (--${name})`) : `--${name}` };
   };
 
@@ -216,7 +221,7 @@ export function parseGenerateArgs(argv: string[]): GenerateFlags {
     ...(format ? { format } : {}),
     copy: values.copy === true,
     explain: values.explain === true,
-    color: !noColor,
+    color: !values['no-color'],
     quiet: values.quiet === true,
     help: values.help === true,
   };

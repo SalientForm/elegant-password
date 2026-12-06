@@ -16,7 +16,8 @@ import { profileValues, PROFILE_KEYS, unusedIn } from '../modeProfiles';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../ruleText';
 import { RULE_KEYS, type SitePreset } from '../sitePresets';
 import { fieldsIn, reqField, type ConfigField, type FieldGroup } from './fields';
-import { siteName } from './names';
+import type { ConfigModel } from './model';
+import { SITE_NAMES, siteName } from './names';
 
 /**
  * Where a value came from: the default, a preset or the rules text chosen
@@ -41,6 +42,21 @@ export interface Layer<S> {
 }
 
 export const emptyLayer = <S>(): Layer<S> => ({ values: {} });
+
+/** The layer a checked configuration states, each value traced to its key. */
+export function configLayer<S>(model: ConfigModel, at: (key: string) => S): Layer<S> {
+  const layer = emptyLayer<S>();
+  if (model.typingMode) layer.mode = { value: model.typingMode, source: at('typing-mode') };
+  if (model.site) layer.site = { value: SITE_NAMES.find((s) => s.name === model.site)!.value, source: at('site') };
+  const put = (section: string, values: Record<string, unknown>) => {
+    for (const [name, value] of Object.entries(values)) layer.values[name] = { value, source: at(`${section}.${name}`) };
+  };
+  put('rules', model.rules);
+  if (model.options !== 'preset') put('options', model.options);
+  put('sentence', model.sentence);
+  if (model.swaps) layer.mappings = { value: model.swaps, source: at('swaps') };
+  return layer;
+}
 
 /** Why a layer's rules text was refused whole: none of it is read. */
 export type RulesTextRefusal<S> = { source: S; text: string } & ({ kind: 'too-long'; message: string } | { kind: 'unsupported'; unsupported: string[] } | { kind: 'none-understood' });

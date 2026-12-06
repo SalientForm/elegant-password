@@ -197,3 +197,7 @@ export function describeRemoved(e: Ease): string {
   const moves = e.removed.map((m) => `the ${m.kind === 'same finger' ? 'same-finger jump' : 'long reach'} ${m.keys[0]}-${m.keys[1]}`);
   return moves.join(' and ') || 'an awkward move';
 }
+
+export function clearEaseCache(): void {
+  cache.clear();
+}

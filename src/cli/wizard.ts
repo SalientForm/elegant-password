@@ -141,16 +141,17 @@ export function reviewPrompt(count: number, noteWidth: number): string {
 const whereIn = (lines: ReviewLine[]): Where => ({ lineOf: (f) => lines.find((l) => l.fields.includes(f.name))?.n });
 const BEFORE_REVIEW: Where = { lineOf: () => undefined };
 
-/** The settings to save, from the answers. Options the typing mode has no use for are left out (the preset fills them in when read), so tep g never warns about a file tep config wrote. */
+/** Preserve explicit options from the loaded file, including overrides hidden by this mode. */
 export function modelOf(a: Answers): ConfigModel {
   const mode = a.mode ?? DEFAULT_TYPING_MODE;
   const unused = new Set(unusedIn(mode).map((u) => reqField(u.key)!.name));
+  const req = reqOf(a);
   return {
     appMode: a.appMode ?? DEFAULT_APP_MODE,
     typingMode: mode,
     ...(a.site ? { site: a.site } : {}),
     rules: a.site ? { ...a.rules } : rulesOf(a),
-    options: a.optionsHow === 'each' ? Object.fromEntries(fieldsIn('options').filter((f) => !unused.has(f.name)).map((f) => [f.name, reqOf(a)[f.target.key as keyof Requirements]])) : 'preset',
+    options: a.optionsHow === 'each' ? Object.fromEntries(fieldsIn('options').filter((f) => !unused.has(f.name) || a.loadedOptions?.includes(f.name)).map((f) => [f.name, req[f.target.key as keyof Requirements]])) : 'preset',
     sentence: { ...a.sentence },
     ...(a.swaps ? { swaps: a.swaps } : {}),
     output: { ...a.output },
@@ -177,8 +178,9 @@ export function answersOf(model: ConfigModel): Answers {
   }
   if (model.options === 'preset') a.optionsHow = 'preset';
   else {
-    const preset = reqOf({ ...a, optionsHow: 'preset' });
     a.optionsHow = 'each';
+    const preset = reqOf({ ...a, optionsHow: 'preset' });
+    a.loadedOptions = Object.keys(model.options);
     a.options = { ...Object.fromEntries(fieldsIn('options').map((f) => [f.name, preset[f.target.key as keyof Requirements]])), ...model.options };
   }
   return a;

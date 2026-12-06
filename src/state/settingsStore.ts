@@ -39,9 +39,6 @@ export interface LoadedRequirements {
   reset: (keyof Requirements)[];
 }
 
-/** The stored requirements, field by field, falling back to the defaults for anything odd. */
-export const parseRequirements = (raw: unknown): Requirements => readRequirements(raw).req;
-
 /**
  * The stored requirements, and which saved fields had to go back to their
  * defaults: odd values field by field, then any contradiction (a minimum
@@ -133,7 +130,6 @@ export function parseSentenceOptions(raw: unknown): SentenceOptions {
   };
 }
 
-export const loadRequirements = (store: KeyValueStore | undefined) => parseRequirements(readJson(store, REQUIREMENTS_KEY));
 export const loadRequirementsReport = (store: KeyValueStore | undefined) => readRequirements(readJson(store, REQUIREMENTS_KEY));
 export const saveRequirements = (store: KeyValueStore | undefined, req: Requirements) => writeJson(store, REQUIREMENTS_KEY, { ...req, version: REQUIREMENTS_VERSION });
 export const loadSentenceOptions = (store: KeyValueStore | undefined) => parseSentenceOptions(readJson(store, SENTENCE_OPTIONS_KEY));

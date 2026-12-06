@@ -320,7 +320,7 @@ describe('files on disk', () => {
     const removed: string[] = [];
     const failing = (code: string): WriteFs => ({
       openSync: () => 7,
-      writeSync: () => {
+      writeFileSync: () => {
         throw Object.assign(new Error('nope'), { code });
       },
       fsyncSync: () => {},
@@ -330,6 +330,9 @@ describe('files on disk', () => {
       },
       unlinkSync: (p) => void removed.push(String(p)),
     });
+    const collision = { ...failing('EEXIST'), openSync: () => { throw new Error('already exists'); } };
+    expect(() => writeAtomic(path, 'new', collision)).toThrow();
+    expect(removed).toEqual([]);
     expect(() => writeAtomic(path, 'new\n', failing('ENOSPC'))).toThrow(expect.objectContaining({ exitCode: EXIT.config, title: `${path} could not be written: the disk is full.`, details: ['Nothing was changed.'] }));
     expect(() => writeAtomic(path, 'new\n', failing('EACCES'))).toThrow(expect.objectContaining({ title: `${path} could not be written: permission denied.` }));
     expect(readFileSync(path, 'utf8')).toBe('old\n');

@@ -15,6 +15,7 @@ afterEach(cleanup);
 // Which fixes are found is checked here, not how fast: a search cut short by a loaded machine would find fewer.
 FIT_FIXES_DEFAULTS.budgetMs = 60_000;
 beforeEach(() => {
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: async (_key: string, work: () => void) => work() } });
   window.localStorage.clear();
   window.sessionStorage.clear();
   window.location.hash = '';

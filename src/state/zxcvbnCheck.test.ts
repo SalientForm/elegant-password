@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkWithZxcvbn } from './zxcvbnCheck';
+import { cachedReading, checkWithZxcvbn, clearReadingCache } from './zxcvbnCheck';
 
 // Reference passwords, two to each word, with the word zxcvbn 4.4.2's crack time gives each (checked 2026-10-20).
 const REFERENCE: [string, string][] = [
@@ -16,6 +16,15 @@ const REFERENCE: [string, string][] = [
 describe('checkWithZxcvbn', () => {
   it('gives each reference password its word', async () => {
     for (const [password, label] of REFERENCE) expect((await checkWithZxcvbn(password)).label, password).toBe(label);
+  });
+
+  it('releases cached readings when the session is forgotten', async () => {
+    const first = cachedReading('p4ssword');
+    expect(cachedReading('p4ssword')).toBe(first);
+    clearReadingCache();
+    const next = cachedReading('p4ssword');
+    expect(next).not.toBe(first);
+    await Promise.all([first, next]);
   });
 
   it('keeps the crack time, the guesses and what made the reading', async () => {

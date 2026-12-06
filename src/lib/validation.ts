@@ -10,7 +10,7 @@
 import type { Requirements } from './requirements';
 import { COMFORTS } from './grammar';
 import { lookupKey } from './keyboard';
-import { capitalise, plural } from './text';
+import { capitalise, plural, wordList } from './text';
 
 /** The shortest a length rule may be, and the fewest suggestions a batch may ask for. */
 export const MIN_LENGTH = 1;
@@ -82,7 +82,6 @@ export const FIELD_LABELS: Record<keyof Requirements, string> = {
   count: 'number of suggestions',
 };
 
-const list = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`);
 
 export type CountKey = 'minUppercase' | 'minLowercase' | 'minDigits' | 'minSymbols';
 
@@ -172,7 +171,7 @@ export function ruleProblems(req: Requirements): RuleProblem[] {
   if (!(typeof req.targetBits === 'number' && req.targetBits >= 0 && req.targetBits <= MAX_TARGET_BITS)) {
     add('range', `The ${FIELD_LABELS.targetBits} must be from 0 to ${MAX_TARGET_BITS} bits.`, 'targetBits');
   }
-  if (!COMFORTS.includes(req.comfort)) add('range', `${capitalise(FIELD_LABELS.comfort)} must be ${list(COMFORTS)}.`, 'comfort');
+  if (!COMFORTS.includes(req.comfort)) add('range', `${capitalise(FIELD_LABELS.comfort)} must be ${wordList(COMFORTS)}.`, 'comfort');
 
   // Style.
   if (typeof req.separator !== 'string') add('separator-invalid', `The ${FIELD_LABELS.separator} must be text.`, 'separator');

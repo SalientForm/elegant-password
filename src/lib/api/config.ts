@@ -6,9 +6,7 @@
 import { checkConfig, type KeyPath } from '../config/check';
 import { describeValue, formatValue, keyPath, reqField } from '../config/fields';
 import { configToJson, type Config, type ConfigValue } from '../config/json';
-import type { ConfigModel } from '../config/model';
-import { SITE_NAMES } from '../config/names';
-import { changedOptions, emptyLayer, layerSettings, type Layer, type Origin } from '../config/resolve';
+import { changedOptions, emptyLayer, layerSettings, configLayer } from '../config/resolve';
 import { configToText } from '../config/text';
 import { configFromYaml as readYaml } from '../config/yaml';
 import { configProblems, drawProblems, warningsOf } from '../consistency';
@@ -72,7 +70,7 @@ export function resolveConfig(config: unknown): Resolved {
   if (!checked.ok) return { ok: false, problems: checked.problems.map((p) => ({ keys: p.path.length ? [pathText(p.path)] : [], message: p.message })) };
   const model = checked.config;
 
-  const layered = layerSettings<Stated>(layerOf(model), emptyLayer());
+  const layered = layerSettings<Stated>(configLayer(model, (key) => ({ kind: 'key', key } as Stated)), emptyLayer());
   if (!layered.ok) throw new Error('a configuration holds no rules text'); // never: only tep's flags do
   const { req, typingMode } = layered;
   const keysOf = (fields: readonly (keyof Requirements)[]) => [...new Set(fields.flatMap((k) => (reqField(k) ? [keyPath(reqField(k)!)] : [])))];
@@ -94,22 +92,6 @@ export function resolveConfig(config: unknown): Resolved {
   const notes = (config as { version?: unknown }).version === 1 ? ['This is a version 1 configuration: its mode was read as typing-mode. Written again, it is version 2.'] : [];
   const settings: SettingsData = { req, sentenceOptions: layered.sentenceOptions, mappingSettings: layered.mappingSettings, typingMode };
   return { ok: true, settings: settings as unknown as Settings, warnings, notes, changed: changedOptions(req, typingMode) };
-}
-
-/** The layer a checked configuration states, each value traced to its key. */
-function layerOf(model: ConfigModel): Layer<Origin<Stated>> {
-  const at = (key: string): Stated => ({ kind: 'key', key });
-  const layer = emptyLayer<Origin<Stated>>();
-  if (model.typingMode) layer.mode = { value: model.typingMode, source: at('typing-mode') };
-  if (model.site) layer.site = { value: SITE_NAMES.find((s) => s.name === model.site)!.value, source: at('site') };
-  const put = (section: string, values: Record<string, unknown>) => {
-    for (const [name, value] of Object.entries(values)) layer.values[name] = { value, source: at(`${section}.${name}`) };
-  };
-  put('rules', model.rules);
-  if (model.options !== 'preset') put('options', model.options);
-  put('sentence', model.sentence);
-  if (model.swaps) layer.mappings = { value: model.swaps, source: at('swaps') };
-  return layer;
 }
 
 /**

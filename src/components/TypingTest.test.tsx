@@ -90,7 +90,7 @@ describe('TypingTest', () => {
 
   it('treats a paste as choosing the password to test, with its hint when it is a known one', () => {
     const local = memoryStore();
-    local.setItem(SELECTED_KEY, JSON.stringify([{ password: 'jr;B;5ls;Fpc', hint: 'jupiter brings 5 leds for piece', addedAt: '2026-10-15T00:00:00.000Z' }]));
+    local.setItem(SELECTED_KEY, JSON.stringify([{ password: 'jr;B;5ls;Fpc', hint: 'jupiter brings 5 leds for piece' }]));
     const clock = { t: 0 };
     render(
       <PasswordsProvider local={local} session={memoryStore()} debounceMs={0}>
@@ -207,7 +207,7 @@ describe('TypingTest', () => {
 
   it('takes the password last added to the list, with its hint, and scores all three badges; a typed one has no hint', () => {
     const local = memoryStore();
-    local.setItem(SELECTED_KEY, JSON.stringify([{ password: 'Old;one', hint: 'old one', addedAt: '2026-10-15T00:00:00.000Z' }]));
+    local.setItem(SELECTED_KEY, JSON.stringify([{ password: 'Old;one', hint: 'old one' }]));
     const clock = { t: 0 };
     function Adder() {
       const p = usePasswords();
@@ -249,7 +249,7 @@ describe('TypingTest', () => {
   it('cuts a long password under test with an ellipsis, and a click shows the whole of it, like the list', () => {
     const local = memoryStore();
     const long = '13;Worthy;storks;openly;pet;twisty;toys;and;more;words;yet';
-    local.setItem(SELECTED_KEY, JSON.stringify([{ password: long, hint: '13 worthy storks openly pet twisty toys and more words yet', addedAt: '2026-10-15T00:00:00.000Z' }]));
+    local.setItem(SELECTED_KEY, JSON.stringify([{ password: long, hint: '13 worthy storks openly pet twisty toys and more words yet' }]));
     render(
       <PasswordsProvider local={local} session={memoryStore()} debounceMs={0}>
         <TypingTest />
@@ -301,8 +301,8 @@ describe('TypingTest and the list shrinking', () => {
     local.setItem(
       SELECTED_KEY,
       JSON.stringify([
-        { password: 'Old;one', hint: 'old one', addedAt: '2026-10-15T00:00:00.000Z' },
-        { password: 'New;two', hint: 'new two', addedAt: '2026-10-15T01:00:00.000Z' },
+        { password: 'Old;one', hint: 'old one' },
+        { password: 'New;two', hint: 'new two' },
       ]),
     );
     const clock = { t: 0 };

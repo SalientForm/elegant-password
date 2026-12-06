@@ -88,6 +88,7 @@ describe('session records the cards cannot read', () => {
     if (!good.ok) throw new Error('unexpected');
     const s = good.suggestions[0]!;
     expect(isSuggestion(s)).toBe(true);
+    expect(isSuggestion({ ...s, difficulty: { ...s.difficulty, criteria: [{ ...s.difficulty.criteria[0], id: 'removed-criterion' }] } })).toBe(false);
     const twist = { wordIndex: 0, before: 'otters', after: '0tters', mapping: { from: 'o', to: '0', kind: 'digit' } };
     expect(isSuggestion({ ...s, twists: [twist] })).toBe(true);
     expect(isSuggestion({ ...s, twists: [null] })).toBe(false);

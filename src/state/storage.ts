@@ -22,13 +22,15 @@ export function memoryStore(): KeyValueStore {
 /** The browser's localStorage or sessionStorage, or undefined when it cannot be used. */
 export function browserStore(kind: 'local' | 'session'): KeyValueStore | undefined {
   try {
-    const store = kind === 'local' ? globalThis.localStorage : globalThis.sessionStorage;
-    if (!store) return undefined;
-    // Accessing storage can throw (blocked); writing can throw (quota). Probe once.
-    const probe = '__elegant-passwords-probe__';
-    store.setItem(probe, '1');
-    store.removeItem(probe);
-    return store;
+    return kind === 'local' ? globalThis.localStorage : globalThis.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+export function parseJson(raw: string | null): unknown {
+  try {
+    return raw === null ? undefined : JSON.parse(raw);
   } catch {
     return undefined;
   }
@@ -37,9 +39,7 @@ export function browserStore(kind: 'local' | 'session'): KeyValueStore | undefin
 /** Parsed JSON under `key`, or undefined when missing, malformed or blocked. */
 export function readJson(store: KeyValueStore | undefined, key: string): unknown {
   try {
-    const raw = store?.getItem(key);
-    if (raw === null || raw === undefined) return undefined;
-    return JSON.parse(raw) as unknown;
+    return store && parseJson(store.getItem(key));
   } catch {
     return undefined;
   }

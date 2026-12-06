@@ -61,10 +61,10 @@ import {
   type Slot,
 } from './grammar';
 import { typingProfile, type TypingProfile } from './keyboard';
-import { easedText } from './ease';
+import { easedText, clearEaseCache } from './ease';
 import { BITS_PER_ENGLISH_LETTER, collapseRuns, isMemorableDigits, MEMORABLE_DIGITS_CHOICES } from './strength';
 import { dropVowels, normalizeSentence, SMALL_WORDS, trimInterior } from './text';
-import { BUILT_IN_MAPPINGS, spellingsOf, twistOutcomes, type Mapping } from './twists';
+import { BUILT_IN_MAPPINGS, spellingsOf, twistOutcomes, type Mapping, clearSpellingCache } from './twists';
 
 /** 'eased': whole, with its deliberate swap for typing ease ("wise" typed "wyse"). */
 export type WordForm = 'word' | 'eased' | 'short' | 'initial' | 'number' | 'dropped';
@@ -725,4 +725,13 @@ export function inferredHint(password: string, mappings: readonly Mapping[] = BU
  */
 export function difficultyAlone(password: string): Difficulty {
   return scoreCold(password, inferredHint(password)).difficulty;
+}
+
+export function clearScoreCaches(): void {
+  cache.clear();
+  expandCache.clear();
+  recoverCache.clear();
+  inferredCache.clear();
+  clearEaseCache();
+  clearSpellingCache();
 }

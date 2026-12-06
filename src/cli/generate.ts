@@ -10,7 +10,7 @@ import { runInputs } from '../lib/engine';
 import { fitFixes } from '../lib/fitFixes';
 import { NEAREST_WARNING, shortfallWarning } from '../lib/generate';
 import { inputsFor, presentSuggestions } from '../lib/pipeline';
-import { sentenceProblem } from '../lib/text';
+import { MAX_HINT_LENGTH, sentenceProblem } from '../lib/text';
 import { copyToClipboard } from './clipboard';
 import { DEFAULT_CONFIG_FILE, layerOf, loadConfig } from './config';
 import { CliError, EXIT, ISSUES, usageError } from './errors';
@@ -26,16 +26,30 @@ async function readSentence(io: Io): Promise<string> {
   if (io.stdin.isTTY) {
     return (await io.prompter().secret({ message: 'Your sentence (not shown as you type)', validate: sentenceProblem })).trim();
   }
-  const text = await io.stdin.readAll();
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (!lines.length) throw usageError('--sentence - found nothing on stdin.', 'Pipe a sentence in (tep g --sentence - < sentence.txt), or run at a terminal to type it.');
-  if (lines.length > 1) throw usageError(`--sentence - found ${lines.length} lines on stdin; it takes one sentence, on one line.`);
-  const problem = sentenceProblem(lines[0]!);
+  let sentence = '';
+  let whitespace = '';
+  let ended = false;
+  for await (const chunk of io.stdin.chunks()) {
+    for (const char of chunk) {
+      if (char === '\n') {
+        ended ||= !!sentence;
+        whitespace = '';
+      } else if (char.trim() === '') {
+        if (sentence && !ended && whitespace.length <= MAX_HINT_LENGTH) whitespace += char;
+      } else {
+        if (ended) throw usageError('--sentence - found 2 lines on stdin; it takes one sentence, on one line.');
+        if (sentence.length + whitespace.length + char.length > MAX_HINT_LENGTH) {
+          throw usageError(`--sentence -: the sentence on stdin exceeds ${MAX_HINT_LENGTH} characters. Use a shorter sentence.`);
+        }
+        sentence += whitespace + char;
+        whitespace = '';
+      }
+    }
+  }
+  if (!sentence) throw usageError('--sentence - found nothing on stdin.', 'Pipe a sentence in (tep g --sentence - < sentence.txt), or run at a terminal to type it.');
+  const problem = sentenceProblem(sentence);
   if (problem) throw usageError(`--sentence -: the sentence on stdin cannot be used. ${problem}`);
-  return lines[0]!;
+  return sentence;
 }
 
 export async function generateCommand(argv: string[], io: Io): Promise<number> {

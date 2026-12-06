@@ -4,14 +4,13 @@
 // the strength figures to score, scoreReadings to read the scores.
 
 import { lookup, MODE_NAMES } from '../config/names';
-import { DEFAULT_TYPING_MODE, difficultyIn } from '../difficulty';
+import { DEFAULT_TYPING_MODE } from '../difficulty';
 import { runInputs } from '../engine';
 import type { GeneratedSentence, RequirementCheck } from '../generate';
 import { inputsFor, presentSuggestions, type GenerationSettings } from '../pipeline';
 import { scoreReadings, type ScoreReadings } from '../readings';
-import { difficultyAlone, scoreCold } from '../score';
+import { passwordScores } from '../passwordScores';
 import { DEFAULT_SORT } from '../sort';
-import { rawBits, strengthBits } from '../strength';
 import { sentenceProblem } from '../text';
 import { MAX_COUNT, MIN_COUNT } from '../validation';
 import { settingsData, type Problem, type Settings } from './config';
@@ -138,8 +137,5 @@ export function scorePassword(password: string, hint: string, typingMode?: strin
     if (!found.ok) throw new RangeError(found.error);
     mode = found.value;
   }
-  const own = hint.trim();
-  const cold = own ? scoreCold(password, own) : undefined;
-  const difficulty = difficultyIn(password, cold?.difficulty ?? difficultyAlone(password), mode);
-  return scoreReadings({ strength: strengthBits(password), raw: rawBits(password), difficulty, ...(cold ? { memorability: cold.memorability.score } : {}) });
+  return scoreReadings(passwordScores(password, hint, mode));
 }

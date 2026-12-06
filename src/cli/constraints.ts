@@ -45,6 +45,8 @@ export interface Answers {
   optionsHow?: 'preset' | 'each';
   /** Option values by field name, when set one by one. */
   options: Record<string, unknown>;
+  /** Explicit keys retained when a loaded file has options hidden in the current mode. */
+  loadedOptions?: string[];
   /** Count and order, when set. */
   output: Record<string, unknown>;
   /** Carried over from a loaded file untouched: the wizard does not ask about these. */
@@ -359,7 +361,7 @@ export function rulesOf(a: Answers): Record<string, unknown> {
  */
 export function optionsHowShape(a: Answers, where: Where, prefill = false): SelectShape<'preset' | 'each'> {
   const apply = (x: Answers, how: 'preset' | 'each'): Answers => {
-    if (how === 'preset') return { ...x, optionsHow: 'preset', options: {} };
+    if (how === 'preset') return { ...x, optionsHow: 'preset', options: {}, loadedOptions: undefined };
     if (x.optionsHow === 'each') return x;
     const req = reqOf({ ...x, optionsHow: 'preset' });
     const unused = new Set(unusedIn(x.mode ?? DEFAULT_TYPING_MODE).map((u) => reqField(u.key)!.name));

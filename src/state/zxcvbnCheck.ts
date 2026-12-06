@@ -12,3 +12,21 @@ export const checkWithZxcvbn: ZxcvbnCheck = async (password) => {
   const result = timed("zxcvbn's reading", () => zxcvbn(password)); // the library call alone, not its lazy load
   return readingOf(result, password);
 };
+
+// Readings of passwords on screen (cards, the typing test), kept for the visit so a card shown again is not
+// worked out again. My list keeps its own readings in storage. Cleared at a size, like the scoring caches.
+const CACHE_LIMIT = 500;
+const cache = new Map<string, Promise<ZxcvbnReading>>();
+
+export const clearReadingCache = () => cache.clear();
+
+export function cachedReading(password: string): Promise<ZxcvbnReading> {
+  let reading = cache.get(password);
+  if (!reading) {
+    if (cache.size >= CACHE_LIMIT) cache.clear();
+    reading = checkWithZxcvbn(password);
+    reading.catch(() => { if (cache.get(password) === reading) cache.delete(password); }); // a failed load is tried again next time
+    cache.set(password, reading);
+  }
+  return reading;
+}

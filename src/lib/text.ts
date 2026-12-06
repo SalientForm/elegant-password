@@ -97,3 +97,9 @@ export const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.
 
 /** The text with its first character in lower case: a sentence carried into another. */
 export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
+/** Join choices in a sentence, preserving the product's conjunction and punctuation. */
+export function wordList(items: readonly string[], conjunction: 'and' | 'or' = 'or'): string {
+  if (items.length < 2) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} ${conjunction} ${items.at(-1)}`;
+}

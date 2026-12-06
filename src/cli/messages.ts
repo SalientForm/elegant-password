@@ -8,7 +8,7 @@
 import type { Problem, TargetWarning } from '../lib/consistency';
 import { drawProblems } from '../lib/consistency';
 import { plan, type Requirements } from '../lib/generate';
-import { capitalise, plural } from '../lib/text';
+import { capitalise, plural, wordList } from '../lib/text';
 import { allowedSymbolSet, MAX_LENGTH, MIN_LENGTH } from '../lib/validation';
 import { describeFix, type FitFix } from '../lib/fitFixes';
 import { describeValue, FIELDS, reqField, type CliField } from './fields';
@@ -88,7 +88,6 @@ function valueLine(req: Requirements, f: CliField, refer: Refer): string {
  */
 const toDrawExactly = (fix: string) => `To draw a sentence that fits exactly, ${fix.charAt(0).toLowerCase()}${fix.slice(1)}`;
 
-const list = (items: string[], last = 'or') => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ${last} ${items.at(-1)}`);
 
 /**
  * A contradiction in full. `makes`, when given, says whether requirements make passwords with the inputs at hand
@@ -115,15 +114,15 @@ export function explainProblem(problem: Problem, req: Requirements, refer: Refer
       return {
         title: `The minimum length (${req.minLength}) is above the maximum length (${req.maxLength}).`,
         values: values('minLength', 'maxLength'),
-        fix: ways.length ? `${capitalise(ways.length === 2 ? `${ways[0]}, or ${ways[1]}` : list(ways))}.` : `Widen the length range (${change('minLength')}, ${change('maxLength')}).`,
+        fix: ways.length ? `${capitalise(ways.length === 2 ? `${ways[0]}, or ${ways[1]}` : wordList(ways))}.` : `Widen the length range (${change('minLength')}, ${change('maxLength')}).`,
       };
     }
     case 'counts-exceed-max': {
       const sum = counts.reduce((n, k) => n + req[k], 0);
       return {
-        title: `${list(counts.map((k) => plural(req[k], F(k).label.replace(/^required /, '').replace(/s$/, ''))), 'and')} need at least ${sum} characters, more than the maximum length of ${req.maxLength}.`,
+        title: `${wordList(counts.map((k) => plural(req[k], F(k).label.replace(/^required /, '').replace(/s$/, ''))), 'and')} need at least ${sum} characters, more than the maximum length of ${req.maxLength}.`,
         values: values('maxLength', ...counts),
-        fix: `Raise the maximum length to ${sum} or more (${change('maxLength')}), or require fewer: ${list(counts.map((k) => `${F(k).label} (${change(k)})`))}.`,
+        fix: `Raise the maximum length to ${sum} or more (${change('maxLength')}), or require fewer: ${wordList(counts.map((k) => `${F(k).label} (${change(k)})`))}.`,
       };
     }
     case 'symbols-none-allowed':
@@ -164,11 +163,11 @@ export function explainProblem(problem: Problem, req: Requirements, refer: Refer
         ...(min !== undefined ? [`lower the minimum length to ${min} or less (${change('minLength')})`] : []),
         ...fewer,
       ];
-      const withCounts = counts.length ? ` with ${list(counts.map((k) => plural(req[k], F(k).label.replace(/^required /, '').replace(/s$/, ''))), 'and')}` : '';
+      const withCounts = counts.length ? ` with ${wordList(counts.map((k) => plural(req[k], F(k).label.replace(/^required /, '').replace(/s$/, ''))), 'and')}` : '';
       return {
         title: `No made-up sentence fits between ${req.minLength} and ${req.maxLength} characters${withCounts}.`,
         values: values('minLength', 'maxLength', ...counts),
-        fix: toDrawExactly(ways.length ? `${list(ways)}.` : 'Widen the length range.'),
+        fix: toDrawExactly(ways.length ? `${wordList(ways)}.` : 'Widen the length range.'),
       };
     }
     case 'too-few-letters': {
@@ -188,7 +187,7 @@ export function explainProblem(problem: Problem, req: Requirements, refer: Refer
             ? `No made-up sentence between ${req.minLength} and ${req.maxLength} characters has ${plural(req.minUppercase + req.minLowercase, 'letter')} for ${plural(req.minUppercase, 'capital')} and ${plural(req.minLowercase, 'lowercase letter')}.`
             : `No made-up sentence between ${req.minLength} and ${req.maxLength} characters has ${plural(req.minUppercase, 'letter')} to capitalise.`,
         values: values('minUppercase', ...(req.minLowercase > 0 ? (['minLowercase'] as const) : []), 'maxLength', ...shapes),
-        fix: toDrawExactly(`${list(ways)}.`),
+        fix: toDrawExactly(`${wordList(ways)}.`),
       };
     }
     case 'no-closing': {
@@ -206,7 +205,7 @@ export function explainProblem(problem: Problem, req: Requirements, refer: Refer
       return {
         title: problem.message,
         values: f.map((x) => valueLine(req, x, refer)),
-        fix: f.length ? `Change ${list(f.map((x) => howToChange(x, refer.source(x))))}.` : 'Change the settings named above.',
+        fix: f.length ? `Change ${wordList(f.map((x) => howToChange(x, refer.source(x))))}.` : 'Change the settings named above.',
       };
     }
   }

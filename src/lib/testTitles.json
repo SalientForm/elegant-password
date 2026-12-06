@@ -166,6 +166,10 @@
       {
         "kind": "test",
         "title": "framed by a page on another origin, the build shows only a notice and a link to a tab of its own; the dev server stays frameable"
+      },
+      {
+        "kind": "test",
+        "title": "two tabs queue additions behind the same list lock and both survive reload"
       }
     ]
   },
@@ -819,6 +823,10 @@
       {
         "kind": "group",
         "title": "tep g: output"
+      },
+      {
+        "kind": "test",
+        "title": "stops consuming stdin as soon as a sentence crosses the limit between chunks"
       },
       {
         "kind": "test",
@@ -1606,6 +1614,10 @@
       {
         "kind": "test",
         "title": "refuses a directory, or a file in a directory that does not exist"
+      },
+      {
+        "kind": "test",
+        "title": "keeps an explicit two-finger override across a wizard save"
       }
     ]
   },
@@ -4872,7 +4884,7 @@
       },
       {
         "kind": "test",
-        "title": "says a removal failed too, rather than letting the password come back on reload unannounced"
+        "title": "replays a failed %s and keeps another tab’s later addition"
       },
       {
         "kind": "test",
@@ -4967,7 +4979,7 @@
       },
       {
         "kind": "test",
-        "title": "stores only the password and hint (and when it was added)"
+        "title": "stores only the password and hint"
       },
       {
         "kind": "test",
@@ -5131,6 +5143,10 @@
       },
       {
         "kind": "test",
+        "title": "keeps existing storage readable and removable when writes exceed quota"
+      },
+      {
+        "kind": "test",
         "title": "reports no browser storage outside a browser"
       }
     ]
@@ -5145,6 +5161,10 @@
       {
         "kind": "test",
         "title": "gives each reference password its word"
+      },
+      {
+        "kind": "test",
+        "title": "releases cached readings when the session is forgotten"
       },
       {
         "kind": "test",

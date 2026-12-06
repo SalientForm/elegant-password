@@ -20,6 +20,17 @@ async function run(args: string[], over: Parameters<typeof fakeIo>[0] = {}): Pro
 const ESC = '\u001b[';
 
 describe('tep g: output', () => {
+  it('stops consuming stdin as soon as a sentence crosses the limit between chunks', async () => {
+    const io = fakeIo();
+    io.stdin.chunks = function* () {
+      yield 'x'.repeat(512);
+      yield 'y';
+      throw new Error('read past the limit');
+    };
+    expect(await main(['g', '--sentence', '-'], io)).toBe(EXIT.usage);
+    expect(io.err()).toContain('exceeds 512 characters');
+  });
+
   it('piped, prints one password and nothing else', async () => {
     const { code, io } = await run(['g']);
     expect(code).toBe(EXIT.ok);
@@ -257,6 +268,9 @@ describe('tep g: the command line (exit 2)', () => {
     await usage(['--strength', 'strng'], '--strength must be minimal, everyday, strong, very-strong, master-password, or a number of bits from 0 to 256; found "strng". Did you mean strong?'); // one question mark, no full stop after it
   });
   it('--no-x is only for a setting that is on or off', async () => {
+    await usage(['--no-config', '--no-config'], /given 2 times/);
+    await usage(['--no-color', '--no-color'], /given 2 times/);
+    await usage(['--', '--no-config'], /is not a flag/);
     await usage(['--no-copy'], 'unknown flag --no-copy.', /^copy is off unless --copy is given; there is no --no-copy\.$/);
     await usage(['--no-explain'], 'unknown flag --no-explain.');
     expect((await run(['g', '-n', '1', '--no-number'])).code).toBe(EXIT.ok); // a setting: fine
@@ -354,7 +368,7 @@ describe('tep g: your own sentence', () => {
     expect(noWords.io.err()).toContain('It has no words');
     const long = await run(['g', '--sentence', '-'], { stdin: `${'sally eats sweets '.repeat(29)}\n` }); // 521 characters once trimmed
     expect(long.code).toBe(EXIT.usage);
-    expect(long.io.err()).toContain('--sentence -: the sentence on stdin cannot be used. The sentence is 521 characters; 512 is the most this tool takes. Use a shorter sentence.');
+    expect(long.io.err()).toContain('--sentence -: the sentence on stdin exceeds 512 characters. Use a shorter sentence.');
   });
 
   it('asks for it, hidden, at a terminal, refusing a blank one', async () => {

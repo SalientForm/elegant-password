@@ -486,3 +486,11 @@ describe('tep config: the command line', () => {
     expect(missing.err()).toContain('no/such/x.yml cannot be written: the directory no/such does not exist.');
   });
 });
+
+it('keeps an explicit two-finger override across a wizard save', () => {
+  const loaded = parseConfig('version: 2\ntyping-mode: two-finger\noptions:\n  avoid-pinky: true\n', 'before');
+  const saved = parseConfig(serializeConfig(modelOf(answersOf(loaded.model)), '2026-12-06'), 'after');
+  expect(saved.model.options).toMatchObject({ 'avoid-pinky': true });
+  const settings = (file: typeof loaded) => resolve(layerOf(file), flagsLayer({}), { tty: true }).generation;
+  expect(settings(saved)).toEqual(settings(loaded));
+});
