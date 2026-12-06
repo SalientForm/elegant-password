@@ -181,8 +181,9 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
           {PROFILE_LABELS.shortest}
         </label>
         <p className="hint">
-          Cuts each sentence shape to the fewest characters that still reach the target, so the password is as short as
-          the target allows. At {MINIMAL_LABEL} it is the shortest sentence the site's rules allow.
+          Draws the shortest sentence that still reaches the target, then types any sentence, drawn or your own, as
+          short as it can while it still does, so the password is as short as the target allows. At {MINIMAL_LABEL} it is
+          the shortest password the site's rules allow.
         </p>
         <Problems list={problems} anchor="strength" />
       </fieldset>
@@ -300,7 +301,8 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
             disabled={value.minDigits > 0}
             onChange={(e) => set('includeNumber', e.target.checked)}
           />
-          {PROFILE_LABELS.includeNumber}, placed at random (about {numberBits} bits for two keystrokes, plus its place)
+          {PROFILE_LABELS.includeNumber}: placed at random in a drawn sentence (about {numberBits} bits for two keystrokes, plus
+          its place), put in front of your own
         </label>
         {value.minDigits > 0 && <p className="hint">Always on while digits are required under Must contain.</p>}
         <span className="field-label">{PROFILE_LABELS.initials}</span>

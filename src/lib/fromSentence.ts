@@ -377,13 +377,20 @@ export function* compressions(start: Token[], req: Requirements, opts: SentenceO
   }
 }
 
+/**
+ * A made-up noun: one the tool drew into a noun slot or swapped in. A word
+ * the user typed is their own word, even when it is spelled like a key roll
+ * ("were", "trio", "port").
+ */
+const madeUpAt = (word: string, role: WordRole) => role === 'noun' && isMadeUpNoun(word);
+
 function attempt(ctx: Context): Attempt {
   const { base, roles, req, opts, rng } = ctx;
   // 1-2. Tokens, initials and shorthand.
   let start: Token[] = base.map((w, i) => ({
     text: w,
     original: w,
-    kind: isNumber(w) ? 'number' : isMadeUpNoun(w) ? 'madeUp' : 'word',
+    kind: isNumber(w) ? 'number' : madeUpAt(w, roles[i]!) ? 'madeUp' : 'word',
     small: SMALL_WORDS.has(w),
     role: roles[i]!,
   }));
@@ -848,7 +855,7 @@ function sentenceLevel(words: readonly string[], roles: readonly WordRole[], hin
     hint = `${n} ${hint}`;
     steps.push(`added ${n} in front: a leading number`);
   }
-  const need = req.madeUp - w.filter(isMadeUpNoun).length;
+  const need = req.madeUp - w.filter((x, i) => madeUpAt(x, r[i]!)).length;
   if (need > 0) {
     const nouns = w.flatMap((x, i) => ((r[i] === 'noun' || r[i] === 'yours') && isListWord('noun' satisfies Slot, x) ? [i] : []));
     const chosen: number[] = [];
@@ -915,7 +922,7 @@ function fit(
   if (req.separator === 'auto' && separator === '' && words.length > 1 && !req.glue) {
     warnings.push('No separator is available, so the words run together. Spaces or a symbol make it easier to read.');
   }
-  if (req.shiftReach && req.minUppercase > 0 && !words.some((w) => /[a-z]/.test(w) && !isMadeUpNoun(w) && !isFarShift(w.match(/[a-z]/)![0]!.toUpperCase()))) {
+  if (req.shiftReach && req.minUppercase > 0 && !words.some((w, i) => /[a-z]/.test(w) && !madeUpAt(w, roles[i]!) && !isFarShift(w.match(/[a-z]/)![0]!.toUpperCase()))) {
     warnings.push(`No word in this sentence starts with a letter one hand can capitalise while holding Shift (${FAR_SHIFT_LETTERS.join(' ')} are out of reach).`);
   }
 

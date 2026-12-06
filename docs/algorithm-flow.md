@@ -22,7 +22,7 @@ their own step.
 | Keep Shift within reach | specific | Shifted symbols more than 4 keys from both Shift keys (`$ % ^ & * (`) are removed from the same set; the opening capital goes to a word whose first letter capitalises in reach (not T G B Y H N U J I) when the sentence has one, else a warning says so. If every allowed symbol is out of reach, one is used and a warning says so. |
 | Typing comfort | specific | Each word pool (and the number pool) is ranked by typing cost and cut to the easiest 40 / 70 / 100 %. With deliberate swaps on, words are ranked as typed with their swap. |
 | Deliberate swaps (typing ease) | specific | On by default. A whole word with a same-finger jump or a reach of 6+ key widths is typed with one fixed sound-alike misspelling that removes it (`wise` → `wyse`, `ease.ts`). A fixed function of the word: 0 bits. Planning counts words at their typed length with unchanged pool sizes; letters only, so the separator and symbol rules never meet it; fitting swaps the words still whole unless that leaves too few letters for the uppercase rule. |
-| Target bits | specific | Among templates that reach the target, the shortest expected length wins; otherwise the strongest, with a warning. A warning also says when the fitted passwords fall below a target the plan reaches. |
+| Target bits | specific | Among templates that reach the target, the shortest expected length wins; otherwise the strongest, with a warning. A warning also says when no fitted password reaches the target, for a drawn sentence or the user's own, and each card below it is marked. |
 | Shortest that meets the target | specific | Before the choice, each template's length windows are cut, together, to the fewest characters at which its count reaches 2^target (one length when the first that fits already does; left alone when no cut reaches it). Bits are exact over the cut set. Fitting then compresses each password toward the shortest whose figure still reaches the target, for every sentence, kept or typed; a compress-toward length wins over it, and a sentence padded up to the minimum is not shortened first. |
 | Number | specific | Drawn: placed in front of a random noun phrase; the position is counted as bits. A sentence with no number gets one in front when a leading number is asked for, in the hint too. |
 | Capital initials | specific | Fitting turns N random words into one capital letter, keeping enough letters for the uppercase rule. Drawing counts them at fixed-priority positions (the slot's pool becomes its distinct initials) so the sentence is long enough. Never swapped. |
@@ -220,9 +220,10 @@ flowchart TD
   C --> C2[repeated digits or symbols count as the\nsame word; a length tag's digits are a number word]
   C2 --> D{hint matches a\nsentence template?}
   D -- yes --> E[most restrictive comfort level whose pools\ncontain every word, pools ranked as written or as typed,\nfewer bits kept → pool sizes →\nsentence bits = Σ log2 sizes + number position]
-  D -- no --> F[each word from its text: a list pick,\n2.3 bits a letter, or its digits;\n+ log2 C(eligible words, initials)]
-  E --> G[swap bits = log2 of the distinct outcomes\nfor exactly the random swaps found,\nover the session's swap list;\ndeliberate swaps 0 bits]
-  F --> G
+  D -- no --> F[each word from its text: a list pick,\n2.3 bits a letter, or its digits]
+  E --> I[+ log2 C(eligible words, initials):\nfitting draws which words become initials]
+  F --> I
+  I --> G[swap bits = log2 of the distinct outcomes\nfor exactly the random swaps found,\nover the session's swap list;\ndeliberate swaps 0 bits]
   G --> H[bits, capped at the password's own text reading;\ndifficulty rubric on the password,\nmemory load = words + random swaps;\nmemorability: deliberate swaps cost nothing]
 ```
 

@@ -637,6 +637,18 @@ describe('the drawing options on any sentence', () => {
     expect(none.warnings).toContain("This sentence has no nouns on the tool's noun list to replace, so the made-up noun asked for was not used.");
   });
 
+  it('treats a typed word spelled like a key roll ("were", "trio") as the user\'s own word, not a made-up noun', () => {
+    expect(isMadeUpNoun('were') && isMadeUpNoun('trio')).toBe(true); // the premise: both spell key rolls
+    const both = fromSentence('were trio', req({ minLength: 6, minUppercase: 1 }), undefined, { rng: seeded(4) });
+    expect(both.suggestions.length).toBeGreaterThan(0);
+    expect(both.suggestions.every((s) => /[A-Z]/.test(s.password))).toBe(true); // a typed word can take the capital
+    const r = fromSentence('the otters were near boats', req({ madeUp: 1, count: 1, maxLength: 64, minDigits: 0 }), { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none' }, { rng: seeded(4) });
+    const words = r.suggestions[0]!.hint.split(' ');
+    expect(words).toContain('were');
+    expect(words.filter((w) => isMadeUpNoun(w) && w !== 'were')).toHaveLength(1); // one swapped in for a noun on the list
+    expect(r.warnings.join(' ')).not.toMatch(/made-up noun/);
+  });
+
   it('replaces the same word in the hint as in the password: the second of a repeated noun, a noun with an apostrophe or an accent', () => {
     for (let seed = 1; seed <= 12; seed++) {
       for (const typed of ['boats chase boats quietly', "my otter's boats sink", 'the café otters paint boats']) {

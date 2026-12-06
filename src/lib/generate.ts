@@ -838,15 +838,18 @@ export const MAX_SENTENCE_DRAWS = 8;
 
 /**
  * The warning when the fitted passwords do not reach the target: fitting
- * typed the sentence shorter than the plan counted on, or (`nearest`) the
+ * typed the sentence shorter than the plan counted on; or (`nearest`) the
  * rules leave room for no sentence the tool draws, so the fitting options
- * are not what holds the passwords back.
+ * are not what holds the passwords back; or (`own`) the user's own sentence
+ * is too short or too plain for it.
  */
-export function fittedShortfallWarning(bits: number, req: Requirements, nearest = false): string {
-  return (
-    `Fitted to the rules and the fitting options, these passwords reach at most ${bits.toFixed(1)} bits, below the ${req.targetBits}-bit target. ` +
-    (nearest ? 'Raise the maximum length or require fewer characters.' : 'Shrink fewer words, compress toward a longer length, or use fewer initials and two-letter words.')
-  );
+export function fittedShortfallWarning(bits: number, req: Requirements, cause: 'fitting' | 'nearest' | 'own' = 'fitting'): string {
+  const advice = {
+    fitting: 'Shrink fewer words, compress toward a longer length, or use fewer initials and two-letter words.',
+    nearest: 'Raise the maximum length or require fewer characters.',
+    own: 'Use a longer sentence, shrink fewer words, or use fewer initials and two-letter words.',
+  }[cause];
+  return `Fitted to the rules and the fitting options, these passwords reach at most ${bits.toFixed(1)} bits, below the ${req.targetBits}-bit target. ${advice}`;
 }
 
 /** The warning for a plan short of the target, so a front end that says it its own way can tell it apart. */

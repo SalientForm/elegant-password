@@ -12,7 +12,7 @@ afterEach(cleanup);
 
 const first = (over: Partial<Requirements>, seed = 1) => {
   const r = generate({ ...DEFAULT_REQUIREMENTS, count: 1, ...over }, { rng: seeded(seed) });
-  return { s: r.suggestions[0]!, context: { separator: r.separator, source: 'drawn' as const } };
+  return { s: r.suggestions[0]!, context: { separator: r.separator, source: 'drawn' as const, targetBits: 0 } };
 };
 const show = (s: Suggestion, context: CardContext, index = 0, extra: Partial<React.ComponentProps<typeof SuggestionCard>> = {}) =>
   render(<SuggestionCard suggestion={s} context={context} index={index} {...extra} />);
@@ -34,6 +34,15 @@ describe('SuggestionCard', () => {
     expect(screen.getByText(/hint words keep their full length/)).toBeTruthy();
     expect(screen.getByText(/brevity \d+%/)).toBeTruthy();
     expect(screen.getByText(/^(No random swaps, so no penalty\.|\d+ words? ha(s|ve) random swaps: −\d+ points\.)( The (\d+ )?deliberate swaps? costs? nothing: (it|each) comes with its word\.)?$/)).toBeTruthy();
+  });
+
+  it('marks the bits figure when the password is below the strength target, and only then', () => {
+    const { s, context } = first({});
+    show(s, { ...context, targetBits: Math.ceil(s.bits) + 1 });
+    expect(screen.getByText(new RegExp(`bits if the tool is known, below the ${Math.ceil(s.bits) + 1}-bit target`)).classList.contains('below')).toBe(true);
+    cleanup();
+    show(s, { ...context, targetBits: Math.floor(s.bits) });
+    expect(screen.getByText(/bits if the tool is known$/).classList.contains('below')).toBe(false);
   });
 
   it('explains whole-word capitals, initials, spaces, no separator and a chosen stretch', () => {
@@ -61,11 +70,14 @@ describe('SuggestionCard', () => {
   it('shows the user\'s own sentence with its change steps and the random bits', async () => {
     const r = fromSentence('jupiter brings 5 leds for piece', { ...DEFAULT_REQUIREMENTS, separator: ';', glue: true, initials: 1, twists: 1, minLength: 8, count: 1 }, undefined, { rng: seeded(12) });
     const s = r.suggestions[0]!;
-    show(s, { separator: ';', source: 'own' });
+    show(s, { separator: ';', source: 'own', targetBits: 0 });
     fireEvent.click(screen.getByRole('button', { name: 'Why?' }));
     expect(screen.getByText(/It is your own sentence/)).toBeTruthy();
     expect(screen.queryByText(/your word/)).toBeNull(); // chips carry no "your word" label
     for (const step of s.steps) expect(screen.getByText(step)).toBeTruthy();
+    const initial = s.words.find((w) => /^[A-Z]$/.test(w.text) && w.original !== w.text)!;
+    expect(initial).toBeDefined(); // the one random initial asked for
+    expect(screen.getByText(new RegExp(`Capital letters stand for whole words: picture “${initial.original}” for ${initial.text}`))).toBeTruthy(); // explained for the user's own sentence too
     fireEvent.mouseEnter(screen.getByText(`Strength ${Math.round(s.strength)}`).parentElement!);
     expect(screen.getByRole('tooltip').textContent).toMatch(/^Strength \d+ bits, .*; from the password alone$/); // the same wording as any password
     fireEvent.mouseLeave(screen.getByText(`Strength ${Math.round(s.strength)}`).parentElement!);

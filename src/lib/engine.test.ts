@@ -23,6 +23,15 @@ describe('engine', () => {
     expect(JSON.parse(JSON.stringify(g))).toEqual(g);
   });
 
+  it('warns when no password from the user\'s own sentence reaches the target, with advice for a sentence of their own', () => {
+    const short = runInputs({ ...base, req: { ...DEFAULT_REQUIREMENTS, targetBits: 200 }, sentence: 'Sally eats sweets on Sundays' });
+    if (!short.ok) throw new Error(short.error);
+    const best = Math.max(...short.suggestions.map((s) => s.bits));
+    expect(short.warnings[0]).toBe(`Fitted to the rules and the fitting options, these passwords reach at most ${best.toFixed(1)} bits, below the 200-bit target. Use a longer sentence, shrink fewer words, or use fewer initials and two-letter words.`);
+    const met = runInputs({ ...base, req: { ...DEFAULT_REQUIREMENTS, targetBits: 0 }, sentence: 'Sally eats sweets on Sundays' });
+    expect(met.ok && met.warnings.some((w) => w.includes('-bit target'))).toBe(false);
+  });
+
   it('turns requirement problems into messages and bugs into flagged messages, never throws', () => {
     const bad = runInputs({ ...base, req: { ...DEFAULT_REQUIREMENTS, minLength: 30, maxLength: 20 } });
     expect(bad).toEqual({ ok: false, error: 'The minimum length (30) is above the maximum (20).' });

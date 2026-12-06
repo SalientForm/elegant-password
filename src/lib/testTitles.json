@@ -1977,7 +1977,7 @@
     ]
   },
   {
-    "file": "src/components/SentenceMode.test.tsx",
+    "file": "src/components/Sentence.test.tsx",
     "titles": [
       {
         "kind": "group",
@@ -2002,6 +2002,10 @@
       {
         "kind": "test",
         "title": "summarises the random bits across the batch"
+      },
+      {
+        "kind": "test",
+        "title": "speaks of a drawn sentence the rules no longer draw as the tool's, not the user's"
       }
     ]
   },
@@ -2090,6 +2094,10 @@
       {
         "kind": "test",
         "title": "explains the opening capital, same-row moves and the separator, and lists every check"
+      },
+      {
+        "kind": "test",
+        "title": "marks the bits figure when the password is below the strength target, and only then"
       },
       {
         "kind": "test",
@@ -2942,6 +2950,10 @@
       },
       {
         "kind": "test",
+        "title": "warns when no password from the user's own sentence reaches the target, with advice for a sentence of their own"
+      },
+      {
+        "kind": "test",
         "title": "turns requirement problems into messages and bugs into flagged messages, never throws"
       },
       {
@@ -3319,6 +3331,10 @@
       {
         "kind": "test",
         "title": "counts the made-up nouns a drawn sentence already holds when it says too few were used"
+      },
+      {
+        "kind": "test",
+        "title": "treats a typed word spelled like a key roll (\"were\", \"trio\") as the user's own word, not a made-up noun"
       },
       {
         "kind": "test",
@@ -4074,7 +4090,11 @@
       },
       {
         "kind": "test",
-        "title": "agrees with sentence mode, which uses it for every card"
+        "title": "counts which words became random initials for one of the tool's sentences too, since fitting draws them"
+      },
+      {
+        "kind": "test",
+        "title": "agrees with fitting, which uses it for every card"
       },
       {
         "kind": "test",
@@ -4827,14 +4847,6 @@
         "title": "replaces a custom sentence with a generated one on Generate, and keeps it through a new typing mode"
       },
       {
-        "kind": "test",
-        "title": "carries a session saved with Custom Sentence open into the box, once"
-      },
-      {
-        "kind": "test",
-        "title": "drops the old Custom Sentence text from a session saved with Generated Sentence open"
-      },
-      {
         "kind": "group",
         "title": "PasswordsProvider: inputs that go back to what is on screen within the debounce"
       },
@@ -4988,7 +5000,7 @@
       },
       {
         "kind": "test",
-        "title": "keeps the user's own sentence with or without a generated one, and reads the old Custom Sentence text"
+        "title": "keeps the user's own sentence with or without a generated one"
       },
       {
         "kind": "test",
@@ -5038,10 +5050,6 @@
       {
         "kind": "test",
         "title": "round-trips through a store and survives a missing store"
-      },
-      {
-        "kind": "test",
-        "title": "reads the sentence tab an earlier version left open once, then forgets it"
       },
       {
         "kind": "group",

@@ -1,6 +1,6 @@
 // When no password can be made from a configuration, the ways out: single
-// changes, each tried with the engine before it is offered, so a fix named is
-// one that makes passwords. The checks before generation (configProblems,
+// changes, each tried twice with the engine before it is offered, so a fix
+// named is one that makes passwords. The checks before generation (configProblems,
 // drawProblems) cannot catch every case: a sentence can fit the rules on paper
 // and still compress no shorter than the maximum. Each front end words the
 // fixes its own way (tep names flags, config keys or review lines; the page
@@ -32,6 +32,14 @@ export interface FitFixOptions {
 /** How long the search may take by default: half the core's line for slow work (budget.ts's SLOW_MS), on a typical laptop. */
 export const FIT_FIXES_BUDGET_MS = 1000;
 
+/**
+ * The budget a call without its own uses: FIT_FIXES_BUDGET_MS. A test that
+ * checks which fixes are found raises it for its own file, so a machine
+ * loaded by the other test files does not cut the search short; nothing
+ * else changes it.
+ */
+export const FIT_FIXES_DEFAULTS = { budgetMs: FIT_FIXES_BUDGET_MS };
+
 const COUNT_KEYS = ['minUppercase', 'minDigits', 'minSymbols', 'minLowercase'] as const;
 /** How far a length is moved one step at a time before the rest of the range is searched by halves. */
 const LINEAR_STEPS = 8;
@@ -44,11 +52,14 @@ const LINEAR_STEPS = 8;
  * passwords: the inputs as they are are not tried again here.
  */
 export function fitFixes(inputs: GenerateInputs, opts: FitFixOptions = {}): FitFix[] {
-  const { sentenceOptions = true, optionLimit = 3, ruleLimit = 2, engine = runInputs, budgetMs = FIT_FIXES_BUDGET_MS } = opts;
+  const { sentenceOptions = true, optionLimit = 3, ruleLimit = 2, engine = runInputs, budgetMs = FIT_FIXES_DEFAULTS.budgetMs } = opts;
   const { req } = inputs;
   const deadline = performance.now() + budgetMs;
-  // Past the deadline every try fails, so the search ends with what it has found.
-  const works = (r: Requirements, s: SentenceOptions = inputs.sentenceOptions) => performance.now() < deadline && engine({ ...inputs, req: { ...r, count: 1 }, sentenceOptions: s }).ok;
+  // Past the deadline every try fails, so the search ends with what it has found. A change is confirmed by a second
+  // trial: drawing and fitting are random, so a value that works only now and then (a sentence that just fits) would
+  // otherwise be offered one run and not the next, and could fail when applied.
+  const trial = (r: Requirements, s: SentenceOptions) => performance.now() < deadline && engine({ ...inputs, req: { ...r, count: 1 }, sentenceOptions: s }).ok;
+  const works = (r: Requirements, s: SentenceOptions = inputs.sentenceOptions) => trial(r, s) && trial(r, s);
   const fixes: FitFix[] = [];
   let limit = optionLimit;
   const tryReq = <K extends keyof Requirements>(key: K, value: Requirements[K]) => {

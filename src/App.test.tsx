@@ -7,9 +7,13 @@ import { dismissSlow, reportSlow } from './state/slow';
 import { REQUIREMENTS_KEY, REQUIREMENTS_VERSION, TYPING_MODE_KEY } from './state/settingsStore';
 import { DEFAULT_REQUIREMENTS } from './lib/generate';
 import { profileValues } from './lib/modeProfiles';
+import { FIT_FIXES_DEFAULTS } from './lib/fitFixes';
 import { MEDIUM, NARROW, PHONE } from './components/useMediaQuery';
 
 afterEach(cleanup);
+
+// Which fixes are found is checked here, not how fast: a search cut short by a loaded machine would find fewer.
+FIT_FIXES_DEFAULTS.budgetMs = 60_000;
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();

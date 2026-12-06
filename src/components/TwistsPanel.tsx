@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { mappingBlock, MAX_TWISTS, type Requirements, resolveSeparator } from '../lib/generate';
 import { easedText } from '../lib/ease';
-import { isListWord, isMadeUpNoun } from '../lib/grammar';
+import { isListWord } from '../lib/grammar';
 import { normalizeSentence } from '../lib/text';
 import { PROFILE_LABELS } from '../lib/modeProfiles';
 import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
@@ -54,8 +54,9 @@ export function swapWords(box: string, madeUp: number, fitted: readonly string[]
   if (fitted) return fitted;
   const words = normalizeSentence(box);
   if (!words.length) return undefined;
-  const toCome = madeUp - words.filter(isMadeUpNoun).length;
-  if (toCome > 0 && words.some((w) => !isMadeUpNoun(w) && isListWord('noun', w))) return undefined;
+  // Without the batch, the box's words have no roles, so a made-up noun already in it cannot be told from a word the
+  // user typed that is spelled like one: while any are asked for and a noun could be replaced, grey nothing.
+  if (madeUp > 0 && words.some((w) => isListWord('noun', w))) return undefined;
   return words;
 }
 

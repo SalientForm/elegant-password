@@ -87,20 +87,20 @@ describe('every contradiction, explained', () => {
     const max = smallestWorkingMax(req)!;
     expect(e.title).toBe('No made-up sentence fits between 4 and 6 characters.');
     expect(e.values).toEqual(['minimum length: 4 (from --min-length)', 'maximum length: 6 (from --max-length)']);
-    expect(e.fix).toBe(`Raise the maximum length to ${max} or more (--max-length).`);
+    expect(e.fix).toBe(`To draw a sentence that fits exactly, raise the maximum length to ${max} or more (--max-length).`);
   });
 
   it('too-few-letters: every way to free letters, each with where to change it', () => {
     const e = explainOne(undefined, flagsLayer({ 'min-uppercase': 8, 'max-length': 12, initials: 3, 'two-letter': 3, 'made-up': 3 }));
     expect(e.title).toBe('No made-up sentence between 12 and 12 characters has 8 letters to capitalise.');
     expect(e.values).toHaveLength(5);
-    expect(e.fix).toMatch(/^Raise the maximum length to \d+ or more \(--max-length\), require at most \d+ uppercase letters? \(--min-uppercase\), use fewer capital initials \(--initials\), use fewer two-letter words \(--two-letter\) or use fewer made-up nouns \(--made-up\)\.$/);
+    expect(e.fix).toMatch(/^To draw a sentence that fits exactly, raise the maximum length to \d+ or more \(--max-length\), require at most \d+ uppercase letters? \(--min-uppercase\), use fewer capital initials \(--initials\), use fewer two-letter words \(--two-letter\) or use fewer made-up nouns \(--made-up\)\.$/);
   });
 
   it('no-closing: the separator is the only symbol, so nothing can close the password', () => {
     const e = explainOne(undefined, flagsLayer({ symbols: ';', separator: ';', 'min-symbols': 8, 'max-length': 20 }));
     expect(e.title).toBe('8 symbols are required, but the only allowed symbol is the separator ";", and a password cannot end with its separator, so there is nothing to close it with.');
-    expect(e.fix).toMatch(/^Allow another symbol \(--symbols\), choose another separator \(--separator\), or require at most \d+ symbols? \(--min-symbols\)\.$/);
+    expect(e.fix).toMatch(/^To draw a sentence that fits exactly, allow another symbol \(--symbols\), choose another separator \(--separator\), or require at most \d+ symbols? \(--min-symbols\)\.$/);
   });
 
   it('range: a value out of range, named with where it came from', () => {

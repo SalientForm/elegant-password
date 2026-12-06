@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cachedModelCount, closingSymbol, couldBeDrawn, crackEstimates, DEFAULT_REQUIREMENTS, formatDuration, MODEL_CACHE_LIMIT, NEAREST_WARNING, plan, RequirementsError, trimSeparators, applyUppercase, checkRequirements, countUpper, type Requirements } from './generate';
-import { generate as fitted, type MakeUpOptions } from './engine';
+import { generate as fitted, type DrawnSentenceOptions } from './engine';
 import { seeded } from './testRandom';
 import { BUILT_IN_MAPPINGS, type Mapping } from './twists';
 import { isMadeUpNoun, pools, twoLetter, type Slot } from './grammar';
@@ -14,7 +14,7 @@ const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIRE
 // These tests are about what is drawn, so the fitting options keep the drawn words whole: no shrinking and no small
 // words as capitals. The fitting options on a drawn sentence have their own tests (engine.test.ts, fromSentence.test.ts).
 const WHOLE = { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none' as const, smallWordInitials: false };
-const generate = (r: Requirements, options: MakeUpOptions = {}) => fitted(r, { sentenceOptions: WHOLE, ...options });
+const generate = (r: Requirements, options: DrawnSentenceOptions = {}) => fitted(r, { sentenceOptions: WHOLE, ...options });
 
 describe('generate', () => {
   const cases: [string, Partial<Requirements>][] = [

@@ -2,6 +2,9 @@
 // details indented. Pure, so the Fun page's CLI prompt shows real ones.
 
 import type { Problem } from '../lib/consistency';
+import { runInputs } from '../lib/engine';
+import type { Requirements } from '../lib/generate';
+import { inputsFor } from '../lib/pipeline';
 import { CliError, EXIT } from './errors';
 import { explainProblem, renderExplained, type Refer } from './messages';
 import type { Paint } from './output';
@@ -10,8 +13,13 @@ import type { Resolved } from './resolve';
 /** Each problem with its values, their sources and a fix, numbered when there are several. */
 function explainedLines(problems: Problem[], r: Resolved): string[] {
   const refer: Refer = { source: (f) => r.sources[f.name]! };
+  // Whether requirements make passwords from these settings' sentence and options: twice, as drawing and fitting are random.
+  const makes = (req: Requirements) => {
+    const trial = () => runInputs({ ...inputsFor(r.generation), req: { ...req, count: 1 } }).ok;
+    return trial() && trial();
+  };
   const details = problems.flatMap((p, i) => {
-    const [title, ...rest] = renderExplained(explainProblem(p, r.generation.req, refer), '     ');
+    const [title, ...rest] = renderExplained(explainProblem(p, r.generation.req, refer, makes), '     ');
     return [`${problems.length > 1 ? `${i + 1}. ` : ''}${title}`, ...rest, ''];
   });
   details.pop();

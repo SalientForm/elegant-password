@@ -13,7 +13,11 @@ import { main } from './main';
 import { resolve } from './resolve';
 import { fakeIo, flagsLayer, scratch, type Step } from './testing';
 import { answersOf, modelOf, reviewLines } from './wizard';
+import { FIT_FIXES_DEFAULTS } from '../lib/fitFixes';
 import { serializeConfig } from './configText';
+
+// Which fixes are found is checked here, not how fast: a search cut short by a loaded machine would find fewer.
+FIT_FIXES_DEFAULTS.budgetMs = 60_000;
 
 const dir = () => scratch('tep-config-');
 

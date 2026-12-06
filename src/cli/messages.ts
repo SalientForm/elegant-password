@@ -28,11 +28,12 @@ export interface Refer {
   source(f: CliField): Source;
 }
 
-const ok = (req: Requirements) => drawProblems(req).length === 0;
+const drawable = (req: Requirements) => drawProblems(req).length === 0;
+const ok = drawable;
 const valueIn = (req: Requirements, f: CliField) => (f.target.kind === 'req' ? req[f.target.key] : undefined);
 
-/** The smallest maximum length above the current one at which the requirements work, holding the rest; undefined when none does. */
-export function smallestWorkingMax(req: Requirements): number | undefined {
+/** The smallest maximum length above the current one at which the requirements work (by default: a sentence can be drawn), holding the rest; undefined when none does. */
+export function smallestWorkingMax(req: Requirements, ok = drawable): number | undefined {
   let lo = req.maxLength + 1;
   let hi = MAX_LENGTH;
   if (lo > hi || !ok({ ...req, maxLength: hi })) return undefined;
@@ -44,8 +45,8 @@ export function smallestWorkingMax(req: Requirements): number | undefined {
   return lo;
 }
 
-/** The largest minimum length below the current one at which the requirements work; undefined when none does. */
-export function largestWorkingMin(req: Requirements): number | undefined {
+/** The largest minimum length below the current one at which the requirements work (by default: a sentence can be drawn); undefined when none does. */
+export function largestWorkingMin(req: Requirements, ok = drawable): number | undefined {
   let lo = MIN_LENGTH;
   let hi = req.minLength - 1;
   if (hi < lo || !ok({ ...req, minLength: lo })) return undefined;
@@ -81,10 +82,21 @@ function valueLine(req: Requirements, f: CliField, refer: Refer): string {
   return `${f.label}: ${describeValue(f, valueIn(req, f))} (from ${describeSource(refer.source(f))})`;
 }
 
+/**
+ * A fix for what stops the tool drawing a sentence: the values that would let it draw one that fits the rules
+ * exactly, which can be further than what makes passwords (the nearest sentence is drawn and fitted all the same).
+ */
+const toDrawExactly = (fix: string) => `To draw a sentence that fits exactly, ${fix.charAt(0).toLowerCase()}${fix.slice(1)}`;
+
 const list = (items: string[], last = 'or') => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ${last} ${items.at(-1)}`);
 
-/** A contradiction in full. */
-export function explainProblem(problem: Problem, req: Requirements, refer: Refer): Explained {
+/**
+ * A contradiction in full. `makes`, when given, says whether requirements make passwords with the inputs at hand
+ * (the engine, tried on the sentence and options in force): a way out of a minimum above the maximum is offered when
+ * it makes passwords, which a drawn sentence fitted to it can do where no sentence is drawn exactly. Without it, a way
+ * out must let a sentence be drawn.
+ */
+export function explainProblem(problem: Problem, req: Requirements, refer: Refer, makes?: (req: Requirements) => boolean): Explained {
   const F = (key: keyof Requirements) => reqField(key)!;
   const change = (key: keyof Requirements) => howToChange(F(key), refer.source(F(key)));
   const values = (...keys: (keyof Requirements)[]) => keys.filter((k) => reqField(k)).map((k) => valueLine(req, F(k), refer));
@@ -92,9 +104,10 @@ export function explainProblem(problem: Problem, req: Requirements, refer: Refer
 
   switch (problem.code) {
     case 'min-above-max': {
-      // Each way out is checked with the engine before it is offered: a minimum lowered to a maximum no sentence fits is no way out.
-      const lowerTo = ok({ ...req, minLength: req.maxLength }) ? req.maxLength : largestWorkingMin({ ...req, minLength: req.maxLength });
-      const raiseTo = ok({ ...req, maxLength: req.minLength }) ? req.minLength : smallestWorkingMax({ ...req, maxLength: req.minLength });
+      // Each way out is checked before it is offered: a minimum lowered to a maximum nothing fits is no way out.
+      const works = makes ?? drawable;
+      const lowerTo = works({ ...req, minLength: req.maxLength }) ? req.maxLength : largestWorkingMin({ ...req, minLength: req.maxLength }, works);
+      const raiseTo = works({ ...req, maxLength: req.minLength }) ? req.minLength : smallestWorkingMax({ ...req, maxLength: req.minLength }, works);
       const ways = [
         ...(lowerTo !== undefined ? [`lower the minimum length to ${lowerTo} or less (${change('minLength')})`] : []),
         ...(raiseTo !== undefined ? [`raise the maximum length to ${raiseTo} or more (${change('maxLength')})`] : []),
@@ -155,7 +168,7 @@ export function explainProblem(problem: Problem, req: Requirements, refer: Refer
       return {
         title: `No made-up sentence fits between ${req.minLength} and ${req.maxLength} characters${withCounts}.`,
         values: values('minLength', 'maxLength', ...counts),
-        fix: ways.length ? `${capitalise(list(ways))}.` : 'Widen the length range.',
+        fix: toDrawExactly(ways.length ? `${list(ways)}.` : 'Widen the length range.'),
       };
     }
     case 'too-few-letters': {
@@ -175,7 +188,7 @@ export function explainProblem(problem: Problem, req: Requirements, refer: Refer
             ? `No made-up sentence between ${req.minLength} and ${req.maxLength} characters has ${plural(req.minUppercase + req.minLowercase, 'letter')} for ${plural(req.minUppercase, 'capital')} and ${plural(req.minLowercase, 'lowercase letter')}.`
             : `No made-up sentence between ${req.minLength} and ${req.maxLength} characters has ${plural(req.minUppercase, 'letter')} to capitalise.`,
         values: values('minUppercase', ...(req.minLowercase > 0 ? (['minLowercase'] as const) : []), 'maxLength', ...shapes),
-        fix: `${capitalise(list(ways))}.`,
+        fix: toDrawExactly(`${list(ways)}.`),
       };
     }
     case 'no-closing': {
@@ -183,7 +196,7 @@ export function explainProblem(problem: Problem, req: Requirements, refer: Refer
       return {
         title: `${req.minSymbols === 1 ? 'A symbol is' : `${req.minSymbols} symbols are`} required, but the only allowed symbol is the separator "${req.separator === 'auto' ? allowedSymbolSet(req)[0] : req.separator}", and a password cannot end with its separator, so there is nothing to close it with.`,
         values: values('minSymbols', 'allowedSymbols', 'separator'),
-        fix: `Allow another symbol (${change('allowedSymbols')}), choose another separator (${change('separator')})${fewer !== undefined ? `, or require at most ${plural(fewer, 'symbol')} (${change('minSymbols')})` : ''}.`,
+        fix: toDrawExactly(`Allow another symbol (${change('allowedSymbols')}), choose another separator (${change('separator')})${fewer !== undefined ? `, or require at most ${plural(fewer, 'symbol')} (${change('minSymbols')})` : ''}.`),
       };
     }
     case 'range':

@@ -108,7 +108,7 @@ A move, with no change in behaviour.
   written as values, `rules` in full, no `site`. The requirements,
   sentence options, typing mode and swaps keys are read once (with
   `readRequirements`' repairs first), written as the configuration, and
-  removed. The open sentence mode and the sort keep their keys.
+  removed. The sort keeps its key.
 - `PasswordsProvider` loads and saves through it, and stops using
   `settingsStore`'s four loaders and `mappingStore`.
 - My list: `SelectedEntry` gains `config`, saved with each card's

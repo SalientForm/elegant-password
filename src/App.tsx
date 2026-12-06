@@ -9,7 +9,7 @@ import { SelectedList } from './components/SelectedList';
 import { SessionControls } from './components/SessionControls';
 import { SiteRules } from './components/SiteRules';
 import { CopyButton } from './components/CopyButton';
-import { FittingOptions, SentenceField, SentenceStrength } from './components/SentenceMode';
+import { FittingOptions, SentenceField, SentenceStrength } from './components/Sentence';
 import { StrengthPanel } from './components/StrengthPanel';
 import { SuggestionCard, type CardContext } from './components/SuggestionCard';
 import { DiceIcon, MenuIcon, RefreshIcon } from './components/icons';
@@ -249,13 +249,14 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
       </button>
     </div>
   );
-  // Kept until the batch or the uppercase rule changes, so the cards' memo holds.
+  // Kept until the batch or the target changes, so the cards' memo holds.
+  const targetBits = applied.req.targetBits;
   const context = useMemo<CardContext | undefined>(
-    () => (outcome?.ok ? { separator: outcome.separator, source: outcome.source } : undefined),
-    [outcome],
+    () => (outcome?.ok ? { separator: outcome.separator, source: outcome.source, targetBits } : undefined),
+    [outcome, targetBits],
   );
   const sentenceField = useRef<HTMLTextAreaElement>(null);
-  const custom = p.sentenceSource === 'custom';
+  const custom = p.sentenceSource === 'own';
   // Difficulty is for the chosen typing mode, so "Difficulty" order follows it too.
   const typingMode = p.typingMode;
   const ordered = useMemo(() => (outcome?.ok ? presentSuggestions(outcome.suggestions, typingMode, p.sort) : []), [outcome, typingMode, p.sort]);
@@ -441,7 +442,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
           {outcome.plan ? (
             <StrengthPanel plan={outcome.plan} target={applied.req.targetBits} />
           ) : (
-            <SentenceStrength suggestions={outcome.suggestions} sentence={outcome.suggestions[0]?.hint ?? applied.editedSentence ?? ''} />
+            <SentenceStrength suggestions={outcome.suggestions} sentence={outcome.suggestions[0]?.hint ?? applied.editedSentence ?? ''} drawn={outcome.source === 'drawn'} />
           )}
         </div>
       )}

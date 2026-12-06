@@ -125,5 +125,6 @@ describe('TwistsPanel', () => {
     expect(swapWords('3 red foxes nap', 1, undefined)).toBeUndefined(); // a made-up noun still to come may bring letters in: grey nothing
     expect(swapWords('My brother sang', 1, undefined)).toEqual(['my', 'brother', 'sang']); // no noun on the list to replace, so none can come
     expect(swapWords('   ', 0, undefined)).toBeUndefined();
+    expect(swapWords('trio boats', 1, undefined)).toBeUndefined(); // "trio" is typed, so not one of the made-up nouns asked for: one may still come
   });
 });

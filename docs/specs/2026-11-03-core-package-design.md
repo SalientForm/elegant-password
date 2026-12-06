@@ -290,8 +290,7 @@ until then; its API does not change.
   options differ from its profile is the changed state (`changed`, §5.2),
   so a saved configuration reopens marked the same way, and one whose
   mode is re-measured later reopens marked changed, which is true.
-- Which sentence mode is open, the order, the session and My list keep
-  their own keys. The open mode goes when one sentence mode is built.
+- The order, the session and My list keep their own keys.
 - My list saves, with each password it adds from a card, the configuration
   that made it, beside its hint. An entry saved before has none, and an
   entry from the typing test has none. Scoring is unchanged: it still

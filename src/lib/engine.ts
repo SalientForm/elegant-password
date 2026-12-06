@@ -22,7 +22,7 @@ import {
 import { cryptoRandom } from './random';
 import { mappingKey, type Mapping } from './twists';
 
-export interface MakeUpOptions extends GenerateOptions {
+export interface DrawnSentenceOptions extends GenerateOptions {
   /** The sentence to build the batch from. A new one is drawn only when there is none. */
   sentence?: GeneratedSentence;
   /** How the sentence is fitted to the rules: the same options as the user's own sentence. */
@@ -35,7 +35,7 @@ export interface MakeUpOptions extends GenerateOptions {
  * fitted (fromSentence.ts's fitDrawn) with the fitting options, the same
  * engine as the user's own sentence.
  */
-export function generate(req: Requirements, options: MakeUpOptions = {}): GenerateResult {
+export function generate(req: Requirements, options: DrawnSentenceOptions = {}): GenerateResult {
   const { rng = cryptoRandom, sentence: kept, sentenceOptions = DEFAULT_SENTENCE_OPTIONS } = options;
   if (kept && !couldBeDrawn(kept.slots, kept.words)) {
     throw new RequirementsError('The kept sentence is not one this tool makes: its shape, or a word in it, is not from the tool\'s lists. Generate a new sentence with the button beside it.');
@@ -50,7 +50,7 @@ export function generate(req: Requirements, options: MakeUpOptions = {}): Genera
         ...(draw.plan && !draw.plan.meetsTarget && !draw.nearest
           ? [shortfallWarning(draw.plan.bits, req)]
           : best < req.targetBits
-            ? [fittedShortfallWarning(best, req, draw.nearest)]
+            ? [fittedShortfallWarning(best, req, draw.nearest ? 'nearest' : 'fitting')]
             : []),
         ...fitted.warnings,
       ];
@@ -106,7 +106,10 @@ export function runInputs(inputs: GenerateInputs): Outcome {
     const { req, sentenceOptions, mappings, sentence } = inputs;
     if (typeof sentence === 'string') {
       const r = fromSentence(sentence, req, sentenceOptions, { mappings });
-      return { ok: true, source: 'own', separator: r.separator, suggestions: r.suggestions, warnings: r.warnings, typedWords: r.words };
+      // The same target warning as a drawn sentence's: when no card reaches it (each card below it is marked).
+      const best = Math.max(...r.suggestions.map((s) => s.bits));
+      const warnings = best < req.targetBits ? [fittedShortfallWarning(best, req, 'own'), ...r.warnings] : r.warnings;
+      return { ok: true, source: 'own', separator: r.separator, suggestions: r.suggestions, warnings, typedWords: r.words };
     }
     const r = generate(req, { mappings, sentence: sentence ?? undefined, sentenceOptions });
     return { ok: true, source: 'drawn', separator: r.separator, suggestions: r.suggestions, warnings: r.warnings, ...(r.plan ? { plan: r.plan } : {}), generated: r.sentence, typedWords: r.words };

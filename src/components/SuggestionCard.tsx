@@ -30,6 +30,8 @@ interface BadgeProps {
   zxcvbn?: ZxcvbnState;
   /** This session's bits, shown last on a card; undefined leaves the figure out. */
   bits?: number;
+  /** The strength target; the bits figure is marked when below it. */
+  target?: number;
 }
 
 /** The fourth badge: zxcvbn's word for the password, "zxcvbn strong", or a placeholder while it is worked out. */
@@ -58,7 +60,7 @@ export function ZxcvbnBadge({ state }: { state: ZxcvbnState }) {
  * the full reading in each tooltip (src/lib/readings.ts), then the bits
  * figure when given. The row is one tab stop; the arrow keys move along it.
  */
-export function ScoreBadges({ strength, raw, difficulty, memorability, zxcvbn, bits }: BadgeProps) {
+export function ScoreBadges({ strength, raw, difficulty, memorability, zxcvbn, bits, target }: BadgeProps) {
   const r = scoreReadings({ strength, raw, difficulty, memorability });
   // Every badge's colour is its reading's band (src/lib/readings.ts); Raw has none.
   // Each badge opens the app's instant tip with its full reading; no browser tooltip. The badge is an image to a screen reader: its name is the whole reading.
@@ -74,18 +76,21 @@ export function ScoreBadges({ strength, raw, difficulty, memorability, zxcvbn, b
           </InstantTip>
         </Fragment>
       ))}
-      {bits !== undefined && <BitsFigure bits={bits} />}
+      {bits !== undefined && <BitsFigure bits={bits} {...(target !== undefined ? { target } : {})} />}
     </TipGroup>
   );
 }
 
-/** This session's figure for an attacker who knows the tool and the swaps in force; shown dim beside the badges and never saved. */
-export function BitsFigure({ bits }: { bits: number }) {
-  const text = `${bits.toFixed(1)} bits for an attacker who knows this tool and this session's swaps: the words drawn and where the swaps landed. This session only; not saved with the password. Unlike the plan's figure, it counts this one password, not every length the rules allow`;
+/** This session's figure for an attacker who knows the tool and the swaps in force; shown dim beside the badges, marked when below the strength target, and never saved. */
+export function BitsFigure({ bits, target }: { bits: number; target?: number }) {
+  const below = target !== undefined && bits < target;
+  const text =
+    `${bits.toFixed(1)} bits for an attacker who knows this tool and this session's swaps: the words drawn and where the swaps landed. This session only; not saved with the password. Unlike the plan's figure, it counts this one password, not every length the rules allow` +
+    (below ? `. Below the ${target}-bit target` : '');
   return (
     <InstantTip content={text} className="badge-tip">
-      <span className="bits" role="img" aria-label={text}>
-        {bits.toFixed(1)} bits if the tool is known
+      <span className={below ? 'bits below' : 'bits'} role="img" aria-label={text}>
+        {bits.toFixed(1)} bits if the tool is known{below ? `, below the ${target}-bit target` : ''}
       </span>
     </InstantTip>
   );
@@ -93,6 +98,8 @@ export function BitsFigure({ bits }: { bits: number }) {
 
 export interface CardContext {
   separator: string;
+  /** The strength target the batch was made for: a card below it is marked. */
+  targetBits: number;
   /** 'own' when built from the user's own sentence. */
   source: SentenceKind;
 }
@@ -194,7 +201,7 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
         </div>
         <div className="card-row">
           <div className="actions">
-            <ScoreBadges strength={suggestion.strength} raw={suggestion.raw} difficulty={difficulty} zxcvbn={zxcvbn} memorability={suggestion.memorability} bits={suggestion.bits} />
+            <ScoreBadges strength={suggestion.strength} raw={suggestion.raw} difficulty={difficulty} zxcvbn={zxcvbn} memorability={suggestion.memorability} bits={suggestion.bits} target={context.targetBits} />
           </div>
         </div>
       </div>
@@ -224,41 +231,32 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
               ))}
             </div>
             {mine ? (
-              <>
-                <p>It is your own sentence, so you already know it. Remember how it was changed:</p>
-                {suggestion.steps.length > 0 && (
-                  <ul className="twist-list">
-                    {suggestion.steps.map((step) => (
-                      <li key={step}>{step}</li>
-                    ))}
-                  </ul>
-                )}
-              </>
+              <p>It is your own sentence, so you already know it. Remember how it was changed:</p>
             ) : (
-              <>
-                <p>
-                  It is a complete sentence, so you remember one picture instead of a string of characters. Imagine the
-                  scene once: who is doing what, to what
-                  {words.some((w) => w.slot === 'end' || w.slot === 'prep') ? ', and where or when' : ''}. Grammar keeps
-                  the words in order for you.
-                </p>
-                {initials.length > 0 && (
-                  <p>
-                    Capital letters stand for whole words: picture{' '}
-                    {initials
-                      .map((w) => `“${w.original}” for ${w.text}`)
-                      .join(', ')}
-                    . Any word with that letter works.
-                  </p>
-                )}
-                {suggestion.steps.length > 0 && (
-                  <ul className="twist-list">
-                    {suggestion.steps.map((step) => (
-                      <li key={step}>{step}</li>
-                    ))}
-                  </ul>
-                )}
-              </>
+              <p>
+                It is a complete sentence, so you remember one picture instead of a string of characters. Imagine the
+                scene once: who is doing what, to what
+                {words.some((w) => w.slot === 'end' || w.slot === 'prep') ? ', and where or when' : ''}. Grammar keeps
+                the words in order for you.
+              </p>
+            )}
+            {/* Fitting draws the initials for every sentence, the user's own as well as the tool's. */}
+            {initials.some((w) => w.original !== w.text) && (
+              <p>
+                Capital letters stand for whole words: picture{' '}
+                {initials
+                  .filter((w) => w.original !== w.text)
+                  .map((w) => `“${w.original}” for ${w.text}`)
+                  .join(', ')}
+                . Any word with that letter works.
+              </p>
+            )}
+            {suggestion.steps.length > 0 && (
+              <ul className="twist-list">
+                {suggestion.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ul>
             )}
             {eased.length > 0 && (
               <>

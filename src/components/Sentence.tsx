@@ -190,28 +190,36 @@ export function SentenceField({ value, onChange, onSubmit, describedBy, ref }: S
   );
 }
 
-export function SentenceStrength({ suggestions, sentence }: { suggestions: Suggestion[]; sentence: string }) {
+export function SentenceStrength({ suggestions, sentence, drawn = false }: { suggestions: Suggestion[]; sentence: string; drawn?: boolean }) {
   const bits = suggestions.map((s) => s.bits);
   const lo = Math.min(...bits);
   const hi = Math.max(...bits);
   return (
     <section className="panel strength">
-      <h2>Bits for your sentence</h2>
+      <h2>{drawn ? 'Bits for this sentence' : 'Bits for your sentence'}</h2>
       <p className="sentence-text sentence-in-question" data-testid="sentence-in-question">
         {sentence}
       </p>
       <p>
-        Counted from each password and your sentence, for an attacker who knows this tool: a word on this tool's
+        Counted from each password and {drawn ? 'its' : 'your'} sentence, for an attacker who knows this tool: a word on this tool's
         lists counts as one pick from that list, any other word as English-like text, a capital initial as one letter,
         a number as its digits, and the swaps as the number of ways they could have landed over the swaps in force.
         That gives {lo === hi ? lo.toFixed(1) : `${lo.toFixed(1)}–${hi.toFixed(1)}`} bits here, this session's figure;
         the Strength and Raw badges assume an attacker who does not know the tool.
       </p>
-      <p className="hint">
-        It is an estimate of the text, not of how guessable your sentence is to someone who knows you. A private, slightly
-        odd sentence of five or more words is good. Quotes, lyrics, proverbs and anything about you (names, pets, teams)
-        are weak, because attackers try them first, along with the usual swaps like <code>a → @</code>.
-      </p>
+      {drawn ? (
+        <p className="hint">
+          The tool drew this sentence under earlier rules, and these rules would not draw its shape, so there is no plan
+          to count it against: the passwords are fitted to the rules all the same. Generate a new sentence for one these
+          rules draw.
+        </p>
+      ) : (
+        <p className="hint">
+          It is an estimate of the text, not of how guessable your sentence is to someone who knows you. A private, slightly
+          odd sentence of five or more words is good. Quotes, lyrics, proverbs and anything about you (names, pets, teams)
+          are weak, because attackers try them first, along with the usual swaps like <code>a → @</code>.
+        </p>
+      )}
     </section>
   );
 }

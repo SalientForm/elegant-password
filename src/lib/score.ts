@@ -138,7 +138,7 @@ export interface ColdScore {
   /** log2 of the sentence space: the template's exact pools when the hint is one of the tool's sentences, else the words scored from their text. */
   sentenceBits: number;
   twistBits: number;
-  /** Bits from which words became random initials (your own sentence only). */
+  /** Bits from which words became random initials. */
   initialBits: number;
   twistCount: number;
   twistOptions: number;
@@ -511,13 +511,12 @@ export function scoreCold(password: string, hint: string, mappings: readonly Map
   }
   const twistBits = Math.log2(Math.max(1, twistOptions));
 
-  // Your own sentence: which words became random initials is a choice too.
+  // Which words became random initials is a choice too, for every sentence: fitting draws them, from the tool's
+  // sentences as from the user's own. A made-up noun in one of the tool's sentences is never one.
   let initialBits = 0;
-  if (!match) {
-    const eligible = words.filter((w) => !/^[0-9]+$/.test(w) && !SMALL_WORDS.has(w));
-    const chosen = scored.filter((s) => s.form === 'initial' && eligible.includes(s.word)).length;
-    if (chosen > 0) initialBits = Math.log2(choose(eligible.length, chosen));
-  }
+  const eligible = words.filter((w) => !/^[0-9]+$/.test(w) && !SMALL_WORDS.has(w) && !(match && isMadeUpNoun(w)));
+  const chosen = scored.filter((s) => s.form === 'initial' && eligible.includes(s.word)).length;
+  if (chosen > 0) initialBits = Math.log2(choose(eligible.length, chosen));
 
   // One rule for every password: the exact template figure when the hint is one of the tool's sentences, else each word from its text.
   const sentenceBits = match ? match.bits : scored.reduce((sum, w) => sum + wordBitsFromText(w), 0);

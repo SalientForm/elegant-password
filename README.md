@@ -30,7 +30,8 @@ explanation for each:
   from the password and its hint (`src/lib/score.ts`) and shown beside
   the badges and in the bits panel; it is never saved. Strength's tip
   reads high, fair or low by its colour; the presets, Everyday to Master
-  password, are targets for the bits. Difficulty and memorability come
+  password, are targets for the bits, and a card below the target says so
+  on its bits figure. Difficulty and memorability come
   from the password and its hint, nothing else. A repeated character never
   raises a figure, and neither does a block typed again ("Password1!"
   three times) or a walk along the keyboard ("asdf"). Strength knows
@@ -176,7 +177,8 @@ explanation for each:
   `fg`) are the cheapest move and have their own rubric criterion. Numbers
   favour close-together digits (`357` over `129`).
 - **Made-up nouns**: one or two key rolls joined (`ertdfg`), all lowercase or
-  ALL CAPS, about 14 bits each, counted exactly.
+  ALL CAPS, about 14 bits each, counted exactly. Only the tool puts one in:
+  a word you type is yours, even one spelled like a key roll ("were").
 - **Swaps (twists)**: 64 built-in symbol swaps, number swaps and misspellings
   (`a>@`, `e>3`, `ph>f`, ...), each switchable, plus your own. Mapping
   choices are saved in localStorage. Twist strength is counted exactly from
@@ -483,7 +485,7 @@ Shared core, `src/lib/`:
 - `score.ts`: cold scoring of a password from its hint: memorability, difficulty, and the session's bits
 - `strength.ts`: the Strength and Raw scores, from the password alone
 - `engine.ts`: generation as one pure function of plain inputs: draw when there is no sentence, then fit
-- `fitFixes.ts`: when no password can be made, the single changes that would make some, each tried with the engine
+- `fitFixes.ts`: when no password can be made, the single changes that would make some, each tried twice with the engine
 - `pipeline.ts`: settings to engine inputs, and suggestions as shown (rescored for the typing mode, ordered)
 - `readings.ts`: how the four scores read (badge label, figure, band, sentence)
 - `choices.ts`: the choice lists and their words (comfort, separators, sort orders)
