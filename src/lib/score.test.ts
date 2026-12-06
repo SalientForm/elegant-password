@@ -66,7 +66,7 @@ describe('scoreCold', () => {
     expect(scoreCold('Big;otters;eat;42;F;cake', 'big otters eat 42 for cake')).toEqual(mixed);
   });
 
-  it('reads the documented sentence-mode example', () => {
+  it('reads the documented fitting example', () => {
     const s = scoreCold('jr;B;5ls;Fpc', 'jupiter brings 5 leds for piece');
     expect(s.words.map((w) => `${w.word}:${w.form}:${w.text}`)).toEqual([
       'jupiter:short:jr',

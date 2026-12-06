@@ -178,7 +178,7 @@ function variantsFor(word: string, candidates: readonly Candidate[], max: number
   return [...byText.values()];
 }
 
-// Spellings are memoised per mapping list: sentence mode finishes the same
+// Spellings are memoised per mapping list: fitting finishes the same
 // words many times, and the cold scorer asks about the same words again. A
 // list that is dropped takes its spellings with it; the built-in list lives
 // as long as the page, so each list's spellings are capped and start afresh

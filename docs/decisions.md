@@ -140,7 +140,11 @@ accepted or declined; each item's decisions are recorded here.
   fitting options doing nothing for a generated sentence.
 - **No sentence fits the rules: the nearest is drawn and fitted**, with a
   warning (`NEAREST_WARNING`), in the web app, `tep g` and the package.
-  Only a sentence fitting cannot make fit is an error. A configuration is
+  Its plan is counted under the rules it was drawn for but judged against
+  the target the user set, so it never reads as meeting a target it
+  misses; and the kept nearest sentence says the same as the batch that
+  drew it (the warning, and the same plan: `keptDraw`), so Refresh does
+  not change the panel. Only a sentence fitting cannot make fit is an error. A configuration is
   refused only for its rules (`configProblems`); what stops a sentence
   being drawn (`drawProblems`) is a warning everywhere.
 - **When fitting cannot make a password, the error names what would**
@@ -167,7 +171,13 @@ accepted or declined; each item's decisions are recorded here.
   overridden beside it.
 - **Made-up nouns in the user's sentence replace words on the tool's noun
   list** only, so a name the user wanted to keep is never replaced; a
-  warning says when too few were found.
+  warning says when too few were found, counting the made-up nouns the
+  sentence already holds. The hint's word is replaced by its position
+  (`wordSpans`, `src/lib/text.ts`), so the hint and the password always
+  change the same word: the second of a repeated noun, or one written
+  with an apostrophe or an accent.
+- **Shortest never shortens a sentence that is then padded**: under the
+  minimum length, shorter words would only be padded back up.
 - **Bits.** A card's bits are counted from its password and hint
   (`scoreCold`) for every sentence, so fitting and the swaps count. The
   strength panel's exact figure, `tep`'s `Plan:` line and the package's
@@ -179,12 +189,17 @@ accepted or declined; each item's decisions are recorded here.
 - **A swap is greyed only when it cannot apply** (the user's decision,
   2026-12-02), for any sentence in the box: when its letters are in no
   word of the batch's sentence as fitted (`Outcome.typedWords`, after the
-  leading number and made-up nouns). Swaps match lowercase letters in the
-  typed words; shrinking, initials and two-letter words only take letters
-  away, and padding comes after the swaps, so such a swap could never
-  apply. Before a batch is made from the box, its own words serve, and
-  nothing is greyed while made-up nouns are still to come
-  (`swapWords`, `src/components/TwistsPanel.tsx`).
+  leading number and made-up nouns) in that order. Swaps match lowercase
+  letters in the typed words; shrinking, initials and two-letter words
+  only take letters away, which can bring a swap's letters together
+  ("totems" typed "ttms" takes tt→t), so the letters need not be side by
+  side in the word as written; an eased word is typed in its own spelling
+  ("tweak" as "tweek"), which counts while deliberate swaps are on.
+  Padding comes after the swaps. So a greyed swap could never apply (a
+  plain "contains" test greyed about 1 % of the swaps the engine applied,
+  found 2026-12-06). Before a batch is made from the box, its own words
+  serve, and nothing is greyed while made-up nouns are still to come
+  (`relevantTo`, `swapWords`, `src/components/TwistsPanel.tsx`).
 
 ### The engine's budget (2026-10-21)
 

@@ -9,7 +9,7 @@ import { seeded } from './testRandom';
 import { applyTwists, BUILT_IN_MAPPINGS, type Mapping } from './twists';
 import { MAX_HINT_LENGTH } from './text';
 import { ADJECTIVES, NOUNS, VERBS } from './words';
-import { isMadeUpNoun, twoLetter } from './grammar';
+import { isMadeUpNoun, MADE_UP_NOUNS, twoLetter, type Slot } from './grammar';
 
 // The scorers and the twist step are spied on, calling through, so the budget tests below can count them.
 vi.mock('./score', { spy: true });
@@ -231,7 +231,7 @@ describe('padding', () => {
   });
 });
 
-describe('edges of a sentence-mode password', () => {
+describe('edges of a fitted password', () => {
   it('never start or end with a space or the separator, even with closing marks and padding', () => {
     for (const separator of [';', ' ', '.']) {
       const r = fromSentence('tiny bits', req({ separator, allowedSymbols: '.;?!', minSymbols: 4, minLength: 20, twists: 0, count: 4 }), undefined, { rng: seeded(5) });
@@ -566,7 +566,7 @@ describe('the budget: what a batch may cost', () => {
     expect(one.twistCalls).toBeGreaterThan(0);
     const many = run(20);
     expect(many.r.suggestions).toHaveLength(1);
-    expect(many.r.warnings).toContain('Only 1 different versions fit; add twists or initials for more variety.');
+    expect(many.r.warnings).toContain('Only 1 different version fits; add twists or initials for more variety.');
     // Each attempt finishes the same candidates, so the twist step is called the same number of times per attempt.
     expect(MAX_ATTEMPTS_PER_SUGGESTION).toBe(3);
     expect(many.twistCalls).toBe(MAX_ATTEMPTS_PER_SUGGESTION * 20 * one.twistCalls);
@@ -625,8 +625,39 @@ describe('the drawing options on any sentence', () => {
       expect(x.password).toContain(made[0]); // typed as it is: never shrunk, swapped or recased
     }
     const none = fromSentence('Sally paints quickly', req({ madeUp: 2 }), undefined, { rng: seeded(4) });
-    expect(none.warnings.join(' ')).toMatch(/Only 1 noun in this sentence is on the tool's noun list, so only 1 of the 2 made-up nouns asked for was used/);
+    expect(none.warnings).toContain("This sentence has no more nouns on the tool's noun list to replace, so only 1 of the 2 made-up nouns asked for was used.");
     expect(met(r)).toBe(true);
+  });
+
+  it('counts the made-up nouns a drawn sentence already holds when it says too few were used', () => {
+    const drawn = { slots: ['num', 'noun', 'verb', 'noun'] as Slot[], words: ['80', MADE_UP_NOUNS[0]!, 'nurture', MADE_UP_NOUNS[1]!] };
+    const r = fitDrawn(drawn, { ...DEFAULT_REQUIREMENTS, madeUp: 3, count: 1 }, undefined, { rng: seeded(4) });
+    expect(r.warnings).toContain("This sentence has no more nouns on the tool's noun list to replace, so only 2 of the 3 made-up nouns asked for were used.");
+    const none = fromSentence('Sally sings quickly', req({ madeUp: 1 }), undefined, { rng: seeded(4) });
+    expect(none.warnings).toContain("This sentence has no nouns on the tool's noun list to replace, so the made-up noun asked for was not used.");
+  });
+
+  it('replaces the same word in the hint as in the password: the second of a repeated noun, a noun with an apostrophe or an accent', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const typed of ['boats chase boats quietly', "my otter's boats sink", 'the café otters paint boats']) {
+        const r = fromSentence(typed, req({ madeUp: 1, count: 1, maxLength: 64, minDigits: 0 }), { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none' }, { rng: seeded(seed) });
+        // The hint, read back as words, is the sentence fitting typed: the made-up noun stands where the password has it.
+        expect(normalizeSentence(r.suggestions[0]!.hint)).toEqual(r.words.map((w) => w.toLowerCase()));
+      }
+    }
+  });
+
+  it('does not shorten the words with Shortest on when the sentence is padded up to the minimum anyway', () => {
+    const long = (shortest: boolean) => fromSentence('otters paint boats', req({ minLength: 24, maxLength: 30, shortest, targetBits: 4, count: 5 }), undefined, { rng: seeded(5) });
+    for (const x of long(true).suggestions) expect(x.steps.join(' ')).not.toMatch(/the shortest that still reaches/);
+    expect(long(true).suggestions.map((x) => x.password)).toEqual(long(false).suggestions.map((x) => x.password));
+  });
+
+  it('warns that the words run together only when Automatic found no separator, never when the user chose none', () => {
+    const chosen = fromSentence(sentence, req({ separator: '', glue: false }), undefined, { rng: seeded(5) });
+    expect(chosen.warnings.join(' ')).not.toMatch(/No separator is available/);
+    const automatic = fromSentence(sentence, req({ separator: 'auto', glue: false, allowedSymbols: '', minSymbols: 0, allowSpaces: false }), undefined, { rng: seeded(5) });
+    expect(automatic.warnings.join(' ')).toMatch(/No separator is available/);
   });
 
   it('compresses toward the shortest password that still reaches the target with Shortest on; a length to compress toward wins', () => {

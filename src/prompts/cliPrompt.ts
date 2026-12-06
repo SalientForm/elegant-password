@@ -61,7 +61,7 @@ export const SHARED_CORE: readonly { module: string; names: string[]; for: strin
   { module: 'config/yaml', names: ['configFromYaml'], for: 'reading YAML text: anchors, aliases and tags refused, then checkConfig, each problem given its line; a problem whose wording would name tep (an empty file, a newer version, an anchor, an alias) comes with a code for tep to word' },
   { module: 'mappingSettings', names: ['activeMappings', 'mappingSettingsProblems', 'DEFAULT_MAPPING_SETTINGS'], for: 'which swaps are on, and what is wrong with a list of them' },
   { module: 'choices', names: ['COMFORT_CHOICES', 'SORT_CHOICES', 'SHRINK_CHOICES', 'LENGTH_TAG_CHOICES', 'SEPARATOR_KINDS', 'separatorChoices'], for: 'every choice list with the words the web form shows' },
-  { module: 'fromSentence', names: ['DEFAULT_SENTENCE_OPTIONS', 'SHRINK_FROM_RANGE', 'TARGET_LENGTH_RANGE'], for: 'sentence-mode defaults and ranges' },
+  { module: 'fromSentence', names: ['DEFAULT_SENTENCE_OPTIONS', 'SHRINK_FROM_RANGE', 'TARGET_LENGTH_RANGE'], for: 'the fitting options\' defaults and ranges' },
   { module: 'difficulty', names: ['TYPING_MODES', 'DEFAULT_TYPING_MODE'], for: 'the typing modes and their hints' },
   { module: 'text', names: ['normalizeSentence'], for: 'whether a sentence has any words' },
 ];

@@ -53,7 +53,6 @@ export interface Shown {
   suggestions: Suggestion[];
   typingMode: TypingMode;
   sort: SortOrder;
-  minUppercase: number;
   /** Warnings for stderr, also put in the JSON. */
   warnings: string[];
 }
@@ -70,7 +69,7 @@ export function planLines(plan: Plan): string[] {
 }
 
 /** The "Why?" of one password, as lines. */
-export function explainLines(s: Suggestion, context: { separator: string; minUppercase: number }): string[] {
+export function explainLines(s: Suggestion, context: { separator: string }): string[] {
   const words = s.words.map((w) => {
     const role = roleLabel(w);
     return w.text === w.original ? `${w.text} (${role})` : `${w.text} for "${w.original}" (${role})`;
@@ -90,7 +89,7 @@ export function renderTable(shown: Shown, p: Paint, explain: boolean): string {
   const { suggestions, outcome } = shown;
   const width = Math.max(...suggestions.map((s) => [...s.password].length));
   const index = String(suggestions.length).length;
-  const context = { separator: outcome.separator, minUppercase: shown.minUppercase };
+  const context = { separator: outcome.separator };
   const lines: string[] = [p.dim(configLine(shown.config))];
   if (explain && outcome.plan) lines.push(...planLines(outcome.plan).map((l) => p.dim(l)), '');
   suggestions.forEach((s, i) => {
@@ -111,7 +110,7 @@ export const renderPlain = (shown: Shown) => `${shown.suggestions.map((s) => s.p
 
 export function renderJson(shown: Shown, explain: boolean): string {
   const { outcome } = shown;
-  const context = { separator: outcome.separator, minUppercase: shown.minUppercase };
+  const context = { separator: outcome.separator };
   return `${JSON.stringify(
     {
       mode: outcome.source === 'own' ? 'sentence' : 'generated', // tep's documented values, from before the one engine

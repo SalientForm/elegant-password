@@ -169,7 +169,7 @@ function formsOf(word: string): { base: string; form: WordForm }[] {
     return Array.from({ length: word.length }, (_, i) => ({ base: word.slice(0, word.length - i), form: 'number' as const }));
   }
   const out = new Map<string, WordForm>([[word, 'word']]);
-  // Sentence mode: drop vowels, then trim interior letters down to two.
+  // As fitting shortens a word: drop vowels, then trim interior letters down to two.
   let t = dropVowels(word);
   for (;;) {
     if (!out.has(t) && t !== word) out.set(t, 'short');

@@ -25,7 +25,7 @@ the mapping settings), and the layering that turns a typing mode, a site
 preset and a few values into those settings lives in the CLI
 (`src/cli/resolve.ts`). The package lets a caller state a typing mode, a
 site preset and only the values it overrides; everything left out takes
-the package's default. The result is checked (`problemsOf`, `warningsOf`)
+the package's default. The result is checked (`configProblems`, `warningsOf`)
 and problems come back to the caller, never fixed quietly.
 
 The config format `tep` writes becomes the one way Elegant Passwords
@@ -58,8 +58,8 @@ What Dossier's dialog needs (its #19), each of which the API in §5 covers:
   separately, before or beside this; the package exposes whatever the core
   does.
 - An edited made-up sentence is the user's: it shows the scores, not exact
-  bits (2026-11-03). This is how the engine already treats one
-  (`GenerateInputs.edited`).
+  bits (2026-11-03). This is how the engine already treats one (a string
+  in `GenerateInputs.sentence`).
 - The config format is `tep`'s (`docs/decisions.md`, "Config files"),
   moved to version 2 for the modes' names (§4.1). The `output` section
   stays the CLI's.
@@ -143,9 +143,8 @@ fails, naming the new flag).
 The `sentence` section keeps its seven keys and their meaning as fitting
 options: how long words shrink, from how many letters, toward what length,
 whether words may be dropped, whether small words become initials,
-padding and its length tag. With one sentence mode they apply whenever the
-sentence in the box is not the one the tool drew: one the user wrote, or a
-drawn one they edited.
+padding and its length tag. With one engine they apply to every sentence:
+the one the tool drew, one the user wrote, or a drawn one they edited.
 
 A configuration never holds a sentence's text, and never which of today's
 two sentence modes was chosen: whether a sentence is given is an argument
@@ -192,7 +191,7 @@ type Resolved =
 
 - Takes the JSON object (or the result of `configFromYaml`). Checks it with
   the schema, then layers it (§4.1) and checks the result with
-  `problemsOf` and `warningsOf`.
+  `configProblems` and `warningsOf`.
 - A problem names the config keys involved (`rules.max-length`,
   `options.strength`) and says why, in the words `tep` uses. Every problem
   comes back at once. Nothing is fixed to fit.

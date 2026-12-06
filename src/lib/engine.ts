@@ -7,12 +7,11 @@ import {
   couldBeDrawn,
   drawSentence,
   fittedShortfallWarning,
-  keptPlan,
+  keptDraw,
   MAX_SENTENCE_DRAWS,
   NEAREST_WARNING,
   RequirementsError,
   shortfallWarning,
-  type Draw,
   type GenerateOptions,
   type GenerateResult,
   type GeneratedSentence,
@@ -42,7 +41,7 @@ export function generate(req: Requirements, options: MakeUpOptions = {}): Genera
     throw new RequirementsError('The kept sentence is not one this tool makes: its shape, or a word in it, is not from the tool\'s lists. Generate a new sentence with the button beside it.');
   }
   for (let i = 1; ; i++) {
-    const draw: Partial<Draw> & { sentence: GeneratedSentence } = kept ? { sentence: kept, plan: keptPlan(kept, req) } : drawSentence(req, rng);
+    const draw = kept ? keptDraw(kept, req) : drawSentence(req, rng);
     try {
       const fitted = fitDrawn(draw.sentence, req, sentenceOptions, options);
       const best = Math.max(...fitted.suggestions.map((s) => s.bits));
@@ -51,7 +50,7 @@ export function generate(req: Requirements, options: MakeUpOptions = {}): Genera
         ...(draw.plan && !draw.plan.meetsTarget && !draw.nearest
           ? [shortfallWarning(draw.plan.bits, req)]
           : best < req.targetBits
-            ? [fittedShortfallWarning(best, req)]
+            ? [fittedShortfallWarning(best, req, draw.nearest)]
             : []),
         ...fitted.warnings,
       ];

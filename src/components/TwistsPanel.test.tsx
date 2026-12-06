@@ -6,6 +6,7 @@ import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
 import { DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
 import { BUILT_IN_MAPPINGS } from '../lib/twists';
 import { MADE_UP_NOUNS } from '../lib/grammar';
+import { easedText } from '../lib/ease';
 import { relevantTo, swapWords, TwistsPanel } from './TwistsPanel';
 
 afterEach(cleanup);
@@ -101,6 +102,13 @@ describe('TwistsPanel', () => {
     const relevant = relevantTo(['sally', 'eats', 'sweets']);
     expect(relevant({ from: 'ee' })).toBe(true);
     expect(relevant({ from: 'ph' })).toBe(false);
+    // Shrinking can bring a mapping's letters together, and easing respells a word: neither swap is greyed.
+    expect(relevantTo(['totems', 'cookies'])({ from: 'tt' })).toBe(true); // "ttms"
+    expect(relevantTo(['totems', 'cookies'])({ from: 'cks' })).toBe(true); // "cks"
+    expect(relevantTo(['totems', 'cookies'])({ from: 'st' })).toBe(false); // never in that order
+    expect(easedText('tweak')).toBe('tweek');
+    expect(relevantTo(['tweak'], true)({ from: 'ee' })).toBe(true);
+    expect(relevantTo(['tweak'])({ from: 'ee' })).toBe(false); // deliberate swaps off: typed as written
     render(<Harness relevant={relevant} />);
     const ph = screen.getByRole('button', { name: 'ph→f' }) as HTMLButtonElement;
     expect(ph.disabled).toBe(true);

@@ -40,8 +40,8 @@ const LINEAR_STEPS = 8;
  * The single changes that make passwords where these inputs make none.
  * At most `optionLimit` changes to the options come first, then to the rules; within the rules,
  * the smallest change: the lowest maximum, the highest minimum and count
- * that work. Empty when no single change works, or when the inputs already
- * make passwords.
+ * that work. Empty when no single change works. For inputs that made no
+ * passwords: the inputs as they are are not tried again here.
  */
 export function fitFixes(inputs: GenerateInputs, opts: FitFixOptions = {}): FitFix[] {
   const { sentenceOptions = true, optionLimit = 3, ruleLimit = 2, engine = runInputs, budgetMs = FIT_FIXES_BUDGET_MS } = opts;
@@ -82,7 +82,7 @@ export function fitFixes(inputs: GenerateInputs, opts: FitFixOptions = {}): FitF
 
   // The rules: the nearest value that works.
   limit = fixes.length + ruleLimit;
-  if (fixes.length < limit) {
+  if (fixes.length < limit && req.maxLength < MAX_LENGTH) {
     const max = nearest(req.maxLength + 1, MAX_LENGTH, (n) => works({ ...req, maxLength: n }));
     if (max !== undefined) fixes.push({ kind: 'req', key: 'maxLength', value: max });
   }

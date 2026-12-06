@@ -251,8 +251,8 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   );
   // Kept until the batch or the uppercase rule changes, so the cards' memo holds.
   const context = useMemo<CardContext | undefined>(
-    () => (outcome?.ok ? { separator: outcome.separator, minUppercase: applied.req.minUppercase, source: outcome.source } : undefined),
-    [outcome, applied.req.minUppercase],
+    () => (outcome?.ok ? { separator: outcome.separator, source: outcome.source } : undefined),
+    [outcome],
   );
   const sentenceField = useRef<HTMLTextAreaElement>(null);
   const custom = p.sentenceSource === 'custom';
@@ -265,7 +265,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   const madeFrom = outcome?.ok ? (outcome.source === 'own' ? (applied.editedSentence ?? '') : (outcome.generated?.words.join(' ') ?? '')) : '';
   const fitted = outcome?.ok && outcome.typedWords && draft.req.madeUp === applied.req.madeUp && normalizeSentence(madeFrom).join(' ') === normalizeSentence(p.sentence).join(' ') ? outcome.typedWords : undefined;
   const swappable = swapWords(p.sentence, draft.req.madeUp, fitted)?.join(' ');
-  const relevant = useMemo(() => (swappable ? relevantTo(swappable.split(' ')) : undefined), [swappable]);
+  const relevant = useMemo(() => (swappable ? relevantTo(swappable.split(' '), draft.req.easeSwaps) : undefined), [swappable, draft.req.easeSwaps]);
   // Keys follow the password so a card keeps its open "Why?" when the order changes; a repeated password gets a suffix.
   const seen = new Map<string, number>();
   const keys = ordered.map((s) => {

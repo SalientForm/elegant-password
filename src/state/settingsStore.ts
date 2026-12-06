@@ -1,5 +1,5 @@
 // Settings that survive a reload: the site requirements, the options for
-// fitting a custom sentence, the suggestion order and the typing mode difficulty is scored for. None of these is a secret, so they live
+// fitting the sentence, the suggestion order and the typing mode difficulty is scored for. None of these is a secret, so they live
 // in localStorage. Anything malformed falls back to the default.
 
 import { LENGTH_TAG_CHOICES, SHRINK_CHOICES } from '../lib/choices';

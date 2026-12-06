@@ -54,7 +54,6 @@ import {
   applyUppercase,
   checkRequirements,
   closingChoices,
-  closingSymbol,
   MAX_TWISTS,
   noClosingProblem,
   comfortableSymbols,
@@ -81,7 +80,7 @@ import { cryptoRandom, randomInt, type RandomSource } from './random';
 import { scoreCold } from './score';
 import { FAR_SHIFT_LETTERS, isFarShift, isPinkyStretch } from './keyboard';
 import { rawBits, strengthBits } from './strength';
-import { dropVowels, letterCount, normalizeSentence, plural, sentenceLengthProblem, SMALL_WORDS, trimInterior } from './text';
+import { dropVowels, letterCount, normalizeSentence, plural, sentenceLengthProblem, SMALL_WORDS, trimInterior, wordSpans } from './text';
 import { applyTwists, BUILT_IN_MAPPINGS, type AppliedTwist, type Mapping } from './twists';
 import { MAX_LENGTH } from './validation';
 
@@ -166,7 +165,6 @@ interface Context {
   req: Requirements;
   opts: SentenceOptions;
   separator: string;
-  closing: string | undefined;
   /** The symbols a password's closing mark is drawn from. */
   closingChoices: string[];
   /** The message when closing marks are needed but none can be used. */
@@ -457,8 +455,6 @@ interface Problem {
   common?: boolean;
 }
 
-/** How many ladder states a fit finished; exposed for tests of the search. */
-
 function fitLength(start: Token[], ctx: Context, pad = false): Attempt {
   const { req, opts, separator, ladderCache } = ctx;
   // Compress one step at a time and keep the least-compressed state whose
@@ -550,7 +546,8 @@ function fitLength(start: Token[], ctx: Context, pad = false): Attempt {
   }
   // 7a. Shortest, with no length to compress toward (which wins): further down the ladder while the figure still
   // reaches the target. Each state is scored once; the figure falls as the ladder compresses, so the search is binary.
-  if (req.shortest && opts.targetLength === null && bestAt >= 0) {
+  // Never while padding: the sentence is under the minimum already, and shorter words would only be padded back up.
+  if (req.shortest && opts.targetLength === null && bestAt >= 0 && !pad) {
     const bitsAt = new Map<number, number>();
     const reaches = (i: number) => {
       const f = fin(i);
@@ -591,7 +588,7 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
   // the uppercase rule needs can never be swapped away.
   // The first word that can take it, like a sentence: the start types fastest (one Shift, then no case change). A
   // made-up noun keeps its case; Shift reach prefers a word one hand can capitalise.
-  const capitalised = applyUppercase(typed.map((t) => t.text), req.minUppercase, (i) => typed[i]!.kind === 'madeUp', undefined, req.shiftReach);
+  const capitalised = applyUppercase(typed.map((t) => t.text), req.minUppercase, (i) => typed[i]!.kind === 'madeUp', req.shiftReach);
   let tokens = typed.map((t, i) => ({ ...t, text: capitalised[i]! }));
   const texts = () => tokens.map((t) => t.text);
   const glueOf = (ts: readonly Token[]) =>
@@ -828,10 +825,10 @@ export function fitDrawn(
   return fit(sentence.words, sentence.slots, sentence.words.join(' '), false, req, opts, options, []);
 }
 
-/** Put `word` in place of the `from` the hint holds: the first whole-word match, any case; the hint as drawn or typed otherwise. */
-function swapInHint(hint: string, from: string, word: string): string {
-  const at = new RegExp(`(^|[^a-z0-9])${from}(?![a-z0-9])`, 'i').exec(hint);
-  return at ? hint.slice(0, at.index + at[1]!.length) + word + hint.slice(at.index + at[0].length) : hint;
+/** Put `word` in place of the hint's word number `index`, as the sentence's words are counted (wordSpans), so the hint and the password change the same word. */
+function swapInHint(hint: string, index: number, word: string): string {
+  const span = wordSpans(hint)[index];
+  return span ? hint.slice(0, span[0]) + word + hint.slice(span[1]) : hint;
 }
 
 /**
@@ -859,16 +856,17 @@ function sentenceLevel(words: readonly string[], roles: readonly WordRole[], hin
     const made: string[] = [];
     for (const i of chosen.sort((a, b) => a - b)) {
       const noun = MADE_UP_NOUNS[randomInt(MADE_UP_NOUNS.length, rng)]!;
-      hint = swapInHint(hint, w[i]!, noun);
+      hint = swapInHint(hint, i, noun);
       made.push(`“${w[i]}” → “${noun}”`);
       w[i] = noun;
       if (r[i] === 'yours') r[i] = 'noun';
     }
     if (made.length) steps.push(`made-up nouns from key rolls: ${made.join(', ')}`);
     if (chosen.length < need) {
-      warnings.push(
-        `Only ${plural(chosen.length, 'noun')} in this sentence ${chosen.length === 1 ? 'is' : 'are'} on the tool's noun list, so ${chosen.length === 0 ? 'no' : `only ${chosen.length} of the ${need}`} made-up noun${need === 1 ? '' : 's'} asked for ${chosen.length === 1 ? 'was' : 'were'} used.`,
-      );
+      // Counted over the whole sentence: the made-up nouns it already held (a drawn sentence's) and those swapped in now.
+      const used = req.madeUp - need + chosen.length;
+      const outcome = used > 0 ? `only ${used} of the ${req.madeUp} made-up nouns asked for ${used === 1 ? 'was' : 'were'} used` : req.madeUp === 1 ? 'the made-up noun asked for was not used' : `none of the ${req.madeUp} made-up nouns asked for were used`;
+      warnings.push(`This sentence has no ${used > 0 ? 'more ' : ''}nouns on the tool's noun list to replace, so ${outcome}.`);
     }
   }
   return { words: w, roles: r, hint, steps };
@@ -888,7 +886,6 @@ function fit(
   const { words, roles, hint, steps: sentenceSteps } = sentenceLevel(sentenceWords, sentenceRoles, sentenceHint, req, rng, warnings);
   const allowed = allowedSymbolSet(req);
   const separator = resolveSeparator(req);
-  const closing = closingSymbol(req, allowed, separator);
   const usable = usableMappings(mappings, req, separator);
   const ctx: Context = {
     base: words,
@@ -899,7 +896,6 @@ function fit(
     req,
     opts,
     separator,
-    closing,
     closingChoices: closingChoices(req, allowed, separator),
     closingProblem: noClosingProblem([...allowed], separator),
     mappings: {
@@ -916,7 +912,7 @@ function fit(
     const because = [req.avoidPinkyStretch ? 'needs a pinky stretch' : '', req.shiftReach ? "needs a Shift key out of one hand's reach" : ''].filter(Boolean);
     warnings.push(`Twists are on, but every enabled mapping uses a symbol this site does not allow${because.length ? ` or that ${because.join(' or ')}` : ''}.`);
   }
-  if (separator === '' && words.length > 1 && !req.glue) {
+  if (req.separator === 'auto' && separator === '' && words.length > 1 && !req.glue) {
     warnings.push('No separator is available, so the words run together. Spaces or a symbol make it easier to read.');
   }
   if (req.shiftReach && req.minUppercase > 0 && !words.some((w) => /[a-z]/.test(w) && !isMadeUpNoun(w) && !isFarShift(w.match(/[a-z]/)![0]!.toUpperCase()))) {
@@ -949,7 +945,7 @@ function fit(
     warnings.push(`Some versions could not get down to ${opts.targetLength} characters while keeping the required digits and symbols.`);
   }
   if (suggestions.length < req.count) {
-    warnings.push(`Only ${suggestions.length} different versions fit; add twists or initials for more variety.`);
+    warnings.push(`Only ${plural(suggestions.length, 'different version')} ${suggestions.length === 1 ? 'fits' : 'fit'}; add twists or initials for more variety.`);
   }
   return { words, separator, suggestions, warnings };
 }

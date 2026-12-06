@@ -134,7 +134,7 @@ describe('the Automatic separator', () => {
     expect(DEFAULT_REQUIREMENTS.separator).toBe('auto');
     const auto = generate(DEFAULT_REQUIREMENTS, { rng: seeded(11) });
     const semicolon = generate({ ...DEFAULT_REQUIREMENTS, separator: ';' }, { rng: seeded(11) });
-    expect(auto.plan!.separator).toBe(';');
+    expect(auto.separator).toBe(';');
     expect(auto.suggestions.map((s) => s.password)).toEqual(semicolon.suggestions.map((s) => s.password));
   });
 });

@@ -93,8 +93,7 @@ export function BitsFigure({ bits }: { bits: number }) {
 
 export interface CardContext {
   separator: string;
-  minUppercase: number;
-  /** 'sentence' when built from the user's own sentence. */
+  /** 'own' when built from the user's own sentence. */
   source: SentenceKind;
 }
 

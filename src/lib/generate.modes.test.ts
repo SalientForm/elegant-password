@@ -83,7 +83,7 @@ describe('keep Shift within reach', () => {
             expect(capitals, s.password).toHaveLength(1);
             const before = s.password[capitals[0]!.index - 1];
             // At the start, or after the separator: never after a swapped-in symbol or digit ("@Corns").
-            expect(before === undefined || before === r.plan!.separator, s.password).toBe(true);
+            expect(before === undefined || before === r.separator, s.password).toBe(true);
           }
         }
       }
@@ -91,11 +91,10 @@ describe('keep Shift within reach', () => {
   });
 
   it('prefers a word whose first letter capitalises in reach, and falls back to any word when none does', () => {
-    expect(applyUppercase(['tiny', 'otters', 'hunt'], 1, undefined, undefined, true)).toEqual(['tiny', 'Otters', 'hunt']);
-    expect(applyUppercase(['tiny', 'birds', 'hunt', 'yaks'], 1, undefined, undefined, true)).toEqual(['Tiny', 'birds', 'hunt', 'yaks']);
+    expect(applyUppercase(['tiny', 'otters', 'hunt'], 1, undefined, true)).toEqual(['tiny', 'Otters', 'hunt']);
+    expect(applyUppercase(['tiny', 'birds', 'hunt', 'yaks'], 1, undefined, true)).toEqual(['Tiny', 'birds', 'hunt', 'yaks']);
     expect(applyUppercase(['tiny', 'otters', 'hunt'], 1)).toEqual(['Tiny', 'otters', 'hunt']); // off: the first word, as ever
-    const rng = seeded(2);
-    for (let i = 0; i < 20; i++) expect(applyUppercase(['tiny', 'otters', 'sharks'], 1, undefined, rng, true)[0]).toBe('tiny');
+    expect(applyUppercase(['tiny', 'otters', 'sharks'], 1, undefined, true)).toEqual(['tiny', 'Otters', 'sharks']); // the first of the words in reach
   });
 
   it('drops the mappings whose output needs a far Shift key', () => {

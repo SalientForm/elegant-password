@@ -105,7 +105,6 @@ export async function generateCommand(argv: string[], io: Io): Promise<number> {
     suggestions: presentSuggestions(outcome.suggestions, r.typingMode, r.sort),
     typingMode: r.typingMode,
     sort: r.sort,
-    minUppercase: req.minUppercase,
     config,
     warnings: [...r.warnings, ...(drawn ? [drawn.join('\n')] : []), ...targetWarnings.map((w) => w.join('\n')), ...engineWarnings],
   };

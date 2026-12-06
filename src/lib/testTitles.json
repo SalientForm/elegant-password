@@ -2950,6 +2950,10 @@
       },
       {
         "kind": "test",
+        "title": "says the same of the nearest sentence when it is kept as when it was drawn, and never that its plan meets a target it misses"
+      },
+      {
+        "kind": "test",
         "title": "fits a drawn sentence with the fitting options: compress toward a length, and no shrinking"
       },
       {
@@ -3158,7 +3162,7 @@
       },
       {
         "kind": "group",
-        "title": "edges of a sentence-mode password"
+        "title": "edges of a fitted password"
       },
       {
         "kind": "test",
@@ -3311,6 +3315,22 @@
       {
         "kind": "test",
         "title": "makes nouns the tool knows into made-up nouns, shown in the hint, and says when there are too few"
+      },
+      {
+        "kind": "test",
+        "title": "counts the made-up nouns a drawn sentence already holds when it says too few were used"
+      },
+      {
+        "kind": "test",
+        "title": "replaces the same word in the hint as in the password: the second of a repeated noun, a noun with an apostrophe or an accent"
+      },
+      {
+        "kind": "test",
+        "title": "does not shorten the words with Shortest on when the sentence is padded up to the minimum anyway"
+      },
+      {
+        "kind": "test",
+        "title": "warns that the words run together only when Automatic found no separator, never when the user chose none"
       },
       {
         "kind": "test",
@@ -4034,7 +4054,7 @@
       },
       {
         "kind": "test",
-        "title": "reads the documented sentence-mode example"
+        "title": "reads the documented fitting example"
       },
       {
         "kind": "test",
@@ -4409,6 +4429,14 @@
       {
         "kind": "test",
         "title": "turns only the first character up or down, and leaves an empty text empty"
+      },
+      {
+        "kind": "group",
+        "title": "wordSpans"
+      },
+      {
+        "kind": "test",
+        "title": "finds each normalised word where it is written: apostrophes and accents inside the word, punctuation outside it"
       },
       {
         "kind": "group",

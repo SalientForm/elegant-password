@@ -24,7 +24,7 @@ export interface Config {
   rules?: Record<string, ConfigValue>;
   /** "preset": the typing mode's own options. Otherwise option values by key, over them. */
   options?: 'preset' | Record<string, ConfigValue>;
-  /** How a sentence the user wrote or edited is fitted. */
+  /** How the sentence is fitted, drawn or the user's own. */
   sentence?: Record<string, ConfigValue>;
   /** Built-in swaps switched off ("o>0"), and the user's own. */
   swaps?: { off?: string[]; custom?: { from: string; to: string }[] };

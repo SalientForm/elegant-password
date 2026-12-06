@@ -83,15 +83,6 @@ export interface SlotBreakdown {
 export interface Plan {
   /** The sentence shape, without the number. */
   template: Template;
-  /** Places the number can go (1 when there is no number). */
-  numberPlacements: number;
-  /** Words typed as a single capital letter. */
-  initials: number;
-  separator: string;
-  /** Closing marks, repeated when the separators alone do not supply enough symbols. */
-  endSymbol: string;
-  /** 1 capitalises the first letter; more puts whole words in capitals from the start. */
-  minUppercase: number;
   /** Exact entropy: log2 of the number of passwords this plan can produce. */
   bits: number;
   meetsTarget: boolean;
@@ -129,7 +120,7 @@ export interface Suggestion {
   hint: string;
   /** Words as typed, after twists, with the word they came from. */
   words: { text: string; original: string; slot: WordRole }[];
-  /** Plain-language log of changes made to fit the requirements (sentence mode). */
+  /** Plain-language log of changes made to fit the requirements. */
   steps: string[];
   twists: AppliedTwist[];
   /** Bits added by where the twists landed, scored cold from the hint. */
@@ -499,11 +490,6 @@ function candidateFor(template: Template, req: Requirements, ctx: PlanContext): 
       variants,
       plan: {
         template,
-        numberPlacements: shapes.length,
-        initials: first.initials.length,
-        separator,
-        endSymbol: variants[0]!.endSymbol,
-        minUppercase: req.minUppercase,
         bits,
         meetsTarget: bits >= req.targetBits,
         expectedLength: meanLength,
@@ -643,31 +629,26 @@ function better(a: Plan, b: Plan): boolean {
   return a.bits > b.bits;
 }
 
-
 /** True when the first lowercase letter of a word capitalises within one hand's reach of a Shift key. */
 const nearCapital = (word: string) => !isFarShift((word.match(/[a-z]/)?.[0] ?? 'a').toUpperCase());
 
 /**
- * The order words take the capitals in. With a random source it starts from
- * a random word (and wraps round), so a batch does not all capitalise the
- * same word; without one it is the first eligible word. With `nearShift`,
- * words whose first letter capitalises within one hand's reach of a Shift key
- * come first, so the capital lands on one of them whenever the sentence has
- * one; the rest follow, so the uppercase rule is met even when the words in
- * reach have too few letters for it. Neither choice is counted as bits.
+ * The order words take the capitals in: the first eligible word first, like
+ * a sentence. With `nearShift`, words whose first letter capitalises within
+ * one hand's reach of a Shift key come first, so the capital lands on one of
+ * them whenever the sentence has one; the rest follow, so the uppercase rule
+ * is met even when the words in reach have too few letters for it. A fixed
+ * rule, so it is not counted as bits.
  */
-export function capitalOrder(
+function capitalOrder(
   words: readonly string[],
   /** Words whose case is part of what was chosen (made-up nouns); never recased. */
-  fixedCase: (i: number) => boolean = () => false,
-  rng?: RandomSource,
-  nearShift = false,
+  fixedCase: (i: number) => boolean,
+  nearShift: boolean,
 ): number[] {
   const any = words.flatMap((w, j) => (!fixedCase(j) && /[a-z]/.test(w) ? [j] : []));
   const near = nearShift ? any.filter((j) => nearCapital(words[j]!)) : [];
-  const preferred = near.length ? near : any;
-  const start = rng && preferred.length ? randomInt(preferred.length, rng) : 0;
-  return [...preferred.slice(start), ...preferred.slice(0, start), ...any.filter((j) => !preferred.includes(j))];
+  return near.length ? [...near, ...any.filter((j) => !near.includes(j))] : any;
 }
 
 /**
@@ -681,14 +662,13 @@ export function applyUppercase(
   minUppercase: number,
   /** Words whose case is part of what was chosen (made-up nouns); never recased. */
   fixedCase: (i: number) => boolean = () => false,
-  rng?: RandomSource,
   nearShift = false,
 ): string[] {
   const out = [...words];
   // Capital initials and ALL-CAPS made-up nouns already count toward the rule.
   const existing = countUpper(out.join(''));
   if (existing >= minUppercase) return out;
-  const order = capitalOrder(out, fixedCase, rng, nearShift);
+  const order = capitalOrder(out, fixedCase, nearShift);
   if (order.length === 0) return out;
   if (minUppercase === 1) {
     const i = order[0]!;
@@ -763,16 +743,27 @@ export function couldBeDrawn(slots: readonly Slot[], words: readonly string[]): 
 /** A drawn sentence and the plan it was drawn from. */
 export interface Draw {
   sentence: GeneratedSentence;
+  /** Under the nearest rules when `nearest`: counted for the rules the sentence was drawn for, judged against the target the user set. */
   plan: Plan;
   /** Set when no sentence the tool draws fits the rules, so the nearest was drawn for fitting to finish. */
   nearest?: boolean;
 }
 
-/** The nearest rules a sentence can be drawn for: no letter or symbol counts (fitting meets those), then the shortest sentence at any length. */
-function nearestRules(req: Requirements): Requirements[] {
+/** A kept sentence as a draw under the rules as they are now; no plan when its shape is not one they draw. */
+export type KeptDraw = Omit<Draw, 'plan'> & { plan?: Plan };
+
+/**
+ * The nearest rules a sentence can be drawn for, when none can be for
+ * these: no letter or symbol counts (fitting meets those), then the shortest
+ * sentence at any length. Undefined when even those draw nothing.
+ */
+function nearestRules(req: Requirements): Requirements | undefined {
   const counts = { ...req, minUppercase: 0, minLowercase: 0, minSymbols: 0 };
-  return [counts, { ...counts, minLength: 1, maxLength: MAX_LENGTH, shortest: true, targetBits: 0 }];
+  return [counts, { ...counts, minLength: 1, maxLength: MAX_LENGTH, shortest: true, targetBits: 0 }].find((r) => !planProblem(r));
 }
+
+/** A plan made under the nearest rules, as it is reported: the shortest-sentence rule drops the target to draw at all, so the target met is the user's. */
+const underNearest = (p: Plan, req: Requirements): Plan => ({ ...p, meetsTarget: p.bits >= req.targetBits });
 
 /**
  * Draw a sentence for these rules: the plan that meets the strength target in
@@ -782,20 +773,16 @@ function nearestRules(req: Requirements): Requirements[] {
  * each other throw.
  */
 export function drawSentence(req: Requirements, rng: RandomSource = cryptoRandom): Draw {
-  const drawing = req;
-  let candidate: Candidate | undefined;
+  let candidate: Candidate;
   let nearest = false;
   try {
-    candidate = plan(drawing);
+    candidate = plan(req);
   } catch (e) {
-    if (!(e instanceof RequirementsError) || planProblem(drawing)?.code === 'rules') throw e;
-    for (const r of nearestRules(drawing)) {
-      if (planProblem(r)) continue;
-      candidate = plan(r);
-      nearest = true;
-      break;
-    }
-    if (!candidate) throw e;
+    if (!(e instanceof RequirementsError) || planProblem(req)?.code === 'rules') throw e;
+    const rules = nearestRules(req);
+    if (!rules) throw e;
+    candidate = plan(rules);
+    nearest = true;
   }
   const variant = candidate.variants[weightedIndex(candidate.variants.map((v) => v.count), rng)]!;
   const { shape, model } = variant;
@@ -812,18 +799,32 @@ export function drawSentence(req: Requirements, rng: RandomSource = cryptoRandom
     const word = options[randomInt(options.length, rng)] ?? w;
     return req.easeSwaps ? plainOf(word) : word;
   });
-  return { sentence: { slots: [...shape.slots], words }, plan: candidate.plan, ...(nearest ? { nearest } : {}) };
+  return { sentence: { slots: [...shape.slots], words }, plan: nearest ? underNearest(candidate.plan, req) : candidate.plan, ...(nearest ? { nearest } : {}) };
 }
 
-/** The plan a kept sentence's shape has under these rules, for the strength panel; undefined when its shape no longer fits them. */
-export function keptPlan(sentence: GeneratedSentence, req: Requirements): Plan | undefined {
-  const drawing = req;
-  if (planProblem(drawing)) return undefined;
-  const ctx = planContext(drawing);
+/** The plan a sentence's shape has under rules a sentence can be drawn for; undefined when its shape is not one they draw. */
+function shapePlan(sentence: GeneratedSentence, req: Requirements): Plan | undefined {
+  const ctx = planContext(req);
   const template = templates().find((t) => same(t.slots, sentence.slots.filter((slot) => slot !== 'num')));
   if (!template || sentence.slots.includes('num') !== ctx.withNumber) return undefined;
-  const t = candidateFor(template, drawing, ctx);
+  const t = candidateFor(template, req, ctx);
   return t.candidate?.variants.some((v) => same(v.shape.slots, sentence.slots)) ? t.candidate.plan : undefined;
+}
+
+/**
+ * A kept sentence as a draw under the rules as they are now, so a batch
+ * made from it says what the batch that drew it said: the plan its shape
+ * has, for the strength panel, or, when no sentence can be drawn for these
+ * rules, its plan under the nearest rules, as the nearest draw. No plan
+ * when its shape is not one the rules draw.
+ */
+export function keptDraw(sentence: GeneratedSentence, req: Requirements): KeptDraw {
+  const problem = planProblem(req);
+  if (problem?.code === 'rules') return { sentence }; // fitting says what contradicts
+  const rules = problem ? nearestRules(req) : req;
+  const p = rules && shapePlan(sentence, rules);
+  if (!p) return { sentence };
+  return problem ? { sentence, plan: underNearest(p, req), nearest: true } : { sentence, plan: p };
 }
 
 /** The warning when no sentence the tool draws fits the rules. */
@@ -835,11 +836,16 @@ export const NEAREST_WARNING = 'No sentence the tool draws fits these rules, so 
  */
 export const MAX_SENTENCE_DRAWS = 8;
 
-/** The warning when the sentence could reach the target but its fitted passwords do not: fitting typed it shorter than the plan counted on. */
-export function fittedShortfallWarning(bits: number, req: Requirements): string {
+/**
+ * The warning when the fitted passwords do not reach the target: fitting
+ * typed the sentence shorter than the plan counted on, or (`nearest`) the
+ * rules leave room for no sentence the tool draws, so the fitting options
+ * are not what holds the passwords back.
+ */
+export function fittedShortfallWarning(bits: number, req: Requirements, nearest = false): string {
   return (
     `Fitted to the rules and the fitting options, these passwords reach at most ${bits.toFixed(1)} bits, below the ${req.targetBits}-bit target. ` +
-    'Shrink fewer words, compress toward a longer length, or use fewer initials and two-letter words.'
+    (nearest ? 'Raise the maximum length or require fewer characters.' : 'Shrink fewer words, compress toward a longer length, or use fewer initials and two-letter words.')
   );
 }
 

@@ -38,7 +38,7 @@ export interface TargetWarning {
   code: 'target-unreachable';
   /** The target asked for, in bits. */
   target: number;
-  /** The most the rules allow, in bits: what the passwords will have. */
+  /** The most the rules allow, in bits: the strongest draw's exact figure. */
   reached: number;
   message: string;
 }

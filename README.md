@@ -212,9 +212,9 @@ explanation for each:
   site's rules allow: 13 characters at the defaults.
 - **Shapes**: capital initials ("brings" -> `B`), two-letter words (first
   letter + last consonant, "jupiter" -> `jr`), and glue (`5ls`, `Fpc`).
-  In generated mode a shaped slot's pool becomes its distinct initials or
-  letter pairs, so entropy stays exact. In sentence mode, words compress
-  toward a target length (drop vowels, trim consonants, drop small words,
+  When a sentence is drawn, a shaped slot's pool becomes its distinct
+  initials or letter pairs, so the draw's entropy stays exact. In fitting,
+  words compress toward a target length (drop vowels, trim consonants, drop small words,
   initials, then drop words): "jupiter brings 5 leds for piece" at 12 ->
   `jr;B;5ls;Fpc`. A symbol between words is optional. Fitting is exact:
   each compression step is finished into a real password and the
@@ -278,7 +278,7 @@ explanation for each:
   change is applied and within the engine's budget: the worst permitted
   batch takes about a quarter of a second on a desktop, the defaults a
   hundredth. The old batch stays on screen until the new one is ready.
-  Sentence mode finds the right compression by binary search over the
+  Fitting finds the right compression by binary search over the
   ladder.
 - **Hardened.** The built page carries a Content-Security-Policy that
   allows only the app itself and no network at all (`build/csp.ts`), plus
@@ -288,8 +288,8 @@ explanation for each:
   never a blank page; a stored session that does not parse is removed on
   load, and a kept sentence the tool could not have drawn is dropped and a
   new one drawn.
-- **Accessible.** The mode switch is a real tab list (arrow keys, Home,
-  End), each row of score badges is one tab stop the same keys move
+- **Accessible.** The section tabs on a phone and the Fun page's tabs
+  are real tab lists (arrow keys, Home, End), each row of score badges is one tab stop the same keys move
   along, toggles report their pressed state, and status text is announced.
 - **Difficulty score** (0-100) from a rubric of eleven criteria across the modes, up to ten in one: size,
   typing speed, reach, row jumps, same-finger pairs, Shift and case,
@@ -404,7 +404,7 @@ The decisions behind it are in [docs/decisions.md](docs/decisions.md), "The comm
 ## How it works
 
 [docs/algorithm-flow.md](docs/algorithm-flow.md) maps every criterion to the
-step that enforces it, with flowcharts for generated mode, sentence mode and
+step that enforces it, with flowcharts for drawing a sentence, fitting and
 cold scoring.
 
 ## Use
@@ -422,7 +422,7 @@ cold scoring.
 
 Run `pnpm test:e2e` after each iteration: it builds, starts its own servers
 on this project's spare ports, drives a real Chromium through loading,
-drafting and applying changes, the saved list, sentence mode, copy, the
+drafting and applying changes, the saved list, the user's own sentence, copy, the
 Fun page download and the build refusing a frame, and fails on any console
 error. First time only:
 `pnpm exec playwright install chromium-headless-shell`.
