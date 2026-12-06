@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import { configProblems, drawProblems, warningsOf } from '../lib/consistency';
 import { runInputs } from '../lib/engine';
+import { fitFixes } from '../lib/fitFixes';
 import { NEAREST_WARNING, shortfallWarning } from '../lib/generate';
 import { inputsFor, presentSuggestions } from '../lib/pipeline';
 import { sentenceProblem } from '../lib/text';
@@ -16,7 +17,7 @@ import { CliError, EXIT, ISSUES, usageError } from './errors';
 import { parseGenerateArgs } from './flags';
 import { generateHelp } from './help';
 import type { Io } from './io';
-import { explainWarning, renderExplained, type Refer } from './messages';
+import { explainWarning, FIT_FIXES_INTRO, fitFixLines, renderExplained, type Refer } from './messages';
 import { contradictionError, drawingWarning, renderNotice } from './report';
 import { COLOR, configLine, PLAIN, render, useColor, type Config } from './output';
 import { resolve, type Layer } from './resolve';
@@ -85,9 +86,13 @@ export async function generateCommand(argv: string[], io: Io): Promise<number> {
         `Please report it at ${ISSUES} with the command you ran${own ? ' (but not your sentence)' : ''}.`,
       ]);
     }
+    // Each way out is tried with the engine first, so a fix named makes passwords.
+    const fixes = fitFixLines(fitFixes(inputsFor(r.generation)), refer);
     throw new CliError(EXIT.contradiction, own ? 'your sentence cannot be made to fit these rules, so no passwords were made:' : 'no passwords can be made from these settings:', [
       outcome.error,
-      own ? 'Try a longer or shorter sentence, or widen the length range (--min-length, --max-length).' : 'Widen the length range (--min-length, --max-length) or require fewer characters.',
+      ...(fixes.length
+        ? [FIT_FIXES_INTRO, ...fixes.map((l) => `  ${l}`)]
+        : [own ? 'Try a longer or shorter sentence, or widen the length range (--min-length, --max-length).' : 'Widen the length range (--min-length, --max-length) or require fewer characters.']),
     ]);
   }
 

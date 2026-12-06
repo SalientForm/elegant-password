@@ -275,6 +275,10 @@
       },
       {
         "kind": "test",
+        "title": "when no passwords can be made, says why and lists the changes that would make some"
+      },
+      {
+        "kind": "test",
         "title": "keeps the sentence when Refresh makes new passwords; only Generate beside the sentence draws a new one"
       },
       {
@@ -887,6 +891,10 @@
       {
         "kind": "test",
         "title": "a sentence the engine cannot fit"
+      },
+      {
+        "kind": "test",
+        "title": "a drawn sentence no fitting makes short enough: names the changes that make passwords, each tried first"
       },
       {
         "kind": "group",
@@ -1510,6 +1518,14 @@
       {
         "kind": "test",
         "title": "rules no sentence can be drawn for are kept, with a warning on the review and a fitted sample"
+      },
+      {
+        "kind": "group",
+        "title": "tep config: answers tep g can make no passwords from"
+      },
+      {
+        "kind": "test",
+        "title": "says why on the review, with the lines that would fix it, and does not save"
       },
       {
         "kind": "group",
@@ -2972,6 +2988,31 @@
       {
         "kind": "test",
         "title": "word random swaps and where they landed"
+      }
+    ]
+  },
+  {
+    "file": "src/lib/fitFixes.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "fitFixes"
+      },
+      {
+        "kind": "test",
+        "title": "finds single changes that make passwords where none could be made, options before rules, each one tried"
+      },
+      {
+        "kind": "test",
+        "title": "leaves the fitting options out when asked (tep config does not ask them)"
+      },
+      {
+        "kind": "test",
+        "title": "stops at its time budget with what it has found"
+      },
+      {
+        "kind": "test",
+        "title": "words each fix to follow \"Any one of these makes passwords:\""
       }
     ]
   },

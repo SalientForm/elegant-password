@@ -170,7 +170,19 @@ describe('tep g: contradictions (exit 3)', () => {
     const { code, io } = await run(['g', '--sentence', '-', '--max-length', '4', '--min-length', '4'], { stdin: 'supercalifragilistic expialidocious wonderful\n' });
     expect(code).toBe(EXIT.contradiction);
     expect(io.err()).toMatch(/^tep g: error: your sentence cannot be made to fit these rules, so no passwords were made:/);
-    expect(io.err()).toContain('Try a longer or shorter sentence');
+    expect(io.err()).toContain('Any one of these makes passwords:\n    Set the separator to none (--separator).\n');
+    expect(io.err()).toContain('    Raise the maximum length to 5 (--max-length).\n');
+  });
+
+  it('a drawn sentence no fitting makes short enough: names the changes that make passwords, each tried first', async () => {
+    const { code, io } = await run(['g', '--min-length', '8', '--max-length', '10', '--min-uppercase', '4', '--min-digits', '4', '--min-symbols', '0', '--no-spaces']);
+    expect(code).toBe(EXIT.contradiction);
+    expect(io.err()).toMatch(/^tep g: error: no passwords can be made from these settings:\n  Even compressed, the sentence makes 11 characters, over the 10 maximum\./);
+    expect(io.err()).toContain('  Any one of these makes passwords:\n    Set the separator to none (--separator).\n');
+    expect(io.err()).toContain('    Raise the maximum length to 11 (--max-length).\n');
+    const rules = (max: string) => ['g', '--min-length', '8', '--max-length', max, '--min-uppercase', '4', '--min-digits', '4', '--min-symbols', '0', '--no-spaces'];
+    expect((await run([...rules('10'), '--separator', 'none'])).code).toBe(EXIT.ok);
+    expect((await run(rules('11'))).code).toBe(EXIT.ok);
   });
 });
 

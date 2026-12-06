@@ -8,6 +8,7 @@ import { DEFAULT_APP_MODE } from '../lib/appModes';
 import { drawProblems, warningsOf } from '../lib/consistency';
 import { DEFAULT_TYPING_MODE } from '../lib/difficulty';
 import { runInputs } from '../lib/engine';
+import { fitFixes } from '../lib/fitFixes';
 import { DEFAULT_SENTENCE_OPTIONS, type SentenceOptions } from '../lib/fromSentence';
 import type { Requirements } from '../lib/generate';
 import { DEFAULT_MAPPING_SETTINGS } from '../lib/mappingSettings';
@@ -42,7 +43,7 @@ import {
 import { CliError, EXIT, ISSUES } from './errors';
 import { COUNT_PIPED, describeValue, fieldNamed, fieldsIn, reqField, type CliField } from './fields';
 import { Cancelled, type Prompter } from './io';
-import { explainProblem, explainWarning } from './messages';
+import { explainProblem, explainWarning, FIT_FIXES_INTRO, fitFixLines, type Refer } from './messages';
 import { SITE_NAMES, siteName } from '../lib/config/names';
 import { badges, PLAIN } from './output';
 import { wrapHanging } from './wrap';
@@ -182,6 +183,9 @@ export function answersOf(model: ConfigModel): Answers {
   }
   return a;
 }
+
+type Failed = { ok: false; error: string; fixes: string[] };
+type Sampled = { ok: true; password: string; hint: string; badges: string } | Failed;
 
 export class Wizard {
   private readonly p: Prompter;
@@ -448,14 +452,21 @@ export class Wizard {
 
   // ------------------------------------------------------------ review
 
+  /** How a review message refers to a setting: by its line. */
+  private refer(lines: ReviewLine[]): Refer {
+    const where = whereIn(lines);
+    return { source: (f: CliField) => ({ kind: 'wizard' as const, line: where.lineOf(f) ?? 0, label: f.label }) };
+  }
+
   private show(a: Answers, lines: ReviewLine[]) {
     const width = this.p.noteWidth;
     const body = formatReview(lines, width);
     const req = reqOf(a);
-    const where = whereIn(lines);
-    const refer = { source: (f: CliField) => ({ kind: 'wizard' as const, line: where.lineOf(f) ?? 0, label: f.label }) };
+    const refer = this.refer(lines);
+    const sample = this.sample(a, refer);
     // No sentence can be drawn for these answers: not a contradiction, since tep draws the nearest and fits it.
-    for (const problem of drawProblems(req)) {
+    // When even the nearest cannot be fitted, the problem below says so and what to change instead.
+    for (const problem of sample.ok ? drawProblems(req) : []) {
       const e = explainProblem(problem, req, refer);
       body.push('', ...wrapHanging(`Warning: no sentence tep draws fits these answers, so the nearest is drawn and fitted to them. ${e.title}`, width, 'Warning: '.length), ...wrapHanging(`  ${e.fix}`, width, 2));
     }
@@ -468,18 +479,38 @@ export class Wizard {
       const f = fieldNamed(d.field)!;
       body.push('', ...wrapHanging(`Dropped: ${f.label} ${describeValue(f, d.value)} (${d.from} asked for it): ${lowerFirst(d.reason)}.`, width, 'Dropped: '.length));
     }
-    const sample = this.sample(a);
-    if (sample) body.push('', ...wrapHanging(`Sample: ${sample.password}   ${sample.badges}`, width, 'Sample: '.length), ...wrapHanging(`        hint: ${sample.hint}`, width, '        hint: '.length));
+    if (sample.ok) body.push('', ...wrapHanging(`Sample: ${sample.password}   ${sample.badges}`, width, 'Sample: '.length), ...wrapHanging(`        hint: ${sample.hint}`, width, '        hint: '.length));
+    else body.push('', ...this.failureLines(sample, width));
     this.p.note(body.join('\n'), `Your answers, for ${this.opts.file}`);
   }
 
-  private sample(a: Answers): { password: string; hint: string; badges: string } | undefined {
+  /** Why no password can be made, and the lines to change: the review's problem, and the refusal to save. */
+  private failureLines(f: Failed, width: number): string[] {
+    return [
+      ...wrapHanging(`Problem: tep g can make no passwords from these answers. ${f.error}`, width, 'Problem: '.length),
+      ...(f.fixes.length ? [...wrapHanging(`  ${FIT_FIXES_INTRO}`, width, 2), ...f.fixes.flatMap((l) => wrapHanging(`    ${l}`, width, 4))] : []),
+    ];
+  }
+
+  /** The last failure worked out, so the review redrawn, and saving, do not try every fix again. */
+  private failed?: { key: string; failed: Failed };
+
+  /** One password from these answers, made the way tep g makes them; or why none can be, with the fixes tried and found to work. */
+  private sample(a: Answers, refer: Refer): Sampled {
     const req = { ...reqOf(a), count: 1 };
     const sentenceOptions = { ...DEFAULT_SENTENCE_OPTIONS, ...(a.sentence as Partial<SentenceOptions>) };
-    const outcome = runInputs(inputsFor({ req, sentence: '', sentenceOptions, mappingSettings: a.swaps ?? DEFAULT_MAPPING_SETTINGS }));
-    if (!outcome.ok) return undefined;
+    const inputs = inputsFor({ req, sentence: '', sentenceOptions, mappingSettings: a.swaps ?? DEFAULT_MAPPING_SETTINGS });
+    const key = JSON.stringify(inputs);
+    if (this.failed?.key === key) return this.failed.failed;
+    const outcome = runInputs(inputs);
+    if (!outcome.ok) {
+      // The wizard does not ask the fitting options, so it offers only changes to the lines it shows.
+      const failed: Failed = { ok: false, error: outcome.error, fixes: outcome.unexpected ? [] : fitFixLines(fitFixes(inputs, { sentenceOptions: false }), refer) };
+      this.failed = { key, failed };
+      return failed;
+    }
     const [s] = presentSuggestions(outcome.suggestions, a.mode ?? DEFAULT_TYPING_MODE, (a.output.sort as SortOrder | undefined) ?? DEFAULT_SORT);
-    return s ? { password: s.password, hint: s.hint, badges: badges(scoreReadings({ strength: s.strength, raw: s.raw, difficulty: s.difficulty, memorability: s.memorability }), PLAIN) } : undefined;
+    return { ok: true, password: s!.password, hint: s!.hint, badges: badges(scoreReadings({ strength: s!.strength, raw: s!.raw, difficulty: s!.difficulty, memorability: s!.memorability }), PLAIN) };
   }
 
   private async review(start: Answers): Promise<WizardResult> {
@@ -513,6 +544,12 @@ export class Wizard {
           // Every question kept this from happening; if it did, saving it would write a contradiction.
           const where = whereIn(lines);
           this.p.error(`Not saved: ${reasonFor(problems, a, [], where)}. This is a bug in tep; please report it at ${ISSUES}. Change one of the lines named.`);
+          continue;
+        }
+        // A file tep g makes no passwords from is not worth writing: the review has said why, and which lines to change.
+        const sample = this.sample(a, this.refer(lines));
+        if (!sample.ok) {
+          this.p.error(`Not saved: tep g could make no passwords from these answers. ${sample.fixes.length ? 'Change one of the lines named under Problem' : 'Change the rules or the options'}, then save.`);
           continue;
         }
         if (this.opts.confirmSave && !(await this.opts.confirmSave())) continue;

@@ -300,6 +300,23 @@ describe('tep config: pasted rules', () => {
   });
 });
 
+describe('tep config: answers tep g can make no passwords from', () => {
+  it('says why on the review, with the lines that would fix it, and does not save', async () => {
+    // 4 uppercase letters and 4 digits fit in 10 characters on paper, but even the nearest sentence, compressed, makes 11.
+    const steps: Step[] = [{ select: 'Ten-finger' }, { select: 'Set each rule' }, { text: '8' }, { text: '10' }, { text: DEFAULT_REQUIREMENTS.allowedSymbols }, { select: 'Not allowed' }, { select: '4' }, { select: '4' }, { select: '0' }, { select: 'Use the' }, { select: 'Keep' }, { text: 's' }, { text: 'q' }];
+    const { code, io, text } = await wizard(steps);
+    expect(code).toBe(EXIT.ok);
+    expect(text).toBeUndefined();
+    const review = io.prompts.said.find((s) => s.kind === 'note')!.message.replace(/\s+/g, ' ');
+    expect(review).toContain('Problem: tep g can make no passwords from these answers. Even compressed, the sentence makes 11 characters, over the 10 maximum.');
+    expect(review).toContain('Any one of these makes passwords:');
+    expect(review).toContain('Set the separator to none (line 11).');
+    expect(review).toContain('Raise the maximum length to 11 (line 4).');
+    expect(review).not.toMatch(/Sample:|no sentence tep draws fits/); // the problem says what to change; the drawing warning would only add a second answer
+    expect(io.prompts.said).toContainEqual({ kind: 'error', message: 'Not saved: tep g could make no passwords from these answers. Change one of the lines named under Problem, then save.' });
+  });
+});
+
 describe('tep config: a contradiction that gets through is a bug, said at once', () => {
   it('says so, then asks again with that choice ruled out', async () => {
     // A broken shaper that offers every separator: the wizard must catch what it lets through.
