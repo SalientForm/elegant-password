@@ -1,5 +1,7 @@
 import { memo, useState } from 'react';
 import { mappingBlock, MAX_TWISTS, type Requirements, resolveSeparator } from '../lib/generate';
+import { isListWord, isMadeUpNoun } from '../lib/grammar';
+import { normalizeSentence } from '../lib/text';
 import { PROFILE_LABELS } from '../lib/modeProfiles';
 import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
 import { BUILT_IN_KINDS, BUILT_IN_MAPPINGS, MAPPING_KIND_LABELS, mappingKey, type Mapping } from '../lib/twists';
@@ -10,15 +12,35 @@ interface Props {
   settings: MappingSettings;
   onSettingsChange: (next: MappingSettings) => void;
   /**
-   * Whether a mapping can apply at all to what is being made (its "replace"
-   * letters occur somewhere). Mappings that cannot are shown disabled. Omit
-   * when any word could come up, as when a sentence is made up.
+   * Whether a mapping can apply at all to the sentence in the box (its
+   * "replace" letters occur in a word fitting types). Mappings that cannot
+   * are shown disabled. Omit when the words are not known yet.
    */
   relevant?: (m: Pick<Mapping, 'from'>) => boolean;
 }
 
 /** Whether a mapping's letters occur in any of these words. */
 export const relevantTo = (words: readonly string[]) => (m: Pick<Mapping, 'from'>) => words.some((w) => w.includes(m.from));
+
+/**
+ * The words a swap could land in, for the sentence in the box, drawn or
+ * custom; undefined when they cannot be known yet, so no swap is greyed.
+ * Swaps match lowercase letters in the typed words, and every typed word
+ * is a word of the batch's sentence after its made-up nouns, or what is
+ * left of one: shrinking, initials and two-letter words only take letters
+ * away, and padding comes after the swaps. So `fitted`, that sentence from
+ * an outcome made from this box, is exact. Without it, the box's own words
+ * serve, unless made-up nouns are still to be swapped in (one may bring
+ * letters the sentence lacks).
+ */
+export function swapWords(box: string, madeUp: number, fitted: readonly string[] | undefined): readonly string[] | undefined {
+  if (fitted) return fitted;
+  const words = normalizeSentence(box);
+  if (!words.length) return undefined;
+  const toCome = madeUp - words.filter(isMadeUpNoun).length;
+  if (toCome > 0 && words.some((w) => !isMadeUpNoun(w) && isListWord('noun', w))) return undefined;
+  return words;
+}
 
 const show = (to: string) => (to === '' ? '–' : to);
 
@@ -99,7 +121,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
         <legend>
           Mappings <span className="count">{enabledCount} on</span>
         </legend>
-        {relevant && <p className="hint">A greyed swap's letters are not in your sentence, so it cannot apply.</p>}
+        {relevant && <p className="hint">A greyed swap's letters are not in the sentence, so it cannot apply.</p>}
         {groups.map((g) => (
           <div className="mapping-group" key={g.kind}>
             <h3>{MAPPING_KIND_LABELS[g.kind]}</h3>
@@ -115,7 +137,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
                     className={`mapping${disabled.has(key) ? '' : ' on'}${why ? ' blocked' : ''}${applies ? '' : ' irrelevant'}`}
                     aria-pressed={!disabled.has(key)}
                     disabled={!applies}
-                    title={!applies ? `“${m.from}” is not in your sentence` : why ? `Skipped: ${why}` : disabled.has(key) ? 'Off: click to use' : 'On: click to skip'}
+                    title={!applies ? `“${m.from}” is not in the sentence` : why ? `Skipped: ${why}` : disabled.has(key) ? 'Off: click to use' : 'On: click to skip'}
                     onClick={() => toggle(key)}
                   >
                     {m.from}→{show(m.to)}
@@ -134,7 +156,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
                 const why = blocked(m);
                 const applies = relevant ? relevant(m) : true;
                 return (
-                  <span key={mappingKey(m)} className={`mapping on custom${why ? ' blocked' : ''}${applies ? '' : ' irrelevant'}`} title={!applies ? `“${m.from}” is not in your sentence` : why && `Skipped: ${why}`}>
+                  <span key={mappingKey(m)} className={`mapping on custom${why ? ' blocked' : ''}${applies ? '' : ' irrelevant'}`} title={!applies ? `“${m.from}” is not in the sentence` : why && `Skipped: ${why}`}>
                     {m.from}→{show(m.to)}
                     <button
                       type="button"

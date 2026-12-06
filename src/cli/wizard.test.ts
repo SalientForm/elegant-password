@@ -243,15 +243,18 @@ describe('tep config: what it writes', () => {
 });
 
 describe('tep config: pasted rules', () => {
+  /** Rules whose counts need more characters than the maximum: a contradiction, whatever the sentence. */
+  const TOO_MANY = '8-10 characters, at least 4 uppercase, at least 4 digits, at least 4 symbols, no spaces';
+
   it('names each rule it cannot keep as it is dropped, and lists them on the review', async () => {
-    // "at least 3 symbols" cannot be met in 8-10 characters with everything else the rules need: tep says so instead of quietly writing 0.
-    const { code, io, text } = await wizard([{ select: 'Ten-finger' }, { select: 'Paste' }, { text: '8-10 characters, at least 3 symbols, no spaces' }, { text: '8' }, { text: '10' }, { text: '!@#$%' }, { select: 'Not allowed' }, { select: '1' }, { select: '1' }, { first: true }]);
+    // "at least 4 symbols" cannot be met in 10 characters with 4 uppercase letters and 4 digits: tep says so instead of quietly writing 0.
+    const { code, io, text } = await wizard([{ select: 'Ten-finger' }, { select: 'Paste' }, { text: TOO_MANY }, { text: '8' }, { text: '10' }, { text: '!@#$%' }, { select: 'Not allowed' }, { select: '4' }, { select: '4' }, { first: true }]);
     expect(code).toBe(EXIT.ok); // the first allowed answer everywhere after that, then q at the review
     expect(text).toBeUndefined();
     const warn = io.prompts.said.find((s) => s.kind === 'warn' && /^Dropped the pasted rule for/.test(s.message));
-    expect(warn?.message).toMatch(/^Dropped the pasted rule for required symbols, 3: .+\. tep's passwords will not meet it; check what the site accepts\.$/);
+    expect(warn?.message).toMatch(/^Dropped the pasted rule for required symbols, 4: .+\. tep's passwords will not meet it; check what the site accepts\.$/);
     const review = io.prompts.said.find((s) => s.kind === 'note');
-    expect(review?.message).toMatch(/Dropped: required symbols 3 \(the pasted rules asked for it\): /);
+    expect(review?.message).toMatch(/Dropped: required symbols 4 \(the pasted rules asked for it\): /);
   });
 
   it('reads them, says how, and keeps the rest from the Typical site', async () => {
@@ -281,9 +284,19 @@ describe('tep config: pasted rules', () => {
   });
 
   it('rules that do not fit together: says why, then asks each rule from the text\'s values', async () => {
-    const { io } = await wizard([{ select: 'Ten-finger' }, { select: 'Paste' }, { text: 'Must be 4-6 characters' }, { cancel: true }]);
-    expect(io.prompts.said).toContainEqual({ kind: 'warn', message: expect.stringMatching(/^Those rules do not fit together: No made-up sentence fits between 4 and 6 characters.*Asking each rule, starting from what the text said where that fits; a rule that cannot be kept is named as it is dropped\.$/) });
-    expect(asked(io, /^Minimum length/)[0]!.initial).toBe('4');
+    const { io } = await wizard([{ select: 'Ten-finger' }, { select: 'Paste' }, { text: TOO_MANY }, { cancel: true }]);
+    expect(io.prompts.said).toContainEqual({ kind: 'warn', message: expect.stringMatching(/^Those rules do not fit together: 4 uppercase letters, 4 digits and 4 symbols need at least 12 characters, more than the maximum length of 10.*Asking each rule, starting from what the text said where that fits; a rule that cannot be kept is named as it is dropped\.$/) });
+    expect(asked(io, /^Minimum length/)[0]!.initial).toBe('8');
+  });
+
+  it('rules no sentence can be drawn for are kept, with a warning on the review and a fitted sample', async () => {
+    const { code, io } = await wizard([{ select: 'Ten-finger' }, { select: 'Paste' }, { text: 'Must be 4-6 characters' }, { first: true }]);
+    expect(code).toBe(EXIT.ok);
+    expect(io.prompts.said.filter((s) => s.kind === 'warn')).toEqual([]); // no contradiction: nothing asked again, nothing dropped
+    expect(asked(io, /^Minimum length/)).toEqual([]);
+    const review = io.prompts.said.find((s) => s.kind === 'note')!.message;
+    expect(review).toMatch(/Warning: no sentence tep draws fits these answers, so the nearest is drawn and fitted to them\. No made-up sentence fits between 4 and 6 characters/);
+    expect(review).toMatch(/Sample: \S{4,6} /);
   });
 });
 

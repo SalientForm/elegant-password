@@ -24,7 +24,7 @@
       },
       {
         "kind": "test",
-        "title": "sentence mode and its keyboard map fit a phone"
+        "title": "a custom sentence and its keyboard map fit a phone"
       },
       {
         "kind": "test",
@@ -73,7 +73,7 @@
       },
       {
         "kind": "test",
-        "title": "the sentence stays through Refresh, a rule change and a reload; only \"New sentence\" draws another"
+        "title": "the sentence stays through Refresh, a rule change and a reload; only \"Generate sentence\" draws another"
       },
       {
         "kind": "test",
@@ -178,7 +178,7 @@
       },
       {
         "kind": "test",
-        "title": "a keystroke in the made-up sentence renders no card, strength panel, requirements form, swaps panel or site rules"
+        "title": "a keystroke in the sentence renders no card, strength panel, requirements form or site rules, and the swaps panel only when its words change"
       },
       {
         "kind": "test",
@@ -190,11 +190,11 @@
       },
       {
         "kind": "test",
-        "title": "in sentence mode the swaps follow the sentence as it is typed"
+        "title": "for a custom sentence the swaps follow the sentence as it is typed"
       },
       {
         "kind": "test",
-        "title": "a keystroke in the made-up sentence renders no row of My list; a new typing mode renders every row"
+        "title": "a keystroke in the sentence renders no row of My list; a new typing mode renders every row"
       },
       {
         "kind": "group",
@@ -219,7 +219,7 @@
       },
       {
         "kind": "test",
-        "title": "has accessible mode tabs and a status while working"
+        "title": "has one sentence box and no sentence tabs, with the fitting options in a card of their own"
       },
       {
         "kind": "test",
@@ -267,15 +267,19 @@
       },
       {
         "kind": "test",
-        "title": "shows the batch's one sentence under the mode tabs while making one up, whatever the order"
+        "title": "shows the batch's one sentence in the box, whatever the order"
       },
       {
         "kind": "test",
-        "title": "keeps the sentence when Refresh makes new passwords; only the button beside the sentence draws a new one"
+        "title": "greys the swaps a generated sentence cannot use, as it does for a custom one"
       },
       {
         "kind": "test",
-        "title": "keeps the mode tabs in the sentence card, every suggestion in the Suggestions card, and the strength panel apart"
+        "title": "keeps the sentence when Refresh makes new passwords; only Generate beside the sentence draws a new one"
+      },
+      {
+        "kind": "test",
+        "title": "keeps the sentence box in the sentence card, every suggestion in the Suggestions card, and the strength panel apart"
       },
       {
         "kind": "test",
@@ -283,7 +287,7 @@
       },
       {
         "kind": "test",
-        "title": "lets the made-up sentence be edited, built as your own once submitted, copied, and replaced by a new draw"
+        "title": "lets the generated sentence be edited, labelled Custom and built as your own once edited, copied, and replaced by a new draw"
       },
       {
         "kind": "test",
@@ -684,7 +688,11 @@
       },
       {
         "kind": "test",
-        "title": "counts: a count the other answers rule out is not allowed, with why, and the ones below it are"
+        "title": "counts: a count the rules rule out is not allowed, with why, and the ones below it are"
+      },
+      {
+        "kind": "test",
+        "title": "counts: a count no sentence can be drawn for is allowed, with a warning"
       },
       {
         "kind": "test",
@@ -874,7 +882,7 @@
       },
       {
         "kind": "test",
-        "title": "what only planning finds: no sentence fits, which is no contradiction, since a sentence of your own may still fit"
+        "title": "what only planning finds: no drawn sentence fits, which is no contradiction: the nearest is drawn and fitted, with a warning"
       },
       {
         "kind": "test",
@@ -950,7 +958,7 @@
       },
       {
         "kind": "test",
-        "title": "sentence options without --sentence"
+        "title": "fitting flags without --sentence fit the drawn sentence"
       },
       {
         "kind": "test",
@@ -1254,7 +1262,7 @@
       },
       {
         "kind": "test",
-        "title": "switches to sentence mode when given a sentence"
+        "title": "passes a sentence given on, for the engine to fit as the user's own"
       },
       {
         "kind": "test",
@@ -1498,6 +1506,10 @@
       {
         "kind": "test",
         "title": "rules that do not fit together: says why, then asks each rule from the text's values"
+      },
+      {
+        "kind": "test",
+        "title": "rules no sentence can be drawn for are kept, with a warning on the review and a fitted sample"
       },
       {
         "kind": "group",
@@ -1953,19 +1965,15 @@
     "titles": [
       {
         "kind": "group",
-        "title": "SentenceInput"
+        "title": "FittingOptions"
       },
       {
         "kind": "test",
-        "title": "edits the sentence and every option"
+        "title": "is a card of its own that edits every option, with no sentence field"
       },
       {
         "kind": "test",
-        "title": "submits on Enter in the sentence field"
-      },
-      {
-        "kind": "test",
-        "title": "leaves Enter in the made-up sentence to an IME while it composes, and caps both fields"
+        "title": "submits the sentence box on Enter, leaves Enter to an IME while it composes, keeps one line, and caps it"
       },
       {
         "kind": "test",
@@ -2172,6 +2180,10 @@
       {
         "kind": "test",
         "title": "disables mappings that cannot apply to the sentence"
+      },
+      {
+        "kind": "test",
+        "title": "finds the words a swap could land in for any sentence in the box, drawn or custom"
       }
     ]
   },
@@ -2372,7 +2384,7 @@
       },
       {
         "kind": "test",
-        "title": "resolves rules no sentence can be drawn for, with a warning on their keys: generate needs a sentence of the caller's own"
+        "title": "resolves rules no sentence is drawn to fit, with a warning on their keys: generate fits the nearest"
       },
       {
         "kind": "test",
@@ -2396,7 +2408,7 @@
       },
       {
         "kind": "test",
-        "title": "draws a made-up sentence and gives one password with exact bits, readings and rule checks"
+        "title": "draws a made-up sentence and gives one password with bits, the draw's exact bits, readings and rule checks"
       },
       {
         "kind": "test",
@@ -2404,7 +2416,7 @@
       },
       {
         "kind": "test",
-        "title": "fits a string as the user's own sentence: scores, no exact bits, no drawn sentence"
+        "title": "fits a string as the user's own sentence: scores and bits, but no drawn bits and no drawn sentence"
       },
       {
         "kind": "test",
@@ -2910,7 +2922,7 @@
       },
       {
         "kind": "test",
-        "title": "runs both modes and returns plain data"
+        "title": "fits a drawn sentence and the user's own through the one engine, and returns plain data"
       },
       {
         "kind": "test",
@@ -2918,11 +2930,19 @@
       },
       {
         "kind": "test",
-        "title": "keys the inputs that matter and ignores the sentence while making one up"
+        "title": "draws the nearest sentence and fits it when no sentence the tool draws fits the rules"
       },
       {
         "kind": "test",
-        "title": "builds an edited made-up sentence as the user's own, and goes back to the drawn one when the edit is blank"
+        "title": "fits a drawn sentence with the fitting options: compress toward a length, and no shrinking"
+      },
+      {
+        "kind": "test",
+        "title": "gives the batch's sentence as fitted, made-up nouns in, and every swap lands in one of its words"
+      },
+      {
+        "kind": "test",
+        "title": "keys the sentence, the rules, the fitting options and the swaps"
       }
     ]
   },
@@ -3230,6 +3250,34 @@
       {
         "kind": "test",
         "title": "makes at most three attempts per password asked for, then settles for fewer with the variety warning"
+      },
+      {
+        "kind": "group",
+        "title": "the drawing options on any sentence"
+      },
+      {
+        "kind": "test",
+        "title": "puts a leading number first, in the hint too, unless the sentence has a number"
+      },
+      {
+        "kind": "test",
+        "title": "types random words of four or more letters as their first and last consonant, the hint keeping the word"
+      },
+      {
+        "kind": "test",
+        "title": "never takes the letters the uppercase rule needs for shorthand"
+      },
+      {
+        "kind": "test",
+        "title": "makes nouns the tool knows into made-up nouns, shown in the hint, and says when there are too few"
+      },
+      {
+        "kind": "test",
+        "title": "compresses toward the shortest password that still reaches the target with Shortest on; a length to compress toward wins"
+      },
+      {
+        "kind": "test",
+        "title": "fits a drawn sentence as drawn: its made-up nouns keep their capitals, its words their parts of speech"
       }
     ]
   },
@@ -3254,7 +3302,7 @@
       },
       {
         "kind": "test",
-        "title": "leaves a kept sentence as it is, with a warning when it is longer than the shortest plan"
+        "title": "compresses a kept sentence toward the shortest password that reaches the target, keeping its words"
       },
       {
         "kind": "group",
@@ -3443,7 +3491,7 @@
       },
       {
         "kind": "test",
-        "title": "says why when it cannot fit, and points at drawing a new one"
+        "title": "is fitted to rules it was not drawn for, like the user's own sentence, keeping its words"
       },
       {
         "kind": "test",
@@ -3672,11 +3720,11 @@
       },
       {
         "kind": "test",
-        "title": "passes an edited made-up sentence on, for the engine to build as the user's own"
+        "title": "passes the user's own sentence on over a drawn one, and a blank one is none"
       },
       {
         "kind": "test",
-        "title": "keeps a made-up sentence when given one"
+        "title": "keeps a drawn sentence when given one"
       },
       {
         "kind": "group",
@@ -4647,11 +4695,15 @@
       },
       {
         "kind": "test",
-        "title": "draws a new sentence on load when the stored one is not one the tool makes, keeping the user's own sentence"
+        "title": "draws a new sentence on load when the stored one is not one the tool makes"
       },
       {
         "kind": "test",
-        "title": "persists applied settings, the mode, the applied sentence and the list; drafts are not persisted"
+        "title": "keeps the user's own sentence through a reload even when the stored generated one is dropped"
+      },
+      {
+        "kind": "test",
+        "title": "persists applied settings, the applied sentence and the list; drafts are not persisted"
       },
       {
         "kind": "test",
@@ -4667,7 +4719,11 @@
       },
       {
         "kind": "test",
-        "title": "shows what only planning can find as a message, and marks a batch stale while new inputs are pending"
+        "title": "shows what only fitting can find as a message, and marks a batch stale while new inputs are pending"
+      },
+      {
+        "kind": "test",
+        "title": "fits the kept sentence to rules no drawn sentence fits, and draws the nearest when there is none, with a warning"
       },
       {
         "kind": "test",
@@ -4680,6 +4736,34 @@
       {
         "kind": "test",
         "title": "shows Working… by the time the engine is called, so the status is painted before the thread is taken"
+      },
+      {
+        "kind": "group",
+        "title": "PasswordsProvider: one sentence box"
+      },
+      {
+        "kind": "test",
+        "title": "labels the box Generated until it is edited, Custom after, and Generated again when edited back"
+      },
+      {
+        "kind": "test",
+        "title": "treats an edit that only changes spacing as the generated sentence"
+      },
+      {
+        "kind": "test",
+        "title": "generates a new sentence when the box is submitted empty"
+      },
+      {
+        "kind": "test",
+        "title": "replaces a custom sentence with a generated one on Generate, and keeps it through a new typing mode"
+      },
+      {
+        "kind": "test",
+        "title": "carries a session saved with Custom Sentence open into the box, once"
+      },
+      {
+        "kind": "test",
+        "title": "drops the old Custom Sentence text from a session saved with Generated Sentence open"
       },
       {
         "kind": "group",
@@ -4835,7 +4919,7 @@
       },
       {
         "kind": "test",
-        "title": "keeps an edit to the made-up sentence only alongside that sentence"
+        "title": "keeps the user's own sentence with or without a generated one, and reads the old Custom Sentence text"
       },
       {
         "kind": "test",
@@ -4885,6 +4969,10 @@
       {
         "kind": "test",
         "title": "round-trips through a store and survives a missing store"
+      },
+      {
+        "kind": "test",
+        "title": "reads the sentence tab an earlier version left open once, then forgets it"
       },
       {
         "kind": "group",

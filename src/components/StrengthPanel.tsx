@@ -21,9 +21,11 @@ export const StrengthPanel = memo(function StrengthPanel({ plan, target }: { pla
         <div>
           <h2>Bits: for an attacker who knows this tool</h2>
           <p className="hint">
-            The exact entropy of the random choices behind this batch, assuming the attacker knows this tool, its
-            word lists and the sentence pattern. The Strength and Raw badges on the cards assume an attacker who does
-            not know the tool; this figure is for one who does, and it stays in this session.
+            The exact entropy of drawing this sentence, assuming the attacker knows this tool, its word lists and the
+            sentence pattern. Fitting then types it to the rules and the fitting options (shrinking words, initials,
+            two-letter words), so the bits beside each card, counted from its password, can be lower. The Strength and
+            Raw badges on the cards assume an attacker who does not know the tool; this figure is for one who does, and
+            it stays in this session.
           </p>
         </div>
         <div className={plan.meetsTarget ? 'bits ok' : 'bits low'}>

@@ -3,7 +3,7 @@ import { drawProblems } from '../lib/consistency';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { profileValues } from '../lib/modeProfiles';
 import { ALL_SYMBOLS } from '../lib/sitePresets';
-import { fieldShape, LOOSEST, modeShape, noAnswers, optionsHowShape, problemsWith, reasonFor, reqOf, rulesHowShape, withField, type Answers, type NumberShape, type SelectShape } from './constraints';
+import { DRAWING_WARNING, drawingWith, fieldShape, LOOSEST, modeShape, noAnswers, optionsHowShape, problemsWith, reasonFor, reqOf, rulesHowShape, withField, type Answers, type NumberShape, type SelectShape } from './constraints';
 import { fieldNamed } from './fields';
 
 const F = (name: string) => fieldNamed(name)!;
@@ -32,14 +32,15 @@ describe('problemsWith', () => {
   it('finds nothing when some completion of what is unanswered works', () => {
     expect(problemsWith(noAnswers())).toEqual([]);
     expect(problemsWith(answers({ rules: { 'max-length': 16 } }))).toEqual([]);
-    expect(problemsWith(answers({ rules: { 'max-length': 8 } })).map((p) => p.code)).toEqual(['no-fit']);
+    expect(problemsWith(answers({ rules: { 'max-length': 8 } }))).toEqual([]); // no sentence can be drawn, but that is no contradiction
+    expect(drawingWith(answers({ rules: { 'max-length': 8 } })).map((p) => p.code)).toEqual(['no-fit']);
   });
 
   it('tries glue and no separator for an unanswered glue and separator, since neither way is always looser', () => {
     // A maximum so short that only words run together fit.
     const tight = answers({ rules: { 'min-length': 1, 'max-length': 7, 'min-uppercase': 0, 'min-digits': 0, 'min-symbols': 0 } });
     const loosestOnly = drawProblems(reqOf(tight));
-    const anyWay = problemsWith(tight);
+    const anyWay = drawingWith(tight);
     expect(anyWay.length).toBeLessThanOrEqual(loosestOnly.length);
   });
 
@@ -71,16 +72,27 @@ describe('the questions', () => {
     expect(shape.choices.find((c) => c.value === 'preset')!.blocked).toBeUndefined();
   });
 
-  it('counts: a count the other answers rule out is not allowed, with why, and the ones below it are', () => {
-    // ";" is the only symbol and also the separator: it cannot close a password, so only so many symbols can be had.
-    const a = answers({ rules: { symbols: ';', 'max-length': 20 }, optionsHow: 'each', options: { separator: ';' } });
+  it('counts: a count the rules rule out is not allowed, with why, and the ones below it are', () => {
+    // Every other count is at the most the rules allow in 10 characters, so few symbols are left.
+    const a = answers({ rules: { 'min-length': 8, 'max-length': 10, 'min-uppercase': 4, 'min-lowercase': 0, 'min-digits': 4 } });
     const shape = fieldShape(F('min-symbols'), a, none) as SelectShape<number>;
     const ok = shape.choices.filter((c) => !c.blocked).map((c) => c.value);
     const blocked = shape.choices.filter((c) => c.blocked);
     expect(ok[0]).toBe(0);
     expect(ok).toEqual(Array.from({ length: ok.length }, (_, i) => i)); // every count up to the highest that fits
     expect(blocked.length).toBeGreaterThan(0);
-    expect(blocked[0]!.blocked).toMatch(/^\d+ symbols are required, but the only allowed symbol is the separator ";", and a password cannot end with its separator, so there is nothing to close it with \(from your answer for allowed symbols, separator\)$/);
+    expect(blocked[0]!.blocked).toBeTruthy();
+  });
+
+  it('counts: a count no sentence can be drawn for is allowed, with a warning', () => {
+    // ";" is the only symbol and also the separator: it cannot close a drawn password, so only so many symbols can be drawn for.
+    const a = answers({ rules: { symbols: ';', 'max-length': 20 }, optionsHow: 'each', options: { separator: ';' } });
+    const shape = fieldShape(F('min-symbols'), a, none) as SelectShape<number>;
+    expect(shape.choices.filter((c) => c.blocked)).toEqual([]);
+    const warned = shape.choices.filter((c) => c.warning === DRAWING_WARNING).map((c) => c.value);
+    expect(warned.length).toBeGreaterThan(0);
+    expect(shape.choices[0]!.warning).toBeUndefined();
+    expect(warned).toEqual(shape.choices.map((c) => c.value).filter((v) => v >= warned[0]!)); // every count from the first that cannot be drawn for
   });
 
   it('reasons name the review line on the review, and the question before it', () => {

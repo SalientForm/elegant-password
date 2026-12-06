@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { automaticSeparator, DEFAULT_REQUIREMENTS, generate, type Requirements } from './generate';
+import { automaticSeparator, DEFAULT_REQUIREMENTS, type Requirements } from './generate';
+import { generate } from './engine';
 import { seeded } from './testRandom';
 import { allowedSymbolSet, ignoredSymbols, RequirementsError, ruleProblems, separatorProblem, validate } from './validation';
 
@@ -133,7 +134,7 @@ describe('the Automatic separator', () => {
     expect(DEFAULT_REQUIREMENTS.separator).toBe('auto');
     const auto = generate(DEFAULT_REQUIREMENTS, { rng: seeded(11) });
     const semicolon = generate({ ...DEFAULT_REQUIREMENTS, separator: ';' }, { rng: seeded(11) });
-    expect(auto.plan.separator).toBe(';');
+    expect(auto.plan!.separator).toBe(';');
     expect(auto.suggestions.map((s) => s.password)).toEqual(semicolon.suggestions.map((s) => s.password));
   });
 });

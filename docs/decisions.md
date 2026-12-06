@@ -118,6 +118,55 @@ accepted or declined; each item's decisions are recorded here.
 
 ## Generation
 
+### One sentence, one engine (2026-11-26, 2026-12-01)
+
+- **One sentence box, and every option works on every sentence** (the
+  user's decision, 2026-11-26, first asked for by Dossier). The Generated
+  Sentence and Custom Sentence tabs are gone: Generate draws a sentence
+  into the box, the user may type their own or edit the drawn one, and the
+  pill beside it says Generated or Custom. `GenerateInputs.sentence` is
+  `null` (draw), a drawn sentence (keep it), or a string (the user's own).
+- **One engine** (the user's decision, 2026-12-01). Drawing only supplies
+  a sentence (`drawSentence`, `src/lib/generate.ts`: the plan, counted
+  exactly, with room for the initials and two-letter words so the fitted
+  passwords can still reach the target). Fitting (`src/lib/fromSentence.ts`)
+  makes every password from it, generated or custom, with every option:
+  the leading number, made-up nouns, two-letter words, Shortest, shrinking,
+  small-word capitals, dropping, padding and Compress toward N. So the
+  fitting options are always in force on a generated sentence, and the
+  defaults shrink its long words. `generate()` lives in `src/lib/engine.ts`
+  because it needs both halves, which may not import each other. Rejected:
+  fitting a drawn sentence only when it does not fit, which left the
+  fitting options doing nothing for a generated sentence.
+- **No sentence fits the rules: the nearest is drawn and fitted**, with a
+  warning (`NEAREST_WARNING`), in the web app, `tep g` and the package.
+  Only a sentence fitting cannot make fit is an error. A configuration is
+  refused only for its rules (`configProblems`); what stops a sentence
+  being drawn (`drawProblems`) is a warning everywhere.
+- **Compress toward N wins over Shortest** when both are set: N is a
+  length the user asked for, Shortest a policy. Shortest shows as
+  overridden beside it.
+- **Made-up nouns in the user's sentence replace words on the tool's noun
+  list** only, so a name the user wanted to keep is never replaced; a
+  warning says when too few were found.
+- **Bits.** A card's bits are counted from its password and hint
+  (`scoreCold`) for every sentence, so fitting and the swaps count. The
+  strength panel's exact figure, `tep`'s `Plan:` line and the package's
+  `drawnBits` are the draw's (the sentence's share before fitting, for the
+  nearest draw under the rules it was drawn for); a card can be lower, and
+  `fittedShortfallWarning` says when the passwords miss a target the draw
+  reaches. The package's `Suggestion.bits` is given for every suggestion
+  (the user's decision, 2026-12-02).
+- **A swap is greyed only when it cannot apply** (the user's decision,
+  2026-12-02), for any sentence in the box: when its letters are in no
+  word of the batch's sentence as fitted (`Outcome.typedWords`, after the
+  leading number and made-up nouns). Swaps match lowercase letters in the
+  typed words; shrinking, initials and two-letter words only take letters
+  away, and padding comes after the swaps, so such a swap could never
+  apply. Before a batch is made from the box, its own words serve, and
+  nothing is greyed while made-up nouns are still to come
+  (`swapWords`, `src/components/TwistsPanel.tsx`).
+
 ### The engine's budget (2026-10-21)
 
 A batch of sentence-mode passwords at the worst permitted settings took
@@ -201,15 +250,13 @@ twists). It is the lead if the budget is ever missed.
 ### The opening capital (2026-10-21)
 
 - **The capital is a word's first character, never after a swapped-in
-  symbol** (`@Corns`). In generated mode the word that takes it is chosen
-  from the words as typed, before the swaps (`capitalOrder` in
-  `src/lib/generate.ts`: the first ordinary word, or with Shift reach on
-  one whose first letter capitalises in reach), and the swaps keep that
-  word's first character a letter (`capitalAt` in `src/lib/twists.ts`).
-  Chosen after the swaps, as before, the capital followed Shift reach to a
-  word the swaps had not been told to keep: 1.0-1.8 % of passwords with
-  Shift reach on. Sentence mode capitalises before the swaps, which match
-  lowercase letters only.
+  symbol** (`@Corns`), and it goes on the first word that can take it, for
+  every sentence (2026-12-01, with the one engine; a typed sentence's was
+  a random word): the start types fastest, one Shift then no case change.
+  Fitting capitalises before the swaps, which match lowercase letters only
+  (`applyUppercase` and `capitalOrder` in `src/lib/generate.ts`: the first
+  ordinary word, or with Shift reach on one whose first letter
+  capitalises in reach).
 - **Only the capital's word is kept**: with the capital elsewhere (Shift
   reach, a two-letter form first) or not placed at all (a made-up noun in
   capitals meets the rule), the first word's start may be swapped. The
@@ -256,7 +303,7 @@ twists). It is the lead if the budget is ever missed.
 ### Deliberate swaps, on by default (2026-10-15)
 
 Built in `src/lib/ease.ts` (rule and table), wired through planning,
-sampling, sentence mode, cold scoring, the card's "Why?" and the "Ease
+sampling, fitting, cold scoring, the card's "Why?" and the "Ease
 awkward words with deliberate swaps" setting. 180 of the 2,242 list words
 have a deliberate swap; 1,351 have an awkward move by the keyboard model.
 About 30% of suggestions get at least one.
@@ -561,8 +608,8 @@ undone).
   states is a named constant that the module owning it uses in its own
   code (2026-10-22, audit L18): the number's `NUMBER_RANGE` (`grammar.ts`),
   `WORD_LENGTH_RANGE` (`words.ts`, which the made-up nouns are cut to as
-  well), `DRAWS_PER_CARD` and `MAX_SENTENCE_DRAWS` (`generate.ts`; eight
-  sentences in all, the first included) and `MAX_MAPPING_LENGTH`
+  well), `MAX_SENTENCE_DRAWS` (`generate.ts`; the engine draws again when
+  fitting a new draw fails, eight sentences in all, the first included) and `MAX_MAPPING_LENGTH`
   (`twists.ts`, for both sides of a custom swap). The README stays static
   text and states none of them.
 - **The three largest core modules are split only as a change needs it**
@@ -590,19 +637,22 @@ undone).
 What `tep` does is in the README's "Command line"; `TODO.md` lists the
 decisions taken on the recommendation alone, to revisit once it is in use.
 
-- **Two words for two kinds of mode.** `--mode` is the typing mode
-  (`TypingMode`); `--sentence` is the engine's sentence mode. Preset slugs
+- **`--typing-mode` is the typing mode** (`TypingMode`); `--sentence -`
+  gives the user's own sentence in place of a drawn one, and the sentence
+  options (shrink, padding and the rest) fit either, so they are taken
+  with or without it (2026-12-02). Preset slugs
   are derived from the labels in `src/lib`, never a second list, and a test
   fails if two collide. `quick` is the typing mode's id; `minimal-quick`,
   from its label, is accepted too.
 - **`tep` never generates from, saves or carries forward settings that
   contradict each other, and never fixes them quietly** (2026-10-20). The
   web form's automatic fixes (`settleRules`: a maximum raised to fit, the
-  separator set to Automatic) are not applied. `problemsOf` in
-  `src/lib/consistency.ts` runs `ruleProblems`, then the early-exit
-  `planProblem`, and returns every problem with the fields involved; in
-  sentence mode `fromSentence` stands in for planning, as the sentence is
-  known only at run time. A mode profile's "space if allowed" separator is
+  separator set to Automatic) are not applied. `configProblems` in
+  `src/lib/consistency.ts` is the check, whatever the sentence: what
+  `ruleProblems` finds, with the fields involved. What stops a sentence
+  being drawn (`drawProblems`: the rules, then `planProblem`) is a warning,
+  not a contradiction: `tep g` draws the nearest sentence and fits it
+  (2026-12-01). A mode profile's "space if allowed" separator is
   the profile's own rule, not a fix, and is kept.
 - **A strength target the rules cannot reach is a warning, not a
   contradiction** (2026-10-20, the user's decision): `tep g` makes the
@@ -667,7 +717,10 @@ decisions taken on the recommendation alone, to revisit once it is in use.
   points at the file format. Ctrl+C writes nothing.
 - **No answer can contradict another.** A choice is allowed when the
   answers so far, the choice, and the loosest value of every question not
-  yet answered pass `problemsOf`. The loosest values are fixed in
+  yet answered pass `configProblems`. A choice no sentence can be drawn
+  for (`drawProblems`) is allowed, marked "no sentence tep draws fits, so
+  the nearest would be drawn and fitted", and the review says the same
+  with the problem and its fix (2026-12-02). The loosest values are fixed in
   `src/cli/constraints.ts` (the widest length window, every symbol, spaces,
   nothing required, the Minimal target, relaxed comfort, no initials,
   two-letter words or made-up nouns, Automatic separator); a property test
@@ -683,7 +736,8 @@ decisions taken on the recommendation alone, to revisit once it is in use.
   never moves on, reviews or saves while one stands.
 - **Shaping a question may take up to 750 ms on a typical laptop**
   (2026-10-20, the user's decision, first set at 333 ms). Each choice is
-  checked with `planProblem`, shapes that cannot fit the length window are
+  checked with `configProblems` and, for its warning, `drawProblems`;
+  shapes that cannot fit the length window are
   skipped before their length models are built, and results are
   remembered; the slowest question measured 151 ms of wall time on a
   desktop (Ryzen 9 3900X, WSL2, Node 24; seed 3, "Strength target", 148
@@ -691,7 +745,7 @@ decisions taken on the recommendation alone, to revisit once it is in use.
 - **The budget is held as work in the suite, and timed by hand**
   (2026-10-21). The random walk in `src/cli/walk.test.ts` counts, from one
   answer to the next question, the plannings the CLI asks for
-  (`problemsOf`) and the length models built, through two `vi.mock`
+  (`drawProblems`) and the length models built, through two `vi.mock`
   factories in the test, and fails a question over 400 of either: about
   twice the worst measured (183 plannings, 181 models) and well inside the
   planning cache's 1,000, so one question never pushes out the models the

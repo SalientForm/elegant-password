@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { generate, DEFAULT_REQUIREMENTS } from '../lib/generate';
+import { DEFAULT_REQUIREMENTS } from '../lib/generate';
+import { generate } from '../lib/engine';
 import { MEMORABILITY_BANDS } from '../lib/score';
 import { BUILT_IN_MAPPINGS } from '../lib/twists';
 import { ZXCVBN_VERSION } from '../lib/zxcvbnReading';
@@ -34,7 +35,7 @@ describe('the figures the Scoring page names', () => {
   });
 
   it("names the attackers' speeds under the bits panel", () => {
-    const plan = generate({ ...DEFAULT_REQUIREMENTS, count: 1 }).plan;
+    const plan = generate({ ...DEFAULT_REQUIREMENTS, count: 1 }).plan!;
     const text = textOf(render(<StrengthPanel plan={plan} target={DEFAULT_REQUIREMENTS.targetBits} />).container);
     expect(text).toContain('at 10, 100,000 and 100 billion guesses per second.');
   });

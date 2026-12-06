@@ -2,7 +2,8 @@
 // meets the target, and keeping Shift within one hand's reach. In a file of
 // their own: generate.test.ts is already the heaviest worker.
 import { describe, expect, it } from 'vitest';
-import { applyUppercase, automaticSeparator, DEFAULT_REQUIREMENTS, generate, mappingBlock, plan, usableMappings, type Requirements } from './generate';
+import { applyUppercase, automaticSeparator, DEFAULT_REQUIREMENTS, mappingBlock, plan, usableMappings, type Requirements } from './generate';
+import { generate } from './engine';
 import { isFarShift } from './keyboard';
 import { seeded } from './testRandom';
 import { BUILT_IN_MAPPINGS, mappingKey } from './twists';
@@ -12,15 +13,15 @@ const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIRE
 describe('shortest that meets the target', () => {
   it('at the Minimal target makes the shortest sentence the rules allow: one length, every password at or under it', () => {
     const r = generate(req({ shortest: true, targetBits: 4, count: 10 }), { rng: seeded(3) });
-    expect(r.plan.shortest).toBe(true);
-    expect(r.plan.meetsTarget).toBe(true);
-    expect(r.plan.bits).toBeGreaterThanOrEqual(4);
+    expect(r.plan!.shortest).toBe(true);
+    expect(r.plan!.meetsTarget).toBe(true);
+    expect(r.plan!.bits).toBeGreaterThanOrEqual(4);
     // The shortest shape is noun verb noun with the number: a digit, two 4-letter plural nouns, a 3-letter verb and three ";" make 15.
-    expect(r.plan.maxLength).toBe(15);
-    expect(r.plan.expectedLength).toBe(15);
-    expect(r.plan.template.slots).toEqual(['noun', 'verb', 'noun']);
+    expect(r.plan!.maxLength).toBe(15);
+    expect(r.plan!.expectedLength).toBe(15);
+    expect(r.plan!.template.slots).toEqual(['noun', 'verb', 'noun']);
     for (const s of r.suggestions) {
-      expect(s.password.length).toBeLessThanOrEqual(r.plan.maxLength);
+      expect(s.password.length).toBeLessThanOrEqual(r.plan!.maxLength);
       expect(s.password.length).toBeGreaterThanOrEqual(DEFAULT_REQUIREMENTS.minLength);
       for (const c of s.checks) expect(c.met, `${s.password}: ${c.rule}`).toBe(true);
     }
@@ -36,23 +37,26 @@ describe('shortest that meets the target', () => {
     expect(with40.maxLength).toBeLessThan(DEFAULT_REQUIREMENTS.maxLength);
     expect(with40.expectedLength).toBeLessThanOrEqual(without.expectedLength);
     const r = generate(req({ shortest: true, count: 10 }), { rng: seeded(4) });
-    for (const s of r.suggestions) expect(s.password.length, s.password).toBeLessThanOrEqual(r.plan.maxLength);
+    for (const s of r.suggestions) expect(s.password.length, s.password).toBeLessThanOrEqual(r.plan!.maxLength);
   });
 
   it('leaves the windows alone when no cut reaches the target, and says the target is out of reach', () => {
     const r = generate(req({ shortest: true, targetBits: 200, count: 2 }), { rng: seeded(1) });
-    expect(r.plan.meetsTarget).toBe(false);
-    expect(r.plan.maxLength).toBe(DEFAULT_REQUIREMENTS.maxLength);
+    expect(r.plan!.meetsTarget).toBe(false);
+    expect(r.plan!.maxLength).toBe(DEFAULT_REQUIREMENTS.maxLength);
     expect(r.warnings.some((w) => /below the 200-bit target/.test(w))).toBe(true);
   });
 
-  it('leaves a kept sentence as it is, with a warning when it is longer than the shortest plan', () => {
+  it('compresses a kept sentence toward the shortest password that reaches the target, keeping its words', () => {
     const first = generate(req({ count: 2 }), { rng: seeded(5) });
-    const again = generate(req({ shortest: true, targetBits: 4, count: 2 }), { rng: seeded(5), sentence: first.sentence });
+    const again = generate(req({ shortest: true, targetBits: 20, count: 2 }), { rng: seeded(5), sentence: first.sentence });
     expect(again.sentence).toEqual(first.sentence);
     expect(again.suggestions.length).toBeGreaterThan(0);
-    expect(again.warnings).toContainEqual(expect.stringMatching(/^The kept sentence makes \d+ characters, longer than the \d+ the shortest plan needs/));
-    for (const s of again.suggestions) expect(s.hint).toBe(first.suggestions[0]!.hint);
+    for (const s of again.suggestions) {
+      expect(s.hint).toBe(first.suggestions[0]!.hint);
+      expect(s.password.length).toBeLessThan(first.suggestions[0]!.password.length);
+      expect(s.bits).toBeGreaterThanOrEqual(20);
+    }
   });
 });
 
@@ -79,7 +83,7 @@ describe('keep Shift within reach', () => {
             expect(capitals, s.password).toHaveLength(1);
             const before = s.password[capitals[0]!.index - 1];
             // At the start, or after the separator: never after a swapped-in symbol or digit ("@Corns").
-            expect(before === undefined || before === r.plan.separator, s.password).toBe(true);
+            expect(before === undefined || before === r.plan!.separator, s.password).toBe(true);
           }
         }
       }

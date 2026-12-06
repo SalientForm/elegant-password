@@ -154,7 +154,7 @@ export function explainProblem(problem: Problem, req: Requirements, refer: Refer
       return {
         title: `No made-up sentence fits between ${req.minLength} and ${req.maxLength} characters${withCounts}.`,
         values: values('minLength', 'maxLength', ...counts),
-        fix: `${ways.length ? `${capitalise(list(ways))}. ` : 'Widen the length range. '}Or use your own sentence with --sentence -, which can be shortened further.`,
+        fix: ways.length ? `${capitalise(list(ways))}.` : 'Widen the length range.',
       };
     }
     case 'too-few-letters': {

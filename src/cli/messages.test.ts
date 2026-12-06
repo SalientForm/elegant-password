@@ -87,7 +87,7 @@ describe('every contradiction, explained', () => {
     const max = smallestWorkingMax(req)!;
     expect(e.title).toBe('No made-up sentence fits between 4 and 6 characters.');
     expect(e.values).toEqual(['minimum length: 4 (from --min-length)', 'maximum length: 6 (from --max-length)']);
-    expect(e.fix).toBe(`Raise the maximum length to ${max} or more (--max-length). Or use your own sentence with --sentence -, which can be shortened further.`);
+    expect(e.fix).toBe(`Raise the maximum length to ${max} or more (--max-length).`);
   });
 
   it('too-few-letters: every way to free letters, each with where to change it', () => {

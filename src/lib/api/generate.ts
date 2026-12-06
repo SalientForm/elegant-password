@@ -37,14 +37,40 @@ export interface Suggestion {
   /** Each of the site's rules, whether it is met, and how. */
   checks: RequirementCheck[];
   readings: Readings;
-  /** For a made-up sentence only: its bits for an attacker who knows this tool and these settings. */
-  bits?: number;
+  /**
+   * Its bits for an attacker who knows this tool and the swaps in force,
+   * counted from the password and its hint, for every sentence: drawing,
+   * fitting and the swaps all count. Can be below the outcome's drawnBits,
+   * since fitting may take letters away.
+   */
+  bits: number;
 }
 
-export type Outcome = { ok: true; sentence?: DrawnSentence; suggestions: Suggestion[]; warnings: string[] } | { ok: false; problem: Problem };
+export type Outcome =
+  | {
+      ok: true;
+      /** The drawn sentence, to pass back to keep it; absent for the user's own. */
+      sentence?: DrawnSentence;
+      /**
+       * The exact bits of drawing the sentence, for an attacker who knows
+       * this tool and these settings: the sentence's share, before fitting.
+       * Present when the sentence was drawn (the nearest sentence included,
+       * counted under the rules it was drawn for), or kept and its shape
+       * still fits the rules; absent for the user's own sentence.
+       */
+      drawnBits?: number;
+      suggestions: Suggestion[];
+      warnings: string[];
+    }
+  | { ok: false; problem: Problem };
 
 export interface GenerateRequest {
-  /** Absent: draw a made-up sentence. A DrawnSentence: keep it. A string: the user's own sentence, or a drawn one they edited. */
+  /**
+   * Absent: draw a made-up sentence (the nearest, with a warning, when none
+   * fits the rules exactly). A DrawnSentence: keep it, fitted to the rules
+   * as they are now. A string: the user's own sentence, or a drawn one they
+   * edited. Every sentence is fitted with every option.
+   */
   sentence?: DrawnSentence | string;
   /** How many passwords, 1 to 20; 1 when left out. */
   count?: number;
@@ -58,10 +84,12 @@ const isDrawn = (x: unknown): x is DrawnData => {
 };
 
 /**
- * Passwords from settings `resolveConfig` gave. A drawn sentence gives
- * exact bits; a string is fitted as the user's own and scored from its
- * text. Never throws for the settings: a sentence or a count that cannot
- * be used, or rules no sentence fits, come back as a problem.
+ * Passwords from settings `resolveConfig` gave. One engine: a sentence is
+ * drawn (or kept, or the user's own), then fitted to the rules with every
+ * option, the same for every sentence. Every suggestion has its bits;
+ * a drawn sentence also gives the draw's exact bits (`drawnBits`). Never
+ * throws for the settings: a count or sentence that cannot be used, or a
+ * sentence that cannot be fitted, comes back as a problem.
  */
 export function generate(settings: Settings, request: GenerateRequest = {}): Outcome {
   const { req, sentenceOptions, mappingSettings, typingMode } = settingsData(settings);
@@ -78,22 +106,21 @@ export function generate(settings: Settings, request: GenerateRequest = {}): Out
   }
   const drawn = own === undefined && given !== undefined ? (given as unknown as DrawnData) : null;
 
-  const generation: GenerationSettings = { mode: own === undefined ? 'generated' : 'sentence', req: { ...req, count }, sentence: own ?? '', sentenceOptions, mappingSettings };
+  const generation: GenerationSettings = { req: { ...req, count }, sentence: own ?? '', sentenceOptions, mappingSettings };
   const outcome = runInputs(inputsFor(generation, drawn ? { slots: [...drawn.slots], words: [...drawn.words] } : null));
   if (!outcome.ok) return failed(outcome.error);
 
-  const exact = outcome.source === 'generated';
   const suggestions = presentSuggestions(outcome.suggestions, typingMode, DEFAULT_SORT).map(
     (s): Suggestion => ({
       password: s.password,
       hint: s.hint,
       checks: s.checks.map((c) => ({ ...c })),
       readings: scoreReadings({ strength: s.strength, raw: s.raw, difficulty: s.difficulty, memorability: s.memorability }),
-      ...(exact ? { bits: s.bits } : {}),
+      bits: s.bits,
     }),
   );
   const sentence = outcome.generated ? ({ slots: [...outcome.generated.slots], words: [...outcome.generated.words], text: outcome.generated.words.join(' ') } satisfies DrawnData as unknown as DrawnSentence) : undefined;
-  return { ok: true, ...(sentence ? { sentence } : {}), suggestions, warnings: [...outcome.warnings] };
+  return { ok: true, ...(sentence ? { sentence } : {}), ...(outcome.plan ? { drawnBits: outcome.plan.bits } : {}), suggestions, warnings: [...outcome.warnings] };
 }
 
 /**

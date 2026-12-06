@@ -4,17 +4,22 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inputsKey, runInputs, type GenerateInputs, type Outcome } from '../lib/engine';
 import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
-import { DEFAULT_REQUIREMENTS } from '../lib/generate';
+import { DEFAULT_REQUIREMENTS, NEAREST_WARNING } from '../lib/generate';
 import { activeMappings } from '../lib/mappingSettings';
 import { loadMappingSettings } from './mappingStore';
 import { SELECTED_KEY } from './selectedStore';
 import { loadSession, SESSION_KEY } from './sessionStore';
-import { REQUIREMENTS_KEY, TYPING_MODE_KEY } from './settingsStore';
+import { MODE_KEY, REQUIREMENTS_KEY, TYPING_MODE_KEY } from './settingsStore';
 import type { ZxcvbnCheck } from './zxcvbnCheck';
 import { memoryStore, type KeyValueStore } from './storage';
 import { BUILT_IN_MAPPINGS, mappingKey } from '../lib/twists';
 import { PasswordsProvider, usePasswords } from './PasswordsProvider';
 import { currentSlow, dismissSlow } from './slow';
+
+/** The user's own sentence a run was given, or null. */
+const own = (i: GenerateInputs) => (typeof i.sentence === 'string' ? i.sentence : null);
+/** The drawn sentence a run kept (null: draw one); undefined when it ran the user's own. */
+const drawnOf = (i: GenerateInputs) => (typeof i.sentence === 'string' ? undefined : i.sentence);
 
 afterEach(cleanup);
 
@@ -44,8 +49,11 @@ function Probe() {
       <output data-testid="applied">{p.applied.req.twists}</output>
       <output data-testid="first">{first?.password ?? ''}</output>
       <output data-testid="sentence">{p.generated?.words.join(' ') ?? ''}</output>
+      <output data-testid="box">{p.sentence}</output>
+      <output data-testid="source">{p.sentenceSource ?? ''}</output>
       <output data-testid="hints">{p.outcome?.ok ? [...new Set(p.outcome.suggestions.map((s) => s.hint))].join('|') : ''}</output>
       <output data-testid="error">{p.outcome && !p.outcome.ok ? p.outcome.error : ''}</output>
+      <output data-testid="warnings">{p.outcome?.ok ? p.outcome.warnings.join(' | ') : ''}</output>
       <output data-testid="selected">{p.selected.map((e) => e.password).join('|')}</output>
       <output data-testid="problems">{p.problems.map((x) => x.message).join('|')}</output>
       <output data-testid="notice">{p.notice ?? ''}</output>
@@ -58,6 +66,8 @@ function Probe() {
       <button onClick={() => p.setReq({ ...p.draft.req, minLength: 40, maxLength: 20 })}>contradict</button>
       <button onClick={() => p.setReq({ ...p.draft.req, minLength: 20 })}>fix</button>
       <button onClick={() => p.setReq({ ...p.draft.req, minLength: 4, maxLength: 8 })}>tight</button>
+      {/* Consistent, but no sentence fits: eight capitals in eight characters leave no room for a separator between two words. */}
+      <button onClick={() => p.setReq({ ...p.draft.req, minUppercase: 8, minDigits: 0, minSymbols: 0, minLength: 1, maxLength: 8 })}>unfittable</button>
       <button onClick={() => p.setReq(DEFAULT_REQUIREMENTS)}>defaults</button>
       <button onClick={p.apply}>apply</button>
       <button onClick={p.discard}>discard</button>
@@ -65,9 +75,10 @@ function Probe() {
       <button onClick={p.newSentence}>new-sentence</button>
       <button onClick={() => first && p.addSelected(first)}>add</button>
       <button onClick={() => p.selected[0] && p.removeSelected(p.selected[0].password)}>remove</button>
-      <button onClick={() => p.setMode('sentence')}>sentence-mode</button>
-      <button onClick={() => p.setMode('generated')}>generated-mode</button>
       <button onClick={() => p.setSentence('Sally eats sweets on Sundays')}>type</button>
+      <button onClick={() => p.setSentence(`  ${p.generated?.words.join('  ')} `)}>respace</button>
+      <button onClick={() => p.setSentence(p.generated?.words.join(' ') ?? '')}>untype</button>
+      <button onClick={() => p.setSentence('')}>clear</button>
       <button onClick={() => p.setMappingSettings({ ...p.draft.mappingSettings, disabled: [mappingKey(BUILT_IN_MAPPINGS[0]!)] })}>disable-one</button>
     </div>
   );
@@ -119,11 +130,14 @@ describe('PasswordsProvider', () => {
     await settled();
     expect(text('first')).not.toBe(before);
 
-    // Typing a sentence while making one up is a draft that changes nothing, even when applied.
+    // Typing in the box is a draft too; applied, the passwords are made from it.
     fireEvent.click(screen.getByText('type'));
-    fireEvent.click(screen.getByText('apply'));
+    expect(text('dirty')).toBe('true');
     await new Promise((r) => setTimeout(r, 20));
     expect(gen.runs).toHaveLength(3);
+    fireEvent.click(screen.getByText('apply'));
+    await waitFor(() => expect(gen.runs).toHaveLength(4));
+    expect(own(gen.runs[3]!)).toBe('Sally eats sweets on Sundays');
     expect(text('dirty')).toBe('false');
   });
 
@@ -172,7 +186,7 @@ describe('PasswordsProvider', () => {
     const stored = loadSession(session)!;
     expect(stored.generated?.words.join(' ')).toBe(text('sentence'));
     expect(stored.key).toBe(
-      inputsKey({ mode: 'generated', req: DEFAULT_REQUIREMENTS, sentence: '', sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: activeMappings(loadMappingSettings(local)), generated: stored.generated }),
+      inputsKey({ req: DEFAULT_REQUIREMENTS, sentence: stored.generated ?? null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: activeMappings(loadMappingSettings(local)) }),
     );
   });
 
@@ -192,7 +206,7 @@ describe('PasswordsProvider', () => {
     expect(text('first')).not.toBe(first);
     expect(text('sentence')).toBe(sentence);
     expect(text('hints')).toBe(sentence);
-    expect(gen.runs[1]!.generated?.words.join(' ')).toBe(sentence);
+    expect(drawnOf(gen.runs[1]!)?.words.join(' ')).toBe(sentence);
 
     // An applied rule change rebuilds the cards from the same sentence.
     fireEvent.click(screen.getByText('twists3'));
@@ -203,7 +217,7 @@ describe('PasswordsProvider', () => {
     expect(text('hints')).toBe(sentence);
 
     // Rules it cannot fit give an error, and the sentence is still kept.
-    fireEvent.click(screen.getByText('tight'));
+    fireEvent.click(screen.getByText('unfittable'));
     fireEvent.click(screen.getByText('apply'));
     await waitFor(() => expect(text('error')).not.toBe(''));
     expect(text('sentence')).toBe(sentence);
@@ -226,26 +240,40 @@ describe('PasswordsProvider', () => {
     expect(text('hints')).toBe(text('sentence'));
   });
 
-  it('draws a new sentence on load when the stored one is not one the tool makes, keeping the user\'s own sentence', async () => {
+  it('draws a new sentence on load when the stored one is not one the tool makes', async () => {
     const { local, session, unmount } = mount(countingEngine());
     await settled();
     unmount();
     const broken = { slots: ['num', 'noun', 'verb', 'noun'], words: ['85', '', 'cadets', 'otters'] };
-    session.setItem(SESSION_KEY, JSON.stringify({ ...loadSession(session)!, sentence: 'my secret sentence', generated: broken }));
+    session.setItem(SESSION_KEY, JSON.stringify({ ...loadSession(session)!, generated: broken }));
     const gen = countingEngine();
     mount(gen, local, session);
     await waitFor(() => expect(gen.runs).toHaveLength(1)); // the stored batch is on screen until this run lands
     await settled();
-    expect(gen.runs[0]!.generated).toBeNull();
+    expect(drawnOf(gen.runs[0]!)).toBeNull();
     await waitFor(() => expect(text('sentence')).not.toBe(''));
     expect(text('sentence')).not.toBe(broken.words.join(' '));
     expect(text('error')).toBe('');
-    const stored = loadSession(session)!;
-    expect(stored.sentence).toBe('my secret sentence');
-    expect(stored.generated?.words.join(' ')).toBe(text('sentence'));
+    expect(loadSession(session)!.generated?.words.join(' ')).toBe(text('sentence'));
   });
 
-  it('persists applied settings, the mode, the applied sentence and the list; drafts are not persisted', async () => {
+  it('keeps the user\'s own sentence through a reload even when the stored generated one is dropped', async () => {
+    const { local, session, unmount } = mount(countingEngine());
+    await settled();
+    unmount();
+    const broken = { slots: ['num', 'noun', 'verb', 'noun'], words: ['85', '', 'cadets', 'otters'] };
+    session.setItem(SESSION_KEY, JSON.stringify({ ...loadSession(session)!, generated: broken, edited: 'my secret sentence' }));
+    const gen = countingEngine();
+    mount(gen, local, session);
+    await waitFor(() => expect(gen.runs).toHaveLength(1));
+    await settled();
+    expect(own(gen.runs[0]!)).toBe('my secret sentence');
+    expect(text('box')).toBe('my secret sentence');
+    expect(text('source')).toBe('custom');
+    expect(loadSession(session)!.edited).toBe('my secret sentence');
+  });
+
+  it('persists applied settings, the applied sentence and the list; drafts are not persisted', async () => {
     const gen = countingEngine();
     const { local, session, unmount } = mount(gen);
     await settled();
@@ -262,12 +290,11 @@ describe('PasswordsProvider', () => {
     expect(text('selected')).toBe(added);
     expect(JSON.parse(local.getItem(SELECTED_KEY)!)).toEqual([expect.objectContaining({ password: added, hint: expect.any(String) })]);
 
-    fireEvent.click(screen.getByText('sentence-mode'));
     fireEvent.click(screen.getByText('type'));
     await new Promise((r) => setTimeout(r, 20));
-    expect(JSON.parse(session.getItem(SESSION_KEY)!).sentence).toBe('');
+    expect(JSON.parse(session.getItem(SESSION_KEY)!).edited).toBeUndefined();
     fireEvent.click(screen.getByText('apply'));
-    await waitFor(() => expect(JSON.parse(session.getItem(SESSION_KEY)!).sentence).toBe('Sally eats sweets on Sundays'));
+    await waitFor(() => expect(JSON.parse(session.getItem(SESSION_KEY)!).edited).toBe('Sally eats sweets on Sundays'));
     unmount();
 
     mount(countingEngine(), local, session);
@@ -320,7 +347,7 @@ describe('PasswordsProvider', () => {
     fireEvent.click(screen.getByText('apply'));
     await waitFor(() => expect(gen.runs).toHaveLength(2));
     expect(gen.runs[1]!.req).toMatchObject({ comfort: 'strict', shiftReach: true, separator: ' ' });
-    expect(gen.runs[1]!.generated).toBeNull(); // a new mode reshapes the sentence, so it draws a new one
+    expect(drawnOf(gen.runs[1]!)).toBeNull(); // a new mode reshapes the sentence, so it draws a new one
     await settled();
     expect(text('sentence')).not.toBe(sentence);
     expect(JSON.parse(local.getItem(TYPING_MODE_KEY)!)).toBe('one-handed');
@@ -352,17 +379,31 @@ describe('PasswordsProvider', () => {
     expect(gen.runs[1]!.req).toMatchObject({ minLength: 20, maxLength: 20 });
   });
 
-  it('shows what only planning can find as a message, and marks a batch stale while new inputs are pending', async () => {
+  it('shows what only fitting can find as a message, and marks a batch stale while new inputs are pending', async () => {
     const gen = countingEngine();
     mount(gen);
     await settled();
-    fireEvent.click(screen.getByText('tight')); // consistent, but no made-up sentence is 4-8 characters
+    fireEvent.click(screen.getByText('unfittable')); // consistent, but no sentence fits
     expect(text('problems')).toBe('');
     expect(text('stale')).toBe('false'); // a draft is not pending input; it is not applied
     fireEvent.click(screen.getByText('apply'));
     expect(text('stale')).toBe('true');
-    await waitFor(() => expect(text('error')).toMatch(/No sentence fits between 4 and 8 characters/));
+    await waitFor(() => expect(text('error')).toMatch(/over the 8 maximum/));
     expect(text('stale')).toBe('false');
+  });
+
+  it('fits the kept sentence to rules no drawn sentence fits, and draws the nearest when there is none, with a warning', async () => {
+    mount(countingEngine());
+    await settled();
+    const sentence = text('sentence');
+    fireEvent.click(screen.getByText('tight')); // consistent, but no drawn sentence is 4-8 characters
+    fireEvent.click(screen.getByText('apply'));
+    await waitFor(() => expect(text('warnings')).toMatch(/below the 40-bit target/));
+    expect(text('error')).toBe('');
+    expect(text('sentence')).toBe(sentence); // kept, and fitted like any other
+    fireEvent.click(screen.getByText('new-sentence'));
+    await waitFor(() => expect(text('warnings')).toContain(NEAREST_WARNING));
+    expect(text('error')).toBe('');
   });
 
   it('runs once, for the newer inputs, when a change is applied during the debounce', async () => {
@@ -410,6 +451,116 @@ describe('PasswordsProvider', () => {
   });
 });
 
+describe('PasswordsProvider: one sentence box', () => {
+  it('labels the box Generated until it is edited, Custom after, and Generated again when edited back', async () => {
+    const gen = countingEngine();
+    mount(gen);
+    await settled();
+    const drawn = text('sentence')!;
+    expect(text('box')).toBe(drawn);
+    expect(text('source')).toBe('generated');
+
+    fireEvent.click(screen.getByText('type'));
+    expect(text('box')).toBe('Sally eats sweets on Sundays');
+    expect(text('source')).toBe('custom'); // the label follows the box at once, before Submit
+    fireEvent.click(screen.getByText('apply'));
+    await waitFor(() => expect(gen.runs).toHaveLength(2));
+    await settled();
+    expect(own(gen.runs[1]!)).toBe('Sally eats sweets on Sundays');
+    expect(text('sentence')).toBe(drawn); // the generated sentence is still kept behind it
+    expect(text('source')).toBe('custom');
+
+    fireEvent.click(screen.getByText('untype'));
+    expect(text('source')).toBe('generated');
+    fireEvent.click(screen.getByText('apply'));
+    await waitFor(() => expect(gen.runs).toHaveLength(3));
+    expect(own(gen.runs[2]!)).toBeNull();
+  });
+
+  it('treats an edit that only changes spacing as the generated sentence', async () => {
+    const gen = countingEngine();
+    mount(gen);
+    await settled();
+    const drawn = text('sentence')!;
+    fireEvent.click(screen.getByText('respace'));
+    expect(text('box')).not.toBe(drawn); // the box keeps what was typed while it is a draft
+    expect(text('source')).toBe('generated');
+    fireEvent.click(screen.getByText('apply'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(gen.runs).toHaveLength(1); // nothing to make again
+    expect(text('box')).toBe(drawn);
+    expect(text('dirty')).toBe('false');
+  });
+
+  it('generates a new sentence when the box is submitted empty', async () => {
+    const gen = countingEngine();
+    mount(gen);
+    await settled();
+    const drawn = text('sentence')!;
+    fireEvent.click(screen.getByText('clear'));
+    expect(text('box')).toBe('');
+    expect(text('source')).toBe('');
+    fireEvent.click(screen.getByText('apply'));
+    await waitFor(() => expect(gen.runs).toHaveLength(2));
+    expect(drawnOf(gen.runs[1]!)).toBeNull();
+    expect(own(gen.runs[1]!)).toBeNull();
+    await settled();
+    await waitFor(() => expect(text('sentence')).not.toBe(''));
+    expect(text('sentence')).not.toBe(drawn);
+    expect(text('box')).toBe(text('sentence'));
+    expect(text('source')).toBe('generated');
+  });
+
+  it('replaces a custom sentence with a generated one on Generate, and keeps it through a new typing mode', async () => {
+    const gen = countingEngine();
+    mount(gen);
+    await settled();
+    fireEvent.click(screen.getByText('type'));
+    fireEvent.click(screen.getByText('one-handed'));
+    fireEvent.click(screen.getByText('apply'));
+    await waitFor(() => expect(gen.runs).toHaveLength(2));
+    await settled();
+    expect(own(gen.runs[1]!)).toBe('Sally eats sweets on Sundays'); // the user's own sentence survives a new typing mode
+    expect(text('box')).toBe('Sally eats sweets on Sundays');
+    expect(text('source')).toBe('custom');
+
+    fireEvent.click(screen.getByText('new-sentence'));
+    await waitFor(() => expect(text('source')).toBe('generated'));
+    await settled();
+    expect(text('box')).toBe(text('sentence'));
+    expect(own(gen.runs.at(-1)!)).toBeNull();
+  });
+
+  it('carries a session saved with Custom Sentence open into the box, once', async () => {
+    const local = memoryStore();
+    const session = memoryStore();
+    local.setItem(MODE_KEY, JSON.stringify('sentence'));
+    session.setItem(SESSION_KEY, JSON.stringify({ key: 'old', round: 0, sentence: 'Sally eats sweets on Sundays', outcome: null }));
+    const gen = countingEngine();
+    mount(gen, local, session);
+    await waitFor(() => expect(gen.runs).toHaveLength(1));
+    await settled();
+    expect(own(gen.runs[0]!)).toBe('Sally eats sweets on Sundays');
+    expect(text('box')).toBe('Sally eats sweets on Sundays');
+    expect(text('source')).toBe('custom');
+    expect(local.getItem(MODE_KEY)).toBeNull();
+    expect(loadSession(session)!.sentence).toBeUndefined();
+  });
+
+  it('drops the old Custom Sentence text from a session saved with Generated Sentence open', async () => {
+    const local = memoryStore();
+    const session = memoryStore();
+    local.setItem(MODE_KEY, JSON.stringify('generated'));
+    session.setItem(SESSION_KEY, JSON.stringify({ key: 'old', round: 0, sentence: 'Sally eats sweets on Sundays', outcome: null }));
+    const gen = countingEngine();
+    mount(gen, local, session);
+    await settled();
+    expect(own(gen.runs[0]!)).toBeNull();
+    expect(text('source')).toBe('generated');
+    expect(local.getItem(MODE_KEY)).toBeNull();
+  });
+});
+
 describe('PasswordsProvider: inputs that go back to what is on screen within the debounce', () => {
   it('runs nothing, keeps the batch those inputs have, and is not busy', async () => {
     const gen = countingEngine();
@@ -417,10 +568,12 @@ describe('PasswordsProvider: inputs that go back to what is on screen within the
     await settled();
     const shown = text('first');
     expect(shown).not.toBe('');
-    // To "Custom Sentence" (an empty one: the engine would say so) and straight back before the timer fires.
-    fireEvent.click(screen.getByText('sentence-mode'));
+    // A custom sentence applied, and the generated one applied back, before the timer fires.
+    fireEvent.click(screen.getByText('type'));
+    fireEvent.click(screen.getByText('apply'));
     expect(text('busy')).toBe('true');
-    fireEvent.click(screen.getByText('generated-mode'));
+    fireEvent.click(screen.getByText('untype'));
+    fireEvent.click(screen.getByText('apply'));
     await new Promise((r) => setTimeout(r, 80));
     expect(gen.runs).toHaveLength(1); // the batch on screen was made from these inputs: nothing to run
     expect(text('busy')).toBe('false');

@@ -4,7 +4,8 @@
 // tests hold the rest. Strength itself never sees the tool's lists; the
 // tests use them to check it.
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REQUIREMENTS, generate, type Requirements } from './generate';
+import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
+import { generate } from './engine';
 import { MADE_UP_NOUNS, pools, twoLettersOf } from './grammar';
 import { activeMappings, DEFAULT_MAPPING_SETTINGS } from './mappingSettings';
 import { MINIMAL_BITS, MODE_PROFILES, withProfile } from './modeProfiles';
@@ -21,7 +22,7 @@ const hasVowel = (w: string) => [...w.toLowerCase()].some((c) => VOWELS.includes
 /** Every card of seeded batches: Strength, the card's bits, and the exact figure (the plan's bits plus the card's swap bits, when lower: the card's bits ignore the length window). */
 function cards(req: Requirements) {
   return Array.from({ length: BATCHES }, (_, i) => generate(req, { mappings, rng: seeded(1 + i * 7919) })).flatMap((r) =>
-    r.suggestions.map((s) => ({ password: s.password, strength: s.strength, bits: s.bits, exact: Math.min(s.bits, r.plan.bits + s.twistBits) })),
+    r.suggestions.map((s) => ({ password: s.password, strength: s.strength, bits: s.bits, exact: Math.min(s.bits, r.plan!.bits + s.twistBits) })),
   );
 }
 

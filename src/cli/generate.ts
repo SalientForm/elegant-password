@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import { configProblems, drawProblems, warningsOf } from '../lib/consistency';
 import { runInputs } from '../lib/engine';
-import { shortfallWarning } from '../lib/generate';
+import { NEAREST_WARNING, shortfallWarning } from '../lib/generate';
 import { inputsFor, presentSuggestions } from '../lib/pipeline';
 import { sentenceProblem } from '../lib/text';
 import { copyToClipboard } from './clipboard';
@@ -17,7 +17,7 @@ import { parseGenerateArgs } from './flags';
 import { generateHelp } from './help';
 import type { Io } from './io';
 import { explainWarning, renderExplained, type Refer } from './messages';
-import { contradictionError, drawingError, renderNotice } from './report';
+import { contradictionError, drawingWarning, renderNotice } from './report';
 import { COLOR, configLine, PLAIN, render, useColor, type Config } from './output';
 import { resolve, type Layer } from './resolve';
 
@@ -61,11 +61,13 @@ export async function generateCommand(argv: string[], io: Io): Promise<number> {
   const req = r.generation.req;
   const refer: Refer = { source: (f) => r.sources[f.name]! };
 
-  // One check for every configuration, whatever the sentence: the rules themselves. Then, only when drawing, what stops a sentence being drawn.
+  // One check for every configuration, whatever the sentence: the rules themselves. A sentence the rules do not let
+  // the tool draw is not one: the nearest is drawn and fitted, with a warning.
   const problems = configProblems(req);
   if (problems.length) throw contradictionError(problems, r);
-  const drawing = r.generation.mode === 'generated' ? drawProblems(req) : [];
-  if (drawing.length) throw drawingError(drawing, r);
+  const own = r.generation.sentence.trim() !== '';
+  const drawing = own ? [] : drawProblems(req);
+  const drawn = drawing.length ? drawingWarning(drawing, r) : undefined;
 
   const err = useColor(io.stderr.isTTY, io.env, flags.color) ? COLOR : PLAIN;
   const say = (kind: 'warning' | 'note', lines: string[]) => {
@@ -73,25 +75,26 @@ export async function generateCommand(argv: string[], io: Io): Promise<number> {
     io.stderr.write(renderNotice('tep g', kind, lines, err));
   };
 
-  const targetWarnings = r.generation.mode === 'generated' ? warningsOf(req).map((w) => renderExplained(explainWarning(w, req, refer))) : [];
+  const targetWarnings = !own ? warningsOf(req).map((w) => renderExplained(explainWarning(w, req, refer))) : [];
 
   const outcome = runInputs(inputsFor(r.generation));
   if (!outcome.ok) {
     if (outcome.unexpected) {
       throw new CliError(EXIT.unexpected, 'something went wrong inside tep: this is a bug, not your settings.', [
         outcome.error,
-        `Please report it at ${ISSUES} with the command you ran${r.generation.mode === 'sentence' ? ' (but not your sentence)' : ''}.`,
+        `Please report it at ${ISSUES} with the command you ran${own ? ' (but not your sentence)' : ''}.`,
       ]);
     }
-    throw new CliError(EXIT.contradiction, r.generation.mode === 'sentence' ? 'your sentence cannot be made to fit these rules, so no passwords were made:' : 'no passwords can be made from these settings:', [
+    throw new CliError(EXIT.contradiction, own ? 'your sentence cannot be made to fit these rules, so no passwords were made:' : 'no passwords can be made from these settings:', [
       outcome.error,
-      r.generation.mode === 'sentence' ? 'Try a longer or shorter sentence, or widen the length range (--min-length, --max-length).' : 'Widen the length range (--min-length, --max-length) or require fewer characters.',
+      own ? 'Try a longer or shorter sentence, or widen the length range (--min-length, --max-length).' : 'Widen the length range (--min-length, --max-length) or require fewer characters.',
     ]);
   }
 
   // The engine's own shortfall warning says less than tep's, which names the sources and the length that would reach the target.
   const shortfall = outcome.plan && !outcome.plan.meetsTarget ? shortfallWarning(outcome.plan.bits, req) : undefined;
-  const engineWarnings = outcome.warnings.filter((w) => w !== shortfall);
+  // The engine's note that the nearest sentence was drawn says less than tep's, which names the rules and the fixes.
+  const engineWarnings = outcome.warnings.filter((w) => w !== shortfall && !(drawn && w === NEAREST_WARNING));
   const shown = {
     outcome,
     suggestions: presentSuggestions(outcome.suggestions, r.typingMode, r.sort),
@@ -99,7 +102,7 @@ export async function generateCommand(argv: string[], io: Io): Promise<number> {
     sort: r.sort,
     minUppercase: req.minUppercase,
     config,
-    warnings: [...r.warnings, ...targetWarnings.map((w) => w.join('\n')), ...engineWarnings],
+    warnings: [...r.warnings, ...(drawn ? [drawn.join('\n')] : []), ...targetWarnings.map((w) => w.join('\n')), ...engineWarnings],
   };
   // --explain asks for the why of each password, which plain output (the passwords alone) cannot carry: piped, it gets the table.
   const format = flags.format ?? (io.stdout.isTTY || flags.explain ? 'table' : 'plain');
@@ -108,6 +111,7 @@ export async function generateCommand(argv: string[], io: Io): Promise<number> {
   if (format === 'plain') say('note', [configLine(config)]);
   say('note', r.notes);
   for (const w of r.warnings) say('warning', [w]);
+  if (drawn) say('warning', drawn);
   for (const w of targetWarnings) say('warning', w);
   for (const w of engineWarnings) say('warning', [w]);
 

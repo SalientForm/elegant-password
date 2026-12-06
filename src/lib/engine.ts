@@ -2,40 +2,97 @@
 // same in the page, in the CLI and in a test: the same inputs always mean the
 // same thing, and the result is plain data that can be stored and restored.
 
-import { fromSentence, type SentenceOptions } from './fromSentence';
-import { generate, RequirementsError, type GeneratedSentence, type Plan, type Requirements, type Suggestion } from './generate';
+import { DEFAULT_SENTENCE_OPTIONS, fitDrawn, fromSentence, type SentenceOptions } from './fromSentence';
+import {
+  couldBeDrawn,
+  drawSentence,
+  fittedShortfallWarning,
+  keptPlan,
+  MAX_SENTENCE_DRAWS,
+  NEAREST_WARNING,
+  RequirementsError,
+  shortfallWarning,
+  type Draw,
+  type GenerateOptions,
+  type GenerateResult,
+  type GeneratedSentence,
+  type Plan,
+  type Requirements,
+  type Suggestion,
+} from './generate';
+import { cryptoRandom } from './random';
 import { mappingKey, type Mapping } from './twists';
 
-export type Mode = 'generated' | 'sentence';
-export const MODES: readonly Mode[] = ['generated', 'sentence'];
+export interface MakeUpOptions extends GenerateOptions {
+  /** The sentence to build the batch from. A new one is drawn only when there is none. */
+  sentence?: GeneratedSentence;
+  /** How the sentence is fitted to the rules: the same options as the user's own sentence. */
+  sentenceOptions?: SentenceOptions;
+}
+
+/**
+ * Passwords from a drawn sentence: the one passed in (kept from batch to
+ * batch until the user draws another), or a new draw. Every sentence is
+ * fitted (fromSentence.ts's fitDrawn) with the fitting options, the same
+ * engine as the user's own sentence.
+ */
+export function generate(req: Requirements, options: MakeUpOptions = {}): GenerateResult {
+  const { rng = cryptoRandom, sentence: kept, sentenceOptions = DEFAULT_SENTENCE_OPTIONS } = options;
+  if (kept && !couldBeDrawn(kept.slots, kept.words)) {
+    throw new RequirementsError('The kept sentence is not one this tool makes: its shape, or a word in it, is not from the tool\'s lists. Generate a new sentence with the button beside it.');
+  }
+  for (let i = 1; ; i++) {
+    const draw: Partial<Draw> & { sentence: GeneratedSentence } = kept ? { sentence: kept, plan: keptPlan(kept, req) } : drawSentence(req, rng);
+    try {
+      const fitted = fitDrawn(draw.sentence, req, sentenceOptions, options);
+      const best = Math.max(...fitted.suggestions.map((s) => s.bits));
+      const warnings = [
+        ...(draw.nearest ? [NEAREST_WARNING] : []),
+        ...(draw.plan && !draw.plan.meetsTarget && !draw.nearest
+          ? [shortfallWarning(draw.plan.bits, req)]
+          : best < req.targetBits
+            ? [fittedShortfallWarning(best, req)]
+            : []),
+        ...fitted.warnings,
+      ];
+      return { ...(draw.plan ? { plan: draw.plan } : {}), separator: fitted.separator, suggestions: fitted.suggestions, warnings, sentence: draw.sentence, words: fitted.words };
+    } catch (e) {
+      if (kept || !(e instanceof RequirementsError) || i >= MAX_SENTENCE_DRAWS) throw e;
+    }
+  }
+}
+
+/** Where the sentence came from: drawn by the tool, or the user's own (typed, or a drawn one edited). */
+export type SentenceKind = 'drawn' | 'own';
+export const SENTENCE_KINDS: readonly SentenceKind[] = ['drawn', 'own'];
 
 export interface GenerateInputs {
-  mode: Mode;
   req: Requirements;
-  sentence: string;
+  /** How the sentence is fitted to the rules: for every sentence, drawn or the user's own. */
   sentenceOptions: SentenceOptions;
   mappings: readonly Mapping[];
-  /** The made-up sentence to keep (generated mode); null draws a new one. */
-  generated?: GeneratedSentence | null;
-  /**
-   * The made-up sentence as the user edited it (generated mode); null or
-   * blank while it is as drawn. An edited sentence is no longer a random
-   * draw, so it is built and scored as the user's own sentence.
-   */
-  edited?: string | null;
+  /** null: draw one. A drawn sentence: keep it. A string: the user's own. */
+  sentence: GeneratedSentence | string | null;
 }
 
 export type Outcome =
   | {
       ok: true;
-      source: Mode;
+      source: SentenceKind;
       separator: string;
       suggestions: Suggestion[];
       warnings: string[];
-      /** The exact plan, for the strength panel (generated mode only). */
+      /** The plan the sentence was drawn from, for the strength panel (a drawn sentence whose shape still fits the rules). */
       plan?: Plan;
-      /** The made-up sentence every suggestion was built from (generated mode only). */
+      /** The drawn sentence every suggestion was built from (a drawn sentence only). */
       generated?: GeneratedSentence;
+      /**
+       * The batch's sentence as fitting typed it, after its leading number and
+       * made-up nouns, for every sentence: a swap whose letters are in none of
+       * these words cannot apply to it. Always set by the engine; absent only in
+       * an outcome a session saved before it existed.
+       */
+      typedWords?: string[];
     }
   | {
       ok: false;
@@ -47,36 +104,22 @@ export type Outcome =
 /** Run the generator for these inputs. Never throws: problems come back as an outcome. */
 export function runInputs(inputs: GenerateInputs): Outcome {
   try {
-    const own = ownSentence(inputs);
-    if (own !== null) {
-      const r = fromSentence(own, inputs.req, inputs.sentenceOptions, { mappings: inputs.mappings });
-      return { ok: true, source: 'sentence', separator: r.separator, suggestions: r.suggestions, warnings: r.warnings };
+    const { req, sentenceOptions, mappings, sentence } = inputs;
+    if (typeof sentence === 'string') {
+      const r = fromSentence(sentence, req, sentenceOptions, { mappings });
+      return { ok: true, source: 'own', separator: r.separator, suggestions: r.suggestions, warnings: r.warnings, typedWords: r.words };
     }
-    const r = generate(inputs.req, { mappings: inputs.mappings, sentence: inputs.generated ?? undefined });
-    return { ok: true, source: 'generated', separator: r.plan.separator, suggestions: r.suggestions, warnings: r.warnings, plan: r.plan, generated: r.sentence };
+    const r = generate(req, { mappings, sentence: sentence ?? undefined, sentenceOptions });
+    return { ok: true, source: 'drawn', separator: r.separator, suggestions: r.suggestions, warnings: r.warnings, ...(r.plan ? { plan: r.plan } : {}), generated: r.sentence, typedWords: r.words };
   } catch (e) {
     if (e instanceof RequirementsError) return { ok: false, error: e.message };
     return { ok: false, error: e instanceof Error ? e.message : String(e), unexpected: true };
   }
 }
 
-/** The text to build from as the user's own sentence: theirs, or the made-up one they edited; null to make one up. */
-function ownSentence(inputs: GenerateInputs): string | null {
-  if (inputs.mode === 'sentence') return inputs.sentence;
-  return inputs.edited?.trim() ? inputs.edited : null;
-}
-
-/**
- * A stable key for everything that changes the result. Inputs that do not
- * matter in a mode (the sentence while making one up, the made-up sentence
- * while using your own) are left out, so typing in the other mode's box does
- * not throw passwords away.
- */
+/** A stable key for everything that changes the result: the sentence, the rules, the fitting options and the swaps. */
 export function inputsKey(inputs: GenerateInputs): string {
   const req = Object.fromEntries(Object.entries(inputs.req).sort(([a], [b]) => a.localeCompare(b)));
   const mappings = inputs.mappings.map(mappingKey);
-  const edited = inputs.edited?.trim() ? { edited: inputs.edited, sentenceOptions: inputs.sentenceOptions } : {};
-  const sentence =
-    inputs.mode === 'sentence' ? { sentence: inputs.sentence, sentenceOptions: inputs.sentenceOptions } : { generated: inputs.generated ?? null, ...edited };
-  return JSON.stringify({ mode: inputs.mode, req, mappings, ...sentence });
+  return JSON.stringify({ req, mappings, sentence: inputs.sentence, sentenceOptions: inputs.sentenceOptions });
 }

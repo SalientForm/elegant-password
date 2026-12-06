@@ -27,9 +27,9 @@ export function contradictionError(problems: Problem[], r: Resolved): CliError {
   );
 }
 
-/** Settings that agree but that tep cannot draw a sentence for: not a contradiction, since a sentence of the user's own (--sentence) may still fit. */
-export function drawingError(problems: Problem[], r: Resolved): CliError {
-  return new CliError(EXIT.contradiction, 'tep cannot draw a sentence for these settings, so no passwords were made:', explainedLines(problems, r));
+/** Settings that agree but that no sentence tep draws fits: not a contradiction, since the nearest is drawn and fitted. A warning's lines, with each problem's values, sources and fixes. */
+export function drawingWarning(problems: Problem[], r: Resolved): string[] {
+  return ['no sentence tep draws fits these settings, so the nearest was drawn and fitted to them:', ...explainedLines(problems, r)];
 }
 
 /** An error as main prints it, under the command's name. */

@@ -9,7 +9,7 @@ import type { TypingMode } from '../lib/difficulty';
 import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
 import { flagNamed } from './args';
 import { punctuated, usageError } from './errors';
-import { FIELDS, fieldNamed, fieldsIn, parseValue } from './fields';
+import { FIELDS, fieldNamed, parseValue } from './fields';
 import { FORMATS, META_FLAGS, SHORT_SETTINGS as SHORT, type Format } from './flagList';
 import { closest, lookup, MODE_NAMES, SITE_NAMES, siteName } from '../lib/config/names';
 import { emptyLayer, type Layer } from './resolve';
@@ -192,13 +192,6 @@ export function parseGenerateArgs(argv: string[]): GenerateFlags {
       '--sentence takes "-", not the sentence itself.',
       'A sentence typed as an argument is saved in your shell history and can be seen by other users in ps, and it is the secret your password is made from.',
       'Write --sentence - and type the sentence when asked (it is not shown), or pipe it in: tep g --sentence - < sentence.txt',
-    );
-  }
-  const sentenceFlags = fieldsIn('sentence').filter((f) => values[f.name] !== undefined);
-  if (!sentence && sentenceFlags.length) {
-    throw usageError(
-      `${sentenceFlags.map((f) => `--${f.name}`).join(', ')} ${sentenceFlags.length === 1 ? 'is' : 'are'} for your own sentence, and --sentence - is not given.`,
-      'Add --sentence - to use your own sentence, or leave them out.',
     );
   }
 

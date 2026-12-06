@@ -16,7 +16,7 @@ import { PasswordText } from './PasswordText';
 import { observeResize } from './resize';
 import { TOUCH, useMediaQuery } from './useMediaQuery';
 import type { ZxcvbnState } from './useZxcvbn';
-import type { Mode } from '../lib/engine';
+import type { SentenceKind } from '../lib/engine';
 
 interface BadgeProps {
   /** Strength: for an attacker who knows English and the usual habits, not this tool. */
@@ -95,7 +95,7 @@ export interface CardContext {
   separator: string;
   minUppercase: number;
   /** 'sentence' when built from the user's own sentence. */
-  source: Mode;
+  source: SentenceKind;
 }
 
 interface Props {
@@ -134,7 +134,7 @@ export function needsStack(head: HTMLElement): boolean | undefined {
 
 // The card renders only when its own props change; the page keeps those props stable, so a keystroke or a busy flip elsewhere passes it by.
 export const SuggestionCard = memo(function SuggestionCard({ suggestion, context, index, selected = false, onAdd, onPractise }: Props) {
-  const mine = context.source === 'sentence';
+  const mine = context.source === 'own';
   const touch = useMediaQuery(TOUCH); // a Copy button only where selecting text is hard
   const [open, setOpen] = useState(false); // every "Why?" starts closed
   const code = useRef<HTMLElement>(null);

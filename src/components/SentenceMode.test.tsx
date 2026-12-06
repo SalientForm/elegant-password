@@ -5,28 +5,27 @@ import { useState } from 'react';
 import { DEFAULT_SENTENCE_OPTIONS, fromSentence, type SentenceOptions } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { seeded } from '../lib/testRandom';
-import { GeneratedSentenceField, SentenceInput, SentenceStrength } from './SentenceMode';
+import { FittingOptions, SentenceField, SentenceStrength } from './SentenceMode';
 import { MAX_HINT_LENGTH } from '../lib/text';
 
 afterEach(cleanup);
 
 function Harness() {
-  const [value, setValue] = useState('');
   const [options, setOptions] = useState<SentenceOptions>(DEFAULT_SENTENCE_OPTIONS);
   return (
     <>
-      <SentenceInput value={value} onChange={setValue} options={options} onOptionsChange={setOptions} />
-      <output data-testid="opts">{JSON.stringify({ value, ...options })}</output>
+      <FittingOptions options={options} onOptionsChange={setOptions} />
+      <output data-testid="opts">{JSON.stringify(options)}</output>
     </>
   );
 }
-const opts = () => JSON.parse(screen.getByTestId('opts').textContent!) as SentenceOptions & { value: string };
+const opts = () => JSON.parse(screen.getByTestId('opts').textContent!) as SentenceOptions;
 
-describe('SentenceInput', () => {
-  it('edits the sentence and every option', () => {
+describe('FittingOptions', () => {
+  it('is a card of its own that edits every option, with no sentence field', () => {
     render(<Harness />);
-    fireEvent.change(screen.getByLabelText('Your sentence'), { target: { value: 'Sally eats sweets' } });
-    expect(opts().value).toBe('Sally eats sweets');
+    expect(screen.getByRole('heading', { name: 'Fitting the sentence' })).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'First + last' }));
     expect(opts().shrink).toBe('ends');
     expect(screen.getByRole('button', { name: 'First + last' }).getAttribute('aria-pressed')).toBe('true');
@@ -43,27 +42,20 @@ describe('SentenceInput', () => {
     expect(opts().targetLength).toBeNull();
   });
 
-  it('submits on Enter in the sentence field', () => {
+  it('submits the sentence box on Enter, leaves Enter to an IME while it composes, keeps one line, and caps it', () => {
     const onSubmit = vi.fn();
-    render(<SentenceInput value="Sally eats sweets" onChange={() => {}} options={DEFAULT_SENTENCE_OPTIONS} onOptionsChange={() => {}} onSubmit={onSubmit} />);
-    const field = screen.getByLabelText('Your sentence') as HTMLInputElement;
-    expect(field.tagName).toBe('INPUT');
+    const onChange = vi.fn();
+    render(<SentenceField value="sleepy otters" onChange={onChange} onSubmit={onSubmit} />);
+    const field = screen.getByTestId('sentence') as HTMLTextAreaElement;
+    expect(field.disabled).toBe(false); // typed in before anything is generated, too
     fireEvent.keyDown(field, { key: 'a' });
     expect(onSubmit).not.toHaveBeenCalled();
-    fireEvent.keyDown(field, { key: 'Enter', isComposing: true }); // accepting an IME candidate
-    expect(onSubmit).not.toHaveBeenCalled();
-    fireEvent.keyDown(field, { key: 'Enter' });
-    expect(onSubmit).toHaveBeenCalledOnce();
-  });
-
-  it('leaves Enter in the made-up sentence to an IME while it composes, and caps both fields', () => {
-    const onSubmit = vi.fn();
-    render(<GeneratedSentenceField value="sleepy otters" onChange={() => {}} onSubmit={onSubmit} />);
-    const field = screen.getByTestId('generated-sentence') as HTMLTextAreaElement;
     fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
     expect(onSubmit).not.toHaveBeenCalled();
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(onSubmit).toHaveBeenCalledOnce();
+    fireEvent.change(field, { target: { value: 'sleepy\n otters' } });
+    expect(onChange).toHaveBeenCalledWith('sleepy otters');
     expect(field.maxLength).toBe(MAX_HINT_LENGTH);
   });
 
@@ -79,7 +71,7 @@ describe('SentenceInput', () => {
 
   it('says when the site allows none of the length tag\'s symbols, so padding goes untagged', () => {
     const show = (lengthTag: SentenceOptions['lengthTag'], allowedSymbols: string, padding = true) =>
-      render(<SentenceInput value="" onChange={() => {}} options={{ ...DEFAULT_SENTENCE_OPTIONS, lengthTag, padding }} onOptionsChange={() => {}} req={{ ...DEFAULT_REQUIREMENTS, allowedSymbols }} />);
+      render(<FittingOptions options={{ ...DEFAULT_SENTENCE_OPTIONS, lengthTag, padding }} onOptionsChange={() => {}} req={{ ...DEFAULT_REQUIREMENTS, allowedSymbols }} />);
     const note = () => screen.queryByText(/so padding goes without a tag here/);
     show('total', '!@#$%');
     expect(note()).toBeNull();

@@ -17,7 +17,7 @@ const tty = { tty: true };
 describe('resolve: the layers', () => {
   it('with nothing given is the defaults, ten-finger, difficulty order, 5 passwords at a terminal', () => {
     const r = resolve(undefined, emptyLayer(), tty);
-    expect(r.generation).toEqual({ mode: 'generated', req: { ...DEFAULT_REQUIREMENTS, count: 5 }, sentence: '', sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappingSettings: { disabled: [], custom: [] } });
+    expect(r.generation).toEqual({ req: { ...DEFAULT_REQUIREMENTS, count: 5 }, sentence: '', sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappingSettings: { disabled: [], custom: [] } });
     expect(r.typingMode).toBe('ten-finger');
     expect(r.sort).toBe('difficulty');
     expect(r.sources['max-length']).toEqual({ kind: 'default' });
@@ -100,9 +100,8 @@ describe('resolve: the layers', () => {
     expect(r.sort).toBe('strength');
   });
 
-  it('switches to sentence mode when given a sentence', () => {
+  it('passes a sentence given on, for the engine to fit as the user\'s own', () => {
     const r = resolve(undefined, emptyLayer(), { tty: true, sentence: 'Sally eats sweets' });
-    expect(r.generation.mode).toBe('sentence');
     expect(r.generation.sentence).toBe('Sally eats sweets');
   });
 

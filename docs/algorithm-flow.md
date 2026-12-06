@@ -12,22 +12,22 @@ their own step.
 
 | Criterion | Kind | Where it is enforced |
 | --- | --- | --- |
-| Length between min and max | generic (range) | Planning: the length model counts only word sequences whose letters plus separators and closing marks fit. Swaps are limited to a length window. Sentence mode compresses to the target; a sentence under the minimum is padded (section 3) and anything still outside the range is refused. |
-| At least N uppercase letters | generic (class count) | Planning never picks a shape with fewer letters than N; swaps keep at least N letters; rendering capitalises one letter (N = 1) or whole words (N ≥ 2), starting at the first ordinary word (generated) or a random word, wrapping round (sentence); in generated mode the one capital's word is chosen before the swaps, which keep its first character a letter, so the capital is always a word's first character, never after a swapped-in symbol; with Shift reach on, the words one hand can capitalise come first and the rest follow, so the rule is met either way. Capital initials and ALL-CAPS made-up nouns count first. A drawn suggestion that fails any check is dropped, never shown. |
-| At least N digits | generic (class count) | Generated: the number has N digits. Sentence: half the time digit swaps first (`e→3`, `for→4`), then a comfortable number of the missing digits goes in front or at the end, at random, and into the hint there. |
-| At least N symbols | generic (class count) | Symbol separators count; the shortfall is symbol swaps (sentence mode, a random number of them up to three) or a closing symbol drawn at random for each password from the allowed comfortable set (never the separator), repeated. |
+| Length between min and max | generic (range) | Drawing: the length model counts only word sequences whose letters plus separators and closing marks fit (the nearest sentence when none does). Fitting, for every sentence, compresses to the target, limits swaps to the length window, pads a sentence under the minimum (section 3) and refuses anything still outside the range. |
+| At least N uppercase letters | generic (class count) | Planning never picks a shape with fewer letters than N; swaps keep at least N letters; fitting capitalises one letter (N = 1) or whole words (N ≥ 2), starting at the first ordinary word, like a sentence, before the swaps, which match lowercase letters only, so the capital is always a word's first character; with Shift reach on, the words one hand can capitalise come first and the rest follow, so the rule is met either way. Capital initials and ALL-CAPS made-up nouns count first. A suggestion that fails any check is dropped, never shown. |
+| At least N digits | generic (class count) | A drawn sentence's number has N digits. Otherwise half the time digit swaps first (`e→3`, `for→4`), then a comfortable number of the missing digits goes in front or at the end, at random, and into the hint there. |
+| At least N symbols | generic (class count) | Symbol separators count; the shortfall is symbol swaps (a random number of them up to three) or a closing symbol drawn at random for each password from the allowed comfortable set (never the separator), repeated. |
 | Only these symbols, spaces or not | generic (alphabet) | Every symbol the tool picks on its own (separator, closing mark, swap output) is filtered by the allowed set; closing marks and swap outputs are never the separator character, since a password never starts or ends with its separator (shapes that would need such marks are skipped; when no shape is left, the request is refused and the separator named). A separator chosen by hand must be allowed: the form will not submit one that is not (section 1a). |
 | Separator | specific | Automatic (the default) → `;` whenever it is allowed, else a space if allowed, else the first allowed and comfortable of `. - , _`, else none; never a problem, whatever the rules. Under the default rules it is `;`, the old default, so default passwords are unchanged. A chosen separator is honoured even if it is a stretch. |
 | Avoid pinky stretches | specific | Symbols more than one key from a pinky's home are removed from the set the tool may pick from (swap outputs, closing marks, automatic separator). If every allowed symbol is a stretch, one is used and a warning says so. |
 | Keep Shift within reach | specific | Shifted symbols more than 4 keys from both Shift keys (`$ % ^ & * (`) are removed from the same set; the opening capital goes to a word whose first letter capitalises in reach (not T G B Y H N U J I) when the sentence has one, else a warning says so. If every allowed symbol is out of reach, one is used and a warning says so. |
 | Typing comfort | specific | Each word pool (and the number pool) is ranked by typing cost and cut to the easiest 40 / 70 / 100 %. With deliberate swaps on, words are ranked as typed with their swap. |
-| Deliberate swaps (typing ease) | specific | On by default. A whole word with a same-finger jump or a reach of 6+ key widths is typed with one fixed sound-alike misspelling that removes it (`wise` → `wyse`, `ease.ts`). A fixed function of the word: 0 bits. Planning counts words at their typed length with unchanged pool sizes; letters only, so the separator and symbol rules never meet it; sentence mode swaps the words still whole unless that leaves too few letters for the uppercase rule. |
-| Target bits | specific | Among templates that reach the target, the shortest expected length wins; otherwise the strongest, with a warning. |
-| Shortest that meets the target | specific | Before the choice, each template's length windows are cut, together, to the fewest characters at which its count reaches 2^target (one length when the first that fits already does; left alone when no cut reaches it). Bits are exact over the cut set; no swap may lengthen the password; a kept sentence is left as it is, with a warning when it is longer than the cut. |
-| Number | specific | Placed in front of a random noun phrase; the position is counted as bits. |
-| Capital initials | specific | Fixed-priority positions become one capital letter; the slot's pool becomes its distinct initials, so the count stays exact. Never swapped. |
-| Two-letter words | specific | Fixed-priority positions become first letter + last consonant; pool becomes distinct pairs. Never swapped. |
-| Made-up nouns | specific | The first N noun slots draw from the key-roll words (all lowercase or ALL CAPS). Never swapped, never recased. |
+| Deliberate swaps (typing ease) | specific | On by default. A whole word with a same-finger jump or a reach of 6+ key widths is typed with one fixed sound-alike misspelling that removes it (`wise` → `wyse`, `ease.ts`). A fixed function of the word: 0 bits. Planning counts words at their typed length with unchanged pool sizes; letters only, so the separator and symbol rules never meet it; fitting swaps the words still whole unless that leaves too few letters for the uppercase rule. |
+| Target bits | specific | Among templates that reach the target, the shortest expected length wins; otherwise the strongest, with a warning. A warning also says when the fitted passwords fall below a target the plan reaches. |
+| Shortest that meets the target | specific | Before the choice, each template's length windows are cut, together, to the fewest characters at which its count reaches 2^target (one length when the first that fits already does; left alone when no cut reaches it). Bits are exact over the cut set. Fitting then compresses each password toward the shortest whose figure still reaches the target, for every sentence, kept or typed; a compress-toward length wins over it. |
+| Number | specific | Drawn: placed in front of a random noun phrase; the position is counted as bits. A sentence with no number gets one in front when a leading number is asked for, in the hint too. |
+| Capital initials | specific | Fitting turns N random words into one capital letter, keeping enough letters for the uppercase rule. Drawing counts them at fixed-priority positions (the slot's pool becomes its distinct initials) so the sentence is long enough. Never swapped. |
+| Two-letter words | specific | Fitting types N random words of four or more letters as first letter + last consonant, the hint keeping the word. Drawing counts them at fixed-priority positions (pool becomes distinct pairs). Never swapped. |
+| Made-up nouns | specific | Drawn: the first N noun slots draw from the key-roll words (all lowercase or ALL CAPS). A sentence with fewer: nouns on the list become them, in the hint too, with a warning when there are too few. Never shrunk, swapped or recased. |
 | Glue | specific | The number and small-word initials attach to the next word without a separator; the separator count drops accordingly. |
 | Swaps (twists) | specific | The minimum N, or half the time N + 1 (never above 3), where the letters allow, placed uniformly among every distinct outcome inside the length and letter limits, on the words as typed (deliberate swaps included); fewer with a warning when they do not. |
 | Count | generic | Each suggestion is an independent draw. |
@@ -48,10 +48,10 @@ throws its first, so no password is ever made from a contradiction.
 | Symbols required, no keyboard symbol allowed | Emptying the symbols field, or filling it with letters or symbols off the keyboard | Shown under Site allows, the count marked; Submit blocked. Pasted rules bring back the default symbols (or drop the count the text did not set). |
 | Chosen separator not allowed, spaces chosen with spaces ruled out, a letter or digit, two characters, off the keyboard | Changing the allowed symbols or Spaces after choosing; typing it | Shown under the separator; Submit blocked. A preset or pasted rules set it to Automatic and say so; Space cannot be picked while spaces are not allowed. Stored: back to Automatic. |
 | Symbols that are only reachable through the separator, too many to fit | Allowing only the separator's symbol and requiring many | Found by planning: shapes short of separators are skipped; when none is left the engine names the separator. |
-| No made-up sentence fits the length range; too few letters for the uppercase rule | A narrow range (generated mode needs about 13-15 characters) | Found by planning: an error in place of the suggestions after Submit, pointing at the length range or at Custom Sentence. |
+| No drawn sentence fits the length range; too few letters for the uppercase rule | A narrow range (a drawn sentence needs about 13-15 characters) | Not a contradiction: found by planning, the nearest sentence is drawn and fitted, with a warning. Only when fitting fails too is there an error in place of the suggestions. |
 | Length tag symbol not allowed | Rules without `% $ #` (or `@` for the factor tag) | Not a contradiction: padding goes untagged, and the form says so. |
 | Custom or built-in swap whose output is not allowed | Narrowing the symbols | Not a contradiction: the swap is skipped (struck through, with the reason), with a warning if none is left. |
-| Compress-toward target outside the length range | Sentence options | Not a contradiction: clamped into the range. |
+| Compress-toward target outside the length range | Fitting options | Not a contradiction: clamped into the range. |
 
 ## 1b. Pasted rules: a choice of kinds
 
@@ -82,7 +82,10 @@ text's own exclusions, an unnamed count other than four) is named in
 `unsupported` and nothing of it is applied. A text past
 `MAX_RULES_TEXT_LENGTH` (2,000 characters) is not read at all.
 
-## 2. Generated Sentence
+## 2. Drawing a sentence (Generated)
+
+Drawing only supplies a sentence; every password is made from it by fitting
+(section 3), the one engine every sentence goes through.
 
 ```mermaid
 flowchart TD
@@ -95,57 +98,77 @@ flowchart TD
   G -- no --> D
   G -- yes --> H[LengthModel: count sequences by total letters,\nwords as typed with deliberate swaps when on\nbits = log2 Σ counts]
   H --> H2[shortest option: cut each template's windows\nto the fewest characters that reach the target]
-  H2 --> I[choose plan: meets target → shortest;\nelse strongest + warning]
-  I --> J[sample one sentence per batch: variant ∝ count,\ntotal length ∝ count, word lengths ∝ completions,\nword uniform; the hint keeps each word as written]
-  J --> J2[choose the capital's word from the words as typed:\nthe first ordinary word, or one in Shift's reach when asked]
-  J2 --> K[per card, swaps: skip number, initials, two-letter, made-up;\nkeep the capital's word starting with a letter; stay in the length window;\nkeep enough letters; pick uniformly among outcomes]
-  K --> L[render: the capital on that word's first letter\n(whole words for 2 or more), glue, separator, closing marks]
-  L --> M[cold score from password + hint]
-  M --> N[checks: every rule ✓/✗, warnings]
+  H2 --> I{any plan?}
+  I -- no --> I2[nearest: drop the letter and symbol counts,\nthen the shortest sentence at any length;\nwarn that it was fitted]
+  I -- yes --> I3[choose plan: meets target → shortest;\nelse strongest + warning]
+  I2 --> J
+  I3 --> J[sample one sentence per batch: variant ∝ count,\ntotal length ∝ count, word lengths ∝ completions,\nword uniform; a whole word, as written, for each\nplanned initial or two-letter word]
+  J --> K[fit it: section 3]
 ```
 
-Why planning before sampling: the entropy must be known exactly, so the set
-of possible passwords is counted first and the password is then drawn
-uniformly from exactly that set. Fixed rules (which positions become
-initials, how capitals are applied, the separator, deliberate swaps) add no
-bits and are not random. A deliberate swap is a function of its word, no two
-list words share a swapped spelling, and the model counts each word at its
-typed length, so the count stays exact with them on.
-Every card in a batch is built from the same sentence, so reordering the
-cards never changes the sentence; the cards differ in their swaps and their
-closing symbol, drawn at random for each password for variety (the closing
-symbol counts no bits). A draw that repeats a password already in the batch
-is dropped, so a sentence with little to vary gives fewer cards.
+Why planning before sampling: the entropy of the draw must be known
+exactly, so the set of possible sentences is counted first and the sentence
+is then drawn uniformly from exactly that set. The plan counts initials and
+two-letter words where the shape puts them, so the sentence is drawn long
+enough for fitting to type some words short and still reach the target; the
+sentence itself holds a whole word for each, drawn among those that type the
+same, and fitting chooses which words to type short. A deliberate swap is a
+function of its word, no two list words share a swapped spelling, and the
+model counts each word at its typed length, so the count stays exact with
+them on. The strength panel shows this count; each card's own figure is
+counted from its fitted password (section 4), so it can be lower.
 
-The sentence is kept until the user draws a new one ("New sentence", the
-button beside it) or applies a new typing mode, whose options reshape it. Refresh and rule changes skip the sampling step and fit
-the kept words to the rules instead: initials, two-letter words and
-deliberate swaps are worked out again from the words as written, then the
-swaps and closing marks are drawn per card as usual. When the kept sentence
-cannot fit (the rules add or drop the number or made-up nouns, its length
-falls outside the range, or no version meets a rule), the error says why and
-the sentence stays. A kept sentence must be one the tool could have drawn (a
-shape it makes, every word on its slot's list); one that is not is refused,
-and on load it is dropped and a new one drawn.
+When no plan fits the rules (a window too short for any sentence, too few
+letters for the capitals, no closing symbol for the symbol rule), this is
+no failure: the nearest sentence is drawn and fitted, with a warning. Only
+fitting's own failure is an error; a newly drawn sentence fitting cannot fit
+is drawn again, up to 8 sentences.
 
-## 3. Custom Sentence
+The sentence is kept until the user generates a new one ("Generate
+sentence", the die beside the box), submits the box empty, or applies a new
+typing mode, whose options reshape it (a custom sentence in the box stays,
+and a new generated one is drawn behind it). Edited in the box, it is a
+custom sentence until edited back to the drawn words; spacing alone does not
+count as an edit. Refresh and rule changes skip drawing and fit the kept
+sentence again under the new rules, whatever they are. A kept sentence must
+be one the tool could have drawn (a shape it makes, every word on its slot's
+list); one that is not is refused, and on load it is dropped and a new one
+drawn.
+
+## 3. Fitting (every sentence)
+
+The sentence in the box, drawn (section 2) or the user's own (typed, or the
+generated one edited; the app labels it Custom), is fitted with the options
+in the "Fitting the sentence" card; `tep g --sentence` takes the same path.
 
 ```mermaid
 flowchart TD
-  A[Sentence] --> B[normalise: strip accents, lowercase,\nremove apostrophes, split on non a-z0-9]
-  B --> C[tokens: word / number / small word]
-  C --> D[small words → capital initials;\nN random words → initials;\nboth keep enough letters for the uppercase rule]
+  A[Sentence] --> B[typed: normalise: strip accents, lowercase,\nremove apostrophes, split on non a-z0-9;\ndrawn: its words, with their parts of speech]
+  B --> B2[once per batch: a leading number first when asked for\nand there is none; nouns on the list → made-up nouns\nuntil there are as many as asked; both in the hint]
+  B2 --> C[tokens: word / number / small word / made-up noun]
+  C --> D[small words → capital initials;\nN random words → initials;\nN random words of 4+ letters → two letters;\nall keep enough letters for the uppercase rule]
   D --> E[shrink long words: drop vowels or first + last]
   E --> F[compression ladder: one small change per step\nvowels → interior letters → long numbers → drop small words\n→ longest word to initial → drop shortest piece]
   F --> G[binary search the ladder for the least-compressed\nstate whose finished password fits the target\nand keeps every rule]
-  G --> H[finish a state: deliberate swaps on whole words;\ncapitalise a random word;\ndigits by swaps or a number in front or at the end;\nsymbols by separators, some swaps, a closing symbol drawn per password;\nrandom swaps in the length window; glue and join]
+  G --> H[finish a state: deliberate swaps on whole words;\ncapitalise the first word that can take it;\ndigits by swaps or a number in front or at the end;\nsymbols by separators, some swaps, a closing symbol drawn per password;\nrandom swaps in the length window; glue and join]
   H --> I{fits min…target?}
   I -- too long even when fully compressed --> J[explain: use fewer words or raise the maximum]
-  I -- too short at the start --> K[back off: keep long words whole,\nthen fewer random initials]
+  I -- too short at the start --> K[back off: keep long words whole,\nthen fewer two-letter words, then fewer random initials]
   K -- still short --> P[pad, planned once:\nword if > 3 short → repeated digit/symbol\n→ digit run → closing marks → length tag last\n%N = whole length, @N divides the length before it]
   P --> L
-  I -- yes --> L[cold score from password + sentence]
+  I -- yes --> S{Shortest on, no compress-toward length?}
+  S -- yes --> S2[binary search further down the ladder for the\nmost compressed state whose figure still reaches the target]
+  S2 --> L
+  S -- no --> L[cold score from password + sentence]
 ```
+
+Every card in a batch is fitted from the same sentence, so reordering the
+cards never changes it; the cards differ in which words are typed short,
+their swaps and their closing symbol, drawn at random for each password for
+variety (the closing symbol counts no bits). A draw that repeats a password
+already in the batch is dropped, so a sentence with little to vary gives
+fewer cards. Messages say "your sentence" for the user's own and "the
+sentence" for a drawn one.
 
 Padding is arithmetic, not trial: a total tag's number is the one N with
 N = length + 1 + digits(N), so 47 characters get `%50` and 48 get `%51`;
@@ -230,8 +253,8 @@ and style, never the site's rules) in the draft, previews the mode's
 difficulty at once, and is applied with them. The generator reads the
 options, never the mode. The flow above runs when the draft is applied (the
 floating "Submit changes" bar, Ctrl+Enter, "Refresh", which applies and
-rolls new versions of the same sentence, or "New sentence", which applies
-and draws a new one), and once on load if the stored batch was not made from the
+rolls new versions of the same sentence, or "Generate sentence", which
+applies and draws a new one), and once on load if the stored batch was not made from the
 applied inputs. A draft with a contradiction (section 1a) cannot be
 applied, so the applied inputs never hold one. Applied inputs are
 persisted; drafts are not.

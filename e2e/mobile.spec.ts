@@ -348,15 +348,14 @@ test('fits the narrowest flagship phone with nothing clipped in any column', asy
   await noSideways(page, '360: testing');
 });
 
-test('sentence mode and its keyboard map fit a phone', async ({ page }) => {
+test('a custom sentence and its keyboard map fit a phone', async ({ page }) => {
   await settled(page);
-  await page.getByRole('tab', { name: 'Custom Sentence', exact: true }).click();
-  await page.getByLabel('Your sentence', { exact: true }).fill('Sally eats sweets on Sundays');
+  await page.getByLabel('Sentence', { exact: true }).fill('Sally eats sweets on Sundays');
   await page.keyboard.press('Enter');
   await settled(page);
   await cards(page).first().getByRole('button', { name: 'Why?', exact: true }).click();
   await expect(cards(page).first()).toContainText('Sally eats sweets on Sundays');
-  await noSideways(page, 'sentence mode with Why open');
+  await noSideways(page, 'custom sentence with Why open');
 });
 
 /*

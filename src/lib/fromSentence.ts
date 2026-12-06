@@ -1,11 +1,19 @@
-// "Custom Sentence": turn a sentence the user typed into a password that
-// fits the requirements, e.g. "jupiter brings 5 leds for piece" aimed at 12
-// characters -> "jr;B;5ls;Fpc".
+// The one engine that makes passwords: turn a sentence, drawn by the tool
+// (generate.ts's drawSentence) or typed by the user, into passwords that fit
+// the requirements, e.g. "jupiter brings 5 leds for piece" aimed at 12
+// characters -> "jr;B;5ls;Fpc". Every option applies to every sentence.
 //
 // Steps, in order:
-//   1. Normalise: lowercase, strip accents and punctuation, split into words.
-//   2. Initials: small words ("for") and N random words become one capital
-//      letter ("F", "B"), never taking the letters the uppercase rule needs.
+//   1. Normalise a typed sentence: lowercase, strip accents and punctuation,
+//      split into words. A drawn sentence is already its words.
+//   1a. Once per batch, so every card shares the sentence to remember: a
+//      leading number goes first when asked for and the sentence has none,
+//      and nouns the tool knows become made-up nouns until there are as many
+//      as asked for (a drawn sentence already has them). Both show in the hint.
+//   2. Initials and shorthand: small words ("for") and N random words become
+//      one capital letter ("F", "B"), and N random words of four or more
+//      letters are typed as their first and last consonant ("gently" -> "gy"),
+//      never taking the letters the uppercase rule needs.
 //   3. Shorten: long words are shrunk in the chosen style, either dropping
 //      inner vowels ("sweets" -> "swts") or keeping just the first and last
 //      consonant ("jupiter" -> "jr"). If still over the target length, keep
@@ -25,6 +33,8 @@
 //      word kept whole, pad it: a word when more than 3 short, a repeated
 //      digit or symbol, a run of digits, closing marks, and a length tag
 //      last ("%50": 50 characters in all). Planned exactly; see fluff.ts.
+//   7a. Shortest, with no length to compress toward: the most compressed
+//      state whose figure still reaches the strength target.
 //   8. Score, once per password kept. The search finishes several
 //      candidates per attempt and keeps one, and an attempt can repeat an
 //      earlier password; neither a discarded candidate nor a duplicate is
@@ -34,10 +44,9 @@
 // asked for; a sentence with less variety than that returns fewer, with a
 // warning, rather than spending the attempts on repeats.
 //
-// Strength: the sentence is the user's secret and its guessability cannot be
-// measured here. The card's figure is scored cold from the password and the
-// sentence, so it counts only the random initials and twists: a lower bound
-// on what this tool adds.
+// Strength: every card's figure is scored cold from the password and the
+// sentence (score.ts), however the sentence came about, so a fitted drawn
+// sentence and a typed one are measured the same way.
 
 import { applyRepeat, describeFluff, planFluff, type FluffPlan, type LengthTag } from './fluff';
 import {
@@ -61,13 +70,16 @@ import {
   validate,
   type GenerateOptions,
   type Requirements,
+  type GeneratedSentence,
   type Suggestion,
+  type WordRole,
 } from './generate';
 import { commonPasswordProblem, commonRank } from './common';
-import { pools, twoLetter } from './grammar';
+import { isListWord, isMadeUpNoun, MADE_UP_NOUNS, pools, twoLetter, type Slot } from './grammar';
 import { easedText } from './ease';
 import { cryptoRandom, randomInt, type RandomSource } from './random';
 import { scoreCold } from './score';
+import { FAR_SHIFT_LETTERS, isFarShift, isPinkyStretch } from './keyboard';
 import { rawBits, strengthBits } from './strength';
 import { dropVowels, letterCount, normalizeSentence, plural, sentenceLengthProblem, SMALL_WORDS, trimInterior } from './text';
 import { applyTwists, BUILT_IN_MAPPINGS, type AppliedTwist, type Mapping } from './twists';
@@ -109,19 +121,27 @@ export const DEFAULT_SENTENCE_OPTIONS: SentenceOptions = {
 };
 
 export interface SentenceResult {
+  /**
+   * The batch's sentence after step 1a (the leading number, made-up nouns
+   * swapped in), lowercase but for made-up nouns in capitals: every word a
+   * swap can land in is one of these, or what is left of one.
+   */
   words: string[];
   separator: string;
   suggestions: Suggestion[];
   warnings: string[];
 }
 
-type Kind = 'word' | 'number' | 'initial' | 'fluff';
+/** A word typed whole (and shrinkable), a number, a capital initial, two-letter shorthand, a made-up noun (typed as it is, case and all), or padding. */
+type Kind = 'word' | 'number' | 'initial' | 'shorthand' | 'madeUp' | 'fluff';
 
 interface Token {
   text: string;
   original: string;
   kind: Kind;
   small: boolean;
+  /** The word's part of speech in a drawn sentence; a typed sentence's words are 'yours'. */
+  role: WordRole;
 }
 
 /** The usable mappings, and the subsets that supply a digit or a symbol. Built once per call. */
@@ -133,10 +153,16 @@ interface MappingSets {
 
 /** Everything one call to fromSentence shares between its attempts. */
 interface Context {
-  /** The normalised sentence words. */
+  /** The sentence's words, after step 1a. */
   base: readonly string[];
-  /** The sentence to remember, as typed. */
+  /** Each word's part of speech (a drawn sentence) or 'yours'. */
+  roles: readonly WordRole[];
+  /** The sentence to remember: as typed or drawn, with step 1a's number and made-up nouns. */
   hint: string;
+  /** What step 1a did, said on every card. */
+  sentenceSteps: readonly string[];
+  /** The user's own sentence (typed or edited), rather than one the tool drew: the messages say "your sentence". */
+  own: boolean;
   req: Requirements;
   opts: SentenceOptions;
   separator: string;
@@ -169,11 +195,13 @@ export function lengthTagSymbol(tag: LengthTag, comfortable: readonly string[]):
 export const MAX_RULE_TWISTS = 3;
 
 const toInitial = (t: Token): Token => ({ ...t, text: t.original[0]!.toUpperCase(), kind: 'initial' });
+const isNumber = (w: string) => /^[0-9]+$/.test(w);
 
 const digitCount = (words: readonly string[]) => words.join('').replace(/[^0-9]/g, '').length;
 const symbolCount = (words: readonly string[]) => [...words.join('')].filter(isSymbol).length;
 const describeTwist = (t: AppliedTwist) => `${t.mapping.from} → ${t.mapping.to || '–'} in “${t.before}”`;
-const tokenLetters = (ts: readonly Token[]) => ts.reduce((n, t) => n + letterCount(t.text), 0);
+/** Letters the uppercase rule can count on: a made-up noun is never recased, so only its capitals count. */
+const tokenLetters = (ts: readonly Token[]) => ts.reduce((n, t) => n + (t.kind === 'madeUp' ? countUpper(t.text) : letterCount(t.text)), 0);
 
 /**
  * Deliberate swaps for typing ease on the words still whole: a shortened
@@ -198,7 +226,7 @@ function randomInitials(tokens: Token[], count: number, minLetters: number, rng:
   const eligible = tokens.flatMap((t, i) => (t.kind === 'word' ? [i] : []));
   const k = Math.min(count, eligible.length);
   if (k === 0) return tokens;
-  const letters = letterCount(tokens.map((t) => t.text).join(''));
+  const letters = tokenLetters(tokens);
   const cost = (i: number) => letterCount(tokens[i]!.text) - 1; // letters lost when a word becomes its initial
   const keeps = (chosen: readonly number[]) => letters - chosen.reduce((n, i) => n + cost(i), 0) >= minLetters;
   const cheapest = [...eligible].sort((a, b) => cost(a) - cost(b)).slice(0, k);
@@ -214,6 +242,27 @@ function randomInitials(tokens: Token[], count: number, minLetters: number, rng:
     }
   }
   return tokens.map((t, i) => (chosen.includes(i) ? toInitial(t) : t));
+}
+
+/** Words shorthand can take: whole words of four or more letters that two letters shorten, never small words. */
+const shorthandable = (t: Token) => t.kind === 'word' && !t.small && t.original.length >= 4 && twoLetter(t.original) !== t.original;
+
+/**
+ * Type `count` random words as two letters, their first and last consonant
+ * ("gently" -> "gy"), drawn uniformly among the words that can take it; fewer
+ * when the rest would leave too few letters for the uppercase rule. The hint
+ * keeps the word.
+ */
+function randomShorthand(tokens: Token[], count: number, minLetters: number, rng: RandomSource): Token[] {
+  const eligible = tokens.flatMap((t, i) => (shorthandable(t) ? [i] : []));
+  for (let k = Math.min(count, eligible.length); k > 0; k--) {
+    const pool = [...eligible];
+    const draw: number[] = [];
+    for (let j = 0; j < k; j++) draw.push(pool.splice(randomInt(pool.length, rng), 1)[0]!); // a uniform k-subset
+    const out = tokens.map((t, i): Token => (draw.includes(i) ? { ...t, text: twoLetter(t.original), kind: 'shorthand' } : t));
+    if (tokenLetters(out) >= minLetters) return out;
+  }
+  return tokens;
 }
 
 /** How many attempts a batch makes per password asked for before it settles for fewer. */
@@ -331,13 +380,14 @@ export function* compressions(start: Token[], req: Requirements, opts: SentenceO
 }
 
 function attempt(ctx: Context): Attempt {
-  const { base, req, opts, rng } = ctx;
-  // 1-2. Tokens and initials.
-  let start: Token[] = base.map((w) => ({
+  const { base, roles, req, opts, rng } = ctx;
+  // 1-2. Tokens, initials and shorthand.
+  let start: Token[] = base.map((w, i) => ({
     text: w,
     original: w,
-    kind: /^[0-9]+$/.test(w) ? 'number' : 'word',
+    kind: isNumber(w) ? 'number' : isMadeUpNoun(w) ? 'madeUp' : 'word',
     small: SMALL_WORDS.has(w),
+    role: roles[i]!,
   }));
   if (opts.smallWordInitials) {
     // Small words become initials, but never the letters the uppercase rule needs: the longest stay whole until enough remain.
@@ -348,9 +398,10 @@ function attempt(ctx: Context): Attempt {
     while (keep < small.length && tokenLetters(shaped()) < minLetters) keep++;
     start = shaped();
   }
-  // Random initials and the shrink style are deliberate, but if together they
-  // leave the sentence under the minimum length, back off: first keep the
-  // longest words whole, then use fewer initials.
+  // Random initials, shorthand and the shrink style are deliberate, but if
+  // together they leave the sentence under the minimum length, back off:
+  // first keep the longest words whole, then use less shorthand, then fewer
+  // initials.
   const shrink = opts.shrink === 'vowels' ? dropVowels : opts.shrink === 'ends' ? twoLetter : undefined;
   // 3. Shrink long words in the chosen style, keeping the `keepWhole` longest ones whole.
   const shrinkableOf = (whole: Token[]) =>
@@ -364,25 +415,29 @@ function attempt(ctx: Context): Attempt {
     // Shrinking never removes the letters the uppercase rule needs: keep more long words whole until enough remain.
     for (let keep = keepWhole; ; keep++) {
       const out = whole.map((t, i) => (shrinkable.indexOf(i) >= keep && shrink ? { ...t, text: shrink(t.text) } : t));
-      if (keep >= shrinkable.length || letterCount(out.map((t) => t.text).join('')) >= req.minUppercase) return out;
+      if (keep >= shrinkable.length || tokenLetters(out) >= req.minUppercase) return out;
     }
   };
+  const minLetters = Math.max(1, req.minUppercase);
+  const typedForms = (initials: number, shorthand: number) => randomShorthand(randomInitials(start, initials, minLetters, rng), shorthand, minLetters, rng);
   let result: Attempt = { problem: 'Could not fit this sentence to the requirements.' };
   for (let count = req.initials; count >= 0; count--) {
-    const initials = randomInitials(start, count, Math.max(1, req.minUppercase), rng);
-    const shrinkable = shrinkableOf(initials);
-    for (let keepWhole = 0; keepWhole <= shrinkable.length; keepWhole++) {
-      result = fitLength(shaped(initials, keepWhole), ctx);
-      if (result.draft && keepWhole > 0) result.draft.steps.push('kept some long words whole to reach the minimum length');
-      if (result.draft && count < req.initials) result.draft.steps.push('used fewer random initials to reach the minimum length');
-      if (!result.tooShort) return result;
+    for (let short = req.shorthand; short >= 0; short--) {
+      const formed = typedForms(count, short);
+      const shrinkable = shrinkableOf(formed);
+      for (let keepWhole = 0; keepWhole <= shrinkable.length; keepWhole++) {
+        result = fitLength(shaped(formed, keepWhole), ctx);
+        if (result.draft && keepWhole > 0) result.draft.steps.push('kept some long words whole to reach the minimum length');
+        if (result.draft && short < req.shorthand) result.draft.steps.push('typed fewer words as two letters to reach the minimum length');
+        if (result.draft && count < req.initials) result.draft.steps.push('used fewer random initials to reach the minimum length');
+        if (!result.tooShort) return result;
+      }
     }
   }
   // 7. The sentence cannot supply the minimum on its own: keep every word
-  // whole, keep the chosen initials, and pad the rest.
+  // whole, keep the chosen initials and shorthand, and pad the rest.
   if (result.tooShort && opts.padding) {
-    const initials = randomInitials(start, req.initials, Math.max(1, req.minUppercase), rng);
-    result = fitLength(shaped(initials, Infinity), ctx, true);
+    result = fitLength(shaped(typedForms(req.initials, req.shorthand), Infinity), ctx, true);
   }
   return result;
 }
@@ -461,12 +516,16 @@ function fitLength(start: Token[], ctx: Context, pad = false): Attempt {
   }
 
   let best: Finished | undefined;
+  let bestAt = -1;
   let short: Problem | undefined;
   let broken: Problem | undefined;
   // The least compressed state that fits: from the boundary on, until the states are under the minimum.
   for (let i = hi; i < candidates.length && !best; i++) {
     const f = fin(i);
-    if (fits(f)) best = f;
+    if (fits(f)) {
+      best = f;
+      bestAt = i;
+    }
     else if ('problem' in f && f.tooShort) {
       short = f;
       break;
@@ -484,8 +543,38 @@ function fitLength(start: Token[], ctx: Context, pad = false): Attempt {
   if (!best) return short && !broken?.common ? { problem: short.problem, tooShort: true } : { problem: broken!.problem };
   if (best.length > req.maxLength) {
     return {
-      problem: `Even compressed, your sentence makes ${best.length} characters, over the ${req.maxLength} maximum. Use fewer words or raise the maximum.`,
+      problem: ctx.own
+        ? `Even compressed, your sentence makes ${best.length} characters, over the ${req.maxLength} maximum. Use fewer words or raise the maximum.`
+        : `Even compressed, the sentence makes ${best.length} characters, over the ${req.maxLength} maximum. Raise the maximum, or require fewer characters.`,
     };
+  }
+  // 7a. Shortest, with no length to compress toward (which wins): further down the ladder while the figure still
+  // reaches the target. Each state is scored once; the figure falls as the ladder compresses, so the search is binary.
+  if (req.shortest && opts.targetLength === null && bestAt >= 0) {
+    const bitsAt = new Map<number, number>();
+    const reaches = (i: number) => {
+      const f = fin(i);
+      if (!fits(f)) return false;
+      let bits = bitsAt.get(i);
+      if (bits === undefined) {
+        bits = scoreCold(f.draft.password, f.draft.hint, ctx.active).bits;
+        bitsAt.set(i, bits);
+      }
+      return bits >= req.targetBits;
+    };
+    if (reaches(bestAt)) {
+      let a = bestAt;
+      let b = candidates.length - 1;
+      while (a < b) {
+        const mid = (a + b + 1) >> 1;
+        if (reaches(mid)) a = mid;
+        else b = mid - 1;
+      }
+      if (a > bestAt) {
+        const f = fin(a) as Finished;
+        return { draft: { ...f.draft, steps: [...f.draft.steps, `compressed to ${f.length} characters, the shortest that still reaches the ${req.targetBits}-bit target`] } };
+      }
+    }
   }
   return { draft: best.draft, missedTarget: opts.targetLength !== null && best.length > limit };
 }
@@ -500,13 +589,15 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
   const typed = easeWhole(state, req);
   // Capitalise next: twists only match lowercase letters, so the capitals
   // the uppercase rule needs can never be swapped away.
-  const capitalised = applyUppercase(typed.map((t) => t.text), req.minUppercase, undefined, rng, req.shiftReach); // a random word, for variety
+  // The first word that can take it, like a sentence: the start types fastest (one Shift, then no case change). A
+  // made-up noun keeps its case; Shift reach prefers a word one hand can capitalise.
+  const capitalised = applyUppercase(typed.map((t) => t.text), req.minUppercase, (i) => typed[i]!.kind === 'madeUp', undefined, req.shiftReach);
   let tokens = typed.map((t, i) => ({ ...t, text: capitalised[i]! }));
   const texts = () => tokens.map((t) => t.text);
   const glueOf = (ts: readonly Token[]) =>
     ts.map((t, i) => req.glue && i < ts.length - 1 && ts[i + 1]!.kind !== 'fluff' && (t.kind === 'number' || (t.kind === 'initial' && t.small))); // never onto padding: the padding plan budgeted a separator before each piece
   const setTexts = (words: string[]) => {
-    tokens = words.map((text, i) => (tokens[i] ? { ...tokens[i]!, text } : { text, original: text, kind: 'number', small: false }));
+    tokens = words.map((text, i) => (tokens[i] ? { ...tokens[i]!, text } : { text, original: text, kind: 'number', small: false, role: 'num' }));
   };
   const twistOpts = {
     skip: (i: number) => tokens[i]?.kind !== 'word',
@@ -530,7 +621,7 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
       // and into the hint at the same place, since it is part of what there is to remember.
       const options = pools(req.comfort, missing).num.filter((x) => x.length === missing);
       const n = options[randomInt(options.length, rng)]!;
-      const token: Token = { text: n, original: n, kind: 'number', small: false };
+      const token: Token = { text: n, original: n, kind: 'number', small: false, role: 'num' };
       const inFront = randomInt(2, rng) === 0;
       tokens = inFront ? [token, ...tokens] : [...tokens, token];
       hint = inFront ? `${n} ${hint}` : `${hint} ${n}`;
@@ -604,7 +695,7 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
           const t = tokens[piece.tokenIndex!]!;
           tokens[piece.tokenIndex!] = { ...t, text: applyRepeat(t.text, piece.char!, piece.text) };
         } else if (piece.kind === 'word' || piece.kind === 'sequence') {
-          tokens.push({ text: piece.text, original: piece.text, kind: 'fluff', small: false });
+          tokens.push({ text: piece.text, original: piece.text, kind: 'fluff', small: false, role: 'fluff' });
           remembered.push(piece.text);
         } else {
           ending += piece.text;
@@ -618,33 +709,37 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
   }
   if (length < req.minLength) {
     return {
-      problem: `Your sentence makes ${length} characters, under the ${req.minLength} minimum. Add a few words or lower the minimum.`,
+      problem: ctx.own
+        ? `Your sentence makes ${length} characters, under the ${req.minLength} minimum. Add a few words or lower the minimum.`
+        : `The sentence makes ${length} characters, under the ${req.minLength} minimum. Turn padding on or lower the minimum.`,
       tooShort: true,
     };
   }
   if (countUpper(password) < req.minUppercase) {
-    return { problem: `Your sentence does not have ${req.minUppercase} letters to capitalise. Add a word.`, length };
+    return { problem: ctx.own ? `Your sentence does not have ${req.minUppercase} letters to capitalise. Add a word.` : `The sentence does not have ${req.minUppercase} letters to capitalise. Raise the maximum length or use fewer initials and two-letter words.`, length };
   }
   if (countLower(password) < req.minLowercase) {
     return {
-      problem: `Your sentence does not leave ${plural(req.minLowercase, 'lowercase letter')} beside its ${plural(req.minUppercase, 'capital')}. Add a word, or require fewer capitals.`,
+      problem: `${ctx.own ? 'Your' : 'The'} sentence does not leave ${plural(req.minLowercase, 'lowercase letter')} beside its ${plural(req.minUppercase, 'capital')}. ${ctx.own ? 'Add a word' : 'Raise the maximum length'}, or require fewer capitals.`,
       length,
     };
   }
   const rank = commonRank(password);
   if (rank !== undefined) {
-    return { problem: `Your sentence makes "${password}". ${commonPasswordProblem(rank)}. Use a longer or less usual sentence.`, length, common: true };
+    return { problem: `${ctx.own ? 'Your' : 'The'} sentence makes "${password}". ${commonPasswordProblem(rank)}. ${ctx.own ? 'Use a longer or less usual sentence' : 'Generate a new sentence'}.`, length, common: true };
   }
 
   const dropped = base.filter((w) => !state.some((t) => t.original === w));
   if (dropped.length) steps.unshift(`dropped to fit: ${dropped.map((w) => `“${w}”`).join(', ')}`);
-  const shortened = state.filter((t) => t.kind !== 'initial' && t.text !== t.original);
+  const shortened = state.filter((t) => (t.kind === 'word' || t.kind === 'number') && t.text !== t.original);
   const inits = state.filter((t) => t.kind === 'initial');
+  const twoLetters = state.filter((t) => t.kind === 'shorthand');
   const shapeSteps = [
     shortened.length ? `shortened: ${shortened.map((t) => `“${t.original}” → “${t.text}”`).join(', ')}` : '',
     inits.length ? `capital initials: ${inits.map((t) => `“${t.original}” → “${t.text}”`).join(', ')}` : '',
+    twoLetters.length ? `typed as two letters, first and last consonant: ${twoLetters.map((t) => `“${t.original}” → “${t.text}”`).join(', ')}` : '',
   ].filter(Boolean);
-  steps.unshift(...shapeSteps);
+  steps.unshift(...ctx.sentenceSteps, ...shapeSteps);
   const forced = [...digitTwists, ...symbolTwists];
   if (forced.length) {
     const rules = [digitTwists.length && 'digit', symbolTwists.length && 'symbol'].filter(Boolean).join(' and ');
@@ -658,11 +753,15 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
     draft: {
       password,
       hint,
-      words: tokens.map((t) => ({ text: t.text, original: t.original, slot: t.kind === 'fluff' ? ('fluff' as const) : ('yours' as const) })),
+      words: tokens.map((t) => ({ text: t.text, original: t.original, slot: t.role })),
       steps,
       twists: random.applied,
       endSymbol: ending,
-      uppercaseHow: inits.length ? `capital initials: ${inits.map((t) => t.text).join(' ')}` : undefined,
+      uppercaseHow: inits.length
+        ? `capital initials: ${inits.map((t) => t.text).join(' ')}`
+        : state.some((t) => t.kind === 'madeUp' && countUpper(t.text) > 0)
+          ? `made-up nouns in capitals: ${state.filter((t) => t.kind === 'madeUp' && countUpper(t.text) > 0).map((t) => t.text).join(' ')}`
+          : undefined,
       digitsHow: digitTwists.length ? `twisted ${digitTwists.map(describeTwist).join(', ')}` : undefined,
       symbolsHow: symbolTwists.length ? `twisted ${symbolTwists.map(describeTwist).join(', ')}` : undefined,
     },
@@ -694,13 +793,13 @@ function scored(d: Draft, ctx: Context): Suggestion {
 /** The sentence as the user typed it, with whitespace tidied: what they should remember. */
 const hintOf = (sentence: string) => sentence.trim().replace(/\s+/g, ' ');
 
+/** A typed sentence: the user's own, or a drawn one they edited. */
 export function fromSentence(
   sentence: string,
   req: Requirements,
   opts: SentenceOptions = DEFAULT_SENTENCE_OPTIONS,
   options: GenerateOptions = {},
 ): SentenceResult {
-  const { rng = cryptoRandom, mappings = BUILT_IN_MAPPINGS } = options;
   validate(req);
   // The cap the fields and tep enforce, enforced here too: a sentence restored from storage or passed by any other caller is not left to run for seconds.
   const tooLong = sentenceLengthProblem(sentence);
@@ -711,14 +810,92 @@ export function fromSentence(
       sentence.trim() ? 'The sentence has no words made of the letters a-z or digits, which are what the keyboard model types; letters with accents are fine.' : 'Type a sentence to turn into a password.',
     );
   }
+  const warnings: string[] = [];
+  if (words.length < 4) {
+    warnings.push('Short sentences are easier to guess. Four or more words, ideally not a famous quote or lyric, is much safer.');
+  }
+  return fit(words, words.map(() => 'yours'), hintOf(sentence), true, req, opts, options, warnings);
+}
 
+/** A sentence the tool drew (generate.ts's drawSentence), as drawn: its words are already the tool's, with their parts of speech. */
+export function fitDrawn(
+  sentence: GeneratedSentence,
+  req: Requirements,
+  opts: SentenceOptions = DEFAULT_SENTENCE_OPTIONS,
+  options: GenerateOptions = {},
+): SentenceResult {
+  validate(req);
+  return fit(sentence.words, sentence.slots, sentence.words.join(' '), false, req, opts, options, []);
+}
+
+/** Put `word` in place of the `from` the hint holds: the first whole-word match, any case; the hint as drawn or typed otherwise. */
+function swapInHint(hint: string, from: string, word: string): string {
+  const at = new RegExp(`(^|[^a-z0-9])${from}(?![a-z0-9])`, 'i').exec(hint);
+  return at ? hint.slice(0, at.index + at[1]!.length) + word + hint.slice(at.index + at[0].length) : hint;
+}
+
+/**
+ * Step 1a, once per batch: a leading number, and made-up nouns up to the
+ * number asked for. Both change what there is to remember, so every card
+ * shares them, and the hint shows them.
+ */
+function sentenceLevel(words: readonly string[], roles: readonly WordRole[], hint: string, req: Requirements, rng: RandomSource, warnings: string[]) {
+  let w = [...words];
+  let r = [...roles];
+  const steps: string[] = [];
+  if (req.includeNumber && !w.some(isNumber)) {
+    const options = pools(req.comfort, req.minDigits).num;
+    const n = options[randomInt(options.length, rng)]!;
+    w = [n, ...w];
+    r = ['num', ...r];
+    hint = `${n} ${hint}`;
+    steps.push(`added ${n} in front: a leading number`);
+  }
+  const need = req.madeUp - w.filter(isMadeUpNoun).length;
+  if (need > 0) {
+    const nouns = w.flatMap((x, i) => ((r[i] === 'noun' || r[i] === 'yours') && isListWord('noun' satisfies Slot, x) ? [i] : []));
+    const chosen: number[] = [];
+    while (chosen.length < need && nouns.length) chosen.push(nouns.splice(randomInt(nouns.length, rng), 1)[0]!);
+    const made: string[] = [];
+    for (const i of chosen.sort((a, b) => a - b)) {
+      const noun = MADE_UP_NOUNS[randomInt(MADE_UP_NOUNS.length, rng)]!;
+      hint = swapInHint(hint, w[i]!, noun);
+      made.push(`“${w[i]}” → “${noun}”`);
+      w[i] = noun;
+      if (r[i] === 'yours') r[i] = 'noun';
+    }
+    if (made.length) steps.push(`made-up nouns from key rolls: ${made.join(', ')}`);
+    if (chosen.length < need) {
+      warnings.push(
+        `Only ${plural(chosen.length, 'noun')} in this sentence ${chosen.length === 1 ? 'is' : 'are'} on the tool's noun list, so ${chosen.length === 0 ? 'no' : `only ${chosen.length} of the ${need}`} made-up noun${need === 1 ? '' : 's'} asked for ${chosen.length === 1 ? 'was' : 'were'} used.`,
+      );
+    }
+  }
+  return { words: w, roles: r, hint, steps };
+}
+
+function fit(
+  sentenceWords: readonly string[],
+  sentenceRoles: readonly WordRole[],
+  sentenceHint: string,
+  own: boolean,
+  req: Requirements,
+  opts: SentenceOptions,
+  options: GenerateOptions,
+  warnings: string[],
+): SentenceResult {
+  const { rng = cryptoRandom, mappings = BUILT_IN_MAPPINGS } = options;
+  const { words, roles, hint, steps: sentenceSteps } = sentenceLevel(sentenceWords, sentenceRoles, sentenceHint, req, rng, warnings);
   const allowed = allowedSymbolSet(req);
   const separator = resolveSeparator(req);
   const closing = closingSymbol(req, allowed, separator);
   const usable = usableMappings(mappings, req, separator);
   const ctx: Context = {
     base: words,
-    hint: hintOf(sentence),
+    roles,
+    hint,
+    sentenceSteps,
+    own,
     req,
     opts,
     separator,
@@ -735,24 +912,37 @@ export function fromSentence(
     ladderCache: new Map(),
   };
 
-  const warnings: string[] = [];
-  if (words.length < 4) {
-    warnings.push('Short sentences are easier to guess. Four or more words, ideally not a famous quote or lyric, is much safer.');
+  if (req.twists > 0 && usable.length === 0) {
+    const because = [req.avoidPinkyStretch ? 'needs a pinky stretch' : '', req.shiftReach ? "needs a Shift key out of one hand's reach" : ''].filter(Boolean);
+    warnings.push(`Twists are on, but every enabled mapping uses a symbol this site does not allow${because.length ? ` or that ${because.join(' or ')}` : ''}.`);
+  }
+  if (separator === '' && words.length > 1 && !req.glue) {
+    warnings.push('No separator is available, so the words run together. Spaces or a symbol make it easier to read.');
+  }
+  if (req.shiftReach && req.minUppercase > 0 && !words.some((w) => /[a-z]/.test(w) && !isMadeUpNoun(w) && !isFarShift(w.match(/[a-z]/)![0]!.toUpperCase()))) {
+    warnings.push(`No word in this sentence starts with a letter one hand can capitalise while holding Shift (${FAR_SHIFT_LETTERS.join(' ')} are out of reach).`);
   }
 
   const suggestions: Suggestion[] = [];
   const seen = new Set<string>();
   let problem: string | undefined;
   let missedTarget = false;
+  const endings = new Set<string>();
   for (let attempts = 0; suggestions.length < req.count && attempts < req.count * MAX_ATTEMPTS_PER_SUGGESTION; attempts++) {
     const a = attempt(ctx);
     if (a.problem) problem = a.problem;
     if (!a.draft || seen.has(a.draft.password)) continue;
     missedTarget ||= !!a.missedTarget;
     seen.add(a.draft.password);
+    if (a.draft.endSymbol) endings.add(a.draft.endSymbol[0]!);
     suggestions.push(scored(a.draft, ctx));
   }
   if (suggestions.length === 0) throw new RequirementsError(problem ?? 'Could not fit this sentence to the requirements.');
+  // A closing mark is drawn among the comfortable symbols; when none is comfortable, the one used says so.
+  for (const end of endings) {
+    if (req.avoidPinkyStretch && isPinkyStretch(end)) warnings.push(`Every allowed symbol needs a pinky stretch, so the sentence ends with "${end}".`);
+    else if (req.shiftReach && isFarShift(end)) warnings.push(`Every allowed symbol needs a Shift key out of one hand's reach, so the sentence ends with "${end}".`);
+  }
   const short = suggestions.filter((s) => s.twists.length < req.twists).length;
   if (short) warnings.push(fewerSwapsWarning(short, req.twists));
   if (missedTarget) {

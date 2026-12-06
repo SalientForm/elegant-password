@@ -4,7 +4,7 @@
 // of the inputs that made it, so on reload the app shows it again instead
 // of rolling fresh passwords.
 
-import { MODES, type Mode, type Outcome } from '../lib/engine';
+import { SENTENCE_KINDS, type Outcome, type SentenceKind } from '../lib/engine';
 import type { GeneratedSentence, Suggestion } from '../lib/generate';
 import { LEVELS, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
 import { couldBeDrawn, ROLE_LABELS } from '../lib/generate';
@@ -19,12 +19,13 @@ export interface StoredSession {
   key: string;
   /** How many times "Refresh" had been pressed for these inputs. */
   round: number;
-  sentence: string;
   outcome: Outcome | null;
-  /** The made-up sentence the user keeps until they draw a new one. */
+  /** The generated sentence, kept until the user generates a new one. */
   generated?: GeneratedSentence;
-  /** The made-up sentence as the user edited it, when they have. */
+  /** The sentence box's text when it is the user's own: typed, or the generated one edited. */
   edited?: string;
+  /** Custom Sentence's text, from before the one sentence box; read once (PasswordsProvider), never written. */
+  sentence?: string;
 }
 
 const isStringArray = (x: unknown): x is string[] => Array.isArray(x) && x.every(isString);
@@ -111,25 +112,27 @@ export function isOutcome(x: unknown): x is Outcome {
   if (x.ok === false) return isString(x.error);
   if (x.ok !== true) return false;
   return (
-    MODES.includes(x.source as Mode) &&
+    SENTENCE_KINDS.includes(x.source as SentenceKind) &&
     isString(x.separator) &&
     Array.isArray(x.suggestions) &&
     x.suggestions.every(isSuggestion) &&
     isStringArray(x.warnings) &&
     (x.generated === undefined || isGeneratedSentence(x.generated)) &&
+    (x.typedWords === undefined || isStringArray(x.typedWords)) &&
     (x.plan === undefined ||
       (isRecord(x.plan) && isFiniteNumber(x.plan.bits) && Array.isArray(x.plan.breakdown) && x.plan.breakdown.every((b) => isRecord(b) && isString(b.label) && isFiniteNumber(b.poolSize) && isFiniteNumber(b.bits))))
   );
 }
 
 export function parseSession(raw: unknown): StoredSession | undefined {
-  if (!isRecord(raw) || !isString(raw.key) || !isFiniteNumber(raw.round) || !isString(raw.sentence)) return undefined;
+  if (!isRecord(raw) || !isString(raw.key) || !isFiniteNumber(raw.round) || (raw.sentence !== undefined && !isString(raw.sentence))) return undefined;
   if (raw.outcome !== null && !isOutcome(raw.outcome)) return undefined;
   // A made-up sentence that does not parse, or that the tool could not have drawn (a word off its slot's list, an
   // empty word, a shape it never makes), is dropped on its own, not repaired: the app draws a new one.
   const generated = isGeneratedSentence(raw.generated) && couldBeDrawn(raw.generated.slots, raw.generated.words) ? { generated: raw.generated } : {};
-  const edited = generated.generated && isString(raw.edited) ? { edited: raw.edited } : {}; // an edit only means something with its sentence
-  return { key: raw.key, round: raw.round, sentence: raw.sentence, outcome: raw.outcome as Outcome | null, ...generated, ...edited };
+  const edited = isString(raw.edited) ? { edited: raw.edited } : {}; // the user's own sentence, which needs no generated one
+  const sentence = isString(raw.sentence) ? { sentence: raw.sentence } : {};
+  return { key: raw.key, round: raw.round, outcome: raw.outcome as Outcome | null, ...generated, ...edited, ...sentence };
 }
 
 /** The stored session, or undefined. A stored record that does not parse is removed, so the next load (and a reload) starts clean instead of meeting it again. */

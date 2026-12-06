@@ -37,15 +37,16 @@ describe('App', () => {
     expect(within(screen.getByRole('list', { name: 'My passwords' })).getAllByRole('listitem')).toHaveLength(1);
   });
 
-  it('has accessible mode tabs and a status while working', async () => {
+  it('has one sentence box and no sentence tabs, with the fitting options in a card of their own', async () => {
     render(<App />);
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(2);
-    expect(screen.getByRole('tablist', { name: /sentence/i })).toBeTruthy();
-    fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' });
-    expect(tabs[1]!.getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('tabpanel')).toBeTruthy();
-    expect(screen.getByLabelText('Your sentence')).toBeTruthy();
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    const box = screen.getByLabelText('Sentence') as HTMLTextAreaElement;
+    expect(box.disabled).toBe(false); // typed in before anything is generated, too
+    const fitting = screen.getByRole('region', { name: 'Fitting the sentence' });
+    expect(fitting.closest('.sidebar')).toBeTruthy(); // in the Options column
+    expect(within(fitting).getByLabelText('Shrink words of')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('sentence-source').textContent).toBe('Generated'), { timeout: 10_000 });
+    expect(box.getAttribute('aria-describedby')).toBe('sentence-source');
   });
 
   it('shows slow work as a floating error on any page until it is dismissed', async () => {
@@ -216,8 +217,7 @@ describe('App: apply changes', () => {
   it('turns a typed sentence into passwords when applied, and keeps them across a reload', { timeout: 30_000 }, async () => {
     const first = render(<App />);
     await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
-    fireEvent.keyDown(screen.getAllByRole('tab')[0]!, { key: 'ArrowRight' });
-    fireEvent.change(screen.getByLabelText('Your sentence'), { target: { value: 'Sally eats sweets on Sundays' } });
+    fireEvent.change(screen.getByLabelText('Sentence'), { target: { value: 'Sally eats sweets on Sundays' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit changes' }));
     // Open the first card's "Why?": it shows the hint, the sentence itself.
     await waitFor(() => {
@@ -231,7 +231,8 @@ describe('App: apply changes', () => {
     render(<App />);
     await waitFor(() => expect(cards().length).toBe(shown.length));
     expect(passwordsShown()).toEqual(shown);
-    expect((screen.getByLabelText('Your sentence') as HTMLTextAreaElement).value).toBe('Sally eats sweets on Sundays');
+    expect((screen.getByLabelText('Sentence') as HTMLTextAreaElement).value).toBe('Sally eats sweets on Sundays');
+    expect(screen.getByTestId('sentence-source').textContent).toBe('Custom');
   });
 });
 
@@ -254,10 +255,10 @@ describe('App: order and pages', () => {
     expect([...memo].sort((a, b) => b - a)).toEqual(memo);
   });
 
-  it('shows the batch\'s one sentence under the mode tabs while making one up, whatever the order', async () => {
+  it('shows the batch\'s one sentence in the box, whatever the order', async () => {
     render(<App />);
     await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
-    const shown = (screen.getByTestId('generated-sentence') as HTMLTextAreaElement).value;
+    const shown = (screen.getByTestId('sentence') as HTMLTextAreaElement).value;
     expect(screen.queryByText('Fast to type')).toBeNull(); // every "Why?" starts closed
     const hints = () =>
       cards().map((c) => {
@@ -269,17 +270,28 @@ describe('App: order and pages', () => {
     const before = cards().map((c) => within(c).getByText((_, el) => el?.classList.contains('password') === true).textContent);
     for (const order of ['Strength', 'Memorability', 'Difficulty']) {
       fireEvent.click(screen.getByRole('button', { name: order }));
-      expect((screen.getByTestId('generated-sentence') as HTMLTextAreaElement).value).toBe(shown); // the order never changes it
+      expect((screen.getByTestId('sentence') as HTMLTextAreaElement).value).toBe(shown); // the order never changes it
       expect(new Set(hints())).toEqual(new Set([shown]));
       const now = cards().map((c) => within(c).getByText((_, el) => el?.classList.contains('password') === true).textContent);
       expect([...now].sort()).toEqual([...before].sort()); // the same cards, only reordered
     }
   });
 
-  it('keeps the sentence when Refresh makes new passwords; only the button beside the sentence draws a new one', { timeout: 30_000 }, async () => {
+  it('greys the swaps a generated sentence cannot use, as it does for a custom one', { timeout: 30_000 }, async () => {
     render(<App />);
     await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
-    const sentence = () => (screen.getByTestId('generated-sentence') as HTMLTextAreaElement).value;
+    const words = (screen.getByTestId('sentence') as HTMLTextAreaElement).value.toLowerCase();
+    const swaps = screen.getAllByRole('button', { name: /^[a-z]+→/ }) as HTMLButtonElement[];
+    const greyed = swaps.filter((b) => b.disabled);
+    expect(greyed.length).toBeGreaterThan(0); // a few words never hold every swap's letters
+    for (const b of swaps) expect(b.disabled).toBe(!words.includes(b.textContent!.split('→')[0]!)); // greyed exactly when its letters are not in the sentence
+    expect(screen.getByText('A greyed swap\'s letters are not in the sentence, so it cannot apply.')).toBeTruthy();
+  });
+
+  it('keeps the sentence when Refresh makes new passwords; only Generate beside the sentence draws a new one', { timeout: 30_000 }, async () => {
+    render(<App />);
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    const sentence = () => (screen.getByTestId('sentence') as HTMLTextAreaElement).value;
     const passwords = () => cards().map((c) => within(c).getByText((_, el) => el?.classList.contains('password') === true).textContent).join('|');
     const shown = sentence();
     const before = passwords();
@@ -288,19 +300,20 @@ describe('App: order and pages', () => {
     fireEvent.click(refresh);
     await waitFor(() => expect(passwords()).not.toBe(before), { timeout: 10_000 });
     expect(sentence()).toBe(shown);
-    const newSentence = screen.getByRole('button', { name: 'New sentence' });
-    expect(screen.getByTestId('generated-sentence').parentElement!.contains(newSentence)).toBe(true); // beside the sentence
-    fireEvent.click(newSentence);
+    const generate = screen.getByRole('button', { name: 'Generate sentence' });
+    expect(screen.getByTestId('sentence').parentElement!.contains(generate)).toBe(true); // beside the sentence
+    expect(generate.innerHTML).not.toBe(refresh.innerHTML); // its own icon, not Refresh's
+    fireEvent.click(generate);
     await waitFor(() => expect(sentence()).not.toBe(shown), { timeout: 10_000 });
   });
 
-  it('keeps the mode tabs in the sentence card, every suggestion in the Suggestions card, and the strength panel apart', { timeout: 30_000 }, async () => {
+  it('keeps the sentence box in the sentence card, every suggestion in the Suggestions card, and the strength panel apart', { timeout: 30_000 }, async () => {
     render(<App />);
     await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
-    const sentenceCard = screen.getByRole('tablist', { name: 'How to make the sentence' }).closest('.panel')!;
+    const sentenceCard = screen.getByTestId('sentence').closest('.panel')!;
     expect(sentenceCard.className).toBe('panel sentence-card');
     expect(screen.getByRole('region', { name: 'Source text' })).toBe(sentenceCard);
-    expect(sentenceCard.contains(screen.getByTestId('generated-sentence'))).toBe(true);
+    expect(sentenceCard.contains(screen.getByTestId('sentence'))).toBe(true);
     const suggestions = screen.getByRole('heading', { name: 'Suggestions' }).closest('.panel')!;
     expect(suggestions.className).toBe('panel suggestions');
     expect(suggestions.contains(screen.getByRole('group', { name: 'Order by' }))).toBe(true);
@@ -324,10 +337,12 @@ describe('App: order and pages', () => {
     expect(within(presets).getByRole('textbox', { name: "The site's password rules" })).toBeTruthy(); // no disclosure to open
   });
 
-  it('lets the made-up sentence be edited, built as your own once submitted, copied, and replaced by a new draw', { timeout: 30_000 }, async () => {
+  it('lets the generated sentence be edited, labelled Custom and built as your own once edited, copied, and replaced by a new draw', { timeout: 30_000 }, async () => {
     render(<App />);
     await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
-    const field = screen.getByLabelText('Generated sentence') as HTMLTextAreaElement;
+    const field = screen.getByLabelText('Sentence') as HTMLTextAreaElement;
+    const source = () => screen.getByTestId('sentence-source').textContent;
+    expect(source()).toBe('Generated');
     const drawn = field.value;
     const hints = () =>
       cards().map((c) => {
@@ -335,21 +350,24 @@ describe('App: order and pages', () => {
         if (why) fireEvent.click(why); // the hint shows with the card's "Why?"
         return within(c).getByText((_, el) => el?.classList.contains('hint-line') === true).textContent!.replace('Hint: ', '');
       });
-    expect(screen.getByRole('button', { name: 'Copy sentence' }).parentElement).toBe(field.parentElement); // beside the sentence, with New sentence
+    expect(screen.getByRole('button', { name: 'Copy sentence' }).parentElement).toBe(field.parentElement); // beside the sentence, with Generate
     fireEvent.change(field, { target: { value: 'Sally eats sweets on Sundays' } });
+    expect(source()).toBe('Custom'); // as soon as it is edited
     expect(screen.getByRole('region', { name: 'Unapplied changes' })).toBeTruthy(); // a draft, like any other edit
     fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() => expect(hints().every((h) => /sally/i.test(h))).toBe(true), { timeout: 10_000 });
     expect(screen.queryByRole('heading', { name: 'Bits: for an attacker who knows this tool' })).toBeNull(); // scored as text, not as a draw
     expect(screen.getByRole('heading', { name: 'Bits for your sentence' })).toBeTruthy();
-    // Back to the words as drawn, it is unedited again: nothing to submit.
+    // Back to the words as drawn, it is the generated sentence again.
     fireEvent.change(field, { target: { value: drawn } });
+    expect(source()).toBe('Generated');
     fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() => expect(new Set(hints())).toEqual(new Set([drawn])), { timeout: 10_000 });
     fireEvent.change(field, { target: { value: 'Sally eats sweets on Sundays' } });
-    fireEvent.click(screen.getByRole('button', { name: 'New sentence' })); // a new draw replaces the edit
+    fireEvent.click(screen.getByRole('button', { name: 'Generate sentence' })); // a new draw replaces the edit
     await waitFor(() => expect(field.value).not.toMatch(/Sally|^$/), { timeout: 10_000 });
     expect(field.value).not.toBe(drawn);
+    expect(source()).toBe('Generated');
     expect(screen.queryByRole('region', { name: 'Unapplied changes' })).toBeNull();
   });
 
@@ -489,7 +507,7 @@ describe('App when too narrow for three columns', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Suggestions' }));
     expect(stripLabels()).toEqual(['Options', 'Testing']);
-    expect(screen.getByRole('tablist', { name: 'How to make the sentence' })).toBeTruthy();
+    expect(screen.getByLabelText('Sentence')).toBeTruthy();
     expect(cards().length).toBeGreaterThan(0);
   });
 

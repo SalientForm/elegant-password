@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fromSentence } from '../lib/fromSentence';
-import { DEFAULT_REQUIREMENTS, generate, type Requirements, type Suggestion } from '../lib/generate';
+import { DEFAULT_REQUIREMENTS, type Requirements, type Suggestion } from '../lib/generate';
+import { generate } from '../lib/engine';
 import { seeded } from '../lib/testRandom';
 import { watchedCount } from './resize';
 import { needsStack, SuggestionCard, type CardContext } from './SuggestionCard';
@@ -11,7 +12,7 @@ afterEach(cleanup);
 
 const first = (over: Partial<Requirements>, seed = 1) => {
   const r = generate({ ...DEFAULT_REQUIREMENTS, count: 1, ...over }, { rng: seeded(seed) });
-  return { s: r.suggestions[0]!, context: { separator: r.plan.separator, minUppercase: r.plan.minUppercase, source: 'generated' as const } };
+  return { s: r.suggestions[0]!, context: { separator: r.plan!.separator, minUppercase: r.plan!.minUppercase, source: 'drawn' as const } };
 };
 const show = (s: Suggestion, context: CardContext, index = 0, extra: Partial<React.ComponentProps<typeof SuggestionCard>> = {}) =>
   render(<SuggestionCard suggestion={s} context={context} index={index} {...extra} />);
@@ -60,7 +61,7 @@ describe('SuggestionCard', () => {
   it('shows the user\'s own sentence with its change steps and the random bits', async () => {
     const r = fromSentence('jupiter brings 5 leds for piece', { ...DEFAULT_REQUIREMENTS, separator: ';', glue: true, initials: 1, twists: 1, minLength: 8, count: 1 }, undefined, { rng: seeded(12) });
     const s = r.suggestions[0]!;
-    show(s, { separator: ';', minUppercase: 1, source: 'sentence' });
+    show(s, { separator: ';', minUppercase: 1, source: 'own' });
     fireEvent.click(screen.getByRole('button', { name: 'Why?' }));
     expect(screen.getByText(/It is your own sentence/)).toBeTruthy();
     expect(screen.queryByText(/your word/)).toBeNull(); // chips carry no "your word" label

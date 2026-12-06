@@ -58,23 +58,32 @@ explanation for each:
 
 ## Features
 
-- **Two modes.** *Generated Sentence* generates one; *Custom Sentence* takes
-  yours ("Sally eats sweets" -> `Salli3@tswts!`) and fits it to the rules:
+- **One sentence box.** The die beside it generates a sentence, labelled
+  *Generated*; type your own or edit the generated one and it is labelled
+  *Custom* ("Sally eats sweets" -> `Salli3@tswts!`). Every sentence,
+  generated or custom, goes through one engine and is fitted to the rules
+  with the options in the "Fitting the sentence" card (shrink, small-word
+  capitals, dropping, compress toward a length, padding), and every option
+  works on every sentence (a leading number, two-letter words and made-up
+  nouns on your own sentence too):
   lowercase, drop inner vowels from long words, meet required digits with
   swaps half the time and otherwise a number in front or at the end, and
   required symbols with a few swaps, then closing marks. The
   sentence is kept in this tab only (sessionStorage) so a refresh does not
   lose it, and is never sent anywhere; it is only kept longer if you add a
   password to your list, as that password's hint. A sentence, like a hint,
-  is at most 512 characters.
+  is at most 512 characters. Edited back to the generated words, the
+  sentence is *Generated* again; submitted empty, the box generates a new one.
 - **Submit, then it sticks.** Edits to the rules, swaps or sentence are a
   draft: a snackbar at the foot of the page holds "Discard" and "Submit
   changes" (Ctrl+Enter also submits; Escape discards, or in a text field
   first leaves the field) and goes once there is nothing to submit. Submitting saves the
   settings and regenerates; "Refresh" submits any draft too.
-- **The sentence stays put.** A made-up sentence is kept until you press
-  the refresh icon beside it. Refresh under Suggestions, the order and rule
-  changes all rebuild the passwords from the same sentence.
+- **The sentence stays put.** A generated sentence is kept until you press
+  the die beside it (which also replaces a custom one). Refresh under
+  Suggestions, the order and rule changes all rebuild the passwords from the
+  same sentence; a new typing mode generates a new one unless the box holds
+  a custom sentence.
 - **Site presets.** One tap sets the site's rules, and only those (length,
   required classes, allowed symbols, spaces): *Typical site* (the
   defaults), *No spaces*, *No symbols* (letters and digits), *Short max
@@ -117,8 +126,9 @@ explanation for each:
   out of range. Each shows in red beside the fields at fault, and while
   there is any, Submit changes is disabled with the reason above it
   ("Show" goes to the field), Enter and Refresh do nothing, and the last
-  passwords stay. What only planning can know (no made-up sentence is 4-8
-  characters) is said in place of the suggestions. Saved settings that
+  passwords stay. What only planning can know (no drawn sentence is 4-8
+  characters) is no contradiction: the nearest sentence is drawn and fitted,
+  with a warning. Saved settings that
   contradict themselves load repaired, as few fields reset as will do,
   with a note naming them. The full table is in the algorithm flow,
   section 1a.
@@ -170,7 +180,9 @@ explanation for each:
 - **Swaps (twists)**: 64 built-in symbol swaps, number swaps and misspellings
   (`a>@`, `e>3`, `ph>f`, ...), each switchable, plus your own. Mapping
   choices are saved in localStorage. Twist strength is counted exactly from
-  the number of distinct ways the twists could land.
+  the number of distinct ways the twists could land. A swap whose letters
+  are in no word of the sentence in the box, generated or your own, is
+  greyed out, as it cannot apply.
 - **Deliberate swaps for typing ease** (on by default): instead of being
   filtered out, a word with a same-finger jump (`e-d`) or a long reach (six
   key widths or more, `w-i`) is typed with one fixed sound-alike
@@ -354,19 +366,23 @@ happened, undo it with
   passwords (exit 3), and nothing is quietly fixed. Every message says what
   is wrong, where each value came from (a flag, a file and line, a preset),
   and how to fix it, with the value that would work where the engine can
-  find it. A strength the rules cannot reach is a warning, as in the app.
+  find it. A strength the rules cannot reach is a warning, as in the app,
+  and so are rules no drawn sentence fits: tep draws the nearest and fits
+  it.
 - **Output**: a table with the Strength, Raw, Difficulty and Memorability
   badges and the session's bits at a terminal, the passwords alone when
   piped, or JSON; `--explain` adds the card's "Why?"; `--copy` uses the
   platform's clipboard tool.
 - **Your own sentence** is read from stdin or typed at a hidden prompt
   (`--sentence -`), never taken as an argument, where shell history and
-  `ps` would keep it.
+  `ps` would keep it. The sentence options (`--shrink`, `--padding` and the
+  rest) fit every sentence, so they work with or without it.
 - **`tep config`** asks the typing mode, the site's rules (a preset, pasted
   wording, or each rule), the options and the output, then shows every
   answer with a line number to change or save. Each question only offers
   what fits the answers before it; a choice ruled out is shown with the
-  answer that rules it out.
+  answer that rules it out, and one no sentence can be drawn for is offered
+  with a warning.
 - **Which config file** the settings came from is always said: the table's
   first line, a `config` object in the JSON, and a note on stderr when the
   output is piped (`--quiet` hides the note).
@@ -451,17 +467,17 @@ Shared core, `src/lib/`:
 - `grammar.ts`: sentence templates and comfort-filtered pools
 - `lengthModel.ts`: exact counting and uniform sampling under length limits
 - `requirements.ts`: the shape of a site's requirements and the defaults
-- `generate.ts`: plan selection, explanations
+- `generate.ts`: drawing a sentence: plan selection, exact counting of the draw
 - `validation.ts`: every contradiction in a set of requirements, each with a code
 - `consistency.ts`: contradictions including what only planning finds, and the unreachable-target warning
 - `twists.ts`, `mappingSettings.ts`: the 64 mappings, exact twist counting, and which are on
-- `fromSentence.ts`: "Custom Sentence" mode
+- `fromSentence.ts`: fitting, the one engine that makes every password from a sentence, drawn or the user's own
 - `sitePresets.ts`, `ruleText.ts`: site rule presets and the pasted-rules parser
 - `modeProfiles.ts`: the options each typing mode fills in
 - `difficulty.ts`: the difficulty rubric
 - `score.ts`: cold scoring of a password from its hint: memorability, difficulty, and the session's bits
 - `strength.ts`: the Strength and Raw scores, from the password alone
-- `engine.ts`: generation as one pure function of plain inputs
+- `engine.ts`: generation as one pure function of plain inputs: draw when there is no sentence, then fit
 - `pipeline.ts`: settings to engine inputs, and suggestions as shown (rescored for the typing mode, ordered)
 - `readings.ts`: how the four scores read (badge label, figure, band, sentence)
 - `choices.ts`: the choice lists and their words (comfort, separators, sort orders)

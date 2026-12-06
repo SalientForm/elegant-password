@@ -7,46 +7,30 @@ import { MAX_HINT_LENGTH } from '../lib/text';
 import { NumberField } from './NumberField';
 import { observeResize } from './resize';
 
-interface InputProps {
-  value: string;
-  onChange: (next: string) => void;
+interface FittingProps {
   options: SentenceOptions;
   onOptionsChange: (next: SentenceOptions) => void;
-  /** Called when Enter is pressed in the sentence field: submit the changes at once. */
-  onSubmit?: () => void;
   /** The rules in the draft, to say when the chosen length tag cannot be used under them. */
   req?: Requirements;
 }
 
-export function SentenceInput({ value, onChange, options, onOptionsChange, onSubmit, req }: InputProps) {
+/**
+ * The Options column's card for fitting the sentence to the rules, generated
+ * or the user's own: how long words shrink, small words become capitals or
+ * drop, how short it is compressed, and how a short one is padded.
+ */
+export function FittingOptions({ options, onOptionsChange, req }: FittingProps) {
   // The tag needs one of its symbols; without one the padding still reaches the minimum, just untagged, and this says so.
   const tag = options.lengthTag;
   const noTag = req && options.padding && tag !== 'none' && !lengthTagSymbol(tag, comfortableSymbols(req));
   const comfortably = req ? [req.avoidPinkyStretch ? 'without a pinky stretch' : '', req.shiftReach ? 'with Shift within reach' : ''].filter(Boolean) : [];
   return (
-    <div className="sentence">
-      <label className="field">
-        <span>Your sentence</span>
-        <input
-          type="text"
-          className="sentence-input"
-          spellCheck={false}
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          placeholder="Sally eats sweets on Sundays, then Enter"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          maxLength={MAX_HINT_LENGTH}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && onSubmit && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              e.stopPropagation();
-              onSubmit();
-            }
-          }}
-        />
-      </label>
+    <section className="panel fitting" aria-labelledby="fitting-heading">
+      <h2 id="fitting-heading">Fitting the sentence</h2>
+      <p className="hint">
+        How the sentence in the box, generated or your own, is typed to fit the rules. Every suggestion is fitted the same
+        way.
+      </p>
       <div className="shrink">
         <label className="field-label" htmlFor="shrink-from">
           Shrink words of
@@ -128,29 +112,28 @@ export function SentenceInput({ value, onChange, options, onOptionsChange, onSub
         />
       </label>
       <p className="hint">
-        Your sentence is changed to fit the requirements on the left. Digits and symbols come from swaps where possible.
+        The sentence is changed to fit the requirements above. Digits and symbols come from swaps where possible.
         To reach the length, the longest words lose vowels, then inner consonants (jupiter → jptr → jpr → jr), then small
         words drop, then words become initials, and finally words drop. A symbol between words is optional: pick “None”
-        under Style. Random initials and swaps add strength. Nothing happens until you submit the change. The applied
-        sentence stays in this tab until you close it and is never sent anywhere; it is only kept longer if you add a
-        password to your list, as that password’s hint.
+        under Style. Random initials and swaps add strength. Nothing happens until you submit the change.
       </p>
-    </div>
+    </section>
   );
 }
 
-interface GeneratedFieldProps {
-  /** The made-up sentence as it stands in the draft: as drawn, or as edited. */
+interface SentenceFieldProps {
+  /** The sentence box's text as it stands in the draft: the generated sentence, or the user's own. */
   value: string;
   onChange: (next: string) => void;
   /** Called on Enter: submit the edit at once. A sentence is one line, so Enter never adds a break. */
   onSubmit?: () => void;
-  disabled?: boolean;
+  /** The id of what describes the sentence (its Generated or Custom label). */
+  describedBy?: string;
   ref?: Ref<HTMLTextAreaElement>;
 }
 
-/** The made-up sentence, editable in place: a box that wraps like the text it holds and grows to fit it. */
-export function GeneratedSentenceField({ value, onChange, onSubmit, disabled, ref }: GeneratedFieldProps) {
+/** The one sentence box, generated into or typed in: a box that wraps like the text it holds and grows to fit it. */
+export function SentenceField({ value, onChange, onSubmit, describedBy, ref }: SentenceFieldProps) {
   const own = useRef<HTMLTextAreaElement>(null);
   const fit = () => {
     const el = own.current;
@@ -183,16 +166,16 @@ export function GeneratedSentenceField({ value, onChange, onSubmit, disabled, re
         if (typeof ref === 'function') ref(el);
         else if (ref) ref.current = el;
       }}
-      id="generated-sentence"
-      className="generated-sentence"
-      data-testid="generated-sentence"
+      id="sentence"
+      className="sentence-text"
+      data-testid="sentence"
       rows={1}
       spellCheck={false}
       autoComplete="off"
       autoCorrect="off"
       autoCapitalize="off"
-      placeholder="…"
-      disabled={disabled}
+      placeholder="Type a sentence of your own, or generate one"
+      aria-describedby={describedBy}
       value={value}
       onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, ' '))}
       maxLength={MAX_HINT_LENGTH}
@@ -214,7 +197,7 @@ export function SentenceStrength({ suggestions, sentence }: { suggestions: Sugge
   return (
     <section className="panel strength">
       <h2>Bits for your sentence</h2>
-      <p className="generated-sentence sentence-in-question" data-testid="sentence-in-question">
+      <p className="sentence-text sentence-in-question" data-testid="sentence-in-question">
         {sentence}
       </p>
       <p>

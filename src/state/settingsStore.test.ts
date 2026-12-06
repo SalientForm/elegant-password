@@ -3,7 +3,6 @@ import { DEFAULT_SENTENCE_OPTIONS, SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE } from
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { ruleProblems } from '../lib/validation';
 import {
-  loadMode,
   loadSort,
   parseSort,
   parseTypingMode,
@@ -11,10 +10,11 @@ import {
   loadRequirements,
   loadSentenceOptions,
   parseMode,
+  MODE_KEY,
+  takeLegacyMode,
   parseRequirements,
   parseSentenceOptions,
   REQUIREMENTS_KEY,
-  saveMode,
   saveRequirements,
   saveSentenceOptions,
   REQUIREMENTS_VERSION,
@@ -109,12 +109,19 @@ describe('settings store', () => {
     const req = { ...DEFAULT_REQUIREMENTS, targetBits: 60, separator: ' ' as const };
     saveRequirements(store, req);
     saveSentenceOptions(store, { ...DEFAULT_SENTENCE_OPTIONS, targetLength: 16 });
-    saveMode(store, 'sentence');
     expect(loadRequirements(store)).toEqual(req);
     expect(loadSentenceOptions(store).targetLength).toBe(16);
-    expect(loadMode(store)).toBe('sentence');
     expect(loadRequirements(undefined)).toBe(DEFAULT_REQUIREMENTS);
-    expect(loadMode(undefined)).toBe('generated');
+  });
+
+  it('reads the sentence tab an earlier version left open once, then forgets it', () => {
+    const store = memoryStore();
+    expect(takeLegacyMode(store)).toBeUndefined();
+    store.setItem(MODE_KEY, JSON.stringify('sentence'));
+    expect(takeLegacyMode(store)).toBe('sentence');
+    expect(store.getItem(MODE_KEY)).toBeNull();
+    expect(takeLegacyMode(store)).toBeUndefined();
+    expect(takeLegacyMode(undefined)).toBeUndefined();
   });
 });
 

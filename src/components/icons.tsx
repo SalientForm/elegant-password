@@ -87,3 +87,11 @@ export const KeyboardIcon = ({ size = 16 }: IconProps) => (
     <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
   </svg>
 );
+
+/** A die: generate a sentence at random. Kept apart from Refresh's circular arrow, which makes new versions of the same sentence. */
+export const DiceIcon = ({ size = 16 }: IconProps) => (
+  <svg {...base(size)}>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+    <path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" strokeWidth={3} />
+  </svg>
+);

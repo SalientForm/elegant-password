@@ -195,7 +195,7 @@ export function ScoringPage() {
         <h3>Options by mode</h3>
         <p>
           Picking a mode fills in the strength, comfort and style options that suit it, in the Requirement options, as a
-          draft: Submit applies them and draws a new sentence, Discard puts them back. The site's rules, the number of
+          draft: Submit applies them and generates a new sentence (a custom one stays), Discard puts them back. The site's rules, the number of
           suggestions and the swap mappings are never touched, and any option can still be changed by hand afterwards.
           Two options exist for the modes: "{PROFILE_LABELS.shortest}" gives {typingModeLabel('quick')} the shortest sentence the
           site's rules allow, and "{PROFILE_LABELS.shiftReach}" keeps every {typingModeLabel('one-handed')} Shift stroke within reach of the

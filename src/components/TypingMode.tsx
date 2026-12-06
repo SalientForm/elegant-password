@@ -26,7 +26,7 @@ export function TypingMode() {
       </div>
       <p className="hint">
         {TYPING_MODES.find((m) => m.id === typingMode)!.hint} Difficulty scores are for this mode. Picking a mode fills in its options under Requirement
-        options; Submit applies them and draws a new sentence.
+        options; Submit applies them and generates a new sentence (a custom one stays).
       </p>
       {!matches && (
         <div className="mode-options-differ">

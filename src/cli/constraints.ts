@@ -1,14 +1,16 @@
 // What each of tep config's questions may offer, given the answers so far
 // (spec §7.2). A choice is allowed when the answers, the choice, and the
-// loosest value of every question not yet answered can make passwords: so
+// loosest value of every question not yet answered pass configProblems: so
 // an allowed answer always leaves a way to finish, and later questions only
 // narrow what earlier ones allowed. On the review screen there is nothing
-// left unanswered, and a choice is checked against every other answer.
+// left unanswered, and a choice is checked against every other answer. A
+// choice no sentence can be drawn for (drawProblems) is allowed with a
+// warning: tep draws the nearest sentence and fits it.
 // Pure: the wizard asks, this decides.
 
 import type { AppMode } from '../lib/appModes';
 import { SLOW_MS } from '../lib/budget';
-import { drawProblems, reachableBits, type Problem } from '../lib/consistency';
+import { configProblems, drawProblems, reachableBits, type Problem } from '../lib/consistency';
 import { DEFAULT_TYPING_MODE, TYPING_MODES, type TypingMode } from '../lib/difficulty';
 import { separatorChoices } from '../lib/choices';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
@@ -124,9 +126,23 @@ function unanswered(a: Answers): Set<string> {
 
 /**
  * The problems with these answers: none when some completion of what is
- * unanswered can make passwords, else the problems of the loosest one.
+ * unanswered passes configProblems, else the problems of the loosest one.
  */
 export function problemsWith(a: Answers): Problem[] {
+  return loosest(a, problemsFor);
+}
+
+/**
+ * What stops a sentence being drawn for these answers: none when some
+ * completion of what is unanswered can be drawn for. Not a contradiction:
+ * tep draws the nearest sentence and fits it, so a choice with these is
+ * allowed, with a warning.
+ */
+export function drawingWith(a: Answers): Problem[] {
+  return loosest(a, drawingFor);
+}
+
+function loosest(a: Answers, problemsFor: (req: Requirements) => Problem[]): Problem[] {
   const open = unanswered(a);
   let first: Problem[] | undefined;
   for (const variant of VARIANTS) {
@@ -142,22 +158,28 @@ export function problemsWith(a: Answers): Problem[] {
 }
 
 /**
- * drawProblems, remembered: the same requirements come up again and again (a
+ * A check, remembered: the same requirements come up again and again (a
  * question's choices, the review, the next question), and planning a set
- * that fails walks every sentence shape.
+ * that cannot be drawn walks every sentence shape.
  */
-const known = new Map<string, Problem[]>();
-const keyOf = (req: Requirements) => JSON.stringify(req, Object.keys(req).sort());
-export function problemsFor(req: Requirements): Problem[] {
-  const key = keyOf(req);
-  let problems = known.get(key);
-  if (!problems) {
-    problems = drawProblems(req);
-    if (known.size > 5000) known.clear();
-    known.set(key, problems);
-  }
-  return problems;
+function remembered(check: (req: Requirements) => Problem[]): (req: Requirements) => Problem[] {
+  const known = new Map<string, Problem[]>();
+  return (req) => {
+    const key = keyOf(req);
+    let problems = known.get(key);
+    if (!problems) {
+      problems = check(req);
+      if (known.size > 5000) known.clear();
+      known.set(key, problems);
+    }
+    return problems;
+  };
 }
+const keyOf = (req: Requirements) => JSON.stringify(req, Object.keys(req).sort());
+/** configProblems, remembered. */
+export const problemsFor = remembered(configProblems);
+/** drawProblems, remembered. */
+const drawingFor = remembered(drawProblems);
 
 const reaches = new Map<string, number | undefined>();
 /** reachableBits, remembered. */
@@ -267,12 +289,17 @@ export interface TextShape {
 
 export type Shape = SelectShape<unknown> | NumberShape | TextShape;
 
-/** Mark each choice: blocked with the reason when it leads to a contradiction. */
+/** The warning on a choice no sentence can be drawn for. */
+export const DRAWING_WARNING = 'no sentence tep draws fits, so the nearest would be drawn and fitted';
+
+/** Mark each choice: blocked with the reason when it leads to a contradiction; warned when no sentence can be drawn for it. */
 function check<T>(a: Answers, choices: Omit<Choice<T>, 'blocked'>[], apply: (a: Answers, v: T) => Answers, own: readonly string[], where: Where): Choice<T>[] {
   return choices.map((c) => {
     if (c.value === OTHER_BITS) return c; // asks for a number next, checked then
-    const problems = problemsWith(apply(a, c.value));
-    return problems.length ? { ...c, blocked: reasonFor(problems, apply(a, c.value), own, where) } : c;
+    const next = apply(a, c.value);
+    const problems = problemsWith(next);
+    if (problems.length) return { ...c, blocked: reasonFor(problems, next, own, where) };
+    return !c.warning && drawingWith(next).length ? { ...c, warning: DRAWING_WARNING } : c;
   });
 }
 

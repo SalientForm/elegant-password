@@ -6,14 +6,14 @@ import { clearSession, isOutcome, isSuggestion, loadSession, parseSession, saveS
 import { memoryStore } from './storage';
 import { BUILT_IN_MAPPINGS } from '../lib/twists';
 
-const inputs: GenerateInputs = { mode: 'generated', req: DEFAULT_REQUIREMENTS, sentence: '', sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS };
+const inputs: GenerateInputs = { req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS };
 
 describe('session store', () => {
   it('round-trips a real outcome so the current passwords survive a reload', () => {
     const outcome = runInputs(inputs);
     expect(outcome.ok).toBe(true);
     const store = memoryStore();
-    const session = { key: inputsKey(inputs), round: 2, sentence: 'my secret sentence', outcome };
+    const session = { key: inputsKey(inputs), round: 2, outcome, edited: 'my secret sentence' };
     saveSession(store, session);
     const back = loadSession(store);
     expect(back).toEqual(JSON.parse(JSON.stringify(session)));
@@ -25,7 +25,7 @@ describe('session store', () => {
   it('keeps a stored error outcome and an empty outcome', () => {
     const bad = runInputs({ ...inputs, req: { ...DEFAULT_REQUIREMENTS, minLength: 30, maxLength: 20 } });
     expect(bad.ok).toBe(false);
-    expect(parseSession({ key: 'k', round: 0, sentence: '', outcome: bad })).toEqual({ key: 'k', round: 0, sentence: '', outcome: bad });
+    expect(parseSession({ key: 'k', round: 0, outcome: bad })).toEqual({ key: 'k', round: 0, outcome: bad });
     expect(parseSession({ key: 'k', round: 0, sentence: '', outcome: null })?.outcome).toBeNull();
   });
 
@@ -43,20 +43,22 @@ describe('session store', () => {
     const outcome = runInputs(inputs);
     const slots = ['num', 'noun', 'verb', 'noun'];
     for (const words of [['42', 'password', 'password', 'pasword'], ['85', '', 'cadets', 'otters']]) {
-      const raw = { key: 'k', round: 3, sentence: 'my secret sentence', outcome, generated: { slots, words }, edited: 'my edit' };
-      expect(parseSession(raw), words.join(' ')).toEqual({ key: 'k', round: 3, sentence: 'my secret sentence', outcome });
+      const raw = { key: 'k', round: 3, outcome, generated: { slots, words }, edited: 'my secret sentence' };
+      expect(parseSession(raw), words.join(' ')).toEqual({ key: 'k', round: 3, outcome, edited: 'my secret sentence' });
       const store = memoryStore();
       store.setItem(SESSION_KEY, JSON.stringify(raw));
-      expect(loadSession(store)?.sentence).toBe('my secret sentence');
+      expect(loadSession(store)?.edited).toBe('my secret sentence');
       expect(store.getItem(SESSION_KEY)).not.toBeNull();
     }
   });
 
-  it('keeps an edit to the made-up sentence only alongside that sentence', () => {
+  it('keeps the user\'s own sentence with or without a generated one, and reads the old Custom Sentence text', () => {
     const generated = { slots: ['noun', 'verb', 'noun'], words: ['otters', 'paint', 'boats'] };
-    expect(parseSession({ key: 'k', round: 0, sentence: '', outcome: null, generated, edited: 'sleepy owls' })?.edited).toBe('sleepy owls');
-    expect(parseSession({ key: 'k', round: 0, sentence: '', outcome: null, edited: 'sleepy owls' })?.edited).toBeUndefined();
-    expect(parseSession({ key: 'k', round: 0, sentence: '', outcome: null, generated, edited: 3 })?.edited).toBeUndefined();
+    expect(parseSession({ key: 'k', round: 0, outcome: null, generated, edited: 'sleepy owls' })?.edited).toBe('sleepy owls');
+    expect(parseSession({ key: 'k', round: 0, outcome: null, edited: 'sleepy owls' })?.edited).toBe('sleepy owls');
+    expect(parseSession({ key: 'k', round: 0, outcome: null, generated, edited: 3 })?.edited).toBeUndefined();
+    expect(parseSession({ key: 'k', round: 0, sentence: 'Sally eats sweets', outcome: null })?.sentence).toBe('Sally eats sweets');
+    expect(parseSession({ key: 'k', round: 0, sentence: 3, outcome: null })).toBeUndefined();
   });
 
   it('rejects anything malformed rather than trusting it', () => {
@@ -72,7 +74,7 @@ describe('session store', () => {
 
 describe('session records the cards cannot read', () => {
   it('rejects a suggestion whose typing profile or plan breakdown lacks the fields a card reads, instead of crashing a render', () => {
-    const good = runInputs({ mode: 'generated', req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: '', sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
     expect(isOutcome(good)).toBe(true);
     if (!good.ok) throw new Error('unexpected');
     const s = good.suggestions[0]!;
@@ -84,7 +86,7 @@ describe('session records the cards cannot read', () => {
   });
 
   it('rejects swaps, criteria and words the "Why?" panel cannot read (a stored twists: [null] crashed it)', () => {
-    const good = runInputs({ mode: 'generated', req: { ...DEFAULT_REQUIREMENTS, count: 1, twists: 1 }, sentence: '', sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1, twists: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
     if (!good.ok) throw new Error('unexpected');
     const s = good.suggestions[0]!;
     expect(isSuggestion(s)).toBe(true);
