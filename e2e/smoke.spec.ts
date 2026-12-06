@@ -665,3 +665,23 @@ test('framed by a page on another origin, the build shows only a notice and a li
   await expect(tab).toHaveURL(app);
   await expect(cards(tab)).toHaveCount(5); // at the top of its own tab, the app runs
 });
+
+test('two tabs queue additions behind the same list lock and both survive reload', async ({ page, context }) => {
+  const other = await context.newPage();
+  await other.goto('/');
+  const tabs = [page, other];
+  await Promise.all(tabs.map(settledPasswords));
+  const lock = 'elegant-passwords:selected:v1';
+  await page.evaluate((key) => new Promise<void>((ready) => {
+    void navigator.locks.request(key, () => new Promise<void>((release) => {
+      window.addEventListener('release-list', () => release(), { once: true });
+      ready();
+    }));
+  }), lock);
+  await Promise.all(tabs.map((tab, i) => cards(tab).nth(i).getByRole('button', { name: 'Add', exact: true }).click()));
+  expect(await page.evaluate((key) => localStorage.getItem(key), lock)).toBeNull();
+  await page.evaluate(() => window.dispatchEvent(new Event('release-list')));
+  for (const tab of tabs) await expect(tab.getByRole('list', { name: 'My passwords' }).getByRole('listitem')).toHaveCount(2);
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'My passwords' }).getByRole('listitem')).toHaveCount(2);
+});

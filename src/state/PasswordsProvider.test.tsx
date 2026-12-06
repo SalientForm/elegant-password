@@ -60,7 +60,7 @@ function Probe() {
       <output data-testid="typing-mode">{p.typingMode}</output>
       <output data-testid="draft-comfort">{p.draft.req.comfort}</output>
       <output data-testid="applied-comfort">{p.applied.req.comfort}</output>
-      <output data-testid="persisted">{String(p.secretsPersisted)}</output>
+      <output data-testid="persisted">{p.persistence.list}</output>
       <button onClick={() => p.setTypingMode('one-handed')}>one-handed</button>
       <button onClick={() => p.setReq({ ...p.draft.req, twists: 3 })}>twists3</button>
       <button onClick={() => p.setReq({ ...p.draft.req, minLength: 40, maxLength: 20 })}>contradict</button>
@@ -324,7 +324,7 @@ describe('PasswordsProvider', () => {
     expect(text('selected')).toBe(text('first'));
     expect(local.getItem(SELECTED_KEY)).toBeNull(); // the list stays in memory
     expect(session.getItem(SESSION_KEY)).toBeNull(); // so does the batch
-    expect(text('persisted')).toBe('false');
+    expect(text('persisted')).toBe('visit-only');
   });
 
   it('treats a typing mode as a draft that brings its options: nothing runs or is saved until applied, and Discard reverts both', async () => {
@@ -627,6 +627,7 @@ function StoreProbe() {
       <button onClick={() => p.selected[0] && p.removeSelected(p.selected[0].password)}>remove</button>
       <button onClick={() => p.setReq({ ...p.draft.req, twists: 3 })}>twists3</button>
       <button onClick={p.apply}>apply</button>
+      <button onClick={p.clearSelected}>clear</button>
       <button onClick={p.retrySaving}>retry</button>
       <button onClick={p.forgetSession}>forget</button>
       <button onClick={() => first && p.practise(first)}>practise</button>
@@ -658,15 +659,22 @@ describe('PasswordsProvider: what is kept, and saying so', () => {
     expect(JSON.parse(local.getItem(SELECTED_KEY)!).map((e: { password: string }) => e.password)).toEqual([text('first')]);
   });
 
-  it('says a removal failed too, rather than letting the password come back on reload unannounced', async () => {
+  it.each(['remove', 'clear'])('replays a failed %s and keeps another tab’s later addition', async (action) => {
     const local = failingStore();
-    local.setItem(SELECTED_KEY, JSON.stringify([{ password: 'kept;one', hint: 'kept one', addedAt: '2026-10-15T00:00:00.000Z', zxcvbn: READING }]));
+    const kept = { password: 'kept;one', hint: 'kept one', zxcvbn: READING };
+    local.setItem(SELECTED_KEY, JSON.stringify([kept]));
     mountStores(local, memoryStore());
     await settled();
     local.fail.add(SELECTED_KEY);
-    fireEvent.click(screen.getByText('remove'));
+    fireEvent.click(screen.getByText(action));
     expect(text('selected')).toBe('');
     expect(text('list')).toBe('failed');
+    local.fail.clear();
+    local.setItem(SELECTED_KEY, JSON.stringify([kept, { ...kept, password: 'other;tab' }]));
+    fireEvent.click(screen.getByText('retry'));
+    expect(text('selected')).toBe('other;tab');
+    expect(text('list')).toBe('saved');
+    expect(JSON.parse(local.getItem(SELECTED_KEY)!)).toEqual([{ ...kept, password: 'other;tab' }]);
   });
 
   it('says the settings and the session failed to save', async () => {

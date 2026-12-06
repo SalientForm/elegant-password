@@ -5,6 +5,7 @@ import { ListEntry } from './ListEntry';
 
 /** Where My list is, in words, for each way it can be kept. */
 const WHERE = {
+  saving: 'with changes waiting to be saved in this browser.',
   saved: 'kept in this browser’s storage only and never sent anywhere, until you remove them.',
   'visit-only':
     'kept for this visit only: this site’s address is shared with other sites, which could read this browser’s storage, so nothing is saved here until the app has an address of its own.',

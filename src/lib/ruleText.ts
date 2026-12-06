@@ -25,7 +25,7 @@
 
 import type { Requirements } from './generate';
 import { settleRules, type RuleFields, type RuleKey } from './sitePresets';
-import { plural } from './text';
+import { plural, wordList } from './text';
 import { MAX_LENGTH } from './validation'; // the form's own limit
 
 /**
@@ -589,7 +589,6 @@ function record(m: Mention, hasList: boolean, lists: SymbolList[], f: Found) {
 }
 
 const unique = (parts: string[]) => [...new Set(parts.join(''))].join('');
-const inWords = (items: string[], last: string) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ${last} ${items.at(-1)}`);
 
 type CountKind = Exclude<ChoiceKind, 'letter'>;
 /** How a choice's kinds are said: in its list ("uppercase"), and as a count ("an uppercase letter", "2 uppercase letters"). */
@@ -616,8 +615,8 @@ function keepChoices(f: Found): { kept: Partial<Record<CountKind, number>>; line
   const ruledOut = (k: ChoiceKind) => (k === 'symbol' ? f.noSymbols && !f.req.symbol : k !== 'letter' && f.ruledOut.has(k) && !f.req[k]);
   for (const c of f.choices) {
     const listed = SAID_ORDER.filter((k) => c.kinds.has(k));
-    const named = (ks: ChoiceKind[]) => inWords(ks.map((k) => CHOICE_WORDS[k].listed), 'and');
-    const said = c.n === 1 ? inWords(listed.map((k) => counting(k, c.kinds.get(k)!).replace(/^letters$/, 'a letter')), 'or') : `at least ${c.n} of ${named(listed)}`;
+    const named = (ks: ChoiceKind[]) => wordList(ks.map((k) => CHOICE_WORDS[k].listed), 'and');
+    const said = c.n === 1 ? wordList(listed.map((k) => counting(k, c.kinds.get(k)!).replace(/^letters$/, 'a letter')), 'or') : `at least ${c.n} of ${named(listed)}`;
     if (listed.length < c.n) {
       unsupported.push(`at least ${c.n} of the kinds listed: this tool recognised only ${named(listed)}`);
       continue;
@@ -632,7 +631,7 @@ function keepChoices(f: Found): { kept: Partial<Record<CountKind, number>>; line
     const into = chosen.length === listed.length ? f.req : kept;
     for (const k of chosen) if (k !== 'letter') into[k] = Math.max(into[k] ?? 0, c.kinds.get(k)!);
     if (into === f.req || chosen.every((k) => k === 'letter')) continue; // met by every password: nothing to keep, nothing to say
-    lines.push(`${said} (kept as ${inWords(SAID_ORDER.filter((k) => chosen.includes(k)).map((k) => counting(k, c.kinds.get(k)!)), 'and')})`);
+    lines.push(`${said} (kept as ${wordList(SAID_ORDER.filter((k) => chosen.includes(k)).map((k) => counting(k, c.kinds.get(k)!)), 'and')})`);
   }
   return { kept, lines, unsupported };
 }

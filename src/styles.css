@@ -362,9 +362,6 @@ table.rubric { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .rubric th, .rubric td { text-align: left; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 .rubric th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
 .rubric td small { display: block; color: var(--muted); font-size: 0.75rem; }
-.rubric-panel summary { cursor: pointer; list-style-position: inside; }
-.rubric-panel summary h2 { display: inline; }
-.rubric-panel[open] summary { margin-bottom: 0.6rem; }
 .table-scroll { overflow-x: auto; margin-top: 0.6rem; }
 .must { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .at-least { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--muted); }
@@ -525,7 +522,6 @@ textarea.sentence-text { display: block; font-family: inherit; color: var(--ink)
 .selected .selected-list { overflow-x: clip; }
 .selected { display: grid; }
 .entry-hint { margin: 0; font-size: 0.85rem; color: var(--muted); }
-.entry-date { color: var(--muted); font-size: 0.72rem; }
 .hint-line { margin: 0 0 0.5rem !important; }
 .copy-status { font-size: 0.75rem; color: var(--muted); }
 .copy-status:empty { display: none; }

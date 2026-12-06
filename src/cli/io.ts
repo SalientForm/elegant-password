@@ -14,8 +14,7 @@ export interface Io {
   stderr: OutStream;
   stdin: {
     isTTY: boolean;
-    /** Everything on stdin, once it closes. */
-    readAll(): Promise<string>;
+    chunks(): AsyncIterable<string> | Iterable<string>;
   };
   env: Record<string, string | undefined>;
   /** Where relative paths start. */

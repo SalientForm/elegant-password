@@ -183,7 +183,7 @@ function variantsFor(word: string, candidates: readonly Candidate[], max: number
 // list that is dropped takes its spellings with it; the built-in list lives
 // as long as the page, so each list's spellings are capped and start afresh
 // when full, like the scorer's caches.
-const variantCache = new WeakMap<readonly Mapping[], Map<string, Variant[]>>();
+let variantCache = new WeakMap<readonly Mapping[], Map<string, Variant[]>>();
 /** The most spellings kept for one mapping list. */
 export const VARIANT_CACHE_LIMIT = 5000;
 
@@ -301,4 +301,8 @@ export function applyTwists(words: readonly string[], opts: TwistOptions, rng: R
     return { words: out, applied, bits: Math.log2(options), options };
   }
   return { words: [...words], applied: [], bits: 0, options: 1 };
+}
+
+export function clearSpellingCache(): void {
+  variantCache = new WeakMap();
 }

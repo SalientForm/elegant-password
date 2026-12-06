@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { commonPasswordProblem, commonRank } from '../lib/common';
-import { criterionOf, DEFAULT_TYPING_MODE, difficultyIn } from '../lib/difficulty';
-import { difficultyAlone, scoreCold } from '../lib/score';
-import { rawBits, strengthBits } from '../lib/strength';
+import { criterionOf, DEFAULT_TYPING_MODE } from '../lib/difficulty';
+import { passwordScores } from '../lib/passwordScores';
 import { MAX_HINT_LENGTH, plural } from '../lib/text';
 import { MAX_LENGTH } from '../lib/validation';
 import { finishAttempt, nextTarget, pastedTarget, recordChange, recordKey, startRecording, UNNAMED_KEYS, type Attempt, type Recording } from '../lib/typingTest';
@@ -120,14 +119,11 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
   }, [epoch]);
 
   const hintText = hint?.trim() ? hint.trim() : undefined;
-  const cold = useMemo(() => (target !== undefined && hintText !== undefined ? timed(SCORING, () => scoreCold(target, hintText)) : undefined), [target, hintText]);
   /** The password as displayed: masked unless shown. Too long for the column, it ends in an ellipsis and a click shows the whole of it, like My list. */
   const shownTarget = target === undefined ? undefined : shown ? target : '•'.repeat([...target].length);
   const typingMode = passwords?.typingMode ?? DEFAULT_TYPING_MODE;
-  const base = useMemo(() => cold?.difficulty ?? (target !== undefined ? timed(SCORING, () => difficultyAlone(target)) : undefined), [cold, target]);
-  const difficulty = useMemo(() => (target !== undefined && base ? difficultyIn(target, base, typingMode) : undefined), [target, base, typingMode]);
-  /** The figures from the password alone, worked out once per password under test, not on every keystroke. */
-  const alone = useMemo(() => (target === undefined ? undefined : timed(SCORING, () => ({ strength: strengthBits(target), raw: rawBits(target), rank: commonRank(target) }))), [target]);
+  const scores = useMemo(() => target === undefined ? undefined : timed(SCORING, () => passwordScores(target, hintText, typingMode)), [target, hintText, typingMode]);
+  const rank = useMemo(() => target === undefined ? undefined : commonRank(target), [target]);
   const last = attempts[0];
   const zxcvbn = useZxcvbn(target, passwords?.selected.find((e) => e.password === target)?.zxcvbn);
 
@@ -226,7 +222,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
           Show as typed
         </label>
       </div>
-      {shownTarget !== undefined && difficulty && (
+      {shownTarget !== undefined && scores && (
         <div className="typing-result" role="status">
           <div className="testing-row">
             <p>
@@ -265,13 +261,13 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
               <span className="field-label">Hint:</span> {hintText ?? <em>none</em>}
             </p>
           )}
-          {alone?.rank !== undefined && (
+          {rank !== undefined && (
             <p className="error" role="alert">
-              {commonPasswordProblem(alone.rank)}.
+              {commonPasswordProblem(rank)}.
             </p>
           )}
           <div className="actions">
-            <ScoreBadges strength={alone!.strength} raw={alone!.raw} difficulty={difficulty} {...(zxcvbn ? { zxcvbn } : {})} {...(cold ? { memorability: cold.memorability.score } : {})} />
+            <ScoreBadges {...scores} zxcvbn={zxcvbn} />
           </div>
           {last && (
             <ul className="typing-stats">
@@ -280,7 +276,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
               </li>
               <li>
                 {last.seconds.toFixed(1)} s for {[...last.typed].length} characters ({last.wpm.toFixed(0)} wpm); the model expected
-                about {criterionOf('seconds', typingMode).format(difficulty.measurements.seconds)}
+                about {criterionOf('seconds', typingMode).format(scores.difficulty.measurements.seconds)}
               </li>
               <li>
                 {last.corrections === 0

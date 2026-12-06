@@ -1,8 +1,7 @@
 import { memo, useMemo, useRef } from 'react';
 import { zxcvbnLine } from '../lib/zxcvbnReading';
-import { difficultyIn, type TypingMode } from '../lib/difficulty';
-import { scoreCold } from '../lib/score';
-import { rawBits, strengthBits } from '../lib/strength';
+import { type TypingMode } from '../lib/difficulty';
+import { passwordScores } from '../lib/passwordScores';
 import type { SelectedEntry } from '../state/selectedStore';
 import { CopyButton } from './CopyButton';
 import { KeyboardIcon, TrashIcon } from './icons';
@@ -26,10 +25,8 @@ interface Props {
  */
 export const ListEntry = memo(function ListEntry({ entry, onRemove, typingMode, practise, failed }: Props) {
   const touch = useMediaQuery(TOUCH);
-  const score = useMemo(() => scoreCold(entry.password, entry.hint), [entry.password, entry.hint]);
-  const difficulty = useMemo(() => difficultyIn(entry.password, score.difficulty, typingMode), [entry.password, score, typingMode]);
+  const scores = useMemo(() => passwordScores(entry.password, entry.hint, typingMode), [entry.password, entry.hint, typingMode]);
   const code = useRef<HTMLElement>(null);
-  // addedAt is kept in storage but not shown.
   return (
     <li className="entry">
       <div className="entry-main">
@@ -41,11 +38,8 @@ export const ListEntry = memo(function ListEntry({ entry, onRemove, typingMode, 
       </div>
       <div className="actions">
         <ScoreBadges
-          strength={strengthBits(entry.password)}
-          raw={rawBits(entry.password)}
-          difficulty={difficulty}
+          {...scores}
           zxcvbn={entry.zxcvbn ?? (failed ? 'failed' : 'pending')}
-          memorability={score.memorability.score}
         />
         {touch && <CopyButton text={entry.password} fallback={code} icon />}
         <button type="button" className="icon-button ghost" onClick={() => practise(entry)} aria-label={`Practise ${entry.password}`} title="Practise typing it in the typing test">

@@ -168,7 +168,7 @@ export function fakeIo(over: { stdoutTTY?: boolean; stdinTTY?: boolean; stdin?: 
   return {
     stdout: { write: (s) => void (out += s), isTTY: over.stdoutTTY ?? false },
     stderr: { write: (s) => void (err += s), isTTY: false },
-    stdin: { isTTY: over.stdinTTY ?? false, readAll: async () => over.stdin ?? '' },
+    stdin: { isTTY: over.stdinTTY ?? false, chunks: () => [over.stdin ?? ''] },
     env: over.env ?? {},
     cwd: over.cwd ?? '/nonexistent-tep-test-dir',
     platform: over.platform ?? 'linux',

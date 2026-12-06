@@ -15,7 +15,7 @@ import {
 } from '../lib/config/fields';
 import type { Requirements } from '../lib/generate';
 import { DEFAULT_SORT } from '../lib/sort';
-import { lowerFirst } from '../lib/text';
+import { lowerFirst, wordList } from '../lib/text';
 import { FIELD_LABELS, MAX_COUNT, MIN_COUNT } from '../lib/validation';
 
 export {
@@ -44,7 +44,6 @@ export type CliField = ConfigField<FieldGroup, FieldTarget>;
 export const COUNT_AT_TERMINAL = 5;
 export const COUNT_PIPED = 1;
 
-const list = (items: readonly string[], last = 'or') => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ${last} ${items.at(-1)}`);
 
 /** The orders, the default first, each with what it puts first: "difficulty (easiest to type first)". */
 const SORT_ORDERS = [...SORT_CHOICES].sort((a, b) => Number(b.value === DEFAULT_SORT) - Number(a.value === DEFAULT_SORT));
@@ -55,7 +54,7 @@ export const FIELDS: readonly CliField[] = [
   ...CONFIG_FIELDS,
   // Output.
   { name: 'count', group: 'output', target: { kind: 'output', key: 'count' }, label: FIELD_LABELS.count, description: `How many passwords (${MIN_COUNT}-${MAX_COUNT}); ${COUNT_AT_TERMINAL} at a terminal, ${COUNT_PIPED} when piped`, kind: int(MIN_COUNT, MAX_COUNT) },
-  { name: 'sort', group: 'output', target: { kind: 'output', key: 'sort' }, label: 'order', description: `Order: ${list(SORT_ORDERS.map((c) => `${c.value} (${lowerFirst(c.hint)})`))}`, kind: { type: 'choice', choices: SORT_CHOICES } },
+  { name: 'sort', group: 'output', target: { kind: 'output', key: 'sort' }, label: 'order', description: `Order: ${wordList(SORT_ORDERS.map((c) => `${c.value} (${lowerFirst(c.hint)})`))}`, kind: { type: 'choice', choices: SORT_CHOICES } },
 ];
 
 export const fieldNamed = (name: string) => FIELDS.find((f) => f.name === name);

@@ -5,6 +5,8 @@
 import { typingModeLabel, type Difficulty } from './difficulty';
 import { MEMORABILITY_BANDS, STRENGTH_BANDS } from './score';
 
+import { wordList } from './text';
+
 export type Band = 'high' | 'mid' | 'low';
 
 /** Colour band for a memorability score: green above 75, yellow above 45, red below. */
@@ -67,7 +69,7 @@ export function largeNumber(n: number): string {
 }
 
 /** Items joined as in a sentence: "a", "a and b", "a, b and c". */
-export const andList = (items: readonly string[]) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? ''));
+export const andList = (items: readonly string[]) => wordList(items, 'and');
 
 export const READING_LABELS = { strength: 'Strength', raw: 'Raw', difficulty: 'Difficulty', memorability: 'Memorability' } as const;
 

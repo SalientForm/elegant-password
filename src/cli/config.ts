@@ -4,13 +4,13 @@
 // what is expected, in tep's words; written back with comments, atomically,
 // so a file is never left half-written.
 
-import { closeSync, fsyncSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, fsyncSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { configFromYaml, type YamlProblem } from '../lib/config/yaml';
 import { CliError, configError } from './errors';
-import { fieldsIn, keyPath, type FieldGroup } from './fields';
-import { SITE_NAMES } from '../lib/config/names';
-import { emptyLayer, type Layer } from './resolve';
+import { fieldsIn } from './fields';
+import { configLayer } from '../lib/config/resolve';
+import type { Layer } from './resolve';
 import type { Source } from './sources';
 
 export { CONFIG_VERSION, MAX_CONFIG_BYTES } from '../lib/config/version';
@@ -74,20 +74,12 @@ const tooBig = (display: string, bytes: number) =>
 /** The layer a config file adds to the flags, with each value's source: the file and line. */
 export function layerOf(loaded: LoadedConfig): Layer {
   const { model, lines, file } = loaded;
-  const layer = emptyLayer();
-  const at = (key: string, line: number | undefined): Source => ({ kind: 'file', file, line: line ?? 1, key });
-  // A version 1 file names the typing mode "mode": a message names the key as the file has it.
-  const modeKey = 'mode' in lines ? 'mode' : 'typing-mode';
-  if (model.typingMode) layer.mode = { value: model.typingMode, source: at(modeKey, lines[modeKey]) };
-  if (model.site) layer.site = { value: SITE_NAMES.find((s) => s.name === model.site)!.value, source: at('site', lines.site) };
-  const put = (g: FieldGroup, values: Record<string, unknown>) => {
-    for (const f of fieldsIn(g)) if (f.name in values) layer.values[f.name] = { value: values[f.name], source: at(keyPath(f), lines[keyPath(f)]) };
+  const at = (path: string): Source => {
+    const key = path === 'typing-mode' && 'mode' in lines ? 'mode' : path;
+    return { kind: 'file', file, line: lines[key] ?? 1, key };
   };
-  put('rules', model.rules);
-  if (model.options !== 'preset') put('options', model.options);
-  put('sentence', model.sentence);
-  put('output', model.output);
-  if (model.swaps) layer.mappings = { value: model.swaps, source: at('swaps', lines.swaps) };
+  const layer = configLayer(model, at);
+  for (const [name, value] of Object.entries(model.output)) layer.values[name] = { value, source: at(`output.${name}`) };
   return layer;
 }
 
@@ -124,7 +116,7 @@ export const loadConfig = (path: string, display = path): LoadedConfig => parseC
 
 export interface WriteFs {
   openSync: typeof openSync;
-  writeSync: typeof writeSync;
+  writeFileSync: typeof writeFileSync;
   fsyncSync: typeof fsyncSync;
   closeSync: typeof closeSync;
   renameSync: typeof renameSync;
@@ -133,7 +125,7 @@ export interface WriteFs {
   statSync?: typeof statSync;
 }
 
-const realFs: WriteFs = { openSync, writeSync, fsyncSync, closeSync, renameSync, unlinkSync, realpathSync, statSync };
+const realFs: WriteFs = { openSync, writeFileSync, fsyncSync, closeSync, renameSync, unlinkSync, realpathSync, statSync };
 
 /**
  * Write `text` to `path` atomically: to a temporary file beside it, flushed
@@ -154,10 +146,12 @@ export function writeAtomic(path: string, text: string, fs: WriteFs = realFs, di
     // Not there yet: a new file at the path given.
   }
   const tmp = join(dirname(target), `.${basename(target)}.${process.pid}.${Date.now().toString(36)}.tmp`);
+  let ownsTemp = false;
   let fd: number | undefined;
   try {
     fd = fs.openSync(tmp, 'wx', mode);
-    fs.writeSync(fd, text);
+    ownsTemp = true;
+    fs.writeFileSync(fd, text);
     fs.fsyncSync(fd);
     fs.closeSync(fd);
     fd = undefined;
@@ -171,9 +165,9 @@ export function writeAtomic(path: string, text: string, fs: WriteFs = realFs, di
       }
     }
     try {
-      fs.unlinkSync(tmp);
+      if (ownsTemp) fs.unlinkSync(tmp);
     } catch {
-      // Never created, or already renamed.
+      // Preserve the original write error.
     }
     const code = (e as NodeJS.ErrnoException).code;
     throw configError(

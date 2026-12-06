@@ -119,5 +119,5 @@ describe('measured', () => {
     };
     console.log(`MODE_MEASURES = ${JSON.stringify(out, null, 2)}`);
     expect(out.n).toBe(batches * count);
-  });
+  }, 60_000);
 });

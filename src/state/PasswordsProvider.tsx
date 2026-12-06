@@ -17,17 +17,18 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { commonPasswordProblem, commonRank } from '../lib/common';
 import type { TypingMode } from '../lib/difficulty';
 import { inputsKey, runInputs, type GenerateInputs, type Outcome, type SentenceKind } from '../lib/engine';
+import { clearScoreCaches } from '../lib/score';
 import { timed } from './slow';
 import type { SentenceOptions } from '../lib/fromSentence';
 import type { GeneratedSentence, Requirements, Suggestion } from '../lib/generate';
-import { checkWithZxcvbn, type ZxcvbnCheck } from './zxcvbnCheck';
+import { clearReadingCache, checkWithZxcvbn, type ZxcvbnCheck } from './zxcvbnCheck';
 import { isOwnOrigin } from './origin';
 import { activeMappings, type MappingSettings } from '../lib/mappingSettings';
 import { loadMappingSettings, saveMappingSettings } from './mappingStore';
 import { withProfile } from '../lib/modeProfiles';
 import { inputsFor } from '../lib/pipeline';
 import { fitFixes, type FitFix } from '../lib/fitFixes';
-import { changeSelected, loadSelected, SELECTED_KEY, withEntry, withoutEntry, withReading, type SelectedEntry } from './selectedStore';
+import { withListLock, persistListEdits, type ListEdit, loadSelected, SELECTED_KEY, withEntry, withoutEntry, withReading, type SelectedEntry } from './selectedStore';
 import { clearSession, loadSession, saveSession, SESSION_KEY } from './sessionStore';
 import {
   loadRequirementsReport,
@@ -55,7 +56,7 @@ export type SaveState = 'saved' | 'visit-only' | 'failed';
 
 export interface Persistence {
   /** My list. */
-  list: SaveState;
+  list: SaveState | 'saving';
   /** The passwords on screen and the sentences, kept through a reload of this tab. */
   session: SaveState;
   /** The applied settings, which hold no secrets and are stored on every origin. */
@@ -139,11 +140,9 @@ export interface PasswordsContextValue {
   /** Apply any draft and generate a new sentence into the box, replacing what is there. Refused while the draft has problems. */
   newSentence: () => void;
   selected: SelectedEntry[];
-  /** Whether the list and the current batch are meant to go to the browser's storage: only on the app's own origin (src/state/origin.ts). Whether they did is `persistence`. */
-  secretsPersisted: boolean;
   /** Whether each kind of thing the app keeps was actually saved. */
   persistence: Persistence;
-  /** Try every failed write again; My list is merged with what storage holds, so nothing is lost either way. */
+  /** Try every failed write again; pending list edits are replayed against the current stored list. */
   retrySaving: () => void;
   /** Add a password to My list. Refused, with the reason, for a password on the common list (common.ts). */
   addSelected: (s: Pick<Suggestion, 'password' | 'hint'>) => { added: boolean; problem?: string };
@@ -221,7 +220,8 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     removeKey(session ?? browserStore('session'), SESSION_KEY);
     return memoryStore();
   });
-  const [restored] = useState(() => loadSession(sessionStore));
+  const [restored, setRestored] = useState(() => loadSession(sessionStore));
+  useEffect(() => setRestored(undefined), []);
 
   const [loaded] = useState(() => loadRequirementsReport(localStore));
   const [notice, setNotice] = useState(() => resetNotice(loaded.reset));
@@ -236,7 +236,7 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
   const [sort, setSort] = useState(() => loadSort(localStore));
   const [selected, setSelected] = useState(() => loadSelected(listStore));
   // Whether the last write of the list worked; a store the browser would not give us has never worked.
-  const [listSaved, setListSaved] = useState(() => listStore !== undefined);
+  const [listStatus, setListStatus] = useState<'saving' | 'saved' | 'failed'>(() => listStore ? 'saved' : 'failed');
   const [failedWrites, setFailedWrites] = useState<ReadonlySet<string>>(() => new Set());
   const [retries, setRetries] = useState(0);
   const [practice, setPractice] = useState<PracticeTarget | null>(null);
@@ -320,22 +320,32 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
 
   // My list changes one change at a time, made to the list as stored just now, so another tab's additions survive.
   const selectedRef = useRef(selected);
-  const listSavedRef = useRef(listSaved);
-  const changeList = useCallback(
-    (change: (list: readonly SelectedEntry[]) => SelectedEntry[]) => {
-      const { list, saved } = changeSelected(listStore, selectedRef.current, listSavedRef.current, change);
-      selectedRef.current = list; // a second change in the same tick builds on this one
-      listSavedRef.current = saved;
-      setSelected(list);
-      setListSaved(saved);
-    },
-    [listStore],
-  );
+  const pending = useRef<ListEdit[]>([]);
+  const flushList = useCallback(() => {
+    if (!pending.current.length) return;
+    setListStatus('saving');
+    withListLock(listStore, () => {
+      if (!pending.current.length) return;
+      const list = persistListEdits(listStore, pending.current);
+      if (list) {
+        pending.current = [];
+        selectedRef.current = list;
+        setSelected(list);
+      }
+      setListStatus(list ? 'saved' : 'failed');
+    }, () => setListStatus('failed'));
+  }, [listStore]);
+  const changeList = useCallback((edit: ListEdit) => {
+    pending.current.push(edit);
+    selectedRef.current = edit(selectedRef.current);
+    setSelected(selectedRef.current);
+    flushList();
+  }, [flushList]);
   // Another tab's change shows here at once, unless this tab holds entries storage does not (its last write failed).
   useEffect(
     () =>
       watchKey(listStore, SELECTED_KEY, () => {
-        if (!listSavedRef.current) return;
+        if (pending.current.length) return;
         const list = loadSelected(listStore);
         selectedRef.current = list;
         setSelected(list);
@@ -398,16 +408,19 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     setRound((r) => r + 1);
   }, [apply]);
   const addSelected = useCallback(
-    (s: Pick<Suggestion, 'password' | 'hint'>) => {
-      const rank = commonRank(s.password);
+    ({ password, hint }: Pick<Suggestion, 'password' | 'hint'>) => {
+      const rank = commonRank(password);
       if (rank !== undefined) return { added: false, problem: commonPasswordProblem(rank) };
-      changeList((list) => withEntry(list, { password: s.password, hint: s.hint, addedAt: new Date().toISOString() }));
+      changeList((list) => withEntry(list, { password, hint }));
       return { added: true };
     },
     [changeList],
   );
   const removeSelected = useCallback((password: string) => changeList((list) => withoutEntry(list, password)), [changeList]);
-  const clearSelected = useCallback(() => changeList(() => []), [changeList]);
+  const clearSelected = useCallback(() => {
+    const removed = new Set(selectedRef.current.map((entry) => entry.password));
+    changeList((entries) => entries.filter((entry) => !removed.has(entry.password)));
+  }, [changeList]);
   const isSelected = useCallback((password: string) => selected.some((e) => e.password === password), [selected]);
 
   // Each entry gets its zxcvbn reading once, when it is added (or, for an entry saved before readings existed, on the next visit), and keeps it.
@@ -425,34 +438,34 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
   }, [selected, zxcvbn, zxcvbnFailed, changeList]);
 
   const retrySaving = useCallback(() => {
-    // Memory holds what the failed writes did not; storage may hold another tab's entries. Keep both.
-    const stored = loadSelected(listStore);
-    changeList((memory) => [...memory, ...stored.filter((e) => !memory.some((m) => m.password === e.password))]);
+    flushList();
     setRetries((n) => n + 1);
-  }, [changeList, listStore]);
+  }, [flushList]);
 
   const practiceId = useRef(0);
   const practise = useCallback((s: Pick<Suggestion, 'password' | 'hint'>) => setPractice({ password: s.password, hint: s.hint, id: ++practiceId.current }), []);
 
   const forgetSession = useCallback(() => {
     clearSession(sessionStore);
+    clearScoreCaches();
+    clearReadingCache();
     setResult(null); // a timer pending for the old sentence is cleared when the inputs change
     setGenerated(null);
     const blank = (s: Settings) => (s.editedSentence === null ? s : { ...s, editedSentence: null });
     setApplied(blank);
     setDraft(blank);
-    setRound(0);
+    setRound((r) => r + 1);
     setPractice(null);
     setSessionEpoch((n) => n + 1);
   }, [sessionStore]);
 
   const persistence = useMemo<Persistence>(
     () => ({
-      list: !secretsPersisted ? 'visit-only' : listSaved ? 'saved' : 'failed',
+      list: !secretsPersisted ? 'visit-only' : listStatus,
       session: !secretsPersisted ? 'visit-only' : failedWrites.has('session') ? 'failed' : 'saved',
       settings: [...failedWrites].some((k) => k !== 'session') ? 'failed' : 'saved',
     }),
-    [secretsPersisted, listSaved, failedWrites],
+    [secretsPersisted, listStatus, failedWrites],
   );
 
   const drawn = drawnText(generated);
@@ -487,7 +500,6 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
       generated,
       newSentence,
       selected,
-      secretsPersisted,
       persistence,
       retrySaving,
       addSelected,
@@ -500,7 +512,7 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
       forgetSession,
       sessionEpoch,
     }),
-    [draft, applied, dirty, problems, notice, apply, discard, setReq, setSentenceOptions, setMappingSettings, sentence, sentenceSource, setSentence, setTypingMode, mappings, sort, result, busy, key, regenerate, generated, newSentence, selected, secretsPersisted, persistence, retrySaving, addSelected, removeSelected, clearSelected, isSelected, zxcvbnFailed, practice, practise, forgetSession, sessionEpoch],
+    [draft, applied, dirty, problems, notice, apply, discard, setReq, setSentenceOptions, setMappingSettings, sentence, sentenceSource, setSentence, setTypingMode, mappings, sort, result, busy, key, regenerate, generated, newSentence, selected, persistence, retrySaving, addSelected, removeSelected, clearSelected, isSelected, zxcvbnFailed, practice, practise, forgetSession, sessionEpoch],
   );
 
   return <PasswordsContext.Provider value={value}>{children}</PasswordsContext.Provider>;

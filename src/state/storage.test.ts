@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { browserStore, memoryStore, readJson, removeKey, writeJson } from './storage';
 
 describe('storage', () => {
@@ -31,6 +31,22 @@ describe('storage', () => {
     expect(writeJson(broken, 'k', 1)).toBe(false);
     expect(() => removeKey(broken, 'k')).not.toThrow();
     expect(writeJson(undefined, 'k', 1)).toBe(false);
+  });
+
+  it('keeps existing storage readable and removable when writes exceed quota', () => {
+    const store = memoryStore();
+    store.setItem('old', '1');
+    store.setItem = () => { throw new Error('quota'); };
+    vi.stubGlobal('localStorage', store);
+    try {
+      const local = browserStore('local');
+      expect(readJson(local, 'old')).toBe(1);
+      expect(writeJson(local, 'new', 2)).toBe(false);
+      removeKey(local, 'old');
+      expect(store.getItem('old')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('reports no browser storage outside a browser', () => {
