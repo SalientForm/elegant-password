@@ -6,6 +6,10 @@ import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
 import { EXIT } from './errors';
 import { main, VERSION } from './main';
 import { fakeIo, scratch, type FakeIo } from './testing';
+import { FIT_FIXES_DEFAULTS } from '../lib/fitFixes';
+
+// Which fixes are found is checked here, not how fast: a search cut short by a loaded machine would find fewer.
+FIT_FIXES_DEFAULTS.budgetMs = 60_000;
 
 async function run(args: string[], over: Parameters<typeof fakeIo>[0] = {}): Promise<{ code: number; io: FakeIo }> {
   const io = fakeIo(over);
@@ -32,7 +36,7 @@ describe('tep g: output', () => {
     const lines = io.out().trimEnd().split('\n');
     expect(lines).toHaveLength(11);
     expect(lines[0]).toBe('Config: none (no tep.yml in /nonexistent-tep-test-dir)'); // the table's first line says where the settings came from
-    expect(lines[1]).toMatch(/^1 {2}\S.* {3}Strength \d+ {2}Raw \d+ {2}Difficulty \d+ {2}Memorability \d+ {2}[\d.]+ bits$/);
+    expect(lines[1]).toMatch(/^1 {2}\S.* {3}Strength \d+ {2}Raw \d+ {2}Difficulty \d+ {2}Memorability \d+ {2}[\d.]+ bits(, below the \d+-bit target)?$/);
     expect(lines[2]).toMatch(/^ {3}hint: /);
     expect(io.out()).not.toContain(ESC);
   });
@@ -62,7 +66,7 @@ describe('tep g: output', () => {
     expect(Object.keys(data)).toEqual(['mode', 'typingMode', 'separator', 'sort', 'config', 'warnings', 'suggestions']);
     expect(data.config).toEqual({ file: null, path: null, why: 'no tep.yml in /nonexistent-tep-test-dir' });
     expect(data).toMatchObject({ mode: 'generated', typingMode: 'two-finger', separator: ' ', sort: 'difficulty' });
-    expect(Object.keys(data.suggestions[0])).toEqual(['password', 'hint', 'strength', 'raw', 'bits', 'difficulty', 'difficultyLabel', 'memorability', 'readings']);
+    expect(Object.keys(data.suggestions[0])).toEqual(['password', 'hint', 'strength', 'raw', 'bits', 'belowTarget', 'difficulty', 'difficultyLabel', 'memorability', 'readings']);
     expect(Object.keys(data.suggestions[0].readings)).toEqual(['strength', 'raw', 'difficulty', 'memorability']);
     expect(data.suggestions[0].readings.difficulty).toMatch(/\(two-finger\)$/);
   });
@@ -83,6 +87,8 @@ describe('tep g: warnings and notes on stderr', () => {
     const { code, io } = await run(['g', '--site', 'short-max-16', '--strength', 'strong']);
     expect(code).toBe(EXIT.ok);
     expect(io.out().trim()).not.toBe('');
+    const table = (await run(['g', '--site', 'short-max-16', '--strength', 'strong', '--no-color'], { stdoutTTY: true })).io.out();
+    expect(table.match(/bits, below the 50-bit target$/gm)).toHaveLength(5); // each password below the target is marked
     const err = io.err();
     expect(err.match(/out of reach/g)).toHaveLength(1);
     expect(err).not.toContain('The length limits allow at most'); // the engine's shorter warning is not repeated
@@ -98,6 +104,7 @@ describe('tep g: warnings and notes on stderr', () => {
     const { io } = await run(['g', '--site', 'short-max-16', '--strength', 'strong', '--format', 'json', '--quiet']);
     expect(io.err()).toBe('');
     expect(JSON.parse(io.out()).warnings.some((w: string) => /out of reach/.test(w))).toBe(true);
+    expect(JSON.parse(io.out()).suggestions.every((s: { belowTarget: boolean }) => s.belowTarget)).toBe(true); // every password is marked below the target
   });
 
   it('an option set by hand that the typing mode has no use for', async () => {
@@ -115,17 +122,22 @@ describe('tep g: warnings and notes on stderr', () => {
 
 describe('tep g: contradictions (exit 3)', () => {
   it('offers only fixes that work, and names the required characters when they are the squeeze', async () => {
-    // Lowering the minimum to 4 would not help: no sentence fits in 4 characters, so only raising the maximum is offered.
-    const short = await run(['g', '--max-length', '4']);
+    // Lowering the minimum to 4 would not help: nothing fitted to 4 characters has 3 symbols and a closing mark, so only raising the maximum is offered.
+    const short = await run(['g', '--max-length', '4', '--min-symbols', '3', '--min-uppercase', '0']);
     expect(short.code).toBe(EXIT.contradiction);
-    expect(short.io.err()).toMatch(/Fix: Raise the maximum length to \d+ or more \(--max-length\)\./); // found by the engine: 12 alone would not fit the default counts either
+    expect(short.io.err()).toMatch(/Fix: Raise the maximum length to \d+ or more \(--max-length\)\./);
     expect(short.io.err()).not.toContain('Lower the minimum length');
+    // Both ways when both make passwords: a sentence fitted to 6 characters, though none is drawn exactly.
+    const both = await run(['g', '--min-length', '20', '--max-length', '6']);
+    expect(both.code).toBe(EXIT.contradiction);
+    expect(both.io.err()).toContain('Fix: Lower the minimum length to 6 or less (--min-length), or raise the maximum length to 20 or more (--max-length).');
+    expect((await run(['g', '--min-length', '6', '--max-length', '6'])).code).toBe(EXIT.ok); // and lowering it to 6 does
     // No drawn sentence fits 12 characters with 8 capitals: the nearest is drawn and fitted, with a warning that names the squeeze.
     const squeeze = await run(['g', '--min-uppercase', '8', '--max-length', '12']);
     expect(squeeze.code).toBe(EXIT.ok);
     expect(squeeze.io.err()).toMatch(/warning: no sentence tep draws fits these settings, so the nearest was drawn and fitted to them:\n {2}No made-up sentence fits between 12 and 12 characters with 8 uppercase letters, 1 digit and 1 symbol\./);
     expect(squeeze.io.err()).toMatch(/required uppercase letters: 8 \(from --min-uppercase\)/); // the counts are among the values, with their sources
-    expect(squeeze.io.err()).toMatch(/Fix: Raise the maximum length to \d+ or more \(--max-length\)\./); // fewer capitals alone would not help here, so that is not offered
+    expect(squeeze.io.err()).toMatch(/Fix: To draw a sentence that fits exactly, raise the maximum length to \d+ or more \(--max-length\)\./); // fewer capitals alone would not help here, so that is not offered
     for (const p of squeeze.io.out().trim().split('\n')) expect(checkRequirements(p, { ...DEFAULT_REQUIREMENTS, minUppercase: 8, maxLength: 12 }).every((c) => c.met), p).toBe(true);
   });
 

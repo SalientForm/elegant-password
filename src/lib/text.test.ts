@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capitalise, lowerFirst, MAX_HINT_LENGTH, plural, sentenceLengthProblem } from './text';
+import { capitalise, lowerFirst, MAX_HINT_LENGTH, normalizeSentence, plural, sentenceLengthProblem, wordSpans } from './text';
 
 describe('the wording helpers', () => {
   it('pairs a count with the noun that agrees with it, the plural given when it is not an s', () => {
@@ -17,6 +17,16 @@ describe('the wording helpers', () => {
     expect(lowerFirst('ABC')).toBe('aBC');
     expect(capitalise('')).toBe('');
     expect(lowerFirst('')).toBe('');
+  });
+});
+
+describe('wordSpans', () => {
+  it("finds each normalised word where it is written: apostrophes and accents inside the word, punctuation outside it", () => {
+    expect(wordSpans("my dog's toys")).toEqual([[0, 2], [3, 8], [9, 13]]);
+    for (const s of ["Sally's café: eats 3 sweets!", "  the dogs' toys — 'quoted' ", 'cafe\u0301 e\u0301te\u0301', 'naïve ÆON straße 2026', "''", '']) {
+      const spans = wordSpans(s);
+      expect(spans.map(([a, b]) => normalizeSentence(s.slice(a, b)).join(''))).toEqual(normalizeSentence(s));
+    }
   });
 });
 

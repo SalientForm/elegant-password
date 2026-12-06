@@ -15,7 +15,7 @@ const applied = (inputs: GenerateInputs, fix: FitFix): GenerateInputs =>
 describe('fitFixes', () => {
   it('finds single changes that make passwords where none could be made, options before rules, each one tried', () => {
     expect(runInputs(tight).ok).toBe(false);
-    const fixes = fitFixes(tight);
+    const fixes = fitFixes(tight, { budgetMs: 60_000 }); // which fixes, not how fast: a loaded machine would cut the search short
     expect(fixes).toContainEqual({ kind: 'req', key: 'separator', value: '' });
     expect(fixes).toContainEqual({ kind: 'req', key: 'maxLength', value: 11 }); // the lowest maximum that works
     const firstRule = fixes.findIndex((f) => f.kind === 'req' && ['maxLength', 'minLength', 'minUppercase', 'minDigits', 'minSymbols', 'minLowercase'].includes(f.key));

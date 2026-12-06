@@ -162,6 +162,7 @@ export interface ModeMeasure {
   difficulty: number;
   /** The same passwords scored ten-finger, for comparison. */
   tenFinger: number;
+  /** Mean of the cards' own bits (each fitted password with its hint), not the draw's plan. */
   bits: number;
   memorability: number;
   length: number;
@@ -181,15 +182,15 @@ export const MODE_MEASURES: {
   defaults: Record<TypingMode, number>;
   byMode: Record<TypingMode, ModeMeasure>;
 } = {
-  asOf: '2026-10-22',
+  asOf: '2026-12-06',
   n: 600,
   rules: 'Typical site',
-  defaults: { 'two-finger': 55.3, 'ten-finger': 41.6, 'one-handed': 53.5, quick: 49.8 },
+  defaults: { 'two-finger': 47.8, 'ten-finger': 43.4, 'one-handed': 52.4, quick: 53.6 },
   byMode: {
-    'two-finger': { difficulty: 38.6, tenFinger: 33.2, bits: 41.4, memorability: 73.8, length: 25.4 },
-    'ten-finger': { difficulty: 41.6, tenFinger: 41.6, bits: 42.7, memorability: 73.7, length: 28.7 },
-    'one-handed': { difficulty: 38, tenFinger: 29.3, bits: 44.9, memorability: 68.9, length: 30.3 },
-    quick: { difficulty: 38.2, tenFinger: 23, bits: 17.4, memorability: 93, length: 16 },
+    'two-finger': { difficulty: 32.9, tenFinger: 33.8, bits: 43.9, memorability: 70.7, length: 20.9 },
+    'ten-finger': { difficulty: 43.4, tenFinger: 43.4, bits: 49.9, memorability: 71.3, length: 24 },
+    'one-handed': { difficulty: 37.2, tenFinger: 32.1, bits: 52.1, memorability: 66.6, length: 26.2 },
+    quick: { difficulty: 47.6, tenFinger: 30.6, bits: 25.3, memorability: 78.1, length: 12.2 },
   },
 };
 

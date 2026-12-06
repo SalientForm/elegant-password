@@ -50,14 +50,14 @@ const status = () => within(panel()).getByRole('status').textContent;
 describe('SessionControls', () => {
   it('says the session is kept through a reload on the app\'s own origin, and offers no retry', () => {
     mount();
-    expect(hint()).toMatch(/^The passwords on screen and your sentences are kept through a reload of this tab, and gone when it closes\./);
+    expect(hint()).toMatch(/^The passwords on screen and the sentence, drawn or your own, are kept through a reload of this tab, and gone when it closes\./);
     expect(hint()).toMatch(/Forgetting the session clears them and the password under test, and draws a new sentence; My list and your settings stay\.$/);
     expect(screen.queryByRole('button', { name: 'Try saving again' })).toBeNull();
   });
 
   it('says the session is in memory only on a shared origin', () => {
     mount({ persistSecrets: false });
-    expect(hint()).toMatch(/^The passwords on screen and your sentences are kept in memory only, and gone when this tab reloads or closes\./);
+    expect(hint()).toMatch(/^The passwords on screen and the sentence, drawn or your own, are kept in memory only, and gone when this tab reloads or closes\./);
     expect(screen.queryByRole('button', { name: 'Try saving again' })).toBeNull();
   });
 

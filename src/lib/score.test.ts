@@ -66,7 +66,7 @@ describe('scoreCold', () => {
     expect(scoreCold('Big;otters;eat;42;F;cake', 'big otters eat 42 for cake')).toEqual(mixed);
   });
 
-  it('reads the documented sentence-mode example', () => {
+  it('reads the documented fitting example', () => {
     const s = scoreCold('jr;B;5ls;Fpc', 'jupiter brings 5 leds for piece');
     expect(s.words.map((w) => `${w.word}:${w.form}:${w.text}`)).toEqual([
       'jupiter:short:jr',
@@ -130,7 +130,17 @@ describe('scoreCold', () => {
     expect(scoreCold('', '').bits).toBe(0);
   });
 
-  it('agrees with sentence mode, which uses it for every card', () => {
+  it('counts which words became random initials for one of the tool\'s sentences too, since fitting draws them', () => {
+    const r = generate({ ...DEFAULT_REQUIREMENTS, initials: 1, twists: 0, count: 5, maxLength: 64 }, { rng: seeded(3) });
+    const withInitial = r.suggestions.map((s) => scoreCold(s.password, s.hint)).filter((c) => c.words.some((w) => w.form === 'initial'));
+    expect(withInitial.length).toBeGreaterThan(0);
+    for (const c of withInitial) {
+      expect(c.template).toBeDefined(); // the tool's sentence, matched to its template
+      expect(c.initialBits).toBeGreaterThan(0);
+    }
+  });
+
+  it('agrees with fitting, which uses it for every card', () => {
     const r = fromSentence('the otters eat their salad at noon', req({ minDigits: 2, minSymbols: 3, twists: 2, count: 5 }), undefined, { rng: seeded(6) });
     for (const s of r.suggestions) {
       const cold = scoreCold(s.password, s.hint);

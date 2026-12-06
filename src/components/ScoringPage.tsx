@@ -104,19 +104,19 @@ export function ScoringPage() {
         <p>
           Entropy: log2 of the number of passwords the generator could have produced in exactly the same way, assuming
           the attacker knows this tool, its word lists, the sentence patterns, every rule and the swaps switched on in
-          this session, so only the random choices count. Which words were drawn, where the number went, which
-          spellings the swaps chose: those add bits. Fixed rules add nothing: capitalising the first letter, the
-          separator, which words become initials, and the deliberate swaps that ease awkward words. The closing symbol
+          this session, so only the random choices count. Which words were drawn, where the number went, which words
+          became random initials, which spellings the swaps chose: those add bits. Fixed rules add nothing:
+          capitalising the first letter, the separator, and the deliberate swaps that ease awkward words. The closing symbol
           is drawn at random for each password, for variety, but counts nothing either. 40 bits means about a
           trillion equally likely passwords.
         </p>
         <p>
           Before a sentence is drawn, every way to fill the chosen sentence pattern within the length limits is counted
-          by dynamic programming, and the password is then drawn uniformly from exactly that set. The bits panel under
+          by dynamic programming, and the sentence is then drawn uniformly from exactly that set. The bits panel under
           the suggestions shows this figure, the pool each slot was drawn from, and what the length limits cost. Each
           card also shows its own bits figure, dim beside the badges: the hint's words found in the password (whole,
           shortened, as an initial, or swapped), matched to a sentence pattern and counted at the most restrictive
-          typing-comfort level that contains them, plus the number of distinct ways the swaps found could have landed,
+          typing-comfort level that contains them, plus which of them became random initials and the number of distinct ways the swaps found could have landed,
           over the swaps in force (one custom swap makes the count run over {BUILT_IN_MAPPINGS.length + 1} mappings, not {BUILT_IN_MAPPINGS.length}). It does not know the
           length limits, so it can sit above the plan's figure. It needs the session, so it is never saved with a
           password: My list and the typing test show the badges only.

@@ -38,7 +38,7 @@ export interface Resolved {
 export interface ResolveEnv {
   /** Whether stdout is a terminal: it decides the count's default. */
   tty: boolean;
-  /** The user's own sentence, for sentence mode; undefined to make one up. */
+  /** The user's own sentence; undefined to draw one. */
   sentence?: string;
 }
 

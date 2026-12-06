@@ -21,7 +21,7 @@ import { DEFAULT_SORT } from '../lib/sort';
 import { capitalise } from '../lib/text';
 import { MAX_LENGTH, MAX_TARGET_BITS, MIN_LENGTH } from '../lib/validation';
 import { explainProblem } from './messages';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, fieldNamed, fieldsIn, parseValue, reqField, STRENGTH_NAMES, type CliField } from './fields';
+import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, fieldNamed, fieldsIn, parseValue, reqField, STRENGTH_NAMES, type CliField } from './fields';
 import { MODE_NAMES, SITE_NAMES } from '../lib/config/names';
 import type { Source } from './sources';
 
@@ -537,6 +537,3 @@ export function outputHowShape(): SelectShape<boolean> {
     apply: (a) => a,
   };
 }
-
-/** A value as the review screen shows it. */
-export const shown = (f: CliField, value: unknown) => describeValue(f, value);

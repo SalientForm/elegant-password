@@ -9,7 +9,7 @@ import { activeMappings } from '../lib/mappingSettings';
 import { loadMappingSettings } from './mappingStore';
 import { SELECTED_KEY } from './selectedStore';
 import { loadSession, SESSION_KEY } from './sessionStore';
-import { MODE_KEY, REQUIREMENTS_KEY, TYPING_MODE_KEY } from './settingsStore';
+import { REQUIREMENTS_KEY, TYPING_MODE_KEY } from './settingsStore';
 import type { ZxcvbnCheck } from './zxcvbnCheck';
 import { memoryStore, type KeyValueStore } from './storage';
 import { BUILT_IN_MAPPINGS, mappingKey } from '../lib/twists';
@@ -269,7 +269,7 @@ describe('PasswordsProvider', () => {
     await settled();
     expect(own(gen.runs[0]!)).toBe('my secret sentence');
     expect(text('box')).toBe('my secret sentence');
-    expect(text('source')).toBe('custom');
+    expect(text('source')).toBe('own');
     expect(loadSession(session)!.edited).toBe('my secret sentence');
   });
 
@@ -458,20 +458,20 @@ describe('PasswordsProvider: one sentence box', () => {
     await settled();
     const drawn = text('sentence')!;
     expect(text('box')).toBe(drawn);
-    expect(text('source')).toBe('generated');
+    expect(text('source')).toBe('drawn');
 
     fireEvent.click(screen.getByText('type'));
     expect(text('box')).toBe('Sally eats sweets on Sundays');
-    expect(text('source')).toBe('custom'); // the label follows the box at once, before Submit
+    expect(text('source')).toBe('own'); // the label follows the box at once, before Submit
     fireEvent.click(screen.getByText('apply'));
     await waitFor(() => expect(gen.runs).toHaveLength(2));
     await settled();
     expect(own(gen.runs[1]!)).toBe('Sally eats sweets on Sundays');
     expect(text('sentence')).toBe(drawn); // the generated sentence is still kept behind it
-    expect(text('source')).toBe('custom');
+    expect(text('source')).toBe('own');
 
     fireEvent.click(screen.getByText('untype'));
-    expect(text('source')).toBe('generated');
+    expect(text('source')).toBe('drawn');
     fireEvent.click(screen.getByText('apply'));
     await waitFor(() => expect(gen.runs).toHaveLength(3));
     expect(own(gen.runs[2]!)).toBeNull();
@@ -484,7 +484,7 @@ describe('PasswordsProvider: one sentence box', () => {
     const drawn = text('sentence')!;
     fireEvent.click(screen.getByText('respace'));
     expect(text('box')).not.toBe(drawn); // the box keeps what was typed while it is a draft
-    expect(text('source')).toBe('generated');
+    expect(text('source')).toBe('drawn');
     fireEvent.click(screen.getByText('apply'));
     await new Promise((r) => setTimeout(r, 20));
     expect(gen.runs).toHaveLength(1); // nothing to make again
@@ -508,7 +508,7 @@ describe('PasswordsProvider: one sentence box', () => {
     await waitFor(() => expect(text('sentence')).not.toBe(''));
     expect(text('sentence')).not.toBe(drawn);
     expect(text('box')).toBe(text('sentence'));
-    expect(text('source')).toBe('generated');
+    expect(text('source')).toBe('drawn');
   });
 
   it('replaces a custom sentence with a generated one on Generate, and keeps it through a new typing mode', async () => {
@@ -522,42 +522,13 @@ describe('PasswordsProvider: one sentence box', () => {
     await settled();
     expect(own(gen.runs[1]!)).toBe('Sally eats sweets on Sundays'); // the user's own sentence survives a new typing mode
     expect(text('box')).toBe('Sally eats sweets on Sundays');
-    expect(text('source')).toBe('custom');
+    expect(text('source')).toBe('own');
 
     fireEvent.click(screen.getByText('new-sentence'));
-    await waitFor(() => expect(text('source')).toBe('generated'));
+    await waitFor(() => expect(text('source')).toBe('drawn'));
     await settled();
     expect(text('box')).toBe(text('sentence'));
     expect(own(gen.runs.at(-1)!)).toBeNull();
-  });
-
-  it('carries a session saved with Custom Sentence open into the box, once', async () => {
-    const local = memoryStore();
-    const session = memoryStore();
-    local.setItem(MODE_KEY, JSON.stringify('sentence'));
-    session.setItem(SESSION_KEY, JSON.stringify({ key: 'old', round: 0, sentence: 'Sally eats sweets on Sundays', outcome: null }));
-    const gen = countingEngine();
-    mount(gen, local, session);
-    await waitFor(() => expect(gen.runs).toHaveLength(1));
-    await settled();
-    expect(own(gen.runs[0]!)).toBe('Sally eats sweets on Sundays');
-    expect(text('box')).toBe('Sally eats sweets on Sundays');
-    expect(text('source')).toBe('custom');
-    expect(local.getItem(MODE_KEY)).toBeNull();
-    expect(loadSession(session)!.sentence).toBeUndefined();
-  });
-
-  it('drops the old Custom Sentence text from a session saved with Generated Sentence open', async () => {
-    const local = memoryStore();
-    const session = memoryStore();
-    local.setItem(MODE_KEY, JSON.stringify('generated'));
-    session.setItem(SESSION_KEY, JSON.stringify({ key: 'old', round: 0, sentence: 'Sally eats sweets on Sundays', outcome: null }));
-    const gen = countingEngine();
-    mount(gen, local, session);
-    await settled();
-    expect(own(gen.runs[0]!)).toBeNull();
-    expect(text('source')).toBe('generated');
-    expect(local.getItem(MODE_KEY)).toBeNull();
   });
 });
 

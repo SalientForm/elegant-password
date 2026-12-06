@@ -2,13 +2,18 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { relevantTo } from './components/TwistsPanel';
 import { dismissSlow, reportSlow } from './state/slow';
 import { REQUIREMENTS_KEY, REQUIREMENTS_VERSION, TYPING_MODE_KEY } from './state/settingsStore';
 import { DEFAULT_REQUIREMENTS } from './lib/generate';
 import { profileValues } from './lib/modeProfiles';
+import { FIT_FIXES_DEFAULTS } from './lib/fitFixes';
 import { MEDIUM, NARROW, PHONE } from './components/useMediaQuery';
 
 afterEach(cleanup);
+
+// Which fixes are found is checked here, not how fast: a search cut short by a loaded machine would find fewer.
+FIT_FIXES_DEFAULTS.budgetMs = 60_000;
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
@@ -286,7 +291,12 @@ describe('App: order and pages', () => {
     const swaps = screen.getAllByRole('button', { name: /^[a-z]+→/ }) as HTMLButtonElement[];
     const greyed = swaps.filter((b) => b.disabled);
     expect(greyed.length).toBeGreaterThan(0); // a few words never hold every swap's letters
-    for (const b of swaps) expect(b.disabled).toBe(!words.includes(b.textContent!.split('→')[0]!)); // greyed exactly when its letters are not in the sentence
+    const canApply = relevantTo(words.split(' '), DEFAULT_REQUIREMENTS.easeSwaps);
+    for (const b of swaps) {
+      const from = b.textContent!.split('→')[0]!;
+      expect(b.disabled).toBe(!canApply({ from })); // greyed exactly when its letters cannot come together in a word as fitting types it
+      if (words.includes(from)) expect(b.disabled).toBe(false); // side by side in the sentence as written: never greyed
+    }
     expect(screen.getByText('A greyed swap\'s letters are not in the sentence, so it cannot apply.')).toBeTruthy();
   });
 

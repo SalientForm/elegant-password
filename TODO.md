@@ -19,7 +19,7 @@ most urgent.
   typing mode, the site preset and only the values it overrides, and every
   value it leaves out takes the package's default (a caller can leave made-up
   nouns alone, for example). The package resolves and checks the result
-  (`problemsOf`, `warningsOf`) and returns the problems, never fixing them
+  (`configProblems`, `warningsOf`) and returns the problems, never fixing them
   quietly.
   The config format `tep` writes becomes the one way Elegant Passwords
   manages its configuration, in the web app and the CLI alike, provided by

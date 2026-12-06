@@ -9,7 +9,7 @@ import { SelectedList } from './components/SelectedList';
 import { SessionControls } from './components/SessionControls';
 import { SiteRules } from './components/SiteRules';
 import { CopyButton } from './components/CopyButton';
-import { FittingOptions, SentenceField, SentenceStrength } from './components/SentenceMode';
+import { FittingOptions, SentenceField, SentenceStrength } from './components/Sentence';
 import { StrengthPanel } from './components/StrengthPanel';
 import { SuggestionCard, type CardContext } from './components/SuggestionCard';
 import { DiceIcon, MenuIcon, RefreshIcon } from './components/icons';
@@ -249,13 +249,14 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
       </button>
     </div>
   );
-  // Kept until the batch or the uppercase rule changes, so the cards' memo holds.
+  // Kept until the batch or the target changes, so the cards' memo holds.
+  const targetBits = applied.req.targetBits;
   const context = useMemo<CardContext | undefined>(
-    () => (outcome?.ok ? { separator: outcome.separator, minUppercase: applied.req.minUppercase, source: outcome.source } : undefined),
-    [outcome, applied.req.minUppercase],
+    () => (outcome?.ok ? { separator: outcome.separator, source: outcome.source, targetBits } : undefined),
+    [outcome, targetBits],
   );
   const sentenceField = useRef<HTMLTextAreaElement>(null);
-  const custom = p.sentenceSource === 'custom';
+  const custom = p.sentenceSource === 'own';
   // Difficulty is for the chosen typing mode, so "Difficulty" order follows it too.
   const typingMode = p.typingMode;
   const ordered = useMemo(() => (outcome?.ok ? presentSuggestions(outcome.suggestions, typingMode, p.sort) : []), [outcome, typingMode, p.sort]);
@@ -265,7 +266,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   const madeFrom = outcome?.ok ? (outcome.source === 'own' ? (applied.editedSentence ?? '') : (outcome.generated?.words.join(' ') ?? '')) : '';
   const fitted = outcome?.ok && outcome.typedWords && draft.req.madeUp === applied.req.madeUp && normalizeSentence(madeFrom).join(' ') === normalizeSentence(p.sentence).join(' ') ? outcome.typedWords : undefined;
   const swappable = swapWords(p.sentence, draft.req.madeUp, fitted)?.join(' ');
-  const relevant = useMemo(() => (swappable ? relevantTo(swappable.split(' ')) : undefined), [swappable]);
+  const relevant = useMemo(() => (swappable ? relevantTo(swappable.split(' '), draft.req.easeSwaps) : undefined), [swappable, draft.req.easeSwaps]);
   // Keys follow the password so a card keeps its open "Why?" when the order changes; a repeated password gets a suffix.
   const seen = new Map<string, number>();
   const keys = ordered.map((s) => {
@@ -441,7 +442,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
           {outcome.plan ? (
             <StrengthPanel plan={outcome.plan} target={applied.req.targetBits} />
           ) : (
-            <SentenceStrength suggestions={outcome.suggestions} sentence={outcome.suggestions[0]?.hint ?? applied.editedSentence ?? ''} />
+            <SentenceStrength suggestions={outcome.suggestions} sentence={outcome.suggestions[0]?.hint ?? applied.editedSentence ?? ''} drawn={outcome.source === 'drawn'} />
           )}
         </div>
       )}

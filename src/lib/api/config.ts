@@ -48,7 +48,7 @@ export type Resolved =
   | {
       ok: true;
       settings: Settings;
-      /** Worth saying, but passwords can be made: no sentence can be drawn (only one of the caller's own), a strength target out of reach, an option the typing mode has no use for. */
+      /** Worth saying, but passwords can be made: no sentence can be drawn to fit the rules exactly (the nearest is drawn and fitted), a strength target out of reach, an option the typing mode has no use for. */
       warnings: Message[];
       /** What the reading took as it is: a version 1 configuration read as version 2. */
       notes: string[];

@@ -346,6 +346,7 @@ div.error > * + * { margin-top: 0.4rem; }
 .badge-tip { display: inline-block; }
 /* This session's bits figure: beside the badges, dim, not a score. */
 .bits { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+.bits.below { color: var(--warn); white-space: normal; } /* below the strength target */
 /* Raw, the naive figure: a quieter badge than the three scores, so it does not compete with them. */
 .badge.raw { font-weight: 400; color: var(--muted); border-color: color-mix(in srgb, currentColor 55%, transparent); } /* gray; its border is thinned to match the light-weight text, which a full-strength line would outweigh */
 /* zxcvbn's reading: the fourth badge, in four words. */
@@ -412,9 +413,9 @@ table.rubric { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .crack dd { margin: 0.15rem 0 0; font-weight: 600; }
 @media (max-width: 600px) { .crack { grid-template-columns: 1fr; } }
 
-.mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.3rem; }
-.mode-tabs button { border: 0; padding: 0.55rem; font-weight: 600; color: var(--muted); }
-.mode-tabs button[aria-selected='true'] { background: var(--accent-soft); color: var(--accent); }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.3rem; }
+.tabs button { border: 0; padding: 0.55rem; font-weight: 600; color: var(--muted); }
+.tabs button[aria-selected='true'] { background: var(--accent-soft); color: var(--accent); }
 .sentence { display: grid; gap: 0.6rem; }
 .sentence-card { display: grid; gap: 0.8rem; }
 /*
@@ -441,8 +442,8 @@ table.rubric { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .panel.fitting > h2, .panel.fitting > .hint { margin: 0; }
 .sentence-label { display: flex; align-items: center; gap: 0.5rem; }
 /* Where the sentence in the box comes from: Generated in the accent, Custom in the warning colour, so an edit that turns it Custom shows. */
-.sentence-source.generated { color: var(--accent); background: var(--accent-soft); }
-.sentence-source.custom { color: var(--warn); background: var(--warn-soft); }
+.sentence-source.drawn { color: var(--accent); background: var(--accent-soft); }
+.sentence-source.own { color: var(--warn); background: var(--warn-soft); }
 .sentence-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .sentence-row .sentence-text { flex: 1 1 0; min-width: 0; }
 .sentence-row .copy-status:not(.sr-only) { flex-basis: 100%; } /* a failed copy's message gets a line of its own under the sentence */
@@ -532,7 +533,7 @@ textarea.sentence-text { display: block; font-family: inherit; color: var(--ink)
 .working { font-size: 0.8rem; color: var(--muted); }
 .batch.stale { opacity: 0.6; transition: opacity 0.2s; }
 .batch { display: grid; gap: 0.9rem; }
-.mode-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 [role='tabpanel'][hidden] { display: none; }
 .actions .status { font-size: 0.75rem; }
 

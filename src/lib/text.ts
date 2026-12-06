@@ -1,4 +1,4 @@
-// Word-level text helpers shared by sentence mode and the cold scorer, and
+// Word-level text helpers shared by fitting and the cold scorer, and
 // the small wording helpers every module that writes a sentence uses (a
 // count and its noun, a first letter up or down). Kept free of other
 // imports so the scorer never depends on the generator, and any module,
@@ -48,6 +48,31 @@ export function normalizeSentence(sentence: string): string[] {
     .replace(/['’]/g, '')
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
+}
+
+/**
+ * Where each of normalizeSentence's words sits in the sentence as written:
+ * [start, end) per word, in the same order, so a word can be replaced in
+ * place ("dog's" whole, accents and all). An apostrophe or an accent on its
+ * own is part of the word around it; any other character ends the word.
+ */
+export function wordSpans(sentence: string): [number, number][] {
+  const spans: [number, number][] = [];
+  let start = -1;
+  let end = -1;
+  for (let i = 0; i < sentence.length; i++) {
+    const c = sentence[i]!.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (c === '' || c === "'" || c === '’') continue;
+    if (/^[a-z0-9]+$/.test(c)) {
+      if (start < 0) start = i;
+      end = i + 1;
+    } else if (start >= 0) {
+      spans.push([start, end]);
+      start = -1;
+    }
+  }
+  if (start >= 0) spans.push([start, end]);
+  return spans;
 }
 
 /** "sweets" -> "swts": keep the first letter, drop the vowels after it. */

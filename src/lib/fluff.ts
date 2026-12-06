@@ -1,4 +1,4 @@
-// Padding ("fluff") for sentence mode: when the sentence, even with every
+// Padding ("fluff") for fitting: when the sentence, even with every
 // word kept whole, is shorter than the site's minimum, fill the gap with
 // things that are easy to remember and type. Everything here is planned
 // arithmetically so the result lands on the minimum exactly, with no

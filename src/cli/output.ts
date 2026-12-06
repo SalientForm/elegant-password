@@ -53,7 +53,8 @@ export interface Shown {
   suggestions: Suggestion[];
   typingMode: TypingMode;
   sort: SortOrder;
-  minUppercase: number;
+  /** The strength target, so a password below it is marked. */
+  targetBits: number;
   /** Warnings for stderr, also put in the JSON. */
   warnings: string[];
 }
@@ -70,7 +71,7 @@ export function planLines(plan: Plan): string[] {
 }
 
 /** The "Why?" of one password, as lines. */
-export function explainLines(s: Suggestion, context: { separator: string; minUppercase: number }): string[] {
+export function explainLines(s: Suggestion, context: { separator: string }): string[] {
   const words = s.words.map((w) => {
     const role = roleLabel(w);
     return w.text === w.original ? `${w.text} (${role})` : `${w.text} for "${w.original}" (${role})`;
@@ -90,13 +91,14 @@ export function renderTable(shown: Shown, p: Paint, explain: boolean): string {
   const { suggestions, outcome } = shown;
   const width = Math.max(...suggestions.map((s) => [...s.password].length));
   const index = String(suggestions.length).length;
-  const context = { separator: outcome.separator, minUppercase: shown.minUppercase };
+  const context = { separator: outcome.separator };
   const lines: string[] = [p.dim(configLine(shown.config))];
   if (explain && outcome.plan) lines.push(...planLines(outcome.plan).map((l) => p.dim(l)), '');
   suggestions.forEach((s, i) => {
     const n = String(i + 1).padStart(index);
-    // The bits are this session's figure, counted from the password and its hint for every sentence (an attacker who knows tep and the swaps in force), not a score: dim, after the badges.
-    lines.push(`${p.dim(n)}  ${p.bold(s.password)}${' '.repeat(width - [...s.password].length)}   ${badges(readingsOf(s), p)}  ${p.dim(`${s.bits.toFixed(1)} bits`)}`);
+    // The bits are this session's figure, counted from the password and its hint for every sentence (an attacker who knows tep and the swaps in force), not a score: dim, after the badges, and marked when below the target.
+    const bits = s.bits < shown.targetBits ? p.yellow(`${s.bits.toFixed(1)} bits, below the ${shown.targetBits}-bit target`) : p.dim(`${s.bits.toFixed(1)} bits`);
+    lines.push(`${p.dim(n)}  ${p.bold(s.password)}${' '.repeat(width - [...s.password].length)}   ${badges(readingsOf(s), p)}  ${bits}`);
     const pad = ' '.repeat(index + 2);
     lines.push(`${pad}${p.dim(`hint: ${s.hint}`)}`);
     if (explain) {
@@ -111,7 +113,7 @@ export const renderPlain = (shown: Shown) => `${shown.suggestions.map((s) => s.p
 
 export function renderJson(shown: Shown, explain: boolean): string {
   const { outcome } = shown;
-  const context = { separator: outcome.separator, minUppercase: shown.minUppercase };
+  const context = { separator: outcome.separator };
   return `${JSON.stringify(
     {
       mode: outcome.source === 'own' ? 'sentence' : 'generated', // tep's documented values, from before the one engine
@@ -129,6 +131,7 @@ export function renderJson(shown: Shown, explain: boolean): string {
           strength: s.strength,
           raw: s.raw,
           bits: s.bits,
+          belowTarget: s.bits < shown.targetBits,
           difficulty: s.difficulty.score,
           difficultyLabel: s.difficulty.label,
           memorability: s.memorability,

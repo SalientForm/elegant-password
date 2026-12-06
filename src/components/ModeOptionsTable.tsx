@@ -62,7 +62,8 @@ export function ModeMeasuresTable() {
     <>
       <p className="hint">
         At the {rules} rules, {n.toLocaleString('en')} suggestions per mode, measured {asOf}. Difficulty is the mean in the mode's own
-        rubric; "defaults" is the ten-finger options scored in that mode, the figure a mode's options have to beat.
+        rubric; "defaults" is the ten-finger options scored in that mode, the figure a mode's options have to beat. Bits is
+        the mean of the cards' own figure, each fitted password counted with its hint.
       </p>
       <div className="table-scroll">
         <table className="rubric stack" aria-label="Measured by mode">

@@ -68,7 +68,7 @@ A move, with no change in behaviour.
   core's own caller uses the key path. The CLI keeps the count, the
   terminal rule and the sort.
 - `resolveConfig(config)`: the schema check, the layering, then
-  `problemsOf` and `warningsOf`, with each problem and warning naming its
+  `configProblems` and `warningsOf`, with each problem and warning naming its
   config keys through the field table. It returns `changed`: the
   `options` keys whose values differ from the typing mode's profile.
   `Settings` is a branded type, opaque to callers.
@@ -108,7 +108,7 @@ A move, with no change in behaviour.
   written as values, `rules` in full, no `site`. The requirements,
   sentence options, typing mode and swaps keys are read once (with
   `readRequirements`' repairs first), written as the configuration, and
-  removed. The open sentence mode and the sort keep their keys.
+  removed. The sort keeps its key.
 - `PasswordsProvider` loads and saves through it, and stops using
   `settingsStore`'s four loaders and `mappingStore`.
 - My list: `SelectedEntry` gains `config`, saved with each card's

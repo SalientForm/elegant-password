@@ -56,7 +56,8 @@ export type Outcome =
        * this tool and these settings: the sentence's share, before fitting.
        * Present when the sentence was drawn (the nearest sentence included,
        * counted under the rules it was drawn for), or kept and its shape
-       * still fits the rules; absent for the user's own sentence.
+       * still fits the rules (the kept nearest sentence: those it was drawn
+       * for); absent for the user's own sentence.
        */
       drawnBits?: number;
       suggestions: Suggestion[];

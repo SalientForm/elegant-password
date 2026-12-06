@@ -3,9 +3,9 @@ import { usePasswords } from '../state/PasswordsProvider';
 
 /** Where the session is kept, in words. */
 const WHERE = {
-  saved: 'The passwords on screen and your sentences are kept through a reload of this tab, and gone when it closes.',
-  'visit-only': 'The passwords on screen and your sentences are kept in memory only, and gone when this tab reloads or closes.',
-  failed: 'The passwords on screen and your sentences could not be saved for a reload (this browser’s storage is full or blocked): a reload loses them.',
+  saved: 'The passwords on screen and the sentence, drawn or your own, are kept through a reload of this tab, and gone when it closes.',
+  'visit-only': 'The passwords on screen and the sentence, drawn or your own, are kept in memory only, and gone when this tab reloads or closes.',
+  failed: 'The passwords on screen and the sentence, drawn or your own, could not be saved for a reload (this browser’s storage is full or blocked): a reload loses them.',
 } as const;
 
 /**

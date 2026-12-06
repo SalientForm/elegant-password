@@ -24,8 +24,6 @@ export interface StoredSession {
   generated?: GeneratedSentence;
   /** The sentence box's text when it is the user's own: typed, or the generated one edited. */
   edited?: string;
-  /** Custom Sentence's text, from before the one sentence box; read once (PasswordsProvider), never written. */
-  sentence?: string;
 }
 
 const isStringArray = (x: unknown): x is string[] => Array.isArray(x) && x.every(isString);
@@ -125,14 +123,13 @@ export function isOutcome(x: unknown): x is Outcome {
 }
 
 export function parseSession(raw: unknown): StoredSession | undefined {
-  if (!isRecord(raw) || !isString(raw.key) || !isFiniteNumber(raw.round) || (raw.sentence !== undefined && !isString(raw.sentence))) return undefined;
+  if (!isRecord(raw) || !isString(raw.key) || !isFiniteNumber(raw.round)) return undefined;
   if (raw.outcome !== null && !isOutcome(raw.outcome)) return undefined;
   // A made-up sentence that does not parse, or that the tool could not have drawn (a word off its slot's list, an
   // empty word, a shape it never makes), is dropped on its own, not repaired: the app draws a new one.
   const generated = isGeneratedSentence(raw.generated) && couldBeDrawn(raw.generated.slots, raw.generated.words) ? { generated: raw.generated } : {};
   const edited = isString(raw.edited) ? { edited: raw.edited } : {}; // the user's own sentence, which needs no generated one
-  const sentence = isString(raw.sentence) ? { sentence: raw.sentence } : {};
-  return { key: raw.key, round: raw.round, outcome: raw.outcome as Outcome | null, ...generated, ...edited, ...sentence };
+  return { key: raw.key, round: raw.round, outcome: raw.outcome as Outcome | null, ...generated, ...edited };
 }
 
 /** The stored session, or undefined. A stored record that does not parse is removed, so the next load (and a reload) starts clean instead of meeting it again. */

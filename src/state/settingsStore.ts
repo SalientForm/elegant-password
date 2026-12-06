@@ -1,24 +1,19 @@
 // Settings that survive a reload: the site requirements, the options for
-// fitting a custom sentence, the suggestion order and the typing mode difficulty is scored for. None of these is a secret, so they live
+// fitting the sentence, the suggestion order and the typing mode difficulty is scored for. None of these is a secret, so they live
 // in localStorage. Anything malformed falls back to the default.
 
 import { LENGTH_TAG_CHOICES, SHRINK_CHOICES } from '../lib/choices';
 import { DEFAULT_TYPING_MODE, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
-/** The sentence tabs a session before the one box stored: the Generated Sentence tab, or Custom Sentence. */
-export type Mode = 'generated' | 'sentence';
-const MODES: readonly Mode[] = ['generated', 'sentence'];
 import type { LengthTag } from '../lib/fluff';
 import { DEFAULT_SENTENCE_OPTIONS, SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE, type SentenceOptions, type ShrinkStyle } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
 import { COMFORT_SHARE } from '../lib/grammar';
 import { DEFAULT_SORT, SORT_ORDERS, type SortOrder } from '../lib/sort';
-import { isBoolean, isFiniteNumber, isRecord, isString, readJson, removeKey, writeJson, type KeyValueStore } from './storage';
+import { isBoolean, isFiniteNumber, isRecord, isString, readJson, writeJson, type KeyValueStore } from './storage';
 import { FIELD_LABELS, ruleProblems } from '../lib/validation';
 
 export const REQUIREMENTS_KEY = 'elegant-passwords:requirements:v1';
 export const SENTENCE_OPTIONS_KEY = 'elegant-passwords:sentence-options:v1';
-/** Which sentence tab was open, from before the one sentence box; read once, to carry a session over, then removed. */
-export const MODE_KEY = 'elegant-passwords:mode:v1';
 export const SORT_KEY = 'elegant-passwords:sort:v1';
 export const TYPING_MODE_KEY = 'elegant-passwords:typing-mode:v1';
 
@@ -138,11 +133,6 @@ export function parseSentenceOptions(raw: unknown): SentenceOptions {
   };
 }
 
-/** The stored tab; anything else is the first, the generated sentence. */
-export function parseMode(raw: unknown): Mode {
-  return isString(raw) && MODES.includes(raw as Mode) ? (raw as Mode) : MODES[0]!;
-}
-
 export const loadRequirements = (store: KeyValueStore | undefined) => parseRequirements(readJson(store, REQUIREMENTS_KEY));
 export const loadRequirementsReport = (store: KeyValueStore | undefined) => readRequirements(readJson(store, REQUIREMENTS_KEY));
 export const saveRequirements = (store: KeyValueStore | undefined, req: Requirements) => writeJson(store, REQUIREMENTS_KEY, { ...req, version: REQUIREMENTS_VERSION });
@@ -157,13 +147,6 @@ export function parseSort(raw: unknown): SortOrder {
 
 export const loadSort = (store: KeyValueStore | undefined) => parseSort(readJson(store, SORT_KEY));
 export const saveSort = (store: KeyValueStore | undefined, sort: SortOrder) => writeJson(store, SORT_KEY, sort);
-/** The sentence tab an earlier version left open, removed as it is read; undefined when none was stored. */
-export function takeLegacyMode(store: KeyValueStore | undefined): Mode | undefined {
-  const raw = readJson(store, MODE_KEY);
-  if (raw === undefined) return undefined;
-  removeKey(store, MODE_KEY);
-  return parseMode(raw);
-}
 
 export function parseTypingMode(raw: unknown): TypingMode {
   return isString(raw) && TYPING_MODE_IDS.includes(raw as TypingMode) ? (raw as TypingMode) : DEFAULT_TYPING_MODE;

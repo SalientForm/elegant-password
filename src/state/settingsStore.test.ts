@@ -9,9 +9,6 @@ import {
   saveSort,
   loadRequirements,
   loadSentenceOptions,
-  parseMode,
-  MODE_KEY,
-  takeLegacyMode,
   parseRequirements,
   parseSentenceOptions,
   REQUIREMENTS_KEY,
@@ -86,9 +83,6 @@ describe('settings store', () => {
     }
     expect(parseSentenceOptions({ padding: false, lengthTag: 'factor' })).toMatchObject({ padding: false, lengthTag: 'factor' });
     expect(parseSentenceOptions({ padding: 'no', lengthTag: 'percent' })).toMatchObject({ padding: true, lengthTag: 'total' });
-    expect(parseMode('sentence')).toBe('sentence');
-    expect(parseMode('other')).toBe('generated');
-    expect(parseMode(undefined)).toBe('generated');
     expect(parseSort('strength')).toBe('strength');
     expect(parseSort('memorability')).toBe('memorability');
     expect(parseSort('strongest')).toBe('strength'); // what an earlier version stored
@@ -112,16 +106,6 @@ describe('settings store', () => {
     expect(loadRequirements(store)).toEqual(req);
     expect(loadSentenceOptions(store).targetLength).toBe(16);
     expect(loadRequirements(undefined)).toBe(DEFAULT_REQUIREMENTS);
-  });
-
-  it('reads the sentence tab an earlier version left open once, then forgets it', () => {
-    const store = memoryStore();
-    expect(takeLegacyMode(store)).toBeUndefined();
-    store.setItem(MODE_KEY, JSON.stringify('sentence'));
-    expect(takeLegacyMode(store)).toBe('sentence');
-    expect(store.getItem(MODE_KEY)).toBeNull();
-    expect(takeLegacyMode(store)).toBeUndefined();
-    expect(takeLegacyMode(undefined)).toBeUndefined();
   });
 });
 

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { DEFAULT_SENTENCE_OPTIONS, fromSentence, type SentenceOptions } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { seeded } from '../lib/testRandom';
-import { FittingOptions, SentenceField, SentenceStrength } from './SentenceMode';
+import { FittingOptions, SentenceField, SentenceStrength } from './Sentence';
 import { MAX_HINT_LENGTH } from '../lib/text';
 
 afterEach(cleanup);
@@ -98,5 +98,13 @@ describe('FittingOptions', () => {
     expect(heading.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // directly below the heading
     const lo = Math.min(...r.suggestions.map((s) => s.bits)).toFixed(1);
     expect(screen.getByText(new RegExp(`That gives ${lo.replace('.', '[.]')}`))).toBeTruthy();
+  });
+
+  it('speaks of a drawn sentence the rules no longer draw as the tool\'s, not the user\'s', () => {
+    const r = fromSentence('the otters eat their salad at noon', { ...DEFAULT_REQUIREMENTS, count: 2 }, undefined, { rng: seeded(6) });
+    render(<SentenceStrength suggestions={r.suggestions} sentence="the otters eat their salad at noon" drawn />);
+    expect(screen.getByRole('heading', { name: 'Bits for this sentence' })).toBeTruthy();
+    expect(screen.getByText(/these rules would not draw its shape/)).toBeTruthy();
+    expect(screen.queryByText(/someone who knows you/)).toBeNull();
   });
 });

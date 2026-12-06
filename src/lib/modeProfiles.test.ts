@@ -89,7 +89,7 @@ export function measure(req: Requirements, batches: number, count: number) {
     const r = generate({ ...req, count }, { rng: seeded(1000 + k) });
     for (const s of r.suggestions) {
       sums.n++;
-      sums.bits += r.plan!.bits;
+      sums.bits += s.bits; // the card's own figure, from the fitted password and its hint: what each card shows
       sums.memorability += s.memorability;
       sums.length += s.password.length;
       for (const m of TYPING_MODE_IDS) byMode[m] += difficultyIn(s.password, s.difficulty, m).score;

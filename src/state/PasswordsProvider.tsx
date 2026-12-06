@@ -16,7 +16,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { commonPasswordProblem, commonRank } from '../lib/common';
 import type { TypingMode } from '../lib/difficulty';
-import { inputsKey, runInputs, type GenerateInputs, type Outcome } from '../lib/engine';
+import { inputsKey, runInputs, type GenerateInputs, type Outcome, type SentenceKind } from '../lib/engine';
 import { timed } from './slow';
 import type { SentenceOptions } from '../lib/fromSentence';
 import type { GeneratedSentence, Requirements, Suggestion } from '../lib/generate';
@@ -39,7 +39,6 @@ import {
   saveSentenceOptions,
   saveSort,
   saveTypingMode,
-  takeLegacyMode,
 } from './settingsStore';
 import type { SortOrder } from '../lib/sort';
 import { browserStore, memoryStore, removeKey, watchKey, type KeyValueStore } from './storage';
@@ -106,11 +105,11 @@ export interface PasswordsContextValue {
   /** The sentence box's text, as the draft holds it: the generated sentence, or the user's own. */
   sentence: string;
   /**
-   * Where the sentence in the box comes from: 'generated' while it is the
-   * drawn sentence untouched, 'custom' once the user has typed or edited it,
-   * null while the box is empty.
+   * Where the sentence in the box comes from: 'drawn' while it is the
+   * drawn sentence untouched (the pill says Generated), 'own' once the user
+   * has typed or edited it (Custom), null while the box is empty.
    */
-  sentenceSource: SentenceSource | null;
+  sentenceSource: SentenceKind | null;
   /** Edit the sentence box, in the draft. Edited back to the words as drawn, it is the generated sentence again. */
   setSentence: (next: string) => void;
   /** Every mapping switched on in the draft. */
@@ -197,9 +196,6 @@ const NO_FIXES: FitFix[] = [];
 
 const sameSettings = (a: Settings, b: Settings) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-/** Where the sentence in the box comes from. */
-export type SentenceSource = 'generated' | 'custom';
-
 /** The same words in the same order: spaces at the ends and between words do not make a sentence the user's own. */
 const sameWords = (text: string, drawn: string) => text.trim().split(/\s+/).join(' ') === drawn;
 const drawnText = (g: GeneratedSentence | null) => g?.words.join(' ') ?? null;
@@ -225,13 +221,7 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     removeKey(session ?? browserStore('session'), SESSION_KEY);
     return memoryStore();
   });
-  const [restored] = useState(() => {
-    const stored = loadSession(sessionStore);
-    // Before one box, a tab chose the sentence. A session saved with Custom Sentence open puts its sentence in the
-    // box; one saved with Generated Sentence open has its edit there already. The tab is forgotten either way.
-    const tab = takeLegacyMode(localStore);
-    return stored && tab === 'sentence' && stored.sentence?.trim() ? { ...stored, edited: stored.sentence } : stored;
-  });
+  const [restored] = useState(() => loadSession(sessionStore));
 
   const [loaded] = useState(() => loadRequirementsReport(localStore));
   const [notice, setNotice] = useState(() => resetNotice(loaded.reset));
@@ -276,8 +266,9 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     const edited = next.editedSentence;
     // A box submitted empty generates a new sentence, as the Generate button does.
     const blank = edited !== null && !edited.trim();
-    // A new typing mode reshapes the generated sentence (its made-up nouns, its number), so it draws a new one rather
-    // than refusing the kept one. A custom sentence is the user's own and stays.
+    // A new typing mode brings its own options (comfort, made-up nouns, initials, the number), which shape the drawn
+    // sentence, so it draws a new one in the mode's shape. Fitting could refit the kept one, but it would still be a
+    // sentence drawn for the old mode. A custom sentence is the user's own and stays.
     const redraw = blank || next.typingMode !== appliedRef.current.typingMode;
     const drawn = drawnText(generatedRef.current);
     if (redraw) setGenerated(null);
@@ -466,7 +457,7 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
 
   const drawn = drawnText(generated);
   const sentence = draft.editedSentence ?? drawn ?? '';
-  const sentenceSource: SentenceSource | null = isCustom(draft.editedSentence, drawn) ? 'custom' : sentence.trim() && drawn !== null ? 'generated' : null;
+  const sentenceSource: SentenceKind | null = isCustom(draft.editedSentence, drawn) ? 'own' : sentence.trim() && drawn !== null ? 'drawn' : null;
 
   const value = useMemo<PasswordsContextValue>(
     () => ({

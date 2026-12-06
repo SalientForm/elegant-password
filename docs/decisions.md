@@ -140,15 +140,21 @@ accepted or declined; each item's decisions are recorded here.
   fitting options doing nothing for a generated sentence.
 - **No sentence fits the rules: the nearest is drawn and fitted**, with a
   warning (`NEAREST_WARNING`), in the web app, `tep g` and the package.
-  Only a sentence fitting cannot make fit is an error. A configuration is
+  Its plan is counted under the rules it was drawn for but judged against
+  the target the user set, so it never reads as meeting a target it
+  misses; and the kept nearest sentence says the same as the batch that
+  drew it (the warning, and the same plan: `keptDraw`), so Refresh does
+  not change the panel. Only a sentence fitting cannot make fit is an error. A configuration is
   refused only for its rules (`configProblems`); what stops a sentence
   being drawn (`drawProblems`) is a warning everywhere.
 - **When fitting cannot make a password, the error names what would**
   (the user's decision, 2026-12-06, after UAT found `tep config` saving
   8-10 characters with 4 uppercase letters and 4 digits: fine on paper,
   but even the nearest sentence compresses no shorter than 11).
-  `fitFixes` (`src/lib/fitFixes.ts`) tries single changes with the engine
-  and offers only those that make passwords: up to three to the options
+  `fitFixes` (`src/lib/fitFixes.ts`) tries single changes with the engine,
+  twice each (drawing and fitting are random, so a value that works only
+  now and then would otherwise come and go between runs), and offers only
+  those that make passwords: up to three to the options
   first (the separator, glue, the leading number, made-up nouns, initials,
   two-letter words, and in `tep g` and the page the fitting options),
   since a site's rules usually cannot change; then up to two to the rules,
@@ -167,7 +173,13 @@ accepted or declined; each item's decisions are recorded here.
   overridden beside it.
 - **Made-up nouns in the user's sentence replace words on the tool's noun
   list** only, so a name the user wanted to keep is never replaced; a
-  warning says when too few were found.
+  warning says when too few were found, counting the made-up nouns the
+  sentence already holds. The hint's word is replaced by its position
+  (`wordSpans`, `src/lib/text.ts`), so the hint and the password always
+  change the same word: the second of a repeated noun, or one written
+  with an apostrophe or an accent.
+- **Shortest never shortens a sentence that is then padded**: under the
+  minimum length, shorter words would only be padded back up.
 - **Bits.** A card's bits are counted from its password and hint
   (`scoreCold`) for every sentence, so fitting and the swaps count. The
   strength panel's exact figure, `tep`'s `Plan:` line and the package's
@@ -179,12 +191,83 @@ accepted or declined; each item's decisions are recorded here.
 - **A swap is greyed only when it cannot apply** (the user's decision,
   2026-12-02), for any sentence in the box: when its letters are in no
   word of the batch's sentence as fitted (`Outcome.typedWords`, after the
-  leading number and made-up nouns). Swaps match lowercase letters in the
-  typed words; shrinking, initials and two-letter words only take letters
-  away, and padding comes after the swaps, so such a swap could never
-  apply. Before a batch is made from the box, its own words serve, and
-  nothing is greyed while made-up nouns are still to come
-  (`swapWords`, `src/components/TwistsPanel.tsx`).
+  leading number and made-up nouns) in that order. Swaps match lowercase
+  letters in the typed words; shrinking, initials and two-letter words
+  only take letters away, which can bring a swap's letters together
+  ("totems" typed "ttms" takes tt→t), so the letters need not be side by
+  side in the word as written; an eased word is typed in its own spelling
+  ("tweak" as "tweek"), which counts while deliberate swaps are on.
+  Padding comes after the swaps. So a greyed swap could never apply (a
+  plain "contains" test greyed about 1 % of the swaps the engine applied,
+  found 2026-12-06). Before a batch is made from the box, its own words
+  serve, and nothing is greyed while made-up nouns are still to come
+  (`relevantTo`, `swapWords`, `src/components/TwistsPanel.tsx`).
+
+### After the one-engine review (2026-12-06)
+
+The user accepted every recommendation of the review of the one-engine
+merge; where the review left the choice open, the outcome below was taken.
+
+- **No migration from the sentence tabs.** The stored tab
+  (`elegant-passwords:mode:v1`) and the Custom Sentence text in a stored
+  session are no longer read: the session is kept only on the app's own
+  origin, and an old session with passwords on screen never parsed anyway.
+  A leftover key is ignored.
+- **A made-up noun is one the tool put there**: drawn into a noun slot or
+  swapped in. A word the user typed is their own word even when it is
+  spelled like a key roll ("were", "trio", "port"), so it can take a
+  capital, it does not count toward the made-up nouns asked for, and it
+  does not stop the Shift-reach check (`madeUpAt`,
+  `src/lib/fromSentence.ts`). An edited drawn sentence's made-up nouns
+  become the user's words, and new ones are swapped in to reach the count.
+- **Each card below the target is marked**, on its bits figure in the
+  page ("…, below the 40-bit target", in the warning colour) and in
+  `tep g`'s table and JSON (`belowTarget`). The batch warning still speaks
+  only when no card reaches the target, which keeps it from showing in
+  half the batches at a borderline preset.
+- **The user's own sentence gets the target warning too**, with advice
+  for a sentence of one's own (a longer sentence, fewer shrunk words,
+  fewer initials and two-letter words), as the core-package spec promised.
+- **A drawn sentence the rules no longer draw** (kept through a rule
+  change its shape no longer fits, so it has no plan) gets a panel headed
+  "Bits for this sentence" that says so and points to Generate, not the
+  user's-own panel.
+- **A new typing mode still draws a new sentence**: fitting could refit
+  the kept one, but it would still be a sentence drawn for the old mode's
+  options. A custom sentence stays.
+- **`fitFixes` confirms each fix with a second trial.** Measured, 25 runs
+  of min 10, max 12, three each of uppercase, lowercase, digits and
+  symbols: one trial offered fixes of which 16 in 84 failed when applied,
+  two trials 4 in 57. The tests that check which fixes are found raise
+  the budget for their own file (`FIT_FIXES_DEFAULTS`), since a loaded
+  machine cut the one-second search short.
+- **`tep`'s drawing fixes say what they are for**: "To draw a sentence that
+  fits exactly, raise the maximum length to 18 or more", since fitting
+  makes passwords well short of it ("Raise the maximum length to 11" in
+  the error when nothing can be made).
+- **A minimum above the maximum names both ways out** when both make
+  passwords, each tried twice with the engine on the sentence and options
+  in force: `--min-length 20 --max-length 6` offers lowering the minimum
+  to 6 as well as raising the maximum to 20.
+- **`tep`'s JSON keeps `mode: "sentence" | "generated"`**: renaming it
+  would break anything that reads it.
+- **Which words became random initials counts for every sentence**:
+  fitting draws them for the tool's sentences as for the user's own, so
+  `scoreCold` adds log2 C(eligible words, initials) after a template match
+  too (a made-up noun is not eligible there). Cards with initials from a
+  drawn sentence count slightly more bits; the figure is still capped at
+  the password's own text reading.
+- **The mode measurements report the cards' bits** (each fitted password
+  with its hint), not the draw's plan, and were rerun on 2026-12-06 at the
+  Typical site rules, 600 suggestions per mode. Every mode is still easier
+  in its own rubric than the defaults scored in it and meets its target:
+  Two-finger 32.9 against 47.8, One-handed 37.2 against 52.4,
+  Minimal-quick 47.6 against 53.6 (it was 38.2 against 49.8 before
+  fitting typed drawn sentences).
+- **Names**: `SentenceMode.tsx` is `Sentence.tsx`; the provider's
+  `sentenceSource` is the engine's `SentenceKind` (`drawn` | `own`; the
+  pill still says Generated or Custom); `MakeUpOptions` is
+  `DrawnSentenceOptions`; the tab list's default class is `tabs`.
 
 ### The engine's budget (2026-10-21)
 

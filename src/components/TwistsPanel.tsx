@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
 import { mappingBlock, MAX_TWISTS, type Requirements, resolveSeparator } from '../lib/generate';
-import { isListWord, isMadeUpNoun } from '../lib/grammar';
+import { easedText } from '../lib/ease';
+import { isListWord } from '../lib/grammar';
 import { normalizeSentence } from '../lib/text';
 import { PROFILE_LABELS } from '../lib/modeProfiles';
 import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
@@ -13,23 +14,39 @@ interface Props {
   onSettingsChange: (next: MappingSettings) => void;
   /**
    * Whether a mapping can apply at all to the sentence in the box (its
-   * "replace" letters occur in a word fitting types). Mappings that cannot
-   * are shown disabled. Omit when the words are not known yet.
+   * "replace" letters can come together in a word fitting types). Mappings
+   * that cannot are shown disabled. Omit when the words are not known yet.
    */
   relevant?: (m: Pick<Mapping, 'from'>) => boolean;
 }
 
-/** Whether a mapping's letters occur in any of these words. */
-export const relevantTo = (words: readonly string[]) => (m: Pick<Mapping, 'from'>) => words.some((w) => w.includes(m.from));
+/** Whether `from`'s letters are in `word` in that order, with or without letters between them. */
+const inOrder = (from: string, word: string) => {
+  let found = 0;
+  for (const c of word) if (found < from.length && c === from[found]) found++;
+  return found === from.length;
+};
+
+/**
+ * Whether a mapping could land in any of these words as fitting types them.
+ * Shrinking takes letters out of a word, which can bring a mapping's letters
+ * together ("totems" typed "ttms" takes tt→t), so the letters need only be in
+ * the word in order; a word eased for typing (`eased`: the rules have
+ * deliberate swaps on) is typed in its own spelling ("tweak" as "tweek").
+ */
+export const relevantTo =
+  (words: readonly string[], eased = false) =>
+  (m: Pick<Mapping, 'from'>) =>
+    words.some((w) => inOrder(m.from, w) || (eased && easedText(w).includes(m.from)));
 
 /**
  * The words a swap could land in, for the sentence in the box, drawn or
  * custom; undefined when they cannot be known yet, so no swap is greyed.
  * Swaps match lowercase letters in the typed words, and every typed word
  * is a word of the batch's sentence after its made-up nouns, or what is
- * left of one: shrinking, initials and two-letter words only take letters
- * away, and padding comes after the swaps. So `fitted`, that sentence from
- * an outcome made from this box, is exact. Without it, the box's own words
+ * left of one (shrinking, initials and two-letter words only take letters
+ * away, and padding comes after the swaps) or its eased spelling. So
+ * `fitted`, that sentence from an outcome made from this box, is exact. Without it, the box's own words
  * serve, unless made-up nouns are still to be swapped in (one may bring
  * letters the sentence lacks).
  */
@@ -37,8 +54,9 @@ export function swapWords(box: string, madeUp: number, fitted: readonly string[]
   if (fitted) return fitted;
   const words = normalizeSentence(box);
   if (!words.length) return undefined;
-  const toCome = madeUp - words.filter(isMadeUpNoun).length;
-  if (toCome > 0 && words.some((w) => !isMadeUpNoun(w) && isListWord('noun', w))) return undefined;
+  // Without the batch, the box's words have no roles, so a made-up noun already in it cannot be told from a word the
+  // user typed that is spelled like one: while any are asked for and a noun could be replaced, grey nothing.
+  if (madeUp > 0 && words.some((w) => isListWord('noun', w))) return undefined;
   return words;
 }
 

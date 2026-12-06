@@ -52,13 +52,11 @@ describe('session store', () => {
     }
   });
 
-  it('keeps the user\'s own sentence with or without a generated one, and reads the old Custom Sentence text', () => {
+  it('keeps the user\'s own sentence with or without a generated one', () => {
     const generated = { slots: ['noun', 'verb', 'noun'], words: ['otters', 'paint', 'boats'] };
     expect(parseSession({ key: 'k', round: 0, outcome: null, generated, edited: 'sleepy owls' })?.edited).toBe('sleepy owls');
     expect(parseSession({ key: 'k', round: 0, outcome: null, edited: 'sleepy owls' })?.edited).toBe('sleepy owls');
     expect(parseSession({ key: 'k', round: 0, outcome: null, generated, edited: 3 })?.edited).toBeUndefined();
-    expect(parseSession({ key: 'k', round: 0, sentence: 'Sally eats sweets', outcome: null })?.sentence).toBe('Sally eats sweets');
-    expect(parseSession({ key: 'k', round: 0, sentence: 3, outcome: null })).toBeUndefined();
   });
 
   it('rejects anything malformed rather than trusting it', () => {
