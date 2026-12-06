@@ -6,7 +6,9 @@
  * the ledger's and documents' in check/audit-ledger.mjs (their headers list every failure). The paths it ignores and
  * the ones whose links it does not check are settings too (areas.audit.ignore and linkExempt).
  *
- * Usage (from the repository root): node .agents/skills/assess-audit/scripts/check-audit-registries.mjs
+ * It prints Audit's placeholders (the Features page without a feature audit) after its OK line. Placeholders never fail it; --strict fails on each.
+ *
+ * Usage (from the repository root): node .agents/skills/assess-audit/scripts/check-audit-registries.mjs [--strict]
  */
 import { runCheck } from '@salientform/workspace-wayfinder/check/run.mjs';
 

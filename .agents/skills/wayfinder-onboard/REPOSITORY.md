@@ -1,13 +1,13 @@
 # Wayfinder Onboard: Elegant Passwords
 
-The choices of the onboarding run on 2026-11-10, for the next run to start from.
+The choices of the onboarding run on 2026-11-10 and the upgrade to 0.3.0 on 2026-12-06, for the next run to start from.
 
 ## Shape
 
 - A single-package pnpm repository (no workspaces, no monorepo tool). The workspace app is `workspace/`, run by the
-  root scripts `workspace:dev`, `workspace:build` and `workspace:preview` with `--config workspace/vite.config.ts`;
-  its dependencies (the kit, `@tanstack/react-router`, `@tanstack/react-query`, `@tanstack/router-core`) are root dev
-  dependencies. `react`, `react-dom`, `vite` and `@vitejs/plugin-react` were already there and kept their versions.
+  root scripts `workspace:dev`, `workspace:build`, `workspace:preview` and `workspace:typecheck` with `--config workspace/vite.config.ts`;
+  its dependencies (the kit and `@tanstack/react-router`) are root dev dependencies; `@tanstack/react-query` and
+  `@tanstack/router-core` went with 0.3.0. `react`, `react-dom`, `vite` and `@vitejs/plugin-react` were already there and kept their versions.
 - The workspace is a development tool: the product's production dependencies, its root `tsconfig.json` (which does
   not include `workspace/`) and its GitHub Pages build (`pnpm build`, the root `vite.config.ts`) do not change.
 - No Tailwind: `workspace/src/styles.css` imports the kit's compiled `styles.css`.
@@ -22,12 +22,17 @@ were added with them. 4270-4273 are the product's (dev, preview, the two Playwri
 
 ## Areas
 
-- **Readme, Audit and About** only.
-- **Audit** has no roadmap, no TODO list and no architecture document: `TODO.md` and `docs/decisions.md` are in the
-  repository's own free form, and specs are deleted once built (`docs/decisions.md`), so `specDirs` keeps the defaults
-  and is empty today. The `todo` skill is not installed.
-- **Left out:** Features, API, Platform Docs and Monitor, by the user's decision. No rules file: no check needs a hook.
-- **Header links:** none.
+- **All six**, as the kit requires since 0.3.0 (upgraded 2026-12-06). Readme, Audit and About are generated.
+- **Audit** reads the document set: `docs/ROADMAP.md`, `docs/TODO.md` (moved from the root `TODO.md` on 2026-12-06)
+  and `docs/ARCHITECTURE.md`. The id prefix is `EP` (Elegant Passwords' initials): `EP-M1.1`, `EP-4`. Phase kinds are
+  the template's; TODO areas are `app`, `core` (`src/lib`), `cli`, `docs` and `repo`; TODO sources are `idea`,
+  `user`, `dossier` and `audit`, or a path. Specs are deleted once built (`docs/decisions.md`), so the roadmap's
+  Completed rows carry `—` for their spec and plan. No feature audit: Audit's Features page is the kit's placeholder.
+- **Features and Platform Docs** are placeholders, by the user's decision of 2026-11-10 to leave them out; their
+  skills have not had a first run. **API** is a placeholder: there is no HTTP API or OpenAPI document. Monitor is gone
+  from the kit.
+- No hooks file: no area or check needs one. **Header links:** none. **Theme:** the kit's (`startTheme()` and
+  `ThemeToggle`); the app has no theme system of its own.
 
 ## Skills
 
@@ -36,16 +41,14 @@ Installed in `.agents/skills` (the default), with a relative symlink per skill i
 
 ## The kit
 
-Since 2026-11-11 the kit is `@salientform/workspace-wayfinder` (SalientForm's own repository, `workspace-wayfinder`;
-proprietary), installed from the release tarball `vendor/salientform-workspace-wayfinder-0.1.0.tgz`, committed, as the
-root dev dependency `file:vendor/salientform-workspace-wayfinder-0.1.0.tgz`; there is no registry. Before its first
-release it was `@nexstratus/workspace-wayfinder`. `pnpm-workspace.yaml` (settings only) excludes it from pnpm's
-release-age check, which a fresh install (CI) would otherwise fail on. To upgrade: the new release's tarball into
-`vendor/`, `pnpm add -D file:vendor/<tarball>`, the old one removed, `pnpm skills:install`, `pnpm workspace:check`.
-
-The kit's optional peer `typescript` (5.x, for the Features area's test inventory) is not met by this repository's
-TypeScript 7, so an install warns and `pnpm peers check` lists it. Accepted as it is by the user on 2026-11-11:
-Features is left out, so nothing uses it.
+The kit is `@salientform/workspace-wayfinder` (SalientForm's own repository, `workspace-wayfinder`; proprietary),
+installed from the release tarball `vendor/salientform-workspace-wayfinder-0.3.0.tgz`, committed, as the root dev
+dependency `file:vendor/salientform-workspace-wayfinder-0.3.0.tgz`; there is no registry. 0.1.0 was installed on
+2026-11-11 and upgraded to 0.3.0 on 2026-12-06 (0.2.0's theme came with it). `pnpm-workspace.yaml` (settings only)
+excludes it from pnpm's release-age check, which a fresh install (CI) would otherwise fail on. To upgrade: the new
+release's tarball into `vendor/`, `pnpm add -D file:vendor/<tarball>`, the old one removed, `pnpm skills:install`,
+the kit README's notes for the versions between, `node .agents/skills/assess-workspace/scripts/propose.mjs --write`,
+`pnpm workspace:check`.
 
 ## CI
 

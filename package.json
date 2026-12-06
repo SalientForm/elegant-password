@@ -31,7 +31,8 @@
     "workspace:dev": "vite --config workspace/vite.config.ts",
     "workspace:build": "vite build --config workspace/vite.config.ts",
     "workspace:preview": "vite preview --config workspace/vite.config.ts",
-    "workspace:check": "node .agents/skills/assess-audit/scripts/check-audit-registries.mjs && node .agents/skills/assess-workspace/scripts/check-about.mjs"
+    "workspace:typecheck": "tsc -p workspace/tsconfig.json",
+    "workspace:check": "node .agents/skills/assess-audit/scripts/check-audit-registries.mjs && node .agents/skills/assess-workspace/scripts/check-about.mjs && node .agents/skills/document-repo/scripts/check-documents.mjs && node .agents/skills/assess-features/scripts/check-feature-catalogue.mjs && node .agents/skills/assess-api/scripts/check-api-registry.mjs && node .agents/skills/assess-platform-docs/scripts/check-platform-docs.mjs"
   },
   "dependencies": {
     "@clack/prompts": "^1.8.1",
@@ -44,10 +45,8 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
-    "@salientform/workspace-wayfinder": "file:vendor/salientform-workspace-wayfinder-0.1.0.tgz",
-    "@tanstack/react-query": "^5.107.1",
+    "@salientform/workspace-wayfinder": "file:vendor/salientform-workspace-wayfinder-0.3.0.tgz",
     "@tanstack/react-router": "^1.170.46",
-    "@tanstack/router-core": "^1.171.39",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",

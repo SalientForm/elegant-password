@@ -1,7 +1,7 @@
 ---
 path: README.md
 kind: documentation
-lastModified: 2026-11-11
+lastModified: 2026-12-06
 verdict: current
 ---
 

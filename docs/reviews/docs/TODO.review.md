@@ -1,0 +1,16 @@
+---
+path: docs/TODO.md
+kind: documentation
+lastModified: 2026-12-06
+verdict: current
+---
+
+## Stale content
+
+None found. Verified: moved from the root `TODO.md` on 2026-12-06 into the kit's format, keeping its wording; each entry's
+`Added` is the day it first appeared in git, and the core package, which has a spec and a plan, left it for the
+roadmap as EP-M1.1.
+
+## Recommendation
+
+Keep it through the `todo` skill; it is the future content itself.

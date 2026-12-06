@@ -9,10 +9,12 @@ evidence: Branch feature/core-package (2026-11-18), P1 and P2 of the plan built.
 
 # The core as a package: `@salientform/elegant-passwords`
 
+**Milestone:** EP-M1.1
+
 Status: **draft for the user's review**, 2026-11-03; decisions 1 to 3 of
-§10 taken on 2026-11-18 with the modes' names, publishing still open. Acts on the first item
-of `TODO.md`, "Asked for by Dossier", and settles the config's shape for
-the third (one sentence mode) so the format does not change once the
+§10 taken on 2026-11-18 with the modes' names, publishing still open. Acts on what
+Dossier asked for first (EP-M1.1 in `docs/ROADMAP.md`), and settles the
+config's shape for one sentence mode so the format does not change once the
 package ships. Dossier's side is its `docs/TODO.md` #19, "Password
 generator dialog".
 
@@ -65,7 +67,7 @@ What Dossier's dialog needs (its #19), each of which the API in §5 covers:
   stays the CLI's.
 - Sentences and Keyboard patterns are the **app mode**; what was called
   the mode is the **typing mode** (2026-11-18, the user's decision). The
-  typing modes serve both app modes (`TODO.md`, 2026-11-18).
+  typing modes serve both app modes (`docs/TODO.md`, EP-2).
 
 ## 3. Where it lives
 
@@ -263,8 +265,8 @@ item reads the same in a year.
 `zxcvbnReading(password): Promise<ZxcvbnReading>`: the badge's word and
 crack time, with the estimator loaded on first use (about 400 KB
 gzipped), so a caller that never shows the badge never loads it. The
-estimator becomes zxcvbn-ts's code merged into `src/lib` (`TODO.md`,
-2026-11-18), so the package lists no zxcvbn dependency. If the package
+estimator becomes zxcvbn-ts's code merged into `src/lib` (`docs/TODO.md`,
+EP-3), so the package lists no zxcvbn dependency. If the package
 ships before the merge, this entry wraps `zxcvbn` 4.4.2 as a dependency
 until then; its API does not change.
 
@@ -302,8 +304,8 @@ Imports the config model, names, fields, schema, layering and writer from
 `src/lib/config/`, and adds its `output` section and count rules.
 Everything it prints is unchanged except the renaming (§4.1): `--mode`
 becomes `--typing-mode`, and help, messages and the wizard say "typing
-mode". `tep` stays out of npm (`TODO.md`, "tep
-CLI: decisions to revisit").
+mode". `tep` stays out of npm (`docs/TODO.md`,
+EP-16).
 
 ## 8. Building and publishing
 
@@ -351,5 +353,5 @@ Taken on 2026-11-18:
 Still open:
 
 5. **Publishing**: the user registers the npm organisation `salientform`
-   (`TODO.md`); whether and when to publish is to be discussed. Until
+   (`docs/TODO.md`, EP-4); whether and when to publish is to be discussed. Until
    then Dossier uses the tarball or a `file:` path (§8).

@@ -1,10 +1,9 @@
 /**
- * The Features area, when the repository has routed UI and tests (onboarding §2). In its own module so the About
- * manifest can read it for counts without an import cycle (workspace.tsx imports the manifest). Add FEATURES_AREA to
- * workspace.tsx, router.tsx and the About manifest; register featureSources(), testInventory() and, with coverage,
- * featureCoverage() in vite.config.ts.
+ * The Features area: generated from the config's settings, or the placeholder they hold (onboarding §2). In its own module so
+ * the About manifest can read it for counts without an import cycle (workspace.tsx imports the manifest). The Vite
+ * plugins featureSources(), testInventory() and featureCoverage() serve its three modules, empty for a placeholder.
  */
-import { createFeaturesArea } from '@salientform/workspace-wayfinder';
+import { createFeaturesArea, type WorkspaceSettings } from '@salientform/workspace-wayfinder';
 import sourceScan from 'virtual:workspace-feature-sources';
 import testInventory from 'virtual:workspace-test-inventory';
 import coverageReport from 'virtual:workspace-feature-coverage';
@@ -13,7 +12,8 @@ import { AUDIT_AREA } from './audit';
 
 export const FEATURES_AREA = createFeaturesArea({
   ...settings.areas.features,
-  productRoutes: settings.productRoutes,
+  // Read through the settings type: the route mirror is set only once the area has one.
+  productRoutes: (settings as WorkspaceSettings).productRoutes,
   sourceScan,
   testInventory,
   coverageReport,
