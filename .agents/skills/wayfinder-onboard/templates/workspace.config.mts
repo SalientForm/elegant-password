@@ -10,9 +10,12 @@ export default {
   product: '__PRODUCT__',
   repository: { url: '__REPO_URL__', branch: '__BRANCH__' },
   // The workspace's own dev and preview ports, assigned at setup from the repository's port rules (never a framework
-  // default) and registered wherever the repository registers its ports. wayfinder() serves on them.
+  // default) and registered wherever the repository registers its ports. wayfinder() serves on them. A port may be the
+  // name of a variable in the files `env` lists, where the repository keeps its ports in its environment (the onboarding skill, §1).
   ports: { dev: __PORT__, preview: __PREVIEW_PORT__ },
-  // Areas in header order. Leave out an area the repository cannot support (see the onboarding skill).
+  // Areas in header order: all six, always. An area the repository cannot support yet is a placeholder that says why
+  // and what would fill it (see the onboarding skill, §2): make each reason true here, or replace the placeholder with
+  // the area's settings.
   areas: {
     readme: {
       collection: 'readmes',
@@ -23,15 +26,34 @@ export default {
     audit: {
       // The folder of the review files and their index.
       reviews: 'docs/reviews',
-      // The roadmap, in the kit's format, and the values a phase's Kind takes. // [[with: roadmap]]
-      roadmap: 'docs/ROADMAP.md', // [[with: roadmap]]
-      phaseKinds: ['feature', 'infrastructure', 'migration'], // [[with: roadmap]]
-      // The TODO list, in the kit's format, its areas and its Source values that are not paths. // [[with: todo]]
-      todo: 'docs/TODO.md', // [[with: todo]]
-      todoAreas: ['app', 'docs', 'repo'], // [[with: todo]]
-      todoSources: ['idea'], // [[with: todo]]
-      // The architecture document, with its Stack summary and Planned migrations. // [[with: architecture]]
-      architecture: 'docs/ARCHITECTURE.md', // [[with: architecture]]
+      // The roadmap, the TODO list and the architecture document, all required, in the kit's formats (the document-repo
+      // skill writes them), with the values a phase's Kind and a TODO entry's Area take and the TODO Source values that
+      // are not paths. Every roadmap and TODO id carries the prefix: __ID_PREFIX__-M1.2, __ID_PREFIX__-X3, __ID_PREFIX__-4.
+      idPrefix: '__ID_PREFIX__',
+      roadmap: 'docs/ROADMAP.md',
+      phaseKinds: ['feature', 'infrastructure', 'migration'],
+      todo: 'docs/TODO.md',
+      todoAreas: ['app', 'docs', 'repo'],
+      todoSources: ['idea'],
+      architecture: 'docs/ARCHITECTURE.md',
+    },
+    features: {
+      placeholder: {
+        reason: 'No routed product UI with tests was found in this repository.',
+        toFill: 'Add the product\'s routes and tests, then run assess-features, which writes the feature catalogue and its settings.',
+      },
+    },
+    api: {
+      placeholder: {
+        reason: 'No OpenAPI 3 JSON document was found in this repository.',
+        toFill: 'Emit one, then run assess-api, which sets areas.api.document and builds the consumer registry.',
+      },
+    },
+    'platform-docs': {
+      placeholder: {
+        reason: 'No plain-language pages about the product were found in this repository.',
+        toFill: 'Write the first page, or run assess-platform-docs to draft one per item of the product\'s navigation.',
+      },
     },
     about: {
       manifest: '__WS__/src/about-manifest.ts',
@@ -47,9 +69,9 @@ export default {
     markdown: ['*.md', 'docs/*.md', 'docs/specs/**/*.md', 'docs/plans/**/*.md', 'docs/workspace/*.md'],
     // The skills directory's real files: Vite's glob does not follow the agent directories' links.
     skills: [
-      '.agents/skills/{assess-*,todo,wayfinder-onboard}/SKILL.md',
-      '.agents/skills/{assess-*,todo,wayfinder-onboard}/scripts/*.mjs',
-      '.agents/skills/{assess-*,todo,wayfinder-onboard}/REPOSITORY.md',
+      '.agents/skills/{assess-*,document-repo,todo,wayfinder-onboard}/SKILL.md',
+      '.agents/skills/{assess-*,document-repo,todo,wayfinder-onboard}/scripts/*.mjs',
+      '.agents/skills/{assess-*,document-repo,todo,wayfinder-onboard}/REPOSITORY.md',
       'package.json',
     ],
     // The reviews folder: every markdown file, and each dot-directory it holds by a pattern naming it, since a glob

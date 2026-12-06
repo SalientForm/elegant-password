@@ -12,6 +12,7 @@
  *  - an ABOUT_SKILLS skill has no SKILL.md under areas.about.skillsDir, or one of its scripts does not exist
  *  - a `file:` the manifest names does not exist
  *  - ABOUT_REVIEWED_AT fails the date rule
+ *  - the workspace config still has a Monitor area, which the kit dropped in 0.3.0
  *
  * Usage (from the repository root): node .agents/skills/assess-workspace/scripts/check-about.mjs
  */

@@ -1,7 +1,7 @@
 ---
 path: docs/specs/2026-11-03-core-package-design.md
 kind: spec
-lastModified: 2026-11-18
+lastModified: 2026-12-06
 verdict: current
 ---
 

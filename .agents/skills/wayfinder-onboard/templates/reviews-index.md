@@ -14,14 +14,14 @@ documents:
     title: README
     path: README.md
     description: What the repository is and how to set it up.
-  - id: architecture # [[with: architecture]]
-    title: Architecture # [[with: architecture]]
-    path: docs/ARCHITECTURE.md # [[with: architecture]]
-    description: The stack summary and the planned migrations. # [[with: architecture]]
-  - id: roadmap # [[with: roadmap]]
-    title: Roadmap # [[with: roadmap]]
-    path: docs/ROADMAP.md # [[with: roadmap]]
-    description: Milestones and phases in likely order, the source for the Roadmap page. # [[with: roadmap]]
+  - id: architecture
+    title: Architecture
+    path: docs/ARCHITECTURE.md
+    description: The stack summary and the planned migrations.
+  - id: roadmap
+    title: Roadmap
+    path: docs/ROADMAP.md
+    description: Milestones and phases in likely order, the source for the Roadmap page.
 ---
 
 # Reviews
