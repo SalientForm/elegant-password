@@ -9,6 +9,9 @@ export default {
   title: '__PRODUCT__ Workspace',
   product: '__PRODUCT__',
   repository: { url: '__REPO_URL__', branch: '__BRANCH__' },
+  // How `wayfinder sync` renders the app: with Tailwind v4 where the repository's apps build with it (the onboarding
+  // skill, §1), else with the kit's compiled stylesheet.
+  app: { tailwind: false },
   // The workspace's own dev and preview ports, assigned at setup from the repository's port rules (never a framework
   // default) and registered wherever the repository registers its ports. wayfinder() serves on them. A port may be the
   // name of a variable in the files `env` lists, where the repository keeps its ports in its environment (the onboarding skill, §1).
@@ -57,7 +60,7 @@ export default {
     },
     about: {
       manifest: '__WS__/src/about-manifest.ts',
-      prose: 'docs/workspace',
+      prose: '__WS__/prose',
       // The skills directory (skillsDir, default '.agents/skills') and the agent directories linking to each kit skill
       // (skillLinks, default ['.claude/skills']): set them here only where discovery differs from the defaults.
     },
@@ -66,7 +69,7 @@ export default {
     readmes: ['README.md'],
     // Every reviewed markdown file, so each has a document page and is found by search: the root's and docs/'s files,
     // the specs and plans, the About prose. Add a pattern for any other reviewed file (a package's own docs, say).
-    markdown: ['*.md', 'docs/*.md', 'docs/specs/**/*.md', 'docs/plans/**/*.md', 'docs/workspace/*.md'],
+    markdown: ['*.md', 'docs/*.md', 'docs/specs/**/*.md', 'docs/plans/**/*.md', '__WS__/prose/*.md'],
     // The skills directory's real files: Vite's glob does not follow the agent directories' links.
     skills: [
       '.agents/skills/{assess-*,document-repo,todo,wayfinder-onboard}/SKILL.md',

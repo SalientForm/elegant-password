@@ -13,7 +13,7 @@ this repository's own rules for one sit beside it in its `REPOSITORY.md`.
 
 | Skill | What it does | Repository rules |
 | --- | --- | --- |
-| `assess-api` | Builds the API area's consumer registry from an OpenAPI document; the area is a placeholder here, left out of the header, as there is no HTTP API. | — |
+| `assess-api` | Builds the API area's consumer registry from an OpenAPI document; the area is a placeholder here, as there is no HTTP API. | — |
 | `assess-audit` | Reviews every markdown file, keeps the roadmap, the architecture document's stack and the spec ledger true, and runs the audit check. | [REPOSITORY.md](../.agents/skills/assess-audit/REPOSITORY.md) |
 | `assess-feature-audit` | Finds dead code, unused exports and orphaned features, and keeps the feature audit. | — |
 | `assess-features` | Builds the feature catalogue (`docs/features/`), the route mirror and the tests mapped to features. | [REPOSITORY.md](../.agents/skills/assess-features/REPOSITORY.md) |

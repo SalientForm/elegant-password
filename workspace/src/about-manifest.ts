@@ -19,7 +19,7 @@ const { implementation, ledger } = AUDIT_AREA.module;
 const FEATURES = FEATURES_AREA.module;
 
 /** Set by the assess-workspace skill when the manifest changes. */
-export const ABOUT_REVIEWED_AT = '2026-12-06';
+export const ABOUT_REVIEWED_AT = '2026-12-07';
 
 /** Workspace skills, ordered by the first area (header order) they maintain. */
 export const ABOUT_SKILLS: AboutSkill[] = [
@@ -63,7 +63,6 @@ export const ABOUT_MANIFEST: AboutManifest = {
       ],
       models: [],
     },
-    cli: { registries: [], models: [] },
     api: { registries: [], models: [] }, // A placeholder: no registry until it is filled.
     'platform-docs': {
       registries: [

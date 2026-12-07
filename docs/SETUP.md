@@ -93,5 +93,7 @@ core as `@salientform/elegant-passwords` is EP-M1.1 on the roadmap.
 ### Upgrading Workspace Wayfinder
 
 To upgrade Workspace Wayfinder: download the new release's tarball into `vendor/`, then
-`pnpm add -D file:vendor/salientform-workspace-wayfinder-<new>.tgz`, `git rm` the old one, `pnpm skills:install` and
-`pnpm workspace:check`, and commit them together (the kit's README, "Upgrading").
+`pnpm add -D file:vendor/salientform-workspace-wayfinder-<new>.tgz`, `git rm` the old one, `pnpm workspace:sync`
+(the workspace app and the kit's skills as the new version ships them) and `pnpm workspace:check`, review the diff and
+commit them together (the kit's README, "Upgrading"). The workspace app's files are rendered by `workspace:sync`: change
+the config, not them.

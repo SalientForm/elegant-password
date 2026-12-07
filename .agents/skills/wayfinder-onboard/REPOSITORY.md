@@ -22,8 +22,7 @@ commands, where the workspace's commands were added with them. 4270-4273 are the
 
 ## Areas
 
-- **All six** in the config, as the kit requires since 0.3.0 (upgraded 2026-12-06), plus CLI. Readme, Audit and About
-  are generated.
+- **All six**, as the kit requires since 0.3.0 (upgraded 2026-12-06). Readme, Audit and About are generated.
 - **Audit** reads the document set: `docs/ROADMAP.md`, `docs/TODO.md` (moved from the root `TODO.md` on 2026-12-06)
   and `docs/ARCHITECTURE.md`. The id prefix is `EP` (Elegant Passwords' initials): `EP-M1.1`, `EP-4`. Phase kinds are
   the template's; TODO areas are `app`, `core` (`src/lib`), `cli`, `docs` and `repo`; TODO sources are `idea`,
@@ -32,12 +31,16 @@ commands, where the workspace's commands were added with them. 4270-4273 are the
 - **Features and Platform Docs** are generated since 2026-12-06 (the user's decision of 2026-11-10 to leave them out
   was reversed): the catalogue is `docs/features/`, the route mirror `workspace/src/product-routes.json`, the pages
   `docs/platform/`. The library (`@salientform/elegant-passwords`) and the tep CLI are features without a route.
-- **CLI** is an area of the repository's own (the user's rule of 2026-12-06: a repository with a CLI documents it in
-  its workspace, beside API): `areas.cli`, a second `createPlatformDocsArea` with slug `cli` over `docs/cli/`, with
-  About prose `docs/workspace/cli.md`. Its pages are written from `tep help`; no kit check reads them.
-- **API** stays a placeholder in the config, which the kit's About check requires, but the header leaves it out
-  (`workspace.tsx`, `router.tsx`) while there is no HTTP API (the same decision). Filling it puts it back beside CLI.
-  Monitor is gone from the kit.
+- **CLI** has no area yet. The user's rule of 2026-12-06 is that a repository with a CLI documents it in its
+  workspace, beside API; the kit has no such area (WW-23 in the kit's TODO list). The tep pages are `docs/cli/`,
+  written from `tep help`, and are document pages until the kit has the area. Do not build the area by hand in
+  `workspace.tsx`: `pnpm workspace:sync` renders that file. Commit 5cd7ecf holds the hand-built one (`areas.cli`, a
+  second `createPlatformDocsArea` with slug `cli`, About prose `docs/workspace/cli.md`) for the kit to start from.
+- **API** is a placeholder: there is no HTTP API or OpenAPI document. The same rule says its screen is left out when
+  there is no API, which the kit cannot do yet (WW-24), so the header shows the placeholder. Monitor is gone from the
+  kit.
+- **Contents links** on a rendered document miss their headings on the dev server (WW-22, the kit's heading ids
+  under React's StrictMode). A built workspace (`pnpm workspace:build`, `workspace:preview`) is not affected.
 - **Hooks file:** `workspace/src/workspace.hooks.mjs` reads `PAGES` and `COLUMNS` from `src/App.tsx` for
   `productRoutes` (hash links as paths: `#/scoring` is `/scoring`) and `navLabels` (the pages, then the columns).
 - **Header links:** none. **Theme:** the kit's (`startTheme()` and `ThemeToggle`); the app has no theme system of its

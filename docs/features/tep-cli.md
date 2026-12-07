@@ -25,5 +25,4 @@ server. Leaving the terminal for a browser tab breaks that work, and a script ca
 
 Run `tep g` and a table of passwords appears with their scores; pipe it and only the passwords come out. `tep config`
 asks a few questions and saves the answers, offering only the choices that fit what was already answered. When two
-settings contradict each other it makes nothing and says which to change. Each command is described in the CLI area of
-this workspace.
+settings contradict each other it makes nothing and says which to change. Each command has its own page in `docs/cli/`.

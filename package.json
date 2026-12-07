@@ -28,6 +28,7 @@
     "measure:wizard": "MEASURE_WIZARD=1 vitest run src/cli/walk.test.ts -t 'times every question' --reporter=verbose --silent=false",
     "common:passwords": "node scripts/commonPasswords.mjs",
     "skills:install": "node node_modules/@salientform/workspace-wayfinder/check/install-skills.mjs",
+    "workspace:sync": "wayfinder sync",
     "workspace:dev": "vite --config workspace/vite.config.ts",
     "workspace:build": "vite build --config workspace/vite.config.ts",
     "workspace:preview": "vite preview --config workspace/vite.config.ts",
@@ -45,7 +46,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
-    "@salientform/workspace-wayfinder": "file:vendor/salientform-workspace-wayfinder-0.3.0.tgz",
+    "@salientform/workspace-wayfinder": "file:vendor/salientform-workspace-wayfinder-0.4.0.tgz",
     "@tanstack/react-router": "^1.170.46",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

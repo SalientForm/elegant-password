@@ -14,8 +14,8 @@ export default {
   ports: { dev: 4274, preview: 4275 },
   // The hosts the dev and preview servers answer besides localhost: Tailscale Serve proxies 4274 to the tailnet.
   allowedHosts: ['.ts.net'],
-  // Areas in header order: the kit's six, always, and the repository's CLI. An area the repository cannot support yet is
-  // a placeholder that says why and what would fill it (see the onboarding skill, §2).
+  // Areas in header order: all six, always. An area the repository cannot support yet is a placeholder that says why
+  // and what would fill it (see the onboarding skill, §2).
   areas: {
     readme: {
       collection: 'readmes',
@@ -59,21 +59,13 @@ export default {
         ],
       },
     },
-    // The tep command line: one markdown page per command, rendered by a second Platform Docs module under /cli. Beside
-    // API in the header order, which the header leaves out (workspace.tsx) while the repository has no HTTP API.
-    cli: {
-      title: 'CLI',
-      description: 'The tep command line: installing it, its commands and flags, its config file and its exit codes.',
-      directory: 'docs/cli',
-      reviewedAt: '2026-12-06',
-    },
-    // Kept because the kit requires every area in the config (its About check), but not shown: workspace.tsx leaves an
-    // API placeholder out of the header, by the user's decision of 2026-12-06.
+    // No HTTP API, so a placeholder. The kit shows it in the header until it can leave an absent area out (WW-24 in
+    // the kit's TODO list), and has no CLI area yet (WW-23): the tep pages in docs/cli/ are document pages until then.
     api: {
       placeholder: {
         reason:
-          'Elegant Passwords has no HTTP API: it runs in the browser and the tep CLI (the CLI area), and its package is a library (the Library feature), so there is no OpenAPI document.',
-        toFill: 'Add an HTTP API with an OpenAPI 3 JSON document, then run assess-api and add the area back to the header.',
+          'Elegant Passwords has no HTTP API: it runs in the browser and the tep CLI (docs/cli/), and its package is a library (the Library feature), so there is no OpenAPI document.',
+        toFill: 'Add an HTTP API with an OpenAPI 3 JSON document, then run assess-api.',
       },
     },
     'platform-docs': {

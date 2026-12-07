@@ -12,5 +12,5 @@ code behind them (`src/cli/`): every flag, default and exit code on the pages is
 
 ## Recommendation
 
-Keep it: the workspace's CLI area renders these pages. Update the page of a command whenever its help text, a flag or
-an exit code changes, and bump `areas.cli.reviewedAt`.
+Keep it: the workspace shows these as document pages, and a CLI area will render them once the kit has one (WW-23
+in the kit's TODO list). Update the page of a command whenever its help text, a flag or an exit code changes.

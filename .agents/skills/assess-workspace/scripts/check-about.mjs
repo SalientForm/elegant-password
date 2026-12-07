@@ -13,6 +13,8 @@
  *  - a `file:` the manifest names does not exist
  *  - ABOUT_REVIEWED_AT fails the date rule
  *  - the workspace config still has a Monitor area, which the kit dropped in 0.3.0
+ *  - an installed kit skill differs from the kit's, or the app differs from what `wayfinder sync` renders, or the
+ *    workspace folder holds a file that is neither the kit's nor a skill's: run workspace:sync
  *
  * Usage (from the repository root): node .agents/skills/assess-workspace/scripts/check-about.mjs
  */
