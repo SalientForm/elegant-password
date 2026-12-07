@@ -14,7 +14,7 @@ a plugin or the user's machine are not listed here.
 
 ## Wayfinder skills collection
 
-Installed from `@salientform/workspace-wayfinder` by `pnpm skills:install`, which keeps them equal to the kit's;
+Installed from `@salientform/workspace-wayfinder` by `pnpm workspace:sync`, which keeps them equal to the kit's;
 this repository's own rules for one sit beside it in its `REPOSITORY.md`.
 
 | Skill | What it does | Repository rules |
