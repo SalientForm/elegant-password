@@ -161,7 +161,7 @@ test.beforeEach(async ({ page, isMobile }) => {
   await page.goto('/');
 });
 
-test('phone: the open column fills the width under a bar with the page menu at the left and the column tabs centred', async ({ page, context }) => {
+test('phone: the open column fills the width under a bar with the page menu at the left and the column tabs centred', { tag: '@feature:passwords' }, async ({ page, context }) => {
   await expect(page.locator('main')).toHaveClass('columns narrow phone focus-suggestions');
   await expect(strips(page)).toHaveCount(0); // the tabs do the strips' job
   await expect(page.getByRole('tablist', { name: 'Sections' }).getByRole('tab')).toHaveText(['Options', 'Suggestions', 'Testing']);
@@ -238,7 +238,7 @@ test('phone: the open column fills the width under a bar with the page menu at t
   await settled(page);
 });
 
-test('between phone and desktop widths, the other two columns shrink to buttons in strips that stay in reach', async ({ page }) => {
+test('between phone and desktop widths, the other two columns shrink to buttons in strips that stay in reach', { tag: '@feature:passwords' }, async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 1100 });
   await page.reload();
   await settled(page);
@@ -273,7 +273,7 @@ test('between phone and desktop widths, the other two columns shrink to buttons 
   await centred(page, 'scrolled');
 });
 
-test('in the medium range two columns stay open: Options and Suggestions at first, Testing a button; the outer columns trade places', async ({ page }) => {
+test('in the medium range two columns stay open: Options and Suggestions at first, Testing a button; the outer columns trade places', { tag: '@feature:passwords' }, async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.reload();
   await settled(page);
@@ -311,7 +311,7 @@ test('in the medium range two columns stay open: Options and Suggestions at firs
   expect(Math.abs(layout.maxScroll - layout.columnsTop)).toBeLessThanOrEqual(1);
 });
 
-test('cards stack on a phone and un-stack once there is room again; a batch that arrives in a hidden column measures itself when shown', async ({ page }) => {
+test('cards stack on a phone and un-stack once there is room again; a batch that arrives in a hidden column measures itself when shown', { tag: '@feature:passwords' }, async ({ page }) => {
   await settled(page);
   await expect(page.locator('article.card .card-head.stacked').first()).toBeVisible(); // a phone column is too narrow for most passwords beside their buttons
   await stackingConsistent(page, 'phone');
@@ -333,7 +333,7 @@ test('cards stack on a phone and un-stack once there is room again; a batch that
   await stackingConsistent(page, 'shown after mounting hidden');
 });
 
-test('fits the narrowest flagship phone with nothing clipped in any column', async ({ page }) => {
+test('fits the narrowest flagship phone with nothing clipped in any column', { tag: '@feature:passwords' }, async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.reload();
   await settled(page);
@@ -348,7 +348,7 @@ test('fits the narrowest flagship phone with nothing clipped in any column', asy
   await noSideways(page, '360: testing');
 });
 
-test('a custom sentence and its keyboard map fit a phone', async ({ page }) => {
+test('a custom sentence and its keyboard map fit a phone', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
   await settled(page);
   await page.getByLabel('Sentence', { exact: true }).fill('Sally eats sweets on Sundays');
   await page.keyboard.press('Enter');
@@ -394,7 +394,7 @@ async function cardsEdgeToEdge(page: Page, where: string) {
   expect(found.gaps, `${where}: no gap between consecutive cards`).toEqual(found.gaps.map((g) => ({ pair: g.pair, gap: 0 })));
 }
 
-test('phone: the bar spans the full width and meets the header with no gap', async ({ page }) => {
+test('phone: the bar spans the full width and meets the header with no gap', { tag: '@feature:passwords' }, async ({ page }) => {
   await settled(page);
   const header = (await page.locator('.app-header').boundingBox())!;
   const bar = (await page.locator('.phone-bar').boundingBox())!;
@@ -404,7 +404,7 @@ test('phone: the bar spans the full width and meets the header with no gap', asy
   expect(Math.abs(bar.y - (header.y + header.height)), 'bar starts where the header ends').toBeLessThanOrEqual(0.5);
 });
 
-test('phone: the section tabs fit their text at 320 and 390 px and the page never scrolls sideways', async ({ page }) => {
+test('phone: the section tabs fit their text at 320 and 390 px and the page never scrolls sideways', { tag: '@feature:passwords' }, async ({ page }) => {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await page.reload();
@@ -428,7 +428,7 @@ test('phone: the section tabs fit their text at 320 and 390 px and the page neve
   }
 });
 
-test('phone: a blocked Submit says why without scrolling sideways, and "Show" opens Options at the field', async ({ page }) => {
+test('phone: a blocked Submit says why without scrolling sideways, and "Show" opens Options at the field', { tag: '@feature:site-rules' }, async ({ page }) => {
   for (const width of [320, 360, 412]) {
     await page.setViewportSize({ width, height: 800 });
     await page.reload();
@@ -451,7 +451,7 @@ test('phone: a blocked Submit says why without scrolling sideways, and "Show" op
   }
 });
 
-test('phone: cards run edge to edge with square corners, one line below each and no gap between them', async ({ page }) => {
+test('phone: cards run edge to edge with square corners, one line below each and no gap between them', { tag: '@feature:passwords' }, async ({ page }) => {
   await settled(page);
   await cardsEdgeToEdge(page, 'suggestions');
   await tab(page, 'Options').click();
@@ -462,7 +462,7 @@ test('phone: cards run edge to edge with square corners, one line below each and
   await cardsEdgeToEdge(page, 'testing');
 });
 
-test('phone: the hamburger is the bare symbol, with no background, border or shadow', async ({ page }) => {
+test('phone: the hamburger is the bare symbol, with no background, border or shadow', { tag: '@feature:passwords' }, async ({ page }) => {
   const menu = page.getByRole('button', { name: 'Pages', exact: true });
   const chrome = () =>
     menu.evaluate((b) => {
@@ -475,7 +475,7 @@ test('phone: the hamburger is the bare symbol, with no background, border or sha
   expect(await chrome(), 'hovered').toEqual(bare);
 });
 
-test('phone: the three order choices share one row at 390 px', async ({ page }) => {
+test('phone: the three order choices share one row at 390 px', { tag: '@feature:passwords' }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.reload();
   await settled(page);
@@ -485,7 +485,7 @@ test('phone: the three order choices share one row at 390 px', async ({ page }) 
   expect(rows, 'all three at the same height, none cut').toEqual(rows.map(() => ({ top: rows[0]!.top, overflows: false })));
 });
 
-test('the Scoring and Fun pages fit a phone', async ({ page }) => {
+test('the Scoring and Fun pages fit a phone', { tag: ['@feature:scoring', '@feature:fun'] }, async ({ page }) => {
   await page.goto('/#/scoring');
   await expect(page.getByRole('heading', { name: 'Difficulty, 0 to 100' })).toBeVisible();
   await noSideways(page, 'scoring');

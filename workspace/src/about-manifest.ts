@@ -5,17 +5,21 @@
  */
 import {
   listCollection,
+  platformDocPaths,
   type AboutManifest,
   type AboutSkill,
 } from '@salientform/workspace-wayfinder';
+import settings from './workspace.config.mts';
 // The areas the manifest reads for counts and dates, each from its own module (no import cycle: workspace.tsx imports
 // the manifest).
 import { AUDIT_AREA } from './audit';
+import { FEATURES_AREA } from './features';
 
 const { implementation, ledger } = AUDIT_AREA.module;
+const FEATURES = FEATURES_AREA.module;
 
 /** Set by the assess-workspace skill when the manifest changes. */
-export const ABOUT_REVIEWED_AT = '2026-12-06';
+export const ABOUT_REVIEWED_AT = '2026-12-07';
 
 /** Workspace skills, ordered by the first area (header order) they maintain. */
 export const ABOUT_SKILLS: AboutSkill[] = [
@@ -49,9 +53,23 @@ export const ABOUT_MANIFEST: AboutManifest = {
       ],
       models: [],
     },
-    features: { registries: [], models: [] }, // A placeholder: no registry until it is filled.
+    features: {
+      registries: [
+        { name: 'docs/features', file: 'workspace/src/workspace.config.mts', source: 'markdown', holds: 'the feature catalogue (areas.features.directory): one markdown file per feature, the routes it owns, the sources it claims and any extra test globs', owner: 'assess-features', count: FEATURES.features.length, date: { name: 'areas.features.reviewedAt', value: FEATURES.reviewedAt } },
+        { name: 'product-routes.json routes', file: 'workspace/src/product-routes.json', source: 'json', holds: "a mirror of the product's routes (productRoutes), equal to its router; each belongs to one feature", owner: 'assess-features', count: FEATURES.productRoutes.routes.length, date: { name: 'areas.features.reviewedAt', value: FEATURES.reviewedAt } },
+        { name: 'product-routes.json sidebar', file: 'workspace/src/product-routes.json', source: 'json', holds: "a mirror of the product's sidebar paths", owner: 'assess-features', count: FEATURES.productRoutes.sidebar?.length ?? 0, date: { name: 'areas.features.reviewedAt', value: FEATURES.reviewedAt } },
+        { name: 'virtual:workspace-feature-sources', file: 'workspace/vite.config.ts', source: 'generated', holds: "the files the catalogue's globs can match, walked at build time from areas.features.sourceRoots and each feature's sources", count: FEATURES.sourceScan.files.length },
+        { name: 'virtual:workspace-test-inventory', file: 'workspace/vite.config.ts', source: 'generated', holds: 'every test file areas.features.tests.include matches, parsed at build time and mapped to features', count: FEATURES.testInventory.files.length },
+      ],
+      models: [],
+    },
     api: { registries: [], models: [] }, // A placeholder: no registry until it is filled.
-    'platform-docs': { registries: [], models: [] }, // A placeholder: no registry until it is filled.
+    'platform-docs': {
+      registries: [
+        { name: 'docs/platform', file: 'workspace/src/workspace.config.mts', source: 'markdown', holds: "the Platform Docs pages (areas['platform-docs'].directory): one per markdown file, built from its front matter", owner: 'assess-platform-docs', count: platformDocPaths('docs/platform').length, date: { name: "areas['platform-docs'].reviewedAt", value: settings.areas['platform-docs'].reviewedAt } },
+      ],
+      models: [],
+    },
     about: { registries: [], models: [] },
   },
 };

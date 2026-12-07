@@ -23,7 +23,7 @@ pasted by mistake later. `docs/decisions.md`, "Input and persistence", has why t
 - **Found:** 2026-10-20
 - **Workaround:** run the app on its own origin (`pnpm dev`, or a deploy with `PAGES_DOMAIN` set), where the list is
   stored.
-- **Fix:** the app's own domain (`PAGES_DOMAIN`, the README's "Deploy"), then EP-24
+- **Fix:** the app's own domain (`PAGES_DOMAIN`, `docs/SETUP.md`, "Deploy"), then EP-24
 
 `salientform.github.io` is an origin the organisation's other Pages sites share, so there the app keeps My list and
 the current batch in memory for the visit only (`src/state/origin.ts`). On its own origin the list is kept in

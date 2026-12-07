@@ -1,6 +1,7 @@
 # Design decisions
 
-What the app does is in the README and `docs/algorithm-flow.md`. This file
+What the app does is in the READMEs (the root's, and one beside each part
+of the code under `src/`) and `docs/algorithm-flow.md`. This file
 holds the decisions behind it that the code does not make obvious: what was
 decided, why, when, and where it lives. It describes the app as it is. A
 decision that stops holding is removed or replaced in the change that stops
@@ -8,7 +9,7 @@ it; the history is in git.
 
 A spec in `docs/specs/` is a working document (decided 2026-10-21): once it
 is built, every decision in it that remains accurate is recorded here, in
-the README or in the algorithm flow, and the spec, its plan and the audit
+a README or in the algorithm flow, and the spec, its plan and the audit
 it acted on are deleted. `docs/TODO.md` keeps what is deferred and the decisions
 to revisit, and `docs/ROADMAP.md` what is planned. An id such as H1 or L17 names an item of the 2026-10-21 audit,
 whose checklist was deleted on 2026-10-22 once every item was built,
@@ -604,7 +605,7 @@ undone).
 - **Enter during IME composition never submits or runs**: both sentence
   fields, the typing test and its hint field.
 - **Secrets only on the app's own origin** (2026-10-20, the user's
-  decision): the README's "Survives a refresh" and `src/state/origin.ts`.
+  decision): `src/state/README.md`, "What is kept, and where", and `src/state/origin.ts`.
   Until the app has a domain, My list and the current batch stay in memory
   on the shared Pages origin; the dev server's Tailscale address counts as
   the app's own (`.env.development`).
@@ -736,7 +737,7 @@ undone).
 
 ## The command line
 
-What `tep` does is in the README's "Command line"; `docs/TODO.md` lists the
+What `tep` does is in `src/cli/README.md` and the CLI pages (`docs/cli/`); `docs/TODO.md` lists the
 decisions taken on the recommendation alone, to revisit once it is in use.
 
 - **`--typing-mode` is the typing mode** (`TypingMode`); `--sentence -`

@@ -21,7 +21,7 @@ pnpm install
 ```
 
 The Workspace Wayfinder tarball is committed under `vendor/`, so the install needs no token. For the command line
-alone, `pnpm link:cli` installs, builds and links it in one step (the README's "Command line").
+alone, `pnpm link:cli` installs, builds and links it in one step ([`src/cli/`](../src/cli/README.md), "Install").
 
 ## Configure
 
@@ -30,8 +30,8 @@ alone, `pnpm link:cli` installs, builds and links it in one step (the README's "
   `workspace/src/workspace.config.mts` (4274, 4275).
 - **`.env.development`**: `VITE_OWN_HOSTS`, the hosts besides `localhost` and `127.0.0.1` where the dev server is the
   app's own origin, so My list may be stored (`src/state/origin.ts`).
-- **The deploy**: the repository variable `PAGES_DOMAIN` gives the app a domain of its own (the README's "Deploy").
-- **`tep`**: `./tep.yml`, written by `tep config` (the README's "Command line").
+- **The deploy**: the repository variable `PAGES_DOMAIN` gives the app a domain of its own ("Deploy", below).
+- **`tep`**: `./tep.yml`, written by `tep config` ([`src/cli/`](../src/cli/README.md)).
 
 ## Run
 
@@ -65,8 +65,32 @@ pnpm workspace:build    # the workspace, into workspace/dist/
 ## Release
 
 There are no versions or tags yet. Every push to `main`, merges included, deploys the web app to GitHub Pages after
-the checks pass (`.github/workflows/pages.yml`; the README's "Deploy"). `tep` is not published: a checkout installs it
-with `pnpm link:cli`. Publishing the core as `@salientform/elegant-passwords` is EP-M1.1 on the roadmap.
+the checks pass ("Deploy", below). `tep` is not published: a checkout installs it with `pnpm link:cli`. Publishing the
+core as `@salientform/elegant-passwords` is EP-M1.1 on the roadmap.
+
+### Deploy
+
+- **On every push to `main`**, merges included, `.github/workflows/pages.yml` runs:
+  1. the checks in `check.yml` (types, unit tests, the workspace's registries, both builds and the browser smoke
+     tests; the same workflow `ci.yml` runs on every branch push and pull request);
+  2. a build under `/elegant-password/` (`BASE_PATH`), published to GitHub Pages at
+     https://salientform.github.io/elegant-password/.
+- **Framing.** GitHub Pages sends no headers the app can set, so its Content-Security-Policy is a meta tag, which
+  cannot stop another site framing the page. Instead the built app, put in a frame, mounts nothing and shows a notice
+  with a link that opens it in a tab of its own (`src/frameGuard.ts`). The dev server stays frameable, for preview
+  panes.
+- **Shared origin.** That address is an origin the organisation's other Pages sites share, so the app keeps My list
+  and the current batch in memory there (see "What is kept, and where" in [`src/state/`](../src/state/README.md)).
+- **A domain of its own:**
+  1. add the DNS record GitHub Pages asks for (a `CNAME` to `salientform.github.io` for a subdomain);
+  2. set the repository variable `PAGES_DOMAIN` to the host (Settings → Secrets and variables → Actions →
+     Variables);
+  3. push. The workflow then builds at `/`, writes `dist/CNAME`, and names the host in `VITE_OWN_HOSTS`, where the
+     list is stored again.
+- **Another dev host.** For a dev server reached through another host, name it in `.env.development`
+  (`VITE_OWN_HOSTS`).
+
+### Upgrading Workspace Wayfinder
 
 To upgrade Workspace Wayfinder: download the new release's tarball into `vendor/`, then
 `pnpm add -D file:vendor/salientform-workspace-wayfinder-<new>.tgz`, `git rm` the old one, `pnpm workspace:sync`
