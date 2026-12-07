@@ -3,8 +3,9 @@
 Reviewed: 2026-12-06
 
 What Elegant Passwords does for the people who use it, one section per feature. `Status` is `shipped`, `partial`, or
-the roadmap phase that plans it. The README's [Features](../README.md#features) and
-[Command line](../README.md#command-line) give each in full.
+the roadmap phase that plans it. The READMEs beside the code give each in full: [`src/lib/`](../src/lib/README.md),
+[`src/components/`](../src/components/README.md), [`src/state/`](../src/state/README.md) and
+[`src/cli/`](../src/cli/README.md).
 
 ## Passwords from a sentence
 

@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
 });
 
-test('loads a batch of passwords that pass their checks, and is never stuck working', async ({ page }, info) => {
+test('loads a batch of passwords that pass their checks, and is never stuck working', { tag: '@feature:sentence-passwords' }, async ({ page }, info) => {
   await expect(cards(page)).toHaveCount(5);
   await expect(page.getByRole('status').filter({ hasText: 'Working' })).toHaveCount(0);
   // Every "Why?" starts closed; open the first: every rule is met.
@@ -54,7 +54,7 @@ test('loads a batch of passwords that pass their checks, and is never stuck work
   await expect(page.getByText('Nothing yet')).toBeVisible();
 });
 
-test('edits are a draft until applied; applying saves, regenerates, and survives a reload', async ({ page }) => {
+test('edits are a draft until applied; applying saves, regenerates, and survives a reload', { tag: '@feature:passwords' }, async ({ page }) => {
   const before = await settledPasswords(page);
   await expect(applyBar(page)).toHaveCount(0);
 
@@ -87,7 +87,7 @@ test('edits are a draft until applied; applying saves, regenerates, and survives
   await expect(applyBar(page)).toHaveCount(0);
 });
 
-test('"Refresh" rolls a fresh batch and applies any draft', async ({ page }) => {
+test('"Refresh" rolls a fresh batch and applies any draft', { tag: '@feature:passwords' }, async ({ page }) => {
   const before = await settledPasswords(page);
   await page.getByRole('button', { name: 'Relaxed', exact: true }).click();
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
@@ -96,7 +96,7 @@ test('"Refresh" rolls a fresh batch and applies any draft', async ({ page }) => 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('elegant-passwords:requirements:v1') ?? '{}').comfort)).toBe('relaxed');
 });
 
-test('the sentence stays through Refresh, a rule change and a reload; only "Generate sentence" draws another', async ({ page }) => {
+test('the sentence stays through Refresh, a rule change and a reload; only "Generate sentence" draws another', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
   const before = await settledPasswords(page);
   const sentence = page.getByTestId('sentence');
   await expect(page.getByTestId('sentence-source')).toHaveText('Generated');
@@ -115,7 +115,7 @@ test('the sentence stays through Refresh, a rule change and a reload; only "Gene
   await expect(sentence).not.toHaveValue(shown);
 });
 
-test('adds a password to my list, scores it the same, and keeps the list across a reload', async ({ page }) => {
+test('adds a password to my list, scores it the same, and keeps the list across a reload', { tag: '@feature:my-list' }, async ({ page }) => {
   const shown = await settledPasswords(page);
   const first = cards(page).first();
   const bits = (await first.locator('.badge.strength').textContent())!.replace(/[^0-9]/g, '');
@@ -150,7 +150,7 @@ test('adds a password to my list, scores it the same, and keeps the list across 
   await expect(page.getByText('Nothing yet')).toBeVisible();
 });
 
-test('turns my own sentence into passwords, applied with Ctrl+Enter, and keeps them across a reload', async ({ page }) => {
+test('turns my own sentence into passwords, applied with Ctrl+Enter, and keeps them across a reload', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
   await settledPasswords(page);
   await expect(page.getByRole('tab')).toHaveCount(0); // one box, no sentence tabs
   const source = page.getByTestId('sentence-source');
@@ -178,7 +178,7 @@ test('turns my own sentence into passwords, applied with Ctrl+Enter, and keeps t
   await expect(page.getByLabel('Sentence', { exact: true })).not.toHaveValue('');
 });
 
-test('a desktop has no Copy button on a card (the password is selected like text), and a password cut short reveals on click', async ({ page }) => {
+test('a desktop has no Copy button on a card (the password is selected like text), and a password cut short reveals on click', { tag: '@feature:passwords' }, async ({ page }) => {
   await settledPasswords(page);
   await expect(cards(page).first().getByRole('button', { name: 'Copy' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Copy sentence' })).toBeVisible(); // the sentence is not a password: its Copy button stays
@@ -200,7 +200,7 @@ test('a desktop has no Copy button on a card (the password is selected like text
   await expect(password).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('number fields can be typed through and apply as a draft', async ({ page }) => {
+test('number fields can be typed through and apply as a draft', { tag: '@feature:passwords' }, async ({ page }) => {
   await settledPasswords(page);
   const count = page.getByLabel('Suggestions', { exact: true });
   await count.click();
@@ -221,7 +221,7 @@ async function everyCheckMet(page: Page) {
   }
 }
 
-test('a site preset that rules out the separator still makes passwords: the separator becomes Automatic, and the form says so', async ({ page }) => {
+test('a site preset that rules out the separator still makes passwords: the separator becomes Automatic, and the form says so', { tag: '@feature:site-rules' }, async ({ page }) => {
   const before = await settledPasswords(page);
   // A separator chosen by hand, as every earlier version saved it: ";".
   await page.getByLabel('Separator symbol', { exact: true }).fill(';');
@@ -243,7 +243,7 @@ test('a site preset that rules out the separator still makes passwords: the sepa
   await everyCheckMet(page);
 });
 
-test('pasted "3 of the following 4" rules fill in three named kinds and make passwords that meet them; a paste past the cap is refused', async ({ page, context }) => {
+test('pasted "3 of the following 4" rules fill in three named kinds and make passwords that meet them; a paste past the cap is refused', { tag: '@feature:site-rules' }, async ({ page, context }) => {
   await settledPasswords(page);
   const box = page.getByRole('textbox', { name: "The site's password rules" });
   const status = page.locator('#paste-rules').getByRole('status');
@@ -273,7 +273,7 @@ test('pasted "3 of the following 4" rules fill in three named kinds and make pas
   await expect(box).toHaveValue(before);
 });
 
-test('an impossible combination shows its error beside the fields, blocks Submit, Enter and Refresh, and works once corrected', async ({ page }) => {
+test('an impossible combination shows its error beside the fields, blocks Submit, Enter and Refresh, and works once corrected', { tag: '@feature:site-rules' }, async ({ page }) => {
   const before = await settledPasswords(page);
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('elegant-passwords:requirements:v1') ?? '{}'));
   const was = await saved();
@@ -315,7 +315,7 @@ test('an impossible combination shows its error beside the fields, blocks Submit
   await everyCheckMet(page);
 });
 
-test('saved settings that contradict themselves load repaired, with a note, and still make passwords', async ({ page }) => {
+test('saved settings that contradict themselves load repaired, with a note, and still make passwords', { tag: '@feature:site-rules' }, async ({ page }) => {
   await settledPasswords(page);
   await page.evaluate(() => {
     const key = 'elegant-passwords:requirements:v1';
@@ -330,7 +330,7 @@ test('saved settings that contradict themselves load repaired, with a note, and 
   await everyCheckMet(page);
 });
 
-test('the Fun page shows both specs, the app first, and downloads each', async ({ page }) => {
+test('the Fun page shows both specs, the app first, and downloads each', { tag: '@feature:fun' }, async ({ page }) => {
   await page.getByRole('link', { name: 'Fun' }).click();
   await expect(page.getByText('Build "Elegant Passwords"')).toBeVisible();
   const download = page.waitForEvent('download');
@@ -346,7 +346,7 @@ test('the Fun page shows both specs, the app first, and downloads each', async (
   await expect(cards(page).first()).toBeVisible(); // state survived the visit
 });
 
-test('pads a short sentence to the minimum with a length tag that states the length', async ({ page }) => {
+test('pads a short sentence to the minimum with a length tag that states the length', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
   await settledPasswords(page);
   await page.getByLabel('Sentence', { exact: true }).fill('Hi there');
   await page.keyboard.press('Enter'); // Enter in the sentence field submits at once
@@ -362,7 +362,7 @@ test('pads a short sentence to the minimum with a length tag that states the len
   }
 });
 
-test('tests a typed password in the masthead: speed, corrections, strength, and the lock', async ({ page, context }) => {
+test('tests a typed password in the masthead: speed, corrections, strength, and the lock', { tag: '@feature:my-list' }, async ({ page, context }) => {
   const field = page.getByLabel('Typing test', { exact: true });
   await field.click();
   await field.pressSequentially('Sleepy;otterx', { delay: 20 });
@@ -398,7 +398,7 @@ test('tests a typed password in the masthead: speed, corrections, strength, and 
   await expect(page.locator('.typing-result')).toContainText('Testing: Sleepy;otters'); // after Clear, the next run sets the target
 });
 
-test('orders suggestions by difficulty by default, and by strength or memorability on request', async ({ page }) => {
+test('orders suggestions by difficulty by default, and by strength or memorability on request', { tag: '@feature:passwords' }, async ({ page }) => {
   await settledPasswords(page);
   const numbers = async (badge: string) => (await page.locator(`article.card .badge.${badge}`).allTextContents()).map((t) => Number(t.match(/\d+/)![0]));
   await expect(cards(page).first().locator('.badge.memorability')).toHaveText(/^Memorability \d+$/);
@@ -418,7 +418,7 @@ test('orders suggestions by difficulty by default, and by strength or memorabili
   await expect(page.getByRole('button', { name: 'Memorability', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the Scoring page explains bits and shows the rubric', async ({ page }) => {
+test('the Scoring page explains bits and shows the rubric', { tag: '@feature:scoring' }, async ({ page }) => {
   await page.getByRole('link', { name: 'Scoring' }).click();
   await expect(page.getByRole('heading', { name: 'Strength, Raw and bits' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Difficulty, 0 to 100' })).toBeVisible();
@@ -427,7 +427,7 @@ test('the Scoring page explains bits and shows the rubric', async ({ page }) => 
   await expect(cards(page).first()).toBeVisible();
 });
 
-test('the header scrolls away first, then each column scrolls on its own', async ({ page }) => {
+test('the header scrolls away first, then each column scrolls on its own', { tag: '@feature:passwords' }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await settledPasswords(page);
   // Make the middle column taller than the viewport by opening a card, then start from the very top.
@@ -488,7 +488,7 @@ test('the header scrolls away first, then each column scrolls on its own', async
   expect(reach.bottom).toBeLessThanOrEqual(reach.box + 1);
 });
 
-test('the page background is a top-to-bottom gradient, 20% darker at the top, spanning the whole document', async ({ page }) => {
+test('the page background is a top-to-bottom gradient, 20% darker at the top, spanning the whole document', { tag: '@feature:passwords' }, async ({ page }) => {
   await settledPasswords(page);
   const look = await page.evaluate(() => {
     const probe = (background: string) => {
@@ -511,7 +511,7 @@ test('the page background is a top-to-bottom gradient, 20% darker at the top, sp
   expect(look.top / look.bottom).toBeLessThan(0.83);
 });
 
-test('every small icon button has the same border colour and a subtle drop shadow', async ({ page }) => {
+test('every small icon button has the same border colour and a subtle drop shadow', { tag: '@feature:passwords' }, async ({ page }) => {
   await settledPasswords(page);
   await cards(page).first().getByRole('button', { name: 'Add', exact: true }).click(); // a list entry brings Remove and Copy buttons too
   const look = await page.evaluate(() =>
@@ -524,7 +524,7 @@ test('every small icon button has the same border colour and a subtle drop shado
   expect(look.every((b) => b.shadow !== 'none')).toBe(true);
 });
 
-test('the header is opaque, lighter than the gradient top, shadowed, and underlines the tabs with a slightly darker line', async ({ page }) => {
+test('the header is opaque, lighter than the gradient top, shadowed, and underlines the tabs with a slightly darker line', { tag: '@feature:passwords' }, async ({ page }) => {
   await settledPasswords(page);
   const look = await page.evaluate(() => {
     const probe = (background: string) => {
@@ -561,7 +561,7 @@ test('the header is opaque, lighter than the gradient top, shadowed, and underli
   expect(look.fullWidth).toBe(true);
 });
 
-test('the floating buttons never cover the end of the middle column', async ({ page }) => {
+test('the floating buttons never cover the end of the middle column', { tag: '@feature:passwords' }, async ({ page }) => {
   await settledPasswords(page);
   await page.getByRole('button', { name: 'Strict', exact: true }).click();
   await expect(applyBar(page)).toBeVisible();
@@ -576,7 +576,7 @@ test('the floating buttons never cover the end of the middle column', async ({ p
   expect(gap).toBeGreaterThanOrEqual(0); // the last panel ends above the buttons
 });
 
-test('badge tips are never clipped by a card and stay inside the viewport', async ({ page }) => {
+test('badge tips are never clipped by a card and stay inside the viewport', { tag: '@feature:scoring' }, async ({ page }) => {
   await page.setViewportSize({ width: 1120, height: 700 }); // a three-column width (1101 px and up) where the list sits near the right edge
   await settledPasswords(page);
   const first = cards(page).first();
@@ -603,7 +603,7 @@ test('badge tips are never clipped by a card and stay inside the viewport', asyn
   expect(box.height).toBeGreaterThan(10);
 });
 
-test("a card's badges and bits figure are one tab stop the arrow keys move along", async ({ page }) => {
+test("a card's badges and bits figure are one tab stop the arrow keys move along", { tag: '@feature:scoring' }, async ({ page }) => {
   await settledPasswords(page);
   const [first, second] = [cards(page).nth(0), cards(page).nth(1)];
   const focused = () => page.evaluate(() => document.activeElement?.textContent ?? '');
@@ -621,7 +621,7 @@ test("a card's badges and bits figure are one tab stop the arrow keys move along
   expect(await focused()).toMatch(/bits if the tool is known$/);
 });
 
-test('Practise on a card makes it the password under test without adding it', async ({ page }) => {
+test('Practise on a card makes it the password under test without adding it', { tag: '@feature:my-list' }, async ({ page }) => {
   const shown = await settledPasswords(page);
   await cards(page).nth(1).getByRole('button', { name: 'Practise', exact: true }).click();
   await expect(page.locator('.typing-result')).toContainText(`Testing: ${shown[1]}`);
@@ -629,7 +629,7 @@ test('Practise on a card makes it the password under test without adding it', as
   await expect(page.getByText('Nothing yet')).toBeVisible(); // nothing was added
 });
 
-test('Forget this session draws a new sentence and clears the password under test', async ({ page }) => {
+test('Forget this session draws a new sentence and clears the password under test', { tag: '@feature:passwords' }, async ({ page }) => {
   const shown = await settledPasswords(page);
   await cards(page).first().getByRole('button', { name: 'Practise', exact: true }).click();
   const forget = page.getByRole('button', { name: 'Forget this session', exact: true });
@@ -639,7 +639,7 @@ test('Forget this session draws a new sentence and clears the password under tes
   await expect.poll(async () => (await settledPasswords(page))[0]).not.toBe(shown[0]);
 });
 
-test('framed by a page on another origin, the build shows only a notice and a link to a tab of its own; the dev server stays frameable', async ({ page, context, baseURL }, info) => {
+test('framed by a page on another origin, the build shows only a notice and a link to a tab of its own; the dev server stays frameable', { tag: '@feature:passwords' }, async ({ page, context, baseURL }, info) => {
   // The framing page is served by request interception on an origin of its own, as a clickjacking page would be: no server, no port.
   // Chromium lets a page off the local network frame one on it only when granted local network access, and grants that only to a secure page,
   // hence https; the deployed app is not on the local network, so the grant stands in for that.
@@ -666,7 +666,7 @@ test('framed by a page on another origin, the build shows only a notice and a li
   await expect(cards(tab)).toHaveCount(5); // at the top of its own tab, the app runs
 });
 
-test('two tabs queue additions behind the same list lock and both survive reload', async ({ page, context }) => {
+test('two tabs queue additions behind the same list lock and both survive reload', { tag: '@feature:my-list' }, async ({ page, context }) => {
   const other = await context.newPage();
   await other.goto('/');
   const tabs = [page, other];

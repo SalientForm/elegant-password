@@ -5,7 +5,7 @@ Reviewed: 2026-12-06
 What gets built next, and in what order. A **milestone** (`EP-M<n>`) is one outcome; a **phase** (`EP-M<n>.<k>`) is an
 independently shippable step towards it. The order under **Sequence** is a forecast, not a commitment. Shipped phases
 collapse to a row under **Completed**; this repository deletes a spec and its plan once built, and their decisions
-live on in the README, `docs/algorithm-flow.md` and `docs/decisions.md`. Small or unplanned items live in the TODO list;
+live on in the READMEs, `docs/algorithm-flow.md` and `docs/decisions.md`. Small or unplanned items live in the TODO list;
 work that aligns with no milestone gets an `EP-X<n>` id under **Outside the roadmap**. The format is Workspace
 Wayfinder's (its `docs/formats.md`).
 

@@ -1,4 +1,3 @@
-import { StrictMode } from 'react';
 import * as ReactDOM from 'react-dom/client';
 import { WorkspaceShell } from '@salientform/workspace-wayfinder';
 import { startTheme } from '@salientform/workspace-wayfinder/theme';
@@ -12,8 +11,9 @@ import './styles.css';
 // `headerActions`, and has neither line.
 startTheme();
 
+// No StrictMode: the kit's markdown pages (0.3.0) number heading ids with a counter that StrictMode's second render
+// advances, so every heading gets a `-1` id and the Contents links miss it. Put it back once the kit derives the ids
+// without render-time state.
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-  <StrictMode>
-    <WorkspaceShell workspace={workspace} router={router} />
-  </StrictMode>
+  <WorkspaceShell workspace={workspace} router={router} />
 );

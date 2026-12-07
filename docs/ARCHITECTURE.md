@@ -27,7 +27,8 @@ choosing a password, and its core is becoming a package for other products (Doss
 | `.agents/skills/`, `.claude/skills/` | the workspace's skills, and Claude Code's links to them |
 | `.github/workflows/` | `check.yml`, called by `ci.yml` (branches and pull requests) and `pages.yml` (the deploy) |
 
-The README's "Layout" section lists every module of the core, the web app and the command line.
+Each part's README lists its modules: [`src/lib/`](../src/lib/README.md), [`src/components/`](../src/components/README.md),
+[`src/state/`](../src/state/README.md) and [`src/cli/`](../src/cli/README.md).
 
 ## Stack summary
 
@@ -104,7 +105,7 @@ The ports are the project's block, 4270-4279, bound to `127.0.0.1`.
 | `pnpm link:cli` | builds `tep` and links `~/.local/bin/tep` to it | |
 | `pnpm workspace:dev` | the engineering workspace's dev server | 4274 |
 | `pnpm workspace:build && pnpm workspace:preview` | the built workspace | 4275 |
-| `pnpm workspace:check` | the workspace's checks: reviews, the document set, the skills, the placeholder areas | |
+| `pnpm workspace:check` | the workspace's checks: reviews, the document set, the skills, the feature catalogue, the Platform pages and the API placeholder | |
 
 ## Deployment
 

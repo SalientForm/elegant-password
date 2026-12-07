@@ -17,22 +17,31 @@ The choices of the onboarding run on 2026-11-10 and the upgrade to 0.3.0 on 2026
 ## Ports
 
 4274 (dev) and 4275 (preview), inside the repository's block 4270-4279 (the machine-wide port table, outside the
-repository). The repository registers its ports only in the README's "Use" commands, where the workspace's commands
-were added with them. 4270-4273 are the product's (dev, preview, the two Playwright targets).
+repository). The repository registers its ports in `docs/SETUP.md` ("Configure" and "Run") and the README's "Use"
+commands, where the workspace's commands were added with them. 4270-4273 are the product's (dev, preview, the two Playwright targets).
 
 ## Areas
 
-- **All six**, as the kit requires since 0.3.0 (upgraded 2026-12-06). Readme, Audit and About are generated.
+- **All six** in the config, as the kit requires since 0.3.0 (upgraded 2026-12-06), plus CLI. Readme, Audit and About
+  are generated.
 - **Audit** reads the document set: `docs/ROADMAP.md`, `docs/TODO.md` (moved from the root `TODO.md` on 2026-12-06)
   and `docs/ARCHITECTURE.md`. The id prefix is `EP` (Elegant Passwords' initials): `EP-M1.1`, `EP-4`. Phase kinds are
   the template's; TODO areas are `app`, `core` (`src/lib`), `cli`, `docs` and `repo`; TODO sources are `idea`,
   `user`, `dossier` and `audit`, or a path. Specs are deleted once built (`docs/decisions.md`), so the roadmap's
   Completed rows carry `—` for their spec and plan. No feature audit: Audit's Features page is the kit's placeholder.
-- **Features and Platform Docs** are placeholders, by the user's decision of 2026-11-10 to leave them out; their
-  skills have not had a first run. **API** is a placeholder: there is no HTTP API or OpenAPI document. Monitor is gone
-  from the kit.
-- No hooks file: no area or check needs one. **Header links:** none. **Theme:** the kit's (`startTheme()` and
-  `ThemeToggle`); the app has no theme system of its own.
+- **Features and Platform Docs** are generated since 2026-12-06 (the user's decision of 2026-11-10 to leave them out
+  was reversed): the catalogue is `docs/features/`, the route mirror `workspace/src/product-routes.json`, the pages
+  `docs/platform/`. The library (`@salientform/elegant-passwords`) and the tep CLI are features without a route.
+- **CLI** is an area of the repository's own (the user's rule of 2026-12-06: a repository with a CLI documents it in
+  its workspace, beside API): `areas.cli`, a second `createPlatformDocsArea` with slug `cli` over `docs/cli/`, with
+  About prose `docs/workspace/cli.md`. Its pages are written from `tep help`; no kit check reads them.
+- **API** stays a placeholder in the config, which the kit's About check requires, but the header leaves it out
+  (`workspace.tsx`, `router.tsx`) while there is no HTTP API (the same decision). Filling it puts it back beside CLI.
+  Monitor is gone from the kit.
+- **Hooks file:** `workspace/src/workspace.hooks.mjs` reads `PAGES` and `COLUMNS` from `src/App.tsx` for
+  `productRoutes` (hash links as paths: `#/scoring` is `/scoring`) and `navLabels` (the pages, then the columns).
+- **Header links:** none. **Theme:** the kit's (`startTheme()` and `ThemeToggle`); the app has no theme system of its
+  own.
 
 ## Skills
 

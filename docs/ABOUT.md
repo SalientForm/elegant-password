@@ -30,8 +30,8 @@ Each name links its document; a placeholder file says so in its row.
 
 ## Elsewhere
 
-- [README.md](../README.md): what the app does, feature by feature, the command line, how to run and deploy it, and
-  the source layout.
+- [README.md](../README.md): what the app does in brief, how to run it, and where everything is. The detail is in
+  the READMEs beside the code: `src/lib/`, `src/components/`, `src/state/`, `src/cli/` and `e2e/`.
 - [algorithm-flow.md](algorithm-flow.md): every criterion mapped to the step that enforces it, and how a password is
   scored.
 - [decisions.md](decisions.md): the design decisions, with why and when, kept current.
