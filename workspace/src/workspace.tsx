@@ -2,6 +2,9 @@
  * The Engineering Workspace of Elegant Passwords: the browser half of its Workspace Wayfinder config. One area definition per
  * entry in workspace.config.mts `areas`, in the same order. The same lines serve an area and its placeholder: filling an
  * area changes the config and the About manifest, never this file.
+ *
+ * Every file of this app but the config, the hooks file, the About manifest and the registries is written by
+ * `wayfinder sync` from the kit's templates, and the next sync undoes an edit to one: change the config instead.
  */
 import {
   createAboutArea,
@@ -34,7 +37,6 @@ export const workspace = createWorkspace(settings, {
     'platform-docs': PLATFORM_DOCS_AREA,
     about: ABOUT_AREA,
   },
-  // The kit's light and dark control, at the right of the header (main.tsx starts the theme it changes). A repository
-  // with a theme system of its own passes its own control here instead.
+  // The kit's light and dark control, at the right of the header (main.tsx starts the theme it changes).
   headerActions: <ThemeToggle />,
 });
