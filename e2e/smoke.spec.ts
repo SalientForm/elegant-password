@@ -85,6 +85,13 @@ test('edits are a draft until applied; applying saves, regenerates, and survives
   expect(await settledPasswords(page)).toEqual(applied);
   await expect(page.getByRole('button', { name: 'Strict', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(applyBar(page)).toHaveCount(0);
+  // Strict is not the typing mode's own comfort: the mode stays picked, marked as changed, and the option says so.
+  const typingMode = page.getByRole('region', { name: 'Typing mode' });
+  await expect(typingMode.getByRole('button', { name: 'Ten-finger (changed)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Ten-finger sets this to Balanced.')).toBeVisible();
+  await page.getByRole('button', { name: "Put back Typing comfort to Ten-finger's", exact: true }).click();
+  await expect(typingMode.getByRole('button', { name: 'Ten-finger', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(applyBar(page)).toBeVisible();
 });
 
 test('"Refresh" rolls a fresh batch and applies any draft', { tag: '@feature:passwords' }, async ({ page }) => {

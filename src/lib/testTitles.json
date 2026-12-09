@@ -235,7 +235,7 @@
       },
       {
         "kind": "test",
-        "title": "has Mode at the top of the Presets card, first in the options column, that previews every difficulty at once, fills in its options as a draft, and is remembered once submitted"
+        "title": "has Typing mode at the top of the Presets card, first in the options column, that previews every difficulty at once, fills in its options as a draft, and is remembered once submitted"
       },
       {
         "kind": "test",
@@ -291,7 +291,7 @@
       },
       {
         "kind": "test",
-        "title": "puts the site presets and the open paste box in the Presets card under Mode, above the Requirement options"
+        "title": "puts the site presets and the open paste box in the Presets card under Typing mode, above the Requirement options"
       },
       {
         "kind": "test",
@@ -1792,6 +1792,27 @@
       {
         "kind": "test",
         "title": "leaves other keys alone and keeps one stop when an anchor joins or leaves"
+      }
+    ]
+  },
+  {
+    "file": "src/components/ModeChanged.test.tsx",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "a typing mode changed by hand"
+      },
+      {
+        "kind": "test",
+        "title": "says nothing while every option is the mode's own"
+      },
+      {
+        "kind": "test",
+        "title": "warns beside each option that differs, with the mode's value, and puts it back"
+      },
+      {
+        "kind": "test",
+        "title": "names a value as the form shows it"
       }
     ]
   },

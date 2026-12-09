@@ -26,7 +26,7 @@ Every suggestion and every password you keep carries the same readings:
 - **Strength** and **Raw**: how hard the password is to guess, worked out from the password alone, so it reads the same wherever you see it.
 - **Bits**: how hard it is to guess for someone who knows exactly how this app makes passwords. It is shown for this visit and never saved.
 - **A second opinion** from the zxcvbn password-strength library, read as very weak, weak, good or strong.
-- **Difficulty**, from 0 to 100: how hard it is to type, for the way you type (the Mode).
+- **Difficulty**, from 0 to 100: how hard it is to type, for the way you type (the Typing mode).
 - **Memorability**, from 0 to 100: how closely the password still looks like the sentence it came from.
 
 ## Beyond the app

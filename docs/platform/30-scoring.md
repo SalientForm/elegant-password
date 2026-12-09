@@ -22,7 +22,7 @@ The page also covers deliberate swaps, why a hint only ever lowers the bits, how
 
 ## Difficulty, 0 to 100
 
-How hard a password is to type, from a set of criteria such as length, reach, row jumps, using the same finger twice and Shift. The criteria are weighted for the Mode you chose. **Options by mode** shows what each mode fills in, and **Measured** shows how much easier each mode's choices proved to be.
+How hard a password is to type, from a set of criteria such as length, reach, row jumps, using the same finger twice and Shift. The criteria are weighted for the Typing mode you chose. **Options by mode** shows what each mode fills in, and **Measured** shows how much easier each mode's choices proved to be.
 
 ## Memorability, 0 to 100
 

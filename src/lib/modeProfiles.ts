@@ -123,11 +123,14 @@ export function withProfile(req: Requirements, mode: TypingMode): Settled {
   return settleRules({ ...req, ...profileValues(mode, req) }, new Set<keyof Requirements>(PROFILE_KEYS));
 }
 
-/** True while the options still hold what the mode set. */
-export function matchesProfile(req: Requirements, mode: TypingMode): boolean {
+/** The options whose values differ from the mode's own: the mode, changed by hand. Empty while they still hold what it set. */
+export function changedFromProfile(req: Requirements, mode: TypingMode): ProfileKey[] {
   const values = profileValues(mode, req);
-  return PROFILE_KEYS.every((key) => req[key] === values[key]);
+  return PROFILE_KEYS.filter((key) => req[key] !== values[key]);
 }
+
+/** True while the options still hold what the mode set. */
+export const matchesProfile = (req: Requirements, mode: TypingMode): boolean => changedFromProfile(req, mode).length === 0;
 
 /** The options that have no meaning in a mode, with the reason. */
 export const unusedIn = (mode: TypingMode): readonly Unused[] => MODE_PROFILES[mode].unused;
@@ -137,6 +140,12 @@ export const unusedIn = (mode: TypingMode): readonly Unused[] => MODE_PROFILES[m
 export function formatProfileValue(key: ProfileKey, mode: TypingMode): string {
   if (unusedIn(mode).some((u) => u.key === key)) return '—';
   const value = MODE_PROFILES[mode].values[key];
+  if (key === 'separator') return value === 'space-if-allowed' ? 'Space if allowed, else Auto' : 'Auto';
+  return optionValueText(key, value as never);
+}
+
+/** How an option's value reads, as the form shows it: "40 bits (Everyday)", "Strict", "Space", "None", "On". */
+export function optionValueText<K extends ProfileKey>(key: K, value: ProfileFields[K]): string {
   switch (key) {
     case 'targetBits': {
       const preset = STRENGTH_PRESETS.find((p) => p.bits === value);
@@ -145,7 +154,7 @@ export function formatProfileValue(key: ProfileKey, mode: TypingMode): string {
     case 'comfort':
       return comfortLabel(value as Comfort);
     case 'separator':
-      return value === 'space-if-allowed' ? 'Space if allowed, else Auto' : 'Auto';
+      return value === ' ' ? 'Space' : value === 'auto' ? 'Auto' : value === '' ? 'None' : `"${String(value)}"`;
     case 'initials':
     case 'shorthand':
     case 'madeUp':
