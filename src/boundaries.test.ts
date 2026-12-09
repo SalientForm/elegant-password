@@ -67,8 +67,8 @@ const WEB = [...filesUnder('src/components'), ...filesUnder('src/state'), 'src/A
 
 describe('src/lib, the shared core', () => {
   it('imports only from src/lib, yaml and zod in src/lib/config only, and zxcvbn in the package\'s zxcvbn entry only', () => {
-    // Reading a configuration is the core's (spec §3): its schema needs zod and its YAML reader yaml. The package's
-    // zxcvbn entry loads the library on first use (spec §5.5). Nothing else in the core takes a package.
+    // Reading a configuration is the core's (docs/decisions.md, "The core as a package"): its schema needs zod and its
+    // YAML reader yaml. The package's zxcvbn entry loads the library on first use. Nothing else in the core takes a package.
     const configPackage = (f: string, from: string) =>
       (f.startsWith('src/lib/config/') && /^(yaml|zod)$/.test(from)) || (f === 'src/lib/zxcvbnEntry.ts' && from === 'zxcvbn');
     const outside = LIB.filter((f) => !isTest(f)).flatMap((f) =>
@@ -184,7 +184,7 @@ describe('the browser bundle', () => {
   it('loads nothing that needs Node or the CLI\'s packages, though the Fun page shows the CLI\'s prompt; zod only to check a configuration, never yaml', () => {
     const files = reachable(['src/main.tsx']);
     expect([...files].some((f) => f.startsWith('src/cli/'))).toBe(true); // the CLI prompt draws on the CLI's pure modules
-    // The app keeps its settings as one configuration in JSON, checked by the schema module (spec §3); it never reads
+    // The app keeps its settings as one configuration in JSON, checked by the schema module; it never reads
     // YAML, so the YAML reader and yaml stay out of its chunks.
     expect(files.has('src/lib/config/check.ts')).toBe(true);
     expect(files.has('src/lib/config/yaml.ts')).toBe(false);

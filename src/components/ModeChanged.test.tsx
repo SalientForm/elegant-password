@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// A typing mode changed by hand (spec §6): each option that differs from the
+// A typing mode changed by hand (docs/decisions.md): each option that differs from the
 // mode's own says so beside it, with the mode's value, and a button puts it
 // back. The Requirement options and the swaps panel together hold every
 // option a mode sets.

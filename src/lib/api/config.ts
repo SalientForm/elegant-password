@@ -1,4 +1,4 @@
-// Reading and resolving a configuration (spec §5.2): checked with the
+// Reading and resolving a configuration (packages/core/README.md): checked with the
 // schema, layered over the defaults, then checked as requirements, every
 // problem naming the config keys at fault and nothing fixed to fit. The
 // result's settings are opaque: they go to `generate`.

@@ -2405,7 +2405,7 @@
       },
       {
         "kind": "test",
-        "title": "exports only the names spec §5 gives, and the zxcvbn reading is not one of them"
+        "title": "exports only the names the package README gives, and the zxcvbn reading is not one of them"
       },
       {
         "kind": "group",

@@ -2,7 +2,7 @@
 // with packages/core's tsdown config into a scratch directory (never over
 // packages/core/dist), then imported by plain Node, outside Vite and
 // vitest, which resolves, generates and scores through the built files.
-// Also holds the package's promise (spec §3, §5.5): its type declarations
+// Also holds the package's promise (docs/decisions.md, "The core as a package"): its type declarations
 // name only the index's exports, and the main entry never loads zxcvbn.
 
 import { execFileSync } from 'node:child_process';

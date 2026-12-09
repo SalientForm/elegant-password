@@ -1,17 +1,17 @@
 # About Elegant Passwords
 
-Reviewed: 2026-12-06
+Reviewed: 2026-12-08
 
 Elegant Passwords generates passwords that are hard to guess, easy to remember and fast to type: given a site's rules,
 it suggests passwords that read as a sentence, each with an explanation of its strength, difficulty and memorability.
-This repository holds the web app, the command line `tep` and the shared core they run on, which is becoming a
-package for other products; it is for anyone choosing a password, and for SalientForm's own products, Dossier first.
+This repository holds the web app, the command line `tep` and the shared core they run on, which is also a library for
+other products, `@salientform/elegant-passwords`; it is for anyone choosing a password, and for SalientForm's own products, Dossier first.
 
 ## State
 
 - **Version:** 0.1.0 (`package.json`); no release tags.
 - **Released or deployed:** the web app on GitHub Pages, https://salientform.github.io/elegant-password/, from every
-  push to `main`; `tep` from a checkout (`pnpm link:cli`); the package is not published yet (EP-M1.1).
+  push to `main`; `tep` from a checkout (`pnpm link:cli`); the library is packed from a checkout (`pnpm pack:package`) and not on npm yet.
 - **Licence:** MIT, copyright SalientForm ([LICENSE](../LICENSE)).
 
 ## The documents

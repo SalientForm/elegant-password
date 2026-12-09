@@ -1,6 +1,6 @@
 # Setup
 
-Reviewed: 2026-12-06
+Reviewed: 2026-12-08
 
 How to get Elegant Passwords running from a fresh clone, and how a version is released.
 
@@ -59,14 +59,16 @@ pnpm measure:wizard     # times every tep config question against its 750 ms tar
 ```bash
 pnpm build              # the web app, into dist/
 pnpm build:cli          # the command line, dist-cli/tep.mjs (one file, needs only Node 24)
+pnpm build:package      # the library, into packages/core/dist/ (pnpm pack:package also packs its tarball)
 pnpm workspace:build    # the workspace, into workspace/dist/
 ```
 
 ## Release
 
 There are no versions or tags yet. Every push to `main`, merges included, deploys the web app to GitHub Pages after
-the checks pass ("Deploy", below). `tep` is not published: a checkout installs it with `pnpm link:cli`. Publishing the
-core as `@salientform/elegant-passwords` is EP-M1.1 on the roadmap.
+the checks pass ("Deploy", below). `tep` is not published: a checkout installs it with `pnpm link:cli`. The library,
+`@salientform/elegant-passwords` 0.1.0, is not on npm: `pnpm pack:package` makes its tarball in `packages/core/`
+(publishing is `docs/TODO.md`, EP-4).
 
 ### Deploy
 

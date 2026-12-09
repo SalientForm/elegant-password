@@ -1,5 +1,5 @@
 // @salientform/elegant-passwords: the package's public API and its only
-// entry (spec §3, §5). Everything else in src/lib is internal and may
+// entry (docs/decisions.md, "The core as a package"). Everything else in src/lib is internal and may
 // change; these names are the package's promise. zxcvbn's reading is on
 // its own entry (zxcvbnEntry.ts), so it loads only for a caller that uses it.
 
