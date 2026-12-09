@@ -8,7 +8,14 @@ back as untrusted.
 
 - **Survives a refresh.**
   - The current passwords and the applied sentence live in sessionStorage (gone when the tab closes).
-  - The applied settings, mode, mappings and your list live in localStorage.
+  - The applied settings live in localStorage as one configuration (`elegant-passwords:config:v1`): the config format
+    `tep.yml` and the package use, as JSON. Options are written as values, never `preset`, so a typing mode re-measured
+    later does not change your passwords; rules are written in full, with no site preset. The number of suggestions
+    and the order keep keys of their own, as `tep` keeps them in its `output` section.
+  - Settings saved before (four keys: requirements, sentence options, typing mode, swaps) are read once with their
+    repairs, written as the configuration, and removed.
+  - Your list lives in localStorage too. Each password added from a card is saved with the configuration that made it;
+    scoring never reads it.
   - On reload the same passwords come back; nothing is rolled again until something is applied. Unapplied drafts are
     not kept.
 - **Private.** The sentence is kept in this tab only (sessionStorage) so a refresh does not lose it, and is never sent
@@ -38,8 +45,10 @@ back as untrusted.
 ## Files
 
 - `PasswordsProvider.tsx`: the provider that owns state, persistence and generation
+- `configStore.ts`: the applied settings as one configuration, checked with the shared schema on load, and the move
+  from the earlier keys
 - `storage.ts`, `settingsStore.ts`, `sessionStore.ts`, `selectedStore.ts`, `mappingStore.ts`: persistence with
-  untrusted-input parsing
+  untrusted-input parsing (`settingsStore.ts` and `mappingStore.ts` also read the earlier keys, once)
 - `origin.ts`: whether the page is on the app's own origin, where secrets may be stored
 - `slow.ts`: work over 2 s reported as a failure, which `SlowNotice` shows until dismissed
 - `zxcvbnCheck.ts`: the zxcvbn reading, loaded when first needed

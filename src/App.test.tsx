@@ -4,11 +4,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { relevantTo } from './components/TwistsPanel';
 import { dismissSlow, reportSlow } from './state/slow';
-import { REQUIREMENTS_KEY, REQUIREMENTS_VERSION, TYPING_MODE_KEY } from './state/settingsStore';
+import { CONFIG_KEY, loadSettings, saveSettings } from './state/configStore';
 import { DEFAULT_REQUIREMENTS } from './lib/generate';
+import { DEFAULT_SENTENCE_OPTIONS } from './lib/fromSentence';
+import { DEFAULT_MAPPING_SETTINGS } from './lib/mappingSettings';
 import { profileValues } from './lib/modeProfiles';
 import { FIT_FIXES_DEFAULTS } from './lib/fitFixes';
 import { MEDIUM, NARROW, PHONE } from './components/useMediaQuery';
+
+/** The settings saved in this browser (one configuration, src/state/configStore.ts), in the engine's terms. */
+const saved = () => loadSettings(window.localStorage);
 
 afterEach(cleanup);
 
@@ -103,7 +108,8 @@ describe('App: typing mode', () => {
     expect(within(cards()[0]!).getByRole('heading', { name: /Difficulty score: \d+ \/ 100 \(\w+\), one-handed/ })).toBeTruthy();
     // The mode is a draft that brought its options with it: nothing is saved, the form shows them, and the bar floats.
     const bar = screen.getByRole('region', { name: 'Unapplied changes' });
-    expect(window.localStorage.getItem(TYPING_MODE_KEY)).toBe('"ten-finger"');
+    expect(window.localStorage.getItem(CONFIG_KEY)).not.toBeNull();
+    expect(saved().typingMode).toBe('ten-finger');
     expect(screen.getByRole('button', { name: 'Strict' }).getAttribute('aria-pressed')).toBe('true');
     expect(checkbox('Keep Shift within reach').checked).toBe(true);
     expect(screen.getByRole('button', { name: 'Space' }).getAttribute('aria-pressed')).toBe('true');
@@ -117,8 +123,8 @@ describe('App: typing mode', () => {
     // Submit applies both and regenerates with the mode's options.
     fireEvent.click(within(card).getByRole('button', { name: 'One-handed' }));
     fireEvent.click(screen.getByRole('button', { name: 'Submit changes' }));
-    await waitFor(() => expect(window.localStorage.getItem(TYPING_MODE_KEY)).toBe('"one-handed"'));
-    expect(JSON.parse(window.localStorage.getItem(REQUIREMENTS_KEY)!)).toMatchObject({ comfort: 'strict', shiftReach: true, separator: ' ', shorthand: 1, madeUp: 0 });
+    await waitFor(() => expect(saved().typingMode).toBe('one-handed'));
+    expect(saved().req).toMatchObject({ comfort: 'strict', shiftReach: true, separator: ' ', shorthand: 1, madeUp: 0 });
     await waitFor(() => expect(passwordsShown()).not.toEqual(passwords), { timeout: 10_000 });
     // An option edited away from the mode's can be put back from the card.
     fireEvent.click(screen.getByRole('button', { name: 'Balanced' }));
@@ -165,7 +171,7 @@ describe('App: apply changes', () => {
     expect(bar).toBeTruthy();
     // Nothing applied yet: same passwords, nothing saved.
     expect(passwordsShown()).toEqual(before);
-    expect(JSON.parse(window.localStorage.getItem('elegant-passwords:requirements:v1')!).comfort).toBe('balanced');
+    expect(saved().req.comfort).toBe('balanced');
 
     fireEvent.click(within(bar).getByRole('button', { name: 'Discard' }));
     expect(screen.queryByRole('region', { name: 'Unapplied changes' })).toBeNull();
@@ -175,17 +181,16 @@ describe('App: apply changes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit changes' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Unapplied changes' })).toBeNull());
     await waitFor(() => expect(passwordsShown()).not.toEqual(before), { timeout: 10_000 });
-    expect(JSON.parse(window.localStorage.getItem('elegant-passwords:requirements:v1')!).comfort).toBe('strict');
+    expect(saved().req.comfort).toBe('strict');
   });
 
   it('treats a site preset and pasted rules as a draft: nothing is saved until submitted, and Discard undoes them', { timeout: 30_000 }, async () => {
     render(<App />);
     await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
-    const saved = () => JSON.parse(window.localStorage.getItem(REQUIREMENTS_KEY)!) as { minLength: number; maxLength: number; allowSpaces: boolean; minDigits: number };
 
     fireEvent.click(screen.getByRole('button', { name: /No spaces/ }));
     const bar = screen.getByRole('region', { name: 'Unapplied changes' });
-    expect(saved().allowSpaces).toBe(true);
+    expect(saved().req.allowSpaces).toBe(true);
     fireEvent.click(within(bar).getByRole('button', { name: 'Discard' }));
     expect(screen.getByRole('button', { name: /Typical site/ }).getAttribute('aria-pressed')).toBe('true');
 
@@ -193,9 +198,9 @@ describe('App: apply changes', () => {
     fireEvent.paste(box);
     fireEvent.change(box, { target: { value: 'Password must be 14-40 characters and contain at least 2 numbers.' } });
     expect(screen.getByRole('region', { name: 'Unapplied changes' })).toBeTruthy();
-    expect(saved()).toMatchObject({ minLength: 12, maxLength: 32, minDigits: 1 });
+    expect(saved().req).toMatchObject({ minLength: 12, maxLength: 32, minDigits: 1 });
     fireEvent.click(screen.getByRole('button', { name: 'Submit changes' }));
-    await waitFor(() => expect(saved()).toMatchObject({ minLength: 14, maxLength: 40, minDigits: 2 }));
+    await waitFor(() => expect(saved().req).toMatchObject({ minLength: 14, maxLength: 40, minDigits: 2 }));
     expect(screen.queryByRole('region', { name: 'Unapplied changes' })).toBeNull();
   });
 
@@ -211,14 +216,14 @@ describe('App: apply changes', () => {
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
     await new Promise((r) => setTimeout(r, 200));
     expect(passwordsShown()).toEqual(before);
-    expect(JSON.parse(window.localStorage.getItem(REQUIREMENTS_KEY)!).allowedSymbols).not.toBe('');
+    expect(saved().req.allowedSymbols).not.toBe('');
     // "Show" puts focus on the first field at fault.
     fireEvent.click(within(bar).getByRole('button', { name: 'Show' }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Symbols' })));
     // Corrected, it submits.
     fireEvent.click(screen.getByRole('checkbox', { name: 'Symbols' }));
     fireEvent.click(screen.getByRole('button', { name: 'Submit changes' }));
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(REQUIREMENTS_KEY)!)).toMatchObject({ allowedSymbols: '', minSymbols: 0 }));
+    await waitFor(() => expect(saved().req).toMatchObject({ allowedSymbols: '', minSymbols: 0 }));
     await waitFor(() => expect(passwordsShown()).not.toEqual(before), { timeout: 10_000 });
   });
 
@@ -304,8 +309,7 @@ describe('App: order and pages', () => {
   it('when no passwords can be made, says why and lists the changes that would make some', { timeout: 30_000 }, async () => {
     // 4 uppercase letters and 4 digits fit in 10 characters on paper; even the nearest sentence, compressed, makes 11.
     const tight = { ...DEFAULT_REQUIREMENTS, minLength: 8, maxLength: 10, minUppercase: 4, minDigits: 4, minSymbols: 0, allowSpaces: false };
-    window.localStorage.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...tight, ...profileValues('ten-finger', tight), version: REQUIREMENTS_VERSION }));
-    window.localStorage.setItem(TYPING_MODE_KEY, '"ten-finger"');
+    saveSettings(window.localStorage, { req: { ...tight, ...profileValues('ten-finger', tight) }, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappingSettings: DEFAULT_MAPPING_SETTINGS, typingMode: 'ten-finger' });
     render(<App />);
     const error = await screen.findByText(/^Even compressed, the sentence makes 11 characters, over the 10 maximum\./, {}, { timeout: 10_000 });
     const box = error.closest('[role="alert"]') as HTMLElement;
@@ -636,7 +640,7 @@ describe('App: Enter inside forms and number fields', () => {
     fireEvent.change(count, { target: { value: '3' } }); // "3" on the way to "30": committed as a draft
     fireEvent.change(count, { target: { value: '30' } }); // over the maximum of 20: not committed
     fireEvent.keyDown(count, { key: 'Enter' });
-    await waitFor(() => expect(JSON.parse(localStorage.getItem(REQUIREMENTS_KEY)!).count).toBe(20));
+    await waitFor(() => expect(saved().req.count).toBe(20));
     expect(count.value).toBe('20');
   });
 });

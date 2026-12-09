@@ -1,10 +1,11 @@
-// Persists which built-in mappings are switched off and the user's own
-// mappings in localStorage. What the settings mean is shared core
-// (src/lib/mappingSettings.ts); only the storage is the web app's.
+// Which built-in mappings were switched off and the user's own mappings, as
+// saved before the settings became one configuration (configStore.ts, its
+// swaps): read once to move them into it. What the settings mean is shared
+// core (src/lib/mappingSettings.ts).
 
 import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
 import { BUILT_IN_MAPPINGS, mappingKey } from '../lib/twists';
-import { isRecord, isString, readJson, writeJson, type KeyValueStore } from './storage';
+import { isRecord, isString, readJson, type KeyValueStore } from './storage';
 
 export const STORAGE_KEY = 'elegant-passwords:mappings:v1';
 
@@ -24,6 +25,3 @@ export function parseMappingSettings(raw: unknown): MappingSettings {
 }
 
 export const loadMappingSettings = (store: KeyValueStore | undefined): MappingSettings => parseMappingSettings(readJson(store, STORAGE_KEY));
-
-/** Write the settings; false when storage is blocked or full. */
-export const saveMappingSettings = (settings: MappingSettings, store: KeyValueStore | undefined): boolean => writeJson(store, STORAGE_KEY, settings);

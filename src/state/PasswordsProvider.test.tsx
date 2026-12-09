@@ -6,10 +6,10 @@ import { inputsKey, runInputs, type GenerateInputs, type Outcome } from '../lib/
 import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS, NEAREST_WARNING } from '../lib/generate';
 import { activeMappings } from '../lib/mappingSettings';
-import { loadMappingSettings } from './mappingStore';
+import { CONFIG_KEY, EARLIER_KEYS, loadSettings } from './configStore';
 import { SELECTED_KEY } from './selectedStore';
 import { loadSession, SESSION_KEY } from './sessionStore';
-import { REQUIREMENTS_KEY, TYPING_MODE_KEY } from './settingsStore';
+import { REQUIREMENTS_KEY } from './settingsStore';
 import type { ZxcvbnCheck } from './zxcvbnCheck';
 import { memoryStore, type KeyValueStore } from './storage';
 import { BUILT_IN_MAPPINGS, mappingKey } from '../lib/twists';
@@ -22,6 +22,9 @@ const own = (i: GenerateInputs) => (typeof i.sentence === 'string' ? i.sentence 
 const drawnOf = (i: GenerateInputs) => (typeof i.sentence === 'string' ? undefined : i.sentence);
 
 afterEach(cleanup);
+
+/** The configuration saved in a store (configStore.ts), as written: the config file's own keys. */
+const savedConfig = (store: KeyValueStore) => JSON.parse(store.getItem(CONFIG_KEY)!) as { 'typing-mode': string; rules: Record<string, unknown>; options: Record<string, unknown> };
 
 type Engine = (inputs: GenerateInputs) => Outcome;
 
@@ -186,7 +189,7 @@ describe('PasswordsProvider', () => {
     const stored = loadSession(session)!;
     expect(stored.generated?.words.join(' ')).toBe(text('sentence'));
     expect(stored.key).toBe(
-      inputsKey({ req: DEFAULT_REQUIREMENTS, sentence: stored.generated ?? null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: activeMappings(loadMappingSettings(local)) }),
+      inputsKey({ req: DEFAULT_REQUIREMENTS, sentence: stored.generated ?? null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: activeMappings(loadSettings(local).mappingSettings) }),
     );
   });
 
@@ -278,9 +281,9 @@ describe('PasswordsProvider', () => {
     const { local, session, unmount } = mount(gen);
     await settled();
     fireEvent.click(screen.getByText('twists3'));
-    expect(JSON.parse(local.getItem(REQUIREMENTS_KEY)!).twists).toBe(DEFAULT_REQUIREMENTS.twists);
+    expect(savedConfig(local).options.swaps).toBe(DEFAULT_REQUIREMENTS.twists);
     fireEvent.click(screen.getByText('apply'));
-    await waitFor(() => expect(JSON.parse(local.getItem(REQUIREMENTS_KEY)!).twists).toBe(3));
+    await waitFor(() => expect(savedConfig(local).options.swaps).toBe(3));
     await settled(); // let the regenerated batch land before adding from it
 
     fireEvent.click(screen.getByText('add'));
@@ -288,7 +291,8 @@ describe('PasswordsProvider', () => {
     expect(text('selected')).toBe(added);
     fireEvent.click(screen.getByText('add')); // adding twice keeps one
     expect(text('selected')).toBe(added);
-    expect(JSON.parse(local.getItem(SELECTED_KEY)!)).toEqual([expect.objectContaining({ password: added, hint: expect.any(String) })]);
+    // Saved with the configuration that made it, which scoring never reads.
+    expect(JSON.parse(local.getItem(SELECTED_KEY)!)).toEqual([expect.objectContaining({ password: added, hint: expect.any(String), config: savedConfig(local) })]);
 
     fireEvent.click(screen.getByText('type'));
     await new Promise((r) => setTimeout(r, 20));
@@ -338,7 +342,7 @@ describe('PasswordsProvider', () => {
     expect(text('applied-comfort')).toBe(DEFAULT_REQUIREMENTS.comfort);
     await new Promise((r) => setTimeout(r, 20));
     expect(gen.runs).toHaveLength(1);
-    expect(JSON.parse(local.getItem(TYPING_MODE_KEY)!)).toBe('ten-finger');
+    expect(savedConfig(local)['typing-mode']).toBe('ten-finger');
     fireEvent.click(screen.getByText('discard'));
     expect(text('typing-mode')).toBe('ten-finger');
     expect(text('draft-comfort')).toBe(DEFAULT_REQUIREMENTS.comfort);
@@ -350,7 +354,8 @@ describe('PasswordsProvider', () => {
     expect(drawnOf(gen.runs[1]!)).toBeNull(); // a new mode reshapes the sentence, so it draws a new one
     await settled();
     expect(text('sentence')).not.toBe(sentence);
-    expect(JSON.parse(local.getItem(TYPING_MODE_KEY)!)).toBe('one-handed');
+    expect(savedConfig(local)['typing-mode']).toBe('one-handed');
+    expect(savedConfig(local).options).toMatchObject({ comfort: 'strict', 'shift-reach': true, separator: 'space' });
     expect(text('dirty')).toBe('false');
     unmount();
     mount(countingEngine(), local, session);
@@ -581,7 +586,8 @@ describe('PasswordsProvider: a contradictory requirement set', () => {
     // It generates from the repaired set, never from the contradiction, and saves the repair.
     await waitFor(() => expect(gen.runs).toHaveLength(1));
     expect(gen.runs[0]!.req).toEqual(expect.objectContaining({ minLength: DEFAULT_REQUIREMENTS.minLength, separator: 'auto' }));
-    await waitFor(() => expect(JSON.parse(local.getItem(REQUIREMENTS_KEY)!).minLength).toBe(DEFAULT_REQUIREMENTS.minLength));
+    await waitFor(() => expect(savedConfig(local).rules['min-length']).toBe(DEFAULT_REQUIREMENTS.minLength));
+    for (const key of EARLIER_KEYS) expect(local.getItem(key)).toBeNull(); // moved into the configuration
     fireEvent.click(screen.getByText('edit'));
     fireEvent.click(screen.getByText('apply'));
     expect(screen.getByTestId('notice').textContent).toBe('');
@@ -684,7 +690,7 @@ describe('PasswordsProvider: what is kept, and saying so', () => {
     await settled();
     expect(text('settings')).toBe('saved');
     expect(text('session')).toBe('saved');
-    local.fail.add(REQUIREMENTS_KEY);
+    local.fail.add(CONFIG_KEY);
     session.fail.add('*');
     fireEvent.click(screen.getByText('twists3'));
     fireEvent.click(screen.getByText('apply'));

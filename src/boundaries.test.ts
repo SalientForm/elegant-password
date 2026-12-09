@@ -181,12 +181,16 @@ function reachable(entries: string[]): Set<string> {
 }
 
 describe('the browser bundle', () => {
-  it('loads nothing that needs Node or the CLI\'s packages, though the Fun page shows the CLI\'s prompt', () => {
+  it('loads nothing that needs Node or the CLI\'s packages, though the Fun page shows the CLI\'s prompt; zod only to check a configuration, never yaml', () => {
     const files = reachable(['src/main.tsx']);
     expect([...files].some((f) => f.startsWith('src/cli/'))).toBe(true); // the CLI prompt draws on the CLI's pure modules
+    // The app keeps its settings as one configuration in JSON, checked by the schema module (spec §3); it never reads
+    // YAML, so the YAML reader and yaml stay out of its chunks.
+    expect(files.has('src/lib/config/check.ts')).toBe(true);
+    expect(files.has('src/lib/config/yaml.ts')).toBe(false);
     const bad = [...files].flatMap((f) =>
       importsOf(f)
-        .filter((i) => !i.typeOnly && /^(node:|yaml$|zod$|@clack\/)/.test(i.from))
+        .filter((i) => !i.typeOnly && /^(node:|yaml$|zod$|@clack\/)/.test(i.from) && !(f === 'src/lib/config/check.ts' && i.from === 'zod'))
         .map((i) => `${f} imports ${i.from}`),
     );
     expect(bad).toEqual([]);

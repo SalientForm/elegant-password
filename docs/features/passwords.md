@@ -4,7 +4,7 @@ status: live
 summary: The app's main page, in three columns (Options, Suggestions, Testing), where a draft of settings becomes a batch of suggested passwords.
 routes: [/]
 tests: [src/App.renders.test.tsx]
-sources: [src/App.tsx, src/main.tsx, src/frameGuard.ts, src/styles.css, 'src/assets/**', 'src/state/{PasswordsProvider,sessionStore,settingsStore,storage,origin,slow}.*', 'src/components/{ApplyBar,SessionControls,SlowNotice,ErrorBoundary,Tabs,NumberField,InstantTip,CopyButton,PasswordText,SuggestionCard,icons,clipboard,columnScroll,resize,scrollbars,useMediaQuery,useShownProblems}.*', src/lib/sort.ts, src/lib/choices.ts, src/components/README.md, src/state/README.md]
+sources: [src/App.tsx, src/main.tsx, src/frameGuard.ts, src/styles.css, 'src/assets/**', 'src/state/{PasswordsProvider,sessionStore,settingsStore,configStore,storage,origin,slow}.*', 'src/components/{ApplyBar,SessionControls,SlowNotice,ErrorBoundary,Tabs,NumberField,InstantTip,CopyButton,PasswordText,SuggestionCard,icons,clipboard,columnScroll,resize,scrollbars,useMediaQuery,useShownProblems}.*', src/lib/sort.ts, src/lib/choices.ts, src/components/README.md, src/state/README.md]
 ---
 
 The page a person lands on, and where the whole job is done: tell it about the site, pick a password, try it, keep it.

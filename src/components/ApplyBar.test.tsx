@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
-import { REQUIREMENTS_KEY } from '../state/settingsStore';
+import { loadSettings } from '../state/configStore';
 import { memoryStore } from '../state/storage';
 import { PasswordsProvider, usePasswords } from '../state/PasswordsProvider';
 import { ApplyBar } from './ApplyBar';
@@ -61,7 +61,7 @@ describe('ApplyBar', () => {
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
     expect(bar()).toBeNull();
     expect(screen.getByTestId('applied').textContent).toBe('3');
-    await waitFor(() => expect(JSON.parse(local.getItem(REQUIREMENTS_KEY)!).twists).toBe(3));
+    await waitFor(() => expect(loadSettings(local).req.twists).toBe(3));
   });
 
   it('submits on plain Enter or ⌘+Enter, discards on Escape, and leaves buttons, links and selects to their own Enter', () => {
