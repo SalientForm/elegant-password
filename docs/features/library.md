@@ -2,7 +2,8 @@
 title: Library
 status: live
 summary: '@salientform/elegant-passwords, the core other projects build on: generate and score passwords, configured by typing mode, site preset and overrides in the same config format as tep.'
-sources: [src/lib/index.ts, 'src/lib/api/**', 'src/lib/config/**', src/lib/zxcvbnEntry.ts, src/lib/README.md]
+sources: [src/lib/index.ts, 'src/lib/api/**', 'src/lib/config/**', src/lib/zxcvbnEntry.ts, src/lib/README.md, 'packages/core/**']
+tests: [src/lib/package.test.ts]
 roadmap: [EP-M1.1]
 ---
 
@@ -25,4 +26,4 @@ Here the user is a developer:
 
 ## What using it is like
 
-Import the package, pass it the site's rules or a preset, and get back suggestions with their scores, ready to show. It is not on npm yet (EP-M1.1 on the roadmap), so today it is used from a checkout.
+Import the package, pass it the site's rules or a preset, and get back suggestions with their scores, ready to show. It is not on npm yet, so today it is installed from a tarball packed in a checkout, or from the checkout's folder.

@@ -3797,6 +3797,35 @@
     ]
   },
   {
+    "file": "src/lib/package.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the built package"
+      },
+      {
+        "kind": "test",
+        "title": "resolves, generates and scores in Node through the built files alone"
+      },
+      {
+        "kind": "test",
+        "title": "reads zxcvbn through its own entry, loading the library on first use"
+      },
+      {
+        "kind": "test",
+        "title": "declares only the index's exports, and the zxcvbn entry only its reading"
+      },
+      {
+        "kind": "test",
+        "title": "keeps zxcvbn out of the main entry: neither it nor the zxcvbn entry is imported there"
+      },
+      {
+        "kind": "test",
+        "title": "lists its dependencies as the app pins them"
+      }
+    ]
+  },
+  {
     "file": "src/lib/pipeline.test.ts",
     "titles": [
       {

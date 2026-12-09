@@ -13,3 +13,7 @@ blob-report
 # there.
 .claude/settings.local.json
 dist-cli
+
+# The package's build: copied LICENSE and the packed tarball (pnpm build:package, pnpm pack:package).
+/packages/core/LICENSE
+/packages/core/*.tgz

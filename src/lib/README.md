@@ -30,7 +30,8 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 - The choices (typing modes, site and strength presets, fields) and the config functions (`configFromYaml`,
   `configToYaml`, `readRulesText`, `resolveConfig`) use the same config format as `tep`.
 - The zxcvbn reading is on an entry of its own (`zxcvbnEntry.ts`), so it loads only for a caller that uses it.
-- The API is built; packing and publishing it to npm is EP-M1.1 on [the roadmap](../../docs/ROADMAP.md).
+- `packages/core/` builds it (`pnpm build:package`) and packs it (`pnpm pack:package`); `package.test.ts` imports the
+  build in Node. [Its README](../../packages/core/README.md) is the API for callers. It is not on npm yet.
 
 ## The sentence
 
