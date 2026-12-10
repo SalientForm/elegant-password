@@ -7,9 +7,9 @@ verdict: current
 
 ## Stale content
 
-None found. Verified: its one open phase, EP-M1.2, names Auto's random separator's spec and plan, both active, and
-EP-M1.1 is under Completed with docs/decisions.md, where its decisions live now that its spec is deleted.
+None found. Verified: no phase is open, so Sequence holds the placeholder; EP-M1.1 and EP-M1.2 are under Completed
+with docs/decisions.md, where their decisions live now that their specs are deleted.
 
 ## Recommendation
 
-Keep it through `assess-audit`: move EP-M1.2 to Completed when its plan's last step is done.
+Keep it through `assess-audit`: the next spec's phase replaces the placeholder.

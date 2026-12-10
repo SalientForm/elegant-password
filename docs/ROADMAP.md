@@ -11,30 +11,15 @@ Wayfinder's (its `docs/formats.md`).
 
 ## Sequence
 
-1. EP-M1.2
-
-## EP-M1. The core as a package
-
-The core is a library other products can use: Dossier v1 builds its password dialog on it. Asked for by Dossier and
-the user on 2026-10-22; the package itself shipped as EP-M1.1, and Dossier picks up the rest of what it asked for as
-it ships.
-
-### EP-M1.2 Auto draws a random separator
-
-- **Status:** in progress
-- **Kind:** feature
-- **Goal:** Auto draws one separator at random for each password from the allowed symbols that are comfortable to
-  type, and the bits count the draw exactly (log2 of the choices, once per password).
-- **Not in scope:** a separator for each gap; a space among Auto's choices; how Strength reads a separator.
-- **Depends on:** EP-M1.1
-- **Spec:** docs/specs/2026-12-10-random-auto-separator-design.md
-- **Plan:** docs/plans/2026-12-10-random-auto-separator-plan.md
+> **Not generated yet.** No planned work is open: EP-M1.2 shipped on 2026-12-10, and publishing the package to npm is still to be discussed (`docs/TODO.md`, EP-4).
+> **To fill:** write a spec for the next piece of work; its phase replaces this placeholder.
 
 ## Completed
 
 | ID | Title | Shipped | Spec / plan |
 | --- | --- | --- | --- |
 | EP-M1.1 | The core as an npm package, `@salientform/elegant-passwords`, with `tep`'s config (version 2) as the one configuration format for the web app, the CLI and the package | 2026-12-08 | docs/decisions.md |
+| EP-M1.2 | Auto draws its separator at random for each password, from the comfortable allowed symbols (never `@ ! \|`), and the bits count the draw | 2026-12-10 | docs/decisions.md |
 
 ## Outside the roadmap
 

@@ -15,10 +15,10 @@ their own step.
 | Length between min and max | generic (range) | Drawing: the length model counts only word sequences whose letters plus separators and closing marks fit (the nearest sentence when none does). Fitting, for every sentence, compresses to the target, limits swaps to the length window, pads a sentence under the minimum (section 3) and refuses anything still outside the range. |
 | At least N uppercase letters | generic (class count) | Planning never picks a shape with fewer letters than N; swaps keep at least N letters; fitting capitalises one letter (N = 1) or whole words (N ≥ 2), starting at the first ordinary word, like a sentence, before the swaps, which match lowercase letters only, so the capital is always a word's first character; with Shift reach on, the words one hand can capitalise come first and the rest follow, so the rule is met either way. Capital initials and ALL-CAPS made-up nouns count first. A suggestion that fails any check is dropped, never shown. |
 | At least N digits | generic (class count) | A drawn sentence's number has N digits. Otherwise half the time digit swaps first (`e→3`, `for→4`), then a comfortable number of the missing digits goes in front or at the end, at random, and into the hint there. |
-| At least N symbols | generic (class count) | Symbol separators count; the shortfall is symbol swaps (a random number of them up to three) or a closing symbol drawn at random for each password from the allowed comfortable set (never the separator), repeated. |
+| At least N symbols | generic (class count) | Symbol separators count; the shortfall is symbol swaps (a random number of them up to three) or a closing symbol drawn at random for each password from the allowed comfortable set (never that password's separator), repeated. |
 | Only these symbols, spaces or not | generic (alphabet) | Every symbol the tool picks on its own (separator, closing mark, swap output) is filtered by the allowed set; closing marks and swap outputs are never the separator character, since a password never starts or ends with its separator (shapes that would need such marks are skipped; when no shape is left, the request is refused and the separator named). A separator chosen by hand must be allowed: the form will not submit one that is not (section 1a). |
-| Separator | specific | Automatic (the default) → `;` whenever it is allowed, else a space if allowed, else the first allowed and comfortable of `. - , _`, else none; never a problem, whatever the rules. Under the default rules it is `;`, the old default, so default passwords are unchanged. A chosen separator is honoured even if it is a stretch. |
-| Avoid pinky stretches | specific | Symbols more than one key from a pinky's home are removed from the set the tool may pick from (swap outputs, closing marks, automatic separator). If every allowed symbol is a stretch, one is used and a warning says so. |
+| Separator | specific | Automatic (the default) → one symbol drawn at random for each password, the same in every gap, from the allowed symbols that are comfortable to type and do not read as a vowel (never `@ ! \|`; 10 under the default rules), else a space if allowed, else none; never a problem, whatever the rules. The draw adds log2 of the choices to the plan's bits and each card's, once per password (3.3 bits at the defaults; 0 with one choice). Space, None and a chosen separator draw nothing; a chosen one is honoured even if it is a stretch. |
+| Avoid pinky stretches | specific | Symbols more than one key from a pinky's home are removed from the set the tool may pick from (swap outputs, closing marks, the symbols Automatic draws from). If every allowed symbol is a stretch, one is used and a warning says so. |
 | Keep Shift within reach | specific | Shifted symbols more than 4 keys from both Shift keys (`$ % ^ & * (`) are removed from the same set; the opening capital goes to a word whose first letter capitalises in reach (not T G B Y H N U J I) when the sentence has one, else a warning says so. If every allowed symbol is out of reach, one is used and a warning says so. |
 | Typing comfort | specific | Each word pool (and the number pool) is ranked by typing cost and cut to the easiest 40 / 70 / 100 %. With deliberate swaps on, words are ranked as typed with their swap. |
 | Deliberate swaps (typing ease) | specific | On by default. A whole word with a same-finger jump or a reach of 6+ key widths is typed with one fixed sound-alike misspelling that removes it (`wise` → `wyse`, `ease.ts`). A fixed function of the word: 0 bits. Planning counts words at their typed length with unchanged pool sizes; letters only, so the separator and symbol rules never meet it; fitting swaps the words still whole unless that leaves too few letters for the uppercase rule. |
@@ -90,14 +90,14 @@ Drawing only supplies a sentence; every password is made from it by fitting
 ```mermaid
 flowchart TD
   A[Requirements] --> B[validate: ruleProblems, section 1a]
-  B --> C[resolve separator and closing mark\nallowed set ∩ comfortable set\n(pinky rule, Shift reach)]
+  B --> C[separators Automatic draws from, and the closing mark\nallowed set ∩ comfortable set\n(pinky rule, Shift reach)]
   C --> D{for each template × number placement}
   D --> E[shape: initials, two-letter, made-up, glue positions]
   E --> F[overhead = separators + closing marks\nletters must fit min−overhead … max−overhead]
   F --> G{enough letters\nfor the uppercase rule?}
   G -- no --> D
-  G -- yes --> H[LengthModel: count sequences by total letters,\nwords as typed with deliberate swaps when on\nbits = log2 Σ counts]
-  H --> H2[shortest option: cut each template's windows\nto the fewest characters that reach the target]
+  G -- yes --> H[LengthModel: count sequences by total letters,\nwords as typed with deliberate swaps when on\nbits = log2 Σ counts + log2 separators drawn from]
+  H --> H2[shortest option: cut each template's windows\nto the fewest characters that reach the target less the draw]
   H2 --> I{any plan?}
   I -- no --> I2[nearest: drop the letter and symbol counts,\nthen the shortest sentence at any length;\nwarn that it was fitted]
   I -- yes --> I3[choose plan: meets target → shortest;\nelse strongest + warning]
@@ -115,7 +115,9 @@ sentence itself holds a whole word for each, drawn among those that type the
 same, and fitting chooses which words to type short. A deliberate swap is a
 function of its word, no two list words share a swapped spelling, and the
 model counts each word at its typed length, so the count stays exact with
-them on. The strength panel shows this count; each card's own figure is
+them on. Every separator Automatic draws from is one symbol, so it takes the
+same room whichever is drawn and multiplies the count alike: the plan adds
+log2 of their number once, as a separator row. The strength panel shows this count; each card's own figure is
 counted from its fitted password (section 4), so it can be lower.
 
 When no plan fits the rules (a window too short for any sentence, too few
@@ -150,7 +152,7 @@ flowchart TD
   D --> E[shrink long words: drop vowels or first + last]
   E --> F[compression ladder: one small change per step\nvowels → interior letters → long numbers → drop small words\n→ longest word to initial → drop shortest piece]
   F --> G[binary search the ladder for the least-compressed\nstate whose finished password fits the target\nand keeps every rule]
-  G --> H[finish a state: deliberate swaps on whole words;\ncapitalise the first word that can take it;\ndigits by swaps or a number in front or at the end;\nsymbols by separators, some swaps, a closing symbol drawn per password;\nrandom swaps in the length window; glue and join]
+  G --> H[finish a state, under the separator this attempt drew:\ndeliberate swaps on whole words;\ncapitalise the first word that can take it;\ndigits by swaps or a number in front or at the end;\nsymbols by separators, some swaps, a closing symbol drawn per password;\nrandom swaps in the length window; glue and join]
   H --> I{fits min…target?}
   I -- too long even when fully compressed --> J[explain: use fewer words or raise the maximum]
   I -- too short at the start --> K[back off: keep long words whole,\nthen fewer two-letter words, then fewer random initials]
@@ -164,8 +166,11 @@ flowchart TD
 
 Every card in a batch is fitted from the same sentence, so reordering the
 cards never changes it; the cards differ in which words are typed short,
-their swaps and their closing symbol, drawn at random for each password for
-variety (the closing symbol counts no bits). A draw that repeats a password
+their separator (when Automatic draws from several: once per password,
+before anything else about it, and counted in its bits), their swaps and
+their closing symbol, drawn at random for each password for variety (the
+closing symbol counts no bits). Swaps, closing marks, padding's `!` and the
+length tag never use the password's own separator. A draw that repeats a password
 already in the batch is dropped, so a sentence with little to vary gives
 fewer cards. Messages say "your sentence" for the user's own and "the
 sentence" for a drawn one.
@@ -200,7 +205,7 @@ figure is shown only in the session.
 | Strength | English and the usual habits, not this tool | the password (`strength.ts`): letters as English-like text at 2.3 bits each, a repeated letter once, one bit for a capital in a run; a run of 2+ letters with no vowel (a e i o u y) as consonants, one pick of 20 each with a walk of 3+ one pick of 1,000, at most an English word with one letter changed, unless beside a digit, `@ ! \|` or a symbol typed once between letters (a swapped-out vowel); digits by their digits, a memorable run one pick; each distinct symbol one pick; a block typed again once (+ log2 of the times); a keyboard or alphabet walk of 4+ letters one pick of 1,000; a password exactly on the 10,001 most common passwords (`common.ts`) log2 of its place, and not allowed; no other lists, no table, no hint | badge, sorts "Strength" order |
 | Difficulty | — | the password and its memory load (hint words + random swaps; `difficulty.ts`), for the chosen typing mode | badge |
 | Memorability | — | the password and its hint (`score.ts`) | badge |
-| Bits | this tool exactly, and the swaps in force in this session | the password, the hint and the session's swap list (`score.ts`, below) | dim beside a card's badges, the bits panel, `tep g` |
+| Bits | this tool exactly, and the swaps in force in this session | the password, the hint and the session's swap list (`score.ts`, below), plus Automatic's separator draw (log2 of its choices under the session's rules) | dim beside a card's badges, the bits panel, `tep g` |
 | zxcvbn | (not a score) the zxcvbn library's second opinion | the password: zxcvbn 4.4.2's crack time at 10^4 guesses/s, read as very weak / weak / good / strong (`zxcvbnReading.ts`, `state/zxcvbnCheck.ts`), worked out in the browser | the fourth badge everywhere; saved with a My list entry |
 
 The Strength badge is green from 50 bits, yellow from 40 and red below,
@@ -210,21 +215,22 @@ Strength assumes less than the bits, and reads below a card's bits only
 where the bits price a short string as one pick of a list that also holds
 long ones (a made-up noun, a number), count a swap by where it landed
 when it leaves the text as long, or ignore a shortest plan's length
-window; never below the plan's exact figure in a shortest plan (figures
-in `docs/decisions.md`, Scoring).
+window, or count Automatic's separator draw, which Strength reads as one
+pick of 32 symbols as it always has; never below the plan's exact figure
+less the draw in a shortest plan (figures in `docs/decisions.md`, Scoring).
 
 ```mermaid
 flowchart TD
   A[password + hint] --> B[normalise the hint into words]
   B --> C[align each word in the password:\nwhole, deliberately swapped, shortened, initial, number,\nor randomly swapped spelling from the built-in table, deliberate winning a tie;\nfailing those, any spelling within a few single-character edits, each edit one step;\nelse further along the run of symbols that follows]
-  C --> C2[repeated digits or symbols count as the\nsame word; a length tag's digits are a number word]
+  C --> C2[a match with a symbol at its edge is also read without it\n(the separator, not a swap) when that reads more of the password;\nrepeated digits or symbols count as the\nsame word; a length tag's digits are a number word]
   C2 --> D{hint matches a\nsentence template?}
   D -- yes --> E[most restrictive comfort level whose pools\ncontain every word, pools ranked as written or as typed,\nfewer bits kept → pool sizes →\nsentence bits = Σ log2 sizes + number position]
   D -- no --> F[each word from its text: a list pick,\n2.3 bits a letter, or its digits]
   E --> I[+ log2 C(eligible words, initials):\nfitting draws which words become initials]
   F --> I
   I --> G[swap bits = log2 of the distinct outcomes\nfor exactly the random swaps found,\nover the session's swap list;\ndeliberate swaps 0 bits]
-  G --> H[bits, capped at the password's own text reading;\ndifficulty rubric on the password,\nmemory load = words + random swaps;\nmemorability: deliberate swaps cost nothing]
+  G --> H[bits, capped at the password's own text reading,\nthen + the separator's draw;\ndifficulty rubric on the password,\nmemory load = words + random swaps;\nmemorability: deliberate swaps cost nothing]
 ```
 
 Finding the hint's words never looks at the session: the fixed shortening
@@ -268,8 +274,9 @@ persisted; drafts are not.
 - Every drawn sentence is one the tool could have drawn, and a stored one
   that is not is dropped, never built (`generate.test.ts`,
   `sessionStore.test.ts`).
-- Every contradiction is found, named and blocked; Automatic always
-  resolves to a separator the rules allow; presets and pasted rules never
+- Every contradiction is found, named and blocked; Automatic only ever
+  draws a separator the rules allow, once per password, and adds exactly
+  log2 of its choices (`validation.test.ts`); presets and pasted rules never
   leave a contradiction the text did not state; stored contradictions load
   repaired (`validation.test.ts`, `sitePresets.test.ts`,
   `ruleText.test.ts`, `settingsStore.test.ts`).
@@ -282,10 +289,11 @@ persisted; drafts are not.
   enough letters always remain (`twists.test.ts`).
 - Cold scores are pure, serialisable, and agree with what the cards show
   (`score.test.ts`, `generate.test.ts`).
-- Strength is never below the plan's exact figure in a shortest plan, in
-  any mode, made-up nouns or not; without made-up nouns, outside shortest
-  plans, it is below a card's bits for at most 2 % of cards and by at most
-  3 bits; a run with no vowel never reads below its English reading
+- Strength is never below the plan's exact figure less the separator's
+  draw in a shortest plan, in any mode, made-up nouns or not; without
+  made-up nouns, outside shortest plans, it is below a card's bits less the
+  draw for at most 3 % of cards and by at most 4.5 bits, and below the bits
+  for at most 13 % and by at most 8; a run with no vowel never reads below its English reading
   (`strengthFloor.test.ts`, `strength.test.ts`).
 - Deliberate swaps only ever remove an awkward move, keep the first letter,
   never merge two words, are recognised cold at zero bits and never read as

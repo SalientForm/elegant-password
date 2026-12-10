@@ -135,13 +135,12 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   - it rewards nearby keys and runs along one row;
   - it penalises long reaches, row jumps, same-finger pairs and Shift;
   - case never alternates inside a word: one capital starts a word, several mean whole words in capitals.
-- **A comfortable separator.** Auto by default, the first the site allows of:
-  - `;` (home row under the right pinky, no Shift, and it counts as a symbol);
-  - a space (thumb);
-  - `.` or `,`;
-  - none.
+- **A comfortable separator, drawn.** Auto by default: one symbol drawn at random for each password, the same in
+  every gap, from the allowed symbols that are comfortable to type (no pinky stretch, no far Shift while those rules
+  are on) and that Strength does not read as a vowel (never `@ ! |`). With none, a space (thumb), else none. The draw
+  adds log2 of the choices to the bits, once per password: 10 symbols and 3.3 bits at the defaults.
 
-  Space, None or any allowed symbol can be chosen instead.
+  Space, None or any allowed symbol can be chosen instead, and draw nothing.
 - **Rolls.** Neighbouring keys on one row under one hand (`asdf`, `ert`, `fg`) are the cheapest move and have their
   own rubric criterion. Numbers favour close-together digits (`357` over `129`).
 - **Swaps (twists).** 64 built-in symbol swaps, number swaps and misspellings (`a>@`, `e>3`, `ph>f`, ...), each
