@@ -4156,6 +4156,10 @@
       },
       {
         "kind": "test",
+        "title": "reads a symbol a swap could also make as the separator when that reads more of the password"
+      },
+      {
+        "kind": "test",
         "title": "agrees with fitting, which uses it for every card"
       },
       {
