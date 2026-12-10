@@ -62,7 +62,7 @@ test('edits are a draft until applied; applying saves, regenerates, and survives
   await expect(applyBar(page)).toBeVisible();
   await page.waitForTimeout(400); // past any debounce: a wrongly triggered regeneration would have landed by now
   expect(await passwords(page)).toEqual(before); // nothing regenerated
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('elegant-passwords:requirements:v1') ?? '{}').comfort)).not.toBe('strict');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('elegant-passwords:config:v1') ?? '{}').options?.comfort)).not.toBe('strict');
 
   await applyBar(page).getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(applyBar(page)).toHaveCount(0);
@@ -79,12 +79,19 @@ test('edits are a draft until applied; applying saves, regenerates, and survives
   await expect(applyBar(page)).toHaveCount(0);
   await expect.poll(async () => passwords(page)).not.toEqual(before);
   const applied = await settledPasswords(page);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('elegant-passwords:requirements:v1') ?? '{}').comfort)).toBe('strict');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('elegant-passwords:config:v1') ?? '{}').options?.comfort)).toBe('strict');
 
   await page.reload();
   expect(await settledPasswords(page)).toEqual(applied);
   await expect(page.getByRole('button', { name: 'Strict', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(applyBar(page)).toHaveCount(0);
+  // Strict is not the typing mode's own comfort: the mode stays picked, marked as changed, and the option says so.
+  const typingMode = page.getByRole('region', { name: 'Typing mode' });
+  await expect(typingMode.getByRole('button', { name: 'Ten-finger (changed)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Ten-finger sets this to Balanced.')).toBeVisible();
+  await page.getByRole('button', { name: "Put back Typing comfort to Ten-finger's", exact: true }).click();
+  await expect(typingMode.getByRole('button', { name: 'Ten-finger', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(applyBar(page)).toBeVisible();
 });
 
 test('"Refresh" rolls a fresh batch and applies any draft', { tag: '@feature:passwords' }, async ({ page }) => {
@@ -93,7 +100,7 @@ test('"Refresh" rolls a fresh batch and applies any draft', { tag: '@feature:pas
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(applyBar(page)).toHaveCount(0);
   await expect.poll(async () => passwords(page)).not.toEqual(before);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('elegant-passwords:requirements:v1') ?? '{}').comfort)).toBe('relaxed');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('elegant-passwords:config:v1') ?? '{}').options?.comfort)).toBe('relaxed');
 });
 
 test('the sentence stays through Refresh, a rule change and a reload; only "Generate sentence" draws another', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
@@ -275,7 +282,7 @@ test('pasted "3 of the following 4" rules fill in three named kinds and make pas
 
 test('an impossible combination shows its error beside the fields, blocks Submit, Enter and Refresh, and works once corrected', { tag: '@feature:site-rules' }, async ({ page }) => {
   const before = await settledPasswords(page);
-  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('elegant-passwords:requirements:v1') ?? '{}'));
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('elegant-passwords:config:v1') ?? '{}'));
   const was = await saved();
   // Symbols are required by default; emptying the allowed symbols leaves none to use.
   const symbols = page.getByRole('textbox', { name: 'Symbols', exact: true });
@@ -311,15 +318,18 @@ test('an impossible combination shows its error beside the fields, blocks Submit
   await expect(applyBar(page)).toHaveCount(0);
   const after = await settledPasswords(page);
   expect(after).not.toEqual(before);
-  expect(await saved()).toMatchObject({ allowedSymbols: '', minSymbols: 0 });
+  expect(await saved()).toMatchObject({ rules: { symbols: '', 'min-symbols': 0 } });
   await everyCheckMet(page);
 });
 
 test('saved settings that contradict themselves load repaired, with a note, and still make passwords', { tag: '@feature:site-rules' }, async ({ page }) => {
   await settledPasswords(page);
   await page.evaluate(() => {
-    const key = 'elegant-passwords:requirements:v1';
-    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), minLength: 40, maxLength: 32, separator: ' ', allowSpaces: false }));
+    const key = 'elegant-passwords:config:v1';
+    const config = JSON.parse(localStorage.getItem(key)!);
+    config.rules = { ...config.rules, 'min-length': 40, 'max-length': 32, spaces: false };
+    config.options = { ...config.options, separator: 'space' };
+    localStorage.setItem(key, JSON.stringify(config));
     sessionStorage.clear();
   });
   await page.reload();

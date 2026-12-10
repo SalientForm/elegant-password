@@ -85,7 +85,7 @@ describe('App: what renders', () => {
     expect(within(cards()[0]!).getByRole('button', { name: 'Added' })).toBeTruthy();
 
     renders.counts.clear();
-    fireEvent.click(within(screen.getByRole('region', { name: 'Mode' })).getByRole('button', { name: 'One-handed' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Typing mode' })).getByRole('button', { name: 'One-handed' }));
     expect(renders.count('SuggestionCard')).toBeGreaterThanOrEqual(cards().length);
     for (const c of cards()) expect(within(c).getByText(/^Difficulty \d+$/).getAttribute('aria-label')).toMatch(/\(one-handed\)$/);
   });
@@ -112,7 +112,7 @@ describe('App: what renders', () => {
     renders.counts.clear();
     typeInSentence();
     expect(renders.count('ListEntry')).toBe(0);
-    fireEvent.click(within(screen.getByRole('region', { name: 'Mode' })).getByRole('button', { name: 'One-handed' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Typing mode' })).getByRole('button', { name: 'One-handed' }));
     expect(renders.count('ListEntry')).toBeGreaterThanOrEqual(2);
     for (const row of within(list).getAllByRole('listitem')) expect(within(row).getByText(/^Difficulty \d+$/).getAttribute('aria-label')).toMatch(/\(one-handed\)$/);
   });

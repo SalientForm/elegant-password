@@ -24,23 +24,14 @@ import type { GeneratedSentence, Requirements, Suggestion } from '../lib/generat
 import { clearReadingCache, checkWithZxcvbn, type ZxcvbnCheck } from './zxcvbnCheck';
 import { isOwnOrigin } from './origin';
 import { activeMappings, type MappingSettings } from '../lib/mappingSettings';
-import { loadMappingSettings, saveMappingSettings } from './mappingStore';
+import type { Config } from '../lib/config/json';
+import { configOf, loadSettings, saveSettings } from './configStore';
 import { withProfile } from '../lib/modeProfiles';
 import { inputsFor } from '../lib/pipeline';
 import { fitFixes, type FitFix } from '../lib/fitFixes';
 import { withListLock, persistListEdits, type ListEdit, loadSelected, SELECTED_KEY, withEntry, withoutEntry, withReading, type SelectedEntry } from './selectedStore';
 import { clearSession, loadSession, saveSession, SESSION_KEY } from './sessionStore';
-import {
-  loadRequirementsReport,
-  loadSentenceOptions,
-  loadSort,
-  loadTypingMode,
-  resetNotice,
-  saveRequirements,
-  saveSentenceOptions,
-  saveSort,
-  saveTypingMode,
-} from './settingsStore';
+import { loadSort, resetNotice, saveSort } from './settingsStore';
 import type { SortOrder } from '../lib/sort';
 import { browserStore, memoryStore, removeKey, watchKey, type KeyValueStore } from './storage';
 import type { Mapping } from '../lib/twists';
@@ -189,6 +180,8 @@ interface Result {
   outcome: Outcome;
   /** The ways out of a failed batch, worked out with it; not saved with the session. */
   fixes?: FitFix[];
+  /** The configuration that made the batch, saved with a password added to My list; not saved with the session. */
+  config?: Config;
 }
 
 const NO_FIXES: FitFix[] = [];
@@ -223,14 +216,15 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
   const [restored, setRestored] = useState(() => loadSession(sessionStore));
   useEffect(() => setRestored(undefined), []);
 
-  const [loaded] = useState(() => loadRequirementsReport(localStore));
+  // The settings are one configuration (configStore.ts); settings saved under the earlier keys move into it here, once.
+  const [loaded] = useState(() => loadSettings(localStore));
   const [notice, setNotice] = useState(() => resetNotice(loaded.reset));
   const [applied, setApplied] = useState<Settings>(() => ({
     req: loaded.req,
-    sentenceOptions: loadSentenceOptions(localStore),
-    mappingSettings: loadMappingSettings(localStore),
+    sentenceOptions: loaded.sentenceOptions,
+    mappingSettings: loaded.mappingSettings,
     editedSentence: restored?.edited ?? null,
-    typingMode: loadTypingMode(localStore),
+    typingMode: loaded.typingMode,
   }));
   const [draft, setDraft] = useState<Settings>(applied);
   const [sort, setSort] = useState(() => loadSort(localStore));
@@ -299,6 +293,8 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     [applied, generated, appliedMappings],
   );
   const key = useMemo(() => inputsKey(inputs), [inputs]);
+  const keyRef = useRef(key);
+  keyRef.current = key;
 
   /** Note whether the write under `key` worked, keeping the same set when nothing changed. */
   const report = useCallback((key: string, ok: boolean) => {
@@ -312,11 +308,12 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
   }, []);
 
   // Applied settings survive for good; they hold no secrets. The list holds passwords: it goes to the browser only on the app's own origin.
-  useEffect(() => report('requirements', saveRequirements(localStore, applied.req)), [report, localStore, applied.req, retries]);
-  useEffect(() => report('sentence options', saveSentenceOptions(localStore, applied.sentenceOptions)), [report, localStore, applied.sentenceOptions, retries]);
-  useEffect(() => report('mappings', saveMappingSettings(applied.mappingSettings, localStore)), [report, localStore, applied.mappingSettings, retries]);
+  const { req: appliedReq, sentenceOptions: appliedOptions, mappingSettings: appliedMappingSettings, typingMode: appliedMode } = applied;
+  useEffect(
+    () => report('settings', saveSettings(localStore, { req: appliedReq, sentenceOptions: appliedOptions, mappingSettings: appliedMappingSettings, typingMode: appliedMode })),
+    [report, localStore, appliedReq, appliedOptions, appliedMappingSettings, appliedMode, retries],
+  );
   useEffect(() => report('sort', saveSort(localStore, sort)), [report, localStore, sort, retries]);
-  useEffect(() => report('typing mode', saveTypingMode(localStore, applied.typingMode)), [report, localStore, applied.typingMode, retries]);
 
   // My list changes one change at a time, made to the list as stored just now, so another tab's additions survive.
   const selectedRef = useRef(selected);
@@ -372,13 +369,15 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     setBusy(true);
     const timer = setTimeout(() => {
       const request = inputsRef.current;
+      // The inputs and the applied settings are from the same render: this is the configuration that makes the batch.
+      const config = configOf(appliedRef.current);
       const outcome = timed('Making passwords', () => engineRef.current(request));
       // No passwords: try the ways out now, while "Working…" still shows, rather than when the error is drawn.
       const fixes = !outcome.ok && !outcome.unexpected ? timed('Finding fixes', () => fitFixes(request, { engine: engineRef.current })) : undefined;
       // A new draw becomes the kept sentence, and the batch is filed under the inputs with it, so it is not made again.
       const drawn = request.sentence === null && outcome.ok ? outcome.generated : undefined;
       if (drawn) setGenerated(drawn);
-      setResult({ key: drawn ? inputsKey({ ...request, sentence: drawn }) : key, round, outcome, ...(fixes ? { fixes } : {}) });
+      setResult({ key: drawn ? inputsKey({ ...request, sentence: drawn }) : key, round, outcome, ...(fixes ? { fixes } : {}), config });
       setBusy(false);
     }, debounceMs);
     return () => clearTimeout(timer);
@@ -411,7 +410,11 @@ export function PasswordsProvider({ children, engine = runInputs, local, session
     ({ password, hint }: Pick<Suggestion, 'password' | 'hint'>) => {
       const rank = commonRank(password);
       if (rank !== undefined) return { added: false, problem: commonPasswordProblem(rank) };
-      changeList((list) => withEntry(list, { password, hint }));
+      // The configuration that made the batch on screen: the applied one when a batch restored from the session was
+      // made from it, none when that is not known.
+      const batch = resultRef.current;
+      const config = batch?.config ?? (batch && batch.key === keyRef.current ? configOf(appliedRef.current) : undefined);
+      changeList((list) => withEntry(list, { password, hint, ...(config ? { config } : {}) }));
       return { added: true };
     },
     [changeList],

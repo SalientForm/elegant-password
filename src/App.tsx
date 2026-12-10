@@ -298,7 +298,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
         </section>
         <RequirementsForm value={draft.req} onChange={p.setReq} typingMode={draft.typingMode} />
         <FittingOptions options={draft.sentenceOptions} onOptionsChange={p.setSentenceOptions} req={draft.req} />
-        <TwistsPanel req={draft.req} onReqChange={p.setReq} settings={draft.mappingSettings} onSettingsChange={p.setMappingSettings} relevant={relevant} />
+        <TwistsPanel req={draft.req} onReqChange={p.setReq} settings={draft.mappingSettings} onSettingsChange={p.setMappingSettings} relevant={relevant} typingMode={draft.typingMode} />
     </>
   );
   const centre = (

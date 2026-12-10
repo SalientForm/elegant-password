@@ -4,11 +4,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { relevantTo } from './components/TwistsPanel';
 import { dismissSlow, reportSlow } from './state/slow';
-import { REQUIREMENTS_KEY, REQUIREMENTS_VERSION, TYPING_MODE_KEY } from './state/settingsStore';
+import { CONFIG_KEY, loadSettings, saveSettings } from './state/configStore';
 import { DEFAULT_REQUIREMENTS } from './lib/generate';
+import { DEFAULT_SENTENCE_OPTIONS } from './lib/fromSentence';
+import { DEFAULT_MAPPING_SETTINGS } from './lib/mappingSettings';
 import { profileValues } from './lib/modeProfiles';
 import { FIT_FIXES_DEFAULTS } from './lib/fitFixes';
 import { MEDIUM, NARROW, PHONE } from './components/useMediaQuery';
+
+/** The settings saved in this browser (one configuration, src/state/configStore.ts), in the engine's terms. */
+const saved = () => loadSettings(window.localStorage);
 
 afterEach(cleanup);
 
@@ -78,10 +83,10 @@ describe('App: typing mode', () => {
   const passwordsShown = () => cards().map((c) => within(c).getByText((_, el) => el?.classList.contains('password') === true).textContent!);
   const checkbox = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement;
 
-  it('has Mode at the top of the Presets card, first in the options column, that previews every difficulty at once, fills in its options as a draft, and is remembered once submitted', { timeout: 30_000 }, async () => {
+  it('has Typing mode at the top of the Presets card, first in the options column, that previews every difficulty at once, fills in its options as a draft, and is remembered once submitted', { timeout: 30_000 }, async () => {
     const first = render(<App />);
     await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
-    const card = screen.getByRole('region', { name: 'Mode' });
+    const card = screen.getByRole('region', { name: 'Typing mode' });
     const presets = screen.getByRole('region', { name: 'Presets' });
     expect(presets.parentElement!.className).toBe('sidebar');
     expect(presets.parentElement!.firstElementChild).toBe(presets);
@@ -103,11 +108,13 @@ describe('App: typing mode', () => {
     expect(within(cards()[0]!).getByRole('heading', { name: /Difficulty score: \d+ \/ 100 \(\w+\), one-handed/ })).toBeTruthy();
     // The mode is a draft that brought its options with it: nothing is saved, the form shows them, and the bar floats.
     const bar = screen.getByRole('region', { name: 'Unapplied changes' });
-    expect(window.localStorage.getItem(TYPING_MODE_KEY)).toBe('"ten-finger"');
+    expect(window.localStorage.getItem(CONFIG_KEY)).not.toBeNull();
+    expect(saved().typingMode).toBe('ten-finger');
     expect(screen.getByRole('button', { name: 'Strict' }).getAttribute('aria-pressed')).toBe('true');
     expect(checkbox('Keep Shift within reach').checked).toBe(true);
     expect(screen.getByRole('button', { name: 'Space' }).getAttribute('aria-pressed')).toBe('true');
-    expect(within(card).queryByRole('button', { name: /options$/ })).toBeNull(); // the options are the mode's
+    expect(within(card).queryByRole('button', { name: /\(changed\)$/ })).toBeNull(); // the options are the mode's
+    expect(screen.queryByRole('button', { name: /^Put back/ })).toBeNull();
     // Discard reverts the mode and its options together.
     fireEvent.click(within(bar).getByRole('button', { name: 'Discard' }));
     expect(within(card).getByRole('button', { name: 'Ten-finger' }).getAttribute('aria-pressed')).toBe('true');
@@ -117,21 +124,35 @@ describe('App: typing mode', () => {
     // Submit applies both and regenerates with the mode's options.
     fireEvent.click(within(card).getByRole('button', { name: 'One-handed' }));
     fireEvent.click(screen.getByRole('button', { name: 'Submit changes' }));
-    await waitFor(() => expect(window.localStorage.getItem(TYPING_MODE_KEY)).toBe('"one-handed"'));
-    expect(JSON.parse(window.localStorage.getItem(REQUIREMENTS_KEY)!)).toMatchObject({ comfort: 'strict', shiftReach: true, separator: ' ', shorthand: 1, madeUp: 0 });
+    await waitFor(() => expect(saved().typingMode).toBe('one-handed'));
+    expect(saved().req).toMatchObject({ comfort: 'strict', shiftReach: true, separator: ' ', shorthand: 1, madeUp: 0 });
     await waitFor(() => expect(passwordsShown()).not.toEqual(passwords), { timeout: 10_000 });
-    // An option edited away from the mode's can be put back from the card.
+    // An option changed against the mode leaves it picked, marked as changed, and says so beside the option and the
+    // swaps, each with a button that puts it back.
     fireEvent.click(screen.getByRole('button', { name: 'Balanced' }));
-    expect(within(card).getByText("The options differ from this mode's.")).toBeTruthy();
-    fireEvent.click(within(card).getByRole('button', { name: 'Use One-handed options' }));
+    const changedMode = within(card).getByRole('button', { name: 'One-handed (changed)' });
+    expect(changedMode.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('One-handed sets this to Strict.')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Put back/ }).map((b) => b.getAttribute('aria-label'))).toEqual(["Put back Typing comfort to One-handed's"]);
+    for (const c of cards()) expect(within(c).getByText(/^Difficulty \d+$/).getAttribute('aria-label')).toMatch(/\(one-handed\)$/); // still scored for it
+    fireEvent.click(screen.getByRole('button', { name: "Put back Typing comfort to One-handed's" }));
     expect(screen.getByRole('button', { name: 'Strict' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(card).getByRole('button', { name: 'One-handed' })).toBeTruthy();
+    expect(screen.queryByText(/sets this to/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'Unapplied changes' })).toBeNull(); // back to what is applied
+
+    // Applied, the changed mode is saved as it is and reopens marked the same way.
+    fireEvent.click(screen.getByRole('button', { name: 'Balanced' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit changes' }));
+    await waitFor(() => expect(saved().req.comfort).toBe('balanced'));
+    expect(saved().typingMode).toBe('one-handed');
 
     first.unmount();
     render(<App />);
-    const again = screen.getByRole('region', { name: 'Mode' });
-    expect(within(again).getByRole('button', { name: 'One-handed' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Strict' }).getAttribute('aria-pressed')).toBe('true');
+    const again = screen.getByRole('region', { name: 'Typing mode' });
+    expect(within(again).getByRole('button', { name: 'One-handed (changed)' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Balanced' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('One-handed sets this to Strict.')).toBeTruthy();
   });
 
   it('disables the options a mode has no use for, with the reason, until the mode changes', { timeout: 30_000 }, async () => {
@@ -165,7 +186,7 @@ describe('App: apply changes', () => {
     expect(bar).toBeTruthy();
     // Nothing applied yet: same passwords, nothing saved.
     expect(passwordsShown()).toEqual(before);
-    expect(JSON.parse(window.localStorage.getItem('elegant-passwords:requirements:v1')!).comfort).toBe('balanced');
+    expect(saved().req.comfort).toBe('balanced');
 
     fireEvent.click(within(bar).getByRole('button', { name: 'Discard' }));
     expect(screen.queryByRole('region', { name: 'Unapplied changes' })).toBeNull();
@@ -175,17 +196,16 @@ describe('App: apply changes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit changes' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Unapplied changes' })).toBeNull());
     await waitFor(() => expect(passwordsShown()).not.toEqual(before), { timeout: 10_000 });
-    expect(JSON.parse(window.localStorage.getItem('elegant-passwords:requirements:v1')!).comfort).toBe('strict');
+    expect(saved().req.comfort).toBe('strict');
   });
 
   it('treats a site preset and pasted rules as a draft: nothing is saved until submitted, and Discard undoes them', { timeout: 30_000 }, async () => {
     render(<App />);
     await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
-    const saved = () => JSON.parse(window.localStorage.getItem(REQUIREMENTS_KEY)!) as { minLength: number; maxLength: number; allowSpaces: boolean; minDigits: number };
 
     fireEvent.click(screen.getByRole('button', { name: /No spaces/ }));
     const bar = screen.getByRole('region', { name: 'Unapplied changes' });
-    expect(saved().allowSpaces).toBe(true);
+    expect(saved().req.allowSpaces).toBe(true);
     fireEvent.click(within(bar).getByRole('button', { name: 'Discard' }));
     expect(screen.getByRole('button', { name: /Typical site/ }).getAttribute('aria-pressed')).toBe('true');
 
@@ -193,9 +213,9 @@ describe('App: apply changes', () => {
     fireEvent.paste(box);
     fireEvent.change(box, { target: { value: 'Password must be 14-40 characters and contain at least 2 numbers.' } });
     expect(screen.getByRole('region', { name: 'Unapplied changes' })).toBeTruthy();
-    expect(saved()).toMatchObject({ minLength: 12, maxLength: 32, minDigits: 1 });
+    expect(saved().req).toMatchObject({ minLength: 12, maxLength: 32, minDigits: 1 });
     fireEvent.click(screen.getByRole('button', { name: 'Submit changes' }));
-    await waitFor(() => expect(saved()).toMatchObject({ minLength: 14, maxLength: 40, minDigits: 2 }));
+    await waitFor(() => expect(saved().req).toMatchObject({ minLength: 14, maxLength: 40, minDigits: 2 }));
     expect(screen.queryByRole('region', { name: 'Unapplied changes' })).toBeNull();
   });
 
@@ -211,14 +231,14 @@ describe('App: apply changes', () => {
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
     await new Promise((r) => setTimeout(r, 200));
     expect(passwordsShown()).toEqual(before);
-    expect(JSON.parse(window.localStorage.getItem(REQUIREMENTS_KEY)!).allowedSymbols).not.toBe('');
+    expect(saved().req.allowedSymbols).not.toBe('');
     // "Show" puts focus on the first field at fault.
     fireEvent.click(within(bar).getByRole('button', { name: 'Show' }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Symbols' })));
     // Corrected, it submits.
     fireEvent.click(screen.getByRole('checkbox', { name: 'Symbols' }));
     fireEvent.click(screen.getByRole('button', { name: 'Submit changes' }));
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(REQUIREMENTS_KEY)!)).toMatchObject({ allowedSymbols: '', minSymbols: 0 }));
+    await waitFor(() => expect(saved().req).toMatchObject({ allowedSymbols: '', minSymbols: 0 }));
     await waitFor(() => expect(passwordsShown()).not.toEqual(before), { timeout: 10_000 });
   });
 
@@ -304,8 +324,7 @@ describe('App: order and pages', () => {
   it('when no passwords can be made, says why and lists the changes that would make some', { timeout: 30_000 }, async () => {
     // 4 uppercase letters and 4 digits fit in 10 characters on paper; even the nearest sentence, compressed, makes 11.
     const tight = { ...DEFAULT_REQUIREMENTS, minLength: 8, maxLength: 10, minUppercase: 4, minDigits: 4, minSymbols: 0, allowSpaces: false };
-    window.localStorage.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...tight, ...profileValues('ten-finger', tight), version: REQUIREMENTS_VERSION }));
-    window.localStorage.setItem(TYPING_MODE_KEY, '"ten-finger"');
+    saveSettings(window.localStorage, { req: { ...tight, ...profileValues('ten-finger', tight) }, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappingSettings: DEFAULT_MAPPING_SETTINGS, typingMode: 'ten-finger' });
     render(<App />);
     const error = await screen.findByText(/^Even compressed, the sentence makes 11 characters, over the 10 maximum\./, {}, { timeout: 10_000 });
     const box = error.closest('[role="alert"]') as HTMLElement;
@@ -352,10 +371,10 @@ describe('App: order and pages', () => {
     expect(sentenceCard.contains(strength)).toBe(false);
   });
 
-  it('puts the site presets and the open paste box in the Presets card under Mode, above the Requirement options', () => {
+  it('puts the site presets and the open paste box in the Presets card under Typing mode, above the Requirement options', () => {
     render(<App />);
     const presets = screen.getByRole('region', { name: 'Presets' });
-    const mode = within(presets).getByRole('region', { name: 'Mode' });
+    const mode = within(presets).getByRole('region', { name: 'Typing mode' });
     const site = within(presets).getByRole('region', { name: 'Site rules' });
     expect(mode.compareDocumentPosition(site) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const form = screen.getByRole('heading', { name: 'Requirement options' }).closest('.panel')!;
@@ -636,7 +655,7 @@ describe('App: Enter inside forms and number fields', () => {
     fireEvent.change(count, { target: { value: '3' } }); // "3" on the way to "30": committed as a draft
     fireEvent.change(count, { target: { value: '30' } }); // over the maximum of 20: not committed
     fireEvent.keyDown(count, { key: 'Enter' });
-    await waitFor(() => expect(JSON.parse(localStorage.getItem(REQUIREMENTS_KEY)!).count).toBe(20));
+    await waitFor(() => expect(saved().req.count).toBe(20));
     expect(count.value).toBe('20');
   });
 });

@@ -1,5 +1,5 @@
-// Generating from resolved settings (spec §5.3), and scoring a password
-// already made (§5.4). The same shared calls the web app and tep make:
+// Generating from resolved settings, and scoring a password already made
+// (packages/core/README.md). The same shared calls the web app and tep make:
 // inputsFor, runInputs and presentSuggestions to generate, scoreCold and
 // the strength figures to score, scoreReadings to read the scores.
 

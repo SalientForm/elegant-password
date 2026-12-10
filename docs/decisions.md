@@ -602,6 +602,30 @@ undone).
   one kind ("one of !@#$%"; "2 of the following special characters" is
   two symbols), "1 of your last 5 passwords". `src/lib/ruleText.ts`;
   `docs/algorithm-flow.md`, section 1b.
+- **The web app keeps its settings as one configuration** (2026-11-18,
+  the user's decision; built 2026-12-08): the config format `tep.yml` and
+  the package use, as JSON under `elegant-passwords:config:v1`. Options
+  are written as values, never `preset`, so a typing mode re-measured later
+  does not change anyone's passwords; rules are written in full and no
+  site, since the app does not remember which preset filled them. Read
+  back, it is checked with the shared schema (`checkConfig`); a value that
+  fails is left out, takes its default and is named in the reset notice,
+  rather than losing the rest, and `readRequirements`' repairs run as they
+  always did. The four earlier keys (requirements, sentence options,
+  typing mode, swaps) are read once with their own repairs, written as the
+  configuration, and removed only once it is written. The number of
+  suggestions keeps a key of its own beside the order (2026-12-08): the
+  config format has no count, and `tep` keeps both in its `output`
+  section. So the browser loads zod, for the schema module only; the YAML
+  reader never reaches its chunks (`src/boundaries.test.ts`).
+  `src/state/configStore.ts`.
+- **My list saves the configuration that made each password**, beside its
+  hint (2026-11-18): the batch's, captured when the batch is made, so a
+  card still on screen while a newer one is made keeps its own. An entry
+  saved before, one restored with a batch whose inputs are no longer
+  known, and one whose configuration fails the check have none, and keep
+  their password and hint. Scoring never reads it: an entry reads the same
+  cold, from its password and hint alone. `src/state/selectedStore.ts`.
 - **Enter during IME composition never submits or runs**: both sentence
   fields, the typing test and its hint field.
 - **Secrets only on the app's own origin** (2026-10-20, the user's
@@ -674,6 +698,22 @@ undone).
   leaving it. `TipGroup` in `src/components/InstantTip.tsx`, used by
   `ScoreBadges` on the cards, My list and the typing test.
 
+- **A typing mode changed by hand stays picked, marked as changed**
+  (2026-11-18, the user's decision). Picking a mode fills in its options,
+  which the user may then change freely, even against the mode. While any
+  differs, the mode's button reads "Ten-finger (changed)" and Difficulty is
+  still scored for it; each option that differs, the minimum swaps
+  included, says what the mode sets it to ("Ten-finger sets this to
+  Balanced.") with a Put back button for that one option, and pressing the
+  mode again fills them all in. This replaced a single line, "The options
+  differ from this mode's", and its button, which put every option back at
+  once. The configuration needs no key for it: a mode whose options differ
+  from its profile is the changed state (`changedFromProfile` in
+  `src/lib/modeProfiles.ts`, the package's `changed`), so a saved
+  configuration reopens marked the same way, and one whose mode is
+  re-measured later reopens marked changed, which is true.
+  `src/components/TypingMode.tsx`, `src/components/ModeChanged.tsx`.
+
 ## One core, two front ends
 
 - **The web app and `tep` make and score passwords through the same code**
@@ -695,6 +735,15 @@ undone).
   `checks.ts` import, rather than in `generate.ts`, which imports both;
   `generate.ts` re-exports them, so callers keep one import for
   requirements.
+- **The config model is the core's** (2026-11-18, built 2026-11-25):
+  `src/lib/config/` holds the model and its version, the names of modes
+  and presets, the field table with its value parsing and formatting, the
+  zod schema (`check.ts`), the layering (`resolve.ts`, generic over where a
+  value came from), the YAML reader and the writer. `tep` adds file
+  access, atomic writes, its `output` section, its flags, the wizard and
+  its line-numbered messages; the web app reads and writes the JSON form.
+  `src/lib/config/` is the only part of `src/lib` that may import a package
+  (zod and yaml), besides the package's zxcvbn entry.
 - **A wording helper has one home** (2026-10-22, audit L12): `plural`,
   `capitalise` and `lowerFirst` are in `text.ts`, which imports nothing,
   so the validator, the checks, the CLI and the prompts take them without
@@ -735,6 +784,49 @@ undone).
   (about 98 KB gzipped with `marked`), never with the first page, and the
   boundaries test keeps those modules free of Node.
 
+## The core as a package
+
+`@salientform/elegant-passwords`: how to install and call it is in
+`packages/core/README.md`. Asked for by Dossier, whose password dialog
+builds on it (2026-10-22).
+
+- **The name is `@salientform/elegant-passwords`** (2026-11-03, the
+  user's choice; `tep` is taken on npm).
+- **Built from `src/lib`, in this repository** (2026-11-03): nothing
+  moved to a workspace. `src/lib/index.ts` is the only entry and the
+  package's promise; every other module is internal and free to change.
+  `packages/core/` holds only what publishing needs: `package.json`, the
+  README, and a tsdown config that builds the index and the zxcvbn entry
+  to ESM with type declarations, with zod, yaml and zxcvbn left as
+  dependencies (`pnpm build:package`, `pnpm pack:package`). The app keeps
+  importing `src/lib` directly. Moving the core into `packages/core/src`
+  was rejected: it would rewrite every import in both front ends for no
+  gain, since the boundaries test already keeps the core apart.
+  `src/lib/package.test.ts` builds it, imports the build in plain Node,
+  resolves, generates and scores, and holds that the declarations name
+  only the index's exports and the main entry imports only zod and yaml.
+- **The API speaks the config file's vocabulary** (2026-11-18, the
+  user's decision): `max-length`, `ten-finger`, `strength: strong`, never
+  the engine's `maxLength` or `targetBits: 50`, which stay internal.
+  `resolveConfig` checks and layers a configuration and gives every
+  problem at once, each naming its keys, and fixes nothing to fit; a
+  warning does not stop it. Its `Settings` and a `DrawnSentence` are
+  opaque, plain data, safe to keep and to send between threads.
+  `generate` never throws for a configuration's problem.
+- **zxcvbn is on an entry of its own**, `./zxcvbn`, loaded on first use
+  (about 400 KB gzipped), so a caller that never shows the badge never
+  loads it. It wraps `zxcvbn` 4.4.2 as a dependency until zxcvbn-ts is
+  merged into the core (2026-11-18, the user's choice: the package ships
+  first; `docs/TODO.md`, EP-3); its API does not change then.
+- **Versions** (2026-11-18, the user's decision): `0.1.0` first, `1.0.0`
+  once Dossier's dialog runs on it, then semver, where a change to
+  anything the index exports is a major version. The config format's
+  version is separate ("Config files").
+- **Not published yet** (still open, 2026-11-18): the user registers the
+  npm organisation (`docs/TODO.md`, EP-4), and whether and when to publish
+  is to be discussed. Until then Dossier depends on the packed tarball or
+  on `file:../elegant-passwords/packages/core`.
+
 ## The command line
 
 What `tep` does is in `src/cli/README.md` and the CLI pages (`docs/cli/`); `docs/TODO.md` lists the
@@ -766,9 +858,10 @@ decisions taken on the recommendation alone, to revisit once it is in use.
   the defaults, then the config file (its site preset, its `rules`, the
   mode's profile, its own `options`), then flags in the same order. The
   file is `-c <file>` or `./tep.yml`, with no parent-directory search and
-  no global config. `--mode` over a file's own options replaces them with
-  the mode's profile, as picking a mode does in the web app.
-  `src/cli/resolve.ts` records where each value came from, and every
+  no global config. `--typing-mode` over a file's own options replaces
+  them with the mode's profile, as picking a mode does in the web app.
+  `src/lib/config/resolve.ts` layers and records where each value came
+  from (`src/cli/resolve.ts` adds the count and the order), and every
   message names it (`--max-length 10 (flag)` against `min-length 12
   (tep.yml:5)`).
 - **Flags take `--x v` or `--x=v`, never a bare `x=v`**, which would be
@@ -797,6 +890,17 @@ decisions taken on the recommendation alone, to revisit once it is in use.
 
 ### Config files
 
+- **Version 2 names the modes** (2026-11-18, the user's decision):
+  Sentences and Keyboard patterns are the **app mode** (`app-mode`,
+  `sentences` the only value and the default until Keyboard patterns is
+  built, `docs/TODO.md`, EP-2); what was the mode is the **typing mode**
+  (`typing-mode`), which serves every app mode. Version 1's `mode` reads
+  as `typing-mode`, and the writer always writes version 2; `--mode` fails,
+  naming `--typing-mode`. A configuration never holds a sentence, nor
+  whether one was given: that is an argument at the moment of generating.
+  A key added keeps the version; a key removed or renamed moves it, and
+  earlier versions still read. The package's format is `tep`'s less
+  `output`.
 - **`options: preset` stores only the typing mode**, so a re-measured
   profile reaches an existing config; "Set each option" in the wizard
   writes every option, fixed. A file written by `tep config` leaves out the

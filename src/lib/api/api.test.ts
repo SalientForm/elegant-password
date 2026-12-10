@@ -1,4 +1,4 @@
-// The package's API (spec §5), through its one entry, src/lib/index.ts.
+// The package's API (packages/core/README.md), through its one entry, src/lib/index.ts.
 // That tep resolves a configuration to the same settings is held in
 // src/cli/resolve.test.ts, since the core's tests do not reach the CLI.
 
@@ -36,7 +36,7 @@ function settingsFor(config: unknown) {
 }
 
 describe('the index', () => {
-  it('exports only the names spec §5 gives, and the zxcvbn reading is not one of them', () => {
+  it('exports only the names the package README gives, and the zxcvbn reading is not one of them', () => {
     expect(Object.keys(api).sort()).toEqual(
       ['APP_MODES', 'CONFIG_VERSION', 'DEFAULT_CONFIG', 'FIELDS', 'SITE_PRESETS', 'STRENGTH_PRESETS', 'TYPING_MODES', 'configFromYaml', 'configToYaml', 'generate', 'readRulesText', 'resolveConfig', 'scorePassword'].sort(),
     );

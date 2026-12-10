@@ -7,6 +7,7 @@ import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRET
 import { MINIMAL_BITS, PROFILE_LABELS, unusedIn, type ProfileKey } from '../lib/modeProfiles';
 import { ignoredSymbols, MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT, MIN_LENGTH, ruleProblems, type RuleProblem } from '../lib/validation';
 import { useShownProblems } from './useShownProblems';
+import { ModeChanged } from './ModeChanged';
 import { NumberField } from './NumberField';
 
 interface Props {
@@ -60,6 +61,8 @@ function Problems({ list, anchor }: { list: RuleProblem[]; anchor: Anchor }) {
 
 export const RequirementsForm = memo(function RequirementsForm({ value, onChange, typingMode = DEFAULT_TYPING_MODE }: Props) {
   const set = <K extends keyof Requirements>(key: K, v: Requirements[K]) => onChange({ ...value, [key]: v });
+  /** Beside an option that differs from the typing mode's own: the mode's value and a button that puts it back. */
+  const changed = (option: ProfileKey) => <ModeChanged option={option} req={value} typingMode={typingMode} onChange={onChange} />;
   /** Why an option has no meaning in the typing mode, when it has none; its control is disabled and the hint says why. */
   const unused = (key: ProfileKey) => unusedIn(typingMode).find((u) => u.key === key)?.reason;
   const num = (key: 'minLength' | 'maxLength' | 'targetBits' | 'count', min: number, max: number) => ({
@@ -176,10 +179,12 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
           <span>{PROFILE_LABELS.targetBits} in bits</span>
           <NumberField {...num('targetBits', 0, MAX_TARGET_BITS)} {...mark('targetBits')} />
         </label>
+        {changed('targetBits')}
         <label className="check">
           <input type="checkbox" checked={value.shortest} onChange={(e) => set('shortest', e.target.checked)} />
           {PROFILE_LABELS.shortest}
         </label>
+        {changed('shortest')}
         <p className="hint">
           Draws the shortest sentence that still reaches the target, then types any sentence, drawn or your own, as
           short as it can while it still does, so the password is as short as the target allows. At {MINIMAL_LABEL} it is
@@ -204,6 +209,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
           ))}
         </div>
         <p className="hint">{COMFORT_CHOICES.find((c) => c.value === value.comfort)?.hint}</p>
+        {changed('comfort')}
         <label className="check">
           <input
             type="checkbox"
@@ -221,6 +227,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
             </>
           )}
         </p>
+        {changed('avoidPinkyStretch')}
         <label className="check">
           <input type="checkbox" checked={value.shiftReach} disabled={!!unused('shiftReach')} onChange={(e) => set('shiftReach', e.target.checked)} />
           {PROFILE_LABELS.shiftReach}
@@ -234,6 +241,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
             </>
           )}
         </p>
+        {changed('shiftReach')}
         <label className="check">
           <input type="checkbox" checked={value.easeSwaps} disabled={!!unused('easeSwaps')} onChange={(e) => set('easeSwaps', e.target.checked)} />
           {PROFILE_LABELS.easeSwaps}
@@ -242,6 +250,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
           {unused('easeSwaps') ??
             'A word with a same-finger jump or a long reach gets one fixed misspelling that removes it: “wise” → wyse, “cool” → cul. Comfort then ranks words as typed. A fixed rule that comes with the word, so it adds no strength and nothing to remember, and the hint keeps the word as written.'}
         </p>
+        {changed('easeSwaps')}
       </fieldset>
 
       <fieldset>
@@ -294,6 +303,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
             {spaceRuledOut && value.separator !== ' ' ? ' Space is not available: the site does not allow spaces.' : ''}
           </p>
         )}
+        {changed('separator')}
         <label className="check">
           <input
             type="checkbox"
@@ -305,6 +315,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
           its place), put in front of your own
         </label>
         {value.minDigits > 0 && <p className="hint">Always on while digits are required under Must contain.</p>}
+        {changed('includeNumber')}
         <span className="field-label">{PROFILE_LABELS.initials}</span>
         <div className="segmented four">
           {Array.from({ length: MAX_INITIALS + 1 }, (_, n) => (
@@ -314,6 +325,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
           ))}
         </div>
         <p className="hint">Words typed as one capital letter: “brings” → B. Shorter, but each counts for less.</p>
+        {changed('initials')}
         <span className="field-label">{PROFILE_LABELS.shorthand}</span>
         <div className="segmented four">
           {Array.from({ length: MAX_SHORTHAND + 1 }, (_, n) => (
@@ -323,6 +335,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
           ))}
         </div>
         <p className="hint">First letter and last consonant: “gently” → gy, “jupiter” → jr.</p>
+        {changed('shorthand')}
         <span className="field-label">{PROFILE_LABELS.madeUp}</span>
         <div className="segmented four">
           {Array.from({ length: MAX_MADE_UP + 1 }, (_, n) => (
@@ -335,10 +348,12 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
           Nouns made of up to two key rolls, all lowercase or ALL CAPS: “ert” + “dfg” → ertdfg. Fast, and each is worth
           about {MADE_UP_BITS} bits.
         </p>
+        {changed('madeUp')}
         <label className="check">
           <input type="checkbox" checked={value.glue} onChange={(e) => set('glue', e.target.checked)} />
           Glue numbers and small words to the next word (5ls, Fp33z)
         </label>
+        {changed('glue')}
         <label className="field inline">
           <span>Suggestions</span>
           <NumberField {...num('count', MIN_COUNT, MAX_COUNT)} {...mark('count')} />

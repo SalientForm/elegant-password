@@ -1,6 +1,6 @@
 # Architecture
 
-Reviewed: 2026-12-06
+Reviewed: 2026-12-08
 
 ## Overview
 
@@ -8,7 +8,8 @@ Elegant Passwords generates passwords that are hard to guess, easy to remember a
 it suggests passwords that read as a sentence, each with an explanation and four readings. It is a client-side web
 app, deployed to GitHub Pages, and a command line, `tep`, that make and score passwords through one shared core; no
 server, API or database is involved, and nothing a user types leaves the browser or the terminal. It is for anyone
-choosing a password, and its core is becoming a package for other products (Dossier's password dialog, EP-M1.1).
+choosing a password, and its core is also a library for other products, `@salientform/elegant-passwords` (Dossier's
+password dialog), built and packed from `src/lib` but not yet on npm.
 
 ## Repository layout
 
@@ -18,6 +19,7 @@ choosing a password, and its core is becoming a package for other products (Doss
 | `src/state/`, `src/components/`, `src/App.tsx`, `src/main.tsx` | the web app: the provider that owns state and persistence, and the React UI |
 | `src/cli/` | the command line, `tep` (imports only the core, Node, `yaml`, `zod` and `@clack/prompts`) |
 | `src/prompts/` | the Fun page's two rebuild prompts, the app's and the command line's |
+| `packages/core/` | the library's `package.json`, README and tsdown config, built from `src/lib` |
 | `build/` | the Content-Security-Policy added at build time |
 | `e2e/` | the browser smoke tests (Playwright) |
 | `scripts/` | `pnpm link:cli`, the development statistics, the common-password list and the test titles |
@@ -28,7 +30,8 @@ choosing a password, and its core is becoming a package for other products (Doss
 | `.github/workflows/` | `check.yml`, called by `ci.yml` (branches and pull requests) and `pages.yml` (the deploy) |
 
 Each part's README lists its modules: [`src/lib/`](../src/lib/README.md), [`src/components/`](../src/components/README.md),
-[`src/state/`](../src/state/README.md) and [`src/cli/`](../src/cli/README.md).
+[`src/state/`](../src/state/README.md) and [`src/cli/`](../src/cli/README.md); [`packages/core/`](../packages/core/README.md)
+is the library's API.
 
 ## Stack summary
 
@@ -55,11 +58,11 @@ its Ref names the roadmap phase that delivers it.
 
 | Item | Status | Note | Ref |
 | --- | --- | --- | --- |
-| zod 4 | current | the config's schema | src/lib/config |
+| zod 4 | current | the config's schema, in the web app too | src/lib/config |
 | yaml 2 | current | the config as YAML text | src/lib/config |
 | zxcvbn 4.4.2 | current | the fourth badge, loaded on first use, on its own entry | src/lib/zxcvbnEntry.ts |
-| tsdown 0.23 | current | bundles the CLI; the package's build next | tsdown.config.ts |
-| `@salientform/elegant-passwords` | planned | the core as an npm package | EP-M1.1 |
+| tsdown 0.23 | current | bundles the CLI, and builds the library (`packages/core/tsdown.config.ts`) to ESM with type declarations | tsdown.config.ts |
+| `@salientform/elegant-passwords` 0.1.0 | current | the core as a library, packed from a checkout, not on npm | packages/core/package.json |
 
 ### Command line
 
@@ -103,6 +106,7 @@ The ports are the project's block, 4270-4279, bound to `127.0.0.1`.
 | `pnpm test:e2e` | the browser smoke tests, against the build and the dev server they start | 4272, 4273 |
 | `pnpm build:cli`, `pnpm tep g` | the command line, `dist-cli/tep.mjs`, and a run of it | |
 | `pnpm link:cli` | builds `tep` and links `~/.local/bin/tep` to it | |
+| `pnpm build:package`, `pnpm pack:package` | the library, into `packages/core/dist/`, and its tarball | |
 | `pnpm workspace:dev` | the engineering workspace's dev server | 4274 |
 | `pnpm workspace:build && pnpm workspace:preview` | the built workspace | 4275 |
 | `pnpm workspace:check` | the workspace's checks: reviews, the document set, the skills, the feature catalogue, the Platform pages and the API placeholder | |
@@ -121,4 +125,4 @@ not deployed.
 Deliberate, decided changes to the architecture above, each an open roadmap phase. Goal, scope and sequencing for
 each live in the roadmap.
 
-- **EP-M1.1 The core as an npm package** — [ROADMAP.md](ROADMAP.md#ep-m11-the-core-as-an-npm-package)
+None: the roadmap has no open phase.

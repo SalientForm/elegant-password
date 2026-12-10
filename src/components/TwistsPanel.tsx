@@ -6,6 +6,8 @@ import { normalizeSentence } from '../lib/text';
 import { PROFILE_LABELS } from '../lib/modeProfiles';
 import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
 import { BUILT_IN_KINDS, BUILT_IN_MAPPINGS, MAPPING_KIND_LABELS, mappingKey, type Mapping } from '../lib/twists';
+import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
+import { ModeChanged } from './ModeChanged';
 
 interface Props {
   req: Requirements;
@@ -18,6 +20,8 @@ interface Props {
    * that cannot are shown disabled. Omit when the words are not known yet.
    */
   relevant?: (m: Pick<Mapping, 'from'>) => boolean;
+  /** The draft's typing mode: the minimum swaps says so when it differs from the mode's own. */
+  typingMode?: TypingMode;
 }
 
 /** Whether `from`'s letters are in `word` in that order, with or without letters between them. */
@@ -71,7 +75,7 @@ function separatorInUse(req: Requirements): string {
   }
 }
 
-export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, settings, onSettingsChange, relevant }: Props) {
+export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, settings, onSettingsChange, relevant, typingMode = DEFAULT_TYPING_MODE }: Props) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [error, setError] = useState<string>();
@@ -133,6 +137,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
             </button>
           ))}
         </div>
+        <ModeChanged option="twists" req={req} typingMode={typingMode} onChange={onReqChange} />
       </fieldset>
 
       <fieldset>

@@ -15,6 +15,8 @@
     "tep": "node dist-cli/tep.mjs",
     "link:cli": "pnpm build:cli && node scripts/linkCli.mjs",
     "unlink:cli": "node scripts/linkCli.mjs --remove",
+    "build:package": "tsdown -c packages/core/tsdown.config.ts && cp LICENSE packages/core/LICENSE",
+    "pack:package": "pnpm build:package && cd packages/core && pnpm pack",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

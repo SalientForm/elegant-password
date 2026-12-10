@@ -1,6 +1,6 @@
 # Features
 
-Reviewed: 2026-12-06
+Reviewed: 2026-12-08
 
 What Elegant Passwords does for the people who use it, one section per feature. `Status` is `shipped`, `partial`, or
 the roadmap phase that plans it. The READMEs beside the code give each in full: [`src/lib/`](../src/lib/README.md),
@@ -78,7 +78,7 @@ A full rebuild-the-app prompt, the app's and then the command line's, generated 
 ## The core as a package
 
 `@salientform/elegant-passwords`: the core for other products, configured by typing mode, site preset and overrides,
-in the same config format as `tep`. Its API is built (`src/lib/index.ts`); building, packing and publishing are not.
+in the same config format as `tep`. Built and packed from a checkout (`pnpm pack:package`); not on npm yet.
 
-- **Where:** `src/lib/index.ts`, `src/lib/api/`, `src/lib/config/`
-- **Status:** EP-M1.1
+- **Where:** `src/lib/index.ts`, `src/lib/api/`, `src/lib/config/`, `packages/core/`
+- **Status:** shipped (EP-M1.1, 2026-12-08)

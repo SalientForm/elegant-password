@@ -2,7 +2,7 @@
 title: Typing modes
 status: live
 summary: Ten-finger, One-handed, Two-finger and Quick say how a password will be typed; each fills in the options that suit it, and Difficulty is scored for it.
-sources: ['src/lib/{modeProfiles,keyboard,difficulty}.*', src/components/TypingMode.tsx, src/components/KeyboardMap.tsx]
+sources: ['src/lib/{modeProfiles,keyboard,difficulty}.*', src/components/TypingMode.tsx, 'src/components/ModeChanged.*', src/components/KeyboardMap.tsx]
 ---
 
 Passwords that suit the way this person types.
@@ -24,3 +24,7 @@ one.
 Pick one of four modes: ten-finger, two-finger, one-handed or minimal-quick. The difficulty score on every password
 changes at once to match, and the options that suit that way of typing are filled in as a draft to accept or discard.
 A card's "Why?" shows the keys on a keyboard, so it is clear which reaches and jumps cost effort.
+
+The options stay theirs to change, even against the mode. The mode stays picked, marked as changed ("Ten-finger
+(changed)"), and Difficulty is still scored for it. Each option that differs says what the mode would set it to, with a
+button that puts it back, so a small tweak never means losing track of the mode or starting over.

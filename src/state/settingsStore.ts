@@ -1,6 +1,10 @@
-// Settings that survive a reload: the site requirements, the options for
-// fitting the sentence, the suggestion order and the typing mode difficulty is scored for. None of these is a secret, so they live
-// in localStorage. Anything malformed falls back to the default.
+// Settings that survive a reload. The suggestion order is kept here, under
+// its own key. The site requirements, the options for fitting the sentence
+// and the typing mode are one configuration now (configStore.ts): their
+// earlier keys are read here once, with their repairs, to move them into it.
+// readRequirements' repairs also run on every configuration loaded. None of
+// these is a secret, so they live in localStorage. Anything malformed falls
+// back to the default.
 
 import { LENGTH_TAG_CHOICES, SHRINK_CHOICES } from '../lib/choices';
 import { DEFAULT_TYPING_MODE, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
@@ -131,9 +135,7 @@ export function parseSentenceOptions(raw: unknown): SentenceOptions {
 }
 
 export const loadRequirementsReport = (store: KeyValueStore | undefined) => readRequirements(readJson(store, REQUIREMENTS_KEY));
-export const saveRequirements = (store: KeyValueStore | undefined, req: Requirements) => writeJson(store, REQUIREMENTS_KEY, { ...req, version: REQUIREMENTS_VERSION });
 export const loadSentenceOptions = (store: KeyValueStore | undefined) => parseSentenceOptions(readJson(store, SENTENCE_OPTIONS_KEY));
-export const saveSentenceOptions = (store: KeyValueStore | undefined, opts: SentenceOptions) => writeJson(store, SENTENCE_OPTIONS_KEY, opts);
 export function parseSort(raw: unknown): SortOrder {
   // Earlier versions stored 'easiest' and 'strongest'.
   const legacy: Record<string, SortOrder> = { easiest: 'difficulty', strongest: 'strength' };
@@ -148,4 +150,3 @@ export function parseTypingMode(raw: unknown): TypingMode {
   return isString(raw) && TYPING_MODE_IDS.includes(raw as TypingMode) ? (raw as TypingMode) : DEFAULT_TYPING_MODE;
 }
 export const loadTypingMode = (store: KeyValueStore | undefined) => parseTypingMode(readJson(store, TYPING_MODE_KEY));
-export const saveTypingMode = (store: KeyValueStore | undefined, mode: TypingMode) => writeJson(store, TYPING_MODE_KEY, mode);

@@ -15,7 +15,7 @@ never reused. Planning or finishing an entry deletes it from this file. Order is
 
 Asked for by Dossier, which will use the core as a package for its
 password dialog and picks this up as it ships (asked for by the user on
-2026-10-22; the package itself is EP-M1.1 on the roadmap).
+2026-10-22; the package itself shipped as EP-M1.1 on 2026-12-08).
 
 Today Auto is a fixed order:
 `;` when the site allows it, else a space, else the first allowed and
@@ -52,9 +52,9 @@ before building:
 - the names are settled (2026-11-18, the user's decision): Sentences
   and Keyboard patterns are the app mode (`app-mode` in the config),
   and what is called the mode today is the typing mode (`typing-mode`).
-  The package's config format takes both names before it ships
-  (`docs/specs/2026-11-03-core-package-design.md`, §4.1), so building
-  Keyboard patterns adds a value to `app-mode`, not a key.
+  The config format took both names as version 2 before the package
+  shipped (`docs/decisions.md`, "Config files"), so building Keyboard
+  patterns adds a value to `app-mode`, not a key.
 
 ## EP-3 zxcvbn-ts merged into our code, and research into a scoring algorithm of our own
 
@@ -95,7 +95,7 @@ The user's step:
 sign in on npmjs.com, Add Organization, `salientform`, the free plan.
 It reserves the `@salientform` scope for `@salientform/elegant-passwords`
 (free on 2026-11-03) and later packages. Publishing itself stays a
-separate decision (`docs/specs/2026-11-03-core-package-design.md`, §10).
+separate decision (`docs/decisions.md`, "The core as a package").
 
 ## EP-5 `options: preset` follows the profile
 
@@ -265,9 +265,9 @@ low confidence; `docs/decisions.md` ("The command line") has the design as
 built. Examine each once `tep` is in use, most uncertain first.
 
 The
-core goes to npm first, as `@salientform/elegant-passwords` (EP-M1.1 on
-the roadmap); shipping `tep` as that package's bin is a separate
-choice, for once the package is out.
+core goes to npm first, as `@salientform/elegant-passwords` (built
+as EP-M1.1; publishing is EP-4); shipping `tep` as that package's bin is
+a separate choice, for once the package is out.
 
 ## EP-17 Commands left out of v1
 

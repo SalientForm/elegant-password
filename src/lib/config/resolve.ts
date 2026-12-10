@@ -12,7 +12,7 @@ import { DEFAULT_TYPING_MODE, type TypingMode } from '../difficulty';
 import { DEFAULT_SENTENCE_OPTIONS, type SentenceOptions } from '../fromSentence';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../generate';
 import { DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../mappingSettings';
-import { profileValues, PROFILE_KEYS, unusedIn } from '../modeProfiles';
+import { changedFromProfile, profileValues, PROFILE_KEYS, unusedIn } from '../modeProfiles';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../ruleText';
 import { RULE_KEYS, type SitePreset } from '../sitePresets';
 import { fieldsIn, reqField, type ConfigField, type FieldGroup } from './fields';
@@ -161,6 +161,5 @@ export function layerSettings<G>(lower: Layer<Origin<G>> | undefined, upper: Lay
 
 /** The option keys whose values differ from the typing mode's own, by field name: a mode changed by hand. */
 export function changedOptions(req: Requirements, typingMode: TypingMode): string[] {
-  const profile = profileValues(typingMode, req);
-  return PROFILE_KEYS.filter((key) => req[key] !== profile[key]).map((key) => reqField(key)!.name);
+  return changedFromProfile(req, typingMode).map((key) => reqField(key)!.name);
 }

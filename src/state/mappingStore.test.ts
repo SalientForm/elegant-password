@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { activeMappings } from '../lib/mappingSettings';
 import { BUILT_IN_MAPPINGS } from '../lib/twists';
-import { loadMappingSettings, parseMappingSettings, saveMappingSettings, STORAGE_KEY } from './mappingStore';
+import { loadMappingSettings, parseMappingSettings, STORAGE_KEY } from './mappingStore';
 
 describe('mapping settings', () => {
-  it('round-trips through storage', () => {
+  it('reads settings saved under the earlier key', () => {
     const store = new Map<string, string>();
     const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
-    saveMappingSettings({ disabled: ['a>@'], custom: [{ from: 'cat', to: 'k@' }] }, storage);
-    expect(store.has(STORAGE_KEY)).toBe(true);
+    storage.setItem(STORAGE_KEY, JSON.stringify({ disabled: ['a>@'], custom: [{ from: 'cat', to: 'k@' }] }));
     const loaded = loadMappingSettings(storage);
     expect(loaded).toEqual({ disabled: ['a>@'], custom: [{ from: 'cat', to: 'k@' }] });
     const active = activeMappings(loaded);
@@ -31,12 +30,11 @@ describe('mapping settings', () => {
   it('survives blocked storage', () => {
     const broken = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => { throw new Error('blocked'); } };
     expect(loadMappingSettings(broken)).toEqual({ disabled: [], custom: [] });
-    expect(() => saveMappingSettings({ disabled: [], custom: [] }, broken)).not.toThrow();
   });
 });
 
 describe('mapping settings when the browser blocks storage', () => {
-  it('neither loads nor saves through a localStorage whose getter throws: an undefined store means defaults, quietly', () => {
+  it('loads nothing through a localStorage whose getter throws: an undefined store means defaults, quietly', () => {
     const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
     Object.defineProperty(globalThis, 'localStorage', {
       configurable: true,
@@ -46,7 +44,6 @@ describe('mapping settings when the browser blocks storage', () => {
     });
     try {
       expect(loadMappingSettings(undefined)).toEqual({ disabled: [], custom: [] });
-      expect(() => saveMappingSettings({ disabled: ['a>@'], custom: [] }, undefined)).not.toThrow();
     } finally {
       if (had) Object.defineProperty(globalThis, 'localStorage', had);
       else delete (globalThis as { localStorage?: unknown }).localStorage;

@@ -1,13 +1,16 @@
 // The user's own list of chosen passwords: each entry is the password and
-// its hint, and what the zxcvbn library said about it when it was added.
-// Everything else shown about an entry is scored cold from those two
-// strings, so an entry reads the same today and in a year; the zxcvbn
-// reading is kept so it is never worked out again. Stored in localStorage,
-// in this browser only.
+// its hint, what the zxcvbn library said about it when it was added, and the
+// configuration that made it. Everything else shown about an entry is
+// scored cold from the password and hint alone, so an entry reads the same
+// today and in a year; the zxcvbn reading is kept so it is never worked out
+// again, and the configuration is never read for scoring. Stored in
+// localStorage, in this browser only.
 //
 // Each change is made to the list as stored, read again just before the
 // write, so two tabs adding at once both keep their entry (withListLock).
 
+import type { Config } from '../lib/config/json';
+import { entryConfig } from './configStore';
 import { ZXCVBN_ESTIMATOR, isZxcvbnLabel, type ZxcvbnReading } from '../lib/zxcvbnReading';
 import { browserStore, isFiniteNumber, isRecord, isString, parseJson, readJson, writeJson, type KeyValueStore } from './storage';
 
@@ -18,6 +21,12 @@ export interface SelectedEntry {
   hint: string;
   /** What zxcvbn says (src/lib/zxcvbnReading.ts), worked out once when the entry was added. Absent until then. */
   zxcvbn?: ZxcvbnReading;
+  /**
+   * The configuration that made it (src/lib/config/json.ts), saved when it
+   * was added from a card. Absent for an entry saved before configurations
+   * were, and for one whose configuration fails the check.
+   */
+  config?: Config;
 }
 
 const parseZxcvbn = (x: unknown): ZxcvbnReading | undefined =>
@@ -43,7 +52,8 @@ export function parseSelected(raw: unknown): SelectedEntry[] {
     if (seen.has(item.password)) continue;
     seen.add(item.password);
     const zxcvbn = parseZxcvbn(item.zxcvbn);
-    out.push({ password: item.password, hint: item.hint, ...(zxcvbn ? { zxcvbn } : {}) });
+    const config = entryConfig(item.config);
+    out.push({ password: item.password, hint: item.hint, ...(zxcvbn ? { zxcvbn } : {}), ...(config ? { config } : {}) });
   }
   return out;
 }

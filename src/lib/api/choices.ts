@@ -1,4 +1,4 @@
-// The package's choices, to build a form (spec §5.1): the modes, the
+// The package's choices, to build a form (packages/core/README.md): the modes, the
 // presets and every setting, in the configuration's own vocabulary
 // (kebab-case keys, named values), never the engine's. Derived from the
 // lists the web app and tep show, so none can disagree with them. Plain,

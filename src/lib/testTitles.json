@@ -235,7 +235,7 @@
       },
       {
         "kind": "test",
-        "title": "has Mode at the top of the Presets card, first in the options column, that previews every difficulty at once, fills in its options as a draft, and is remembered once submitted"
+        "title": "has Typing mode at the top of the Presets card, first in the options column, that previews every difficulty at once, fills in its options as a draft, and is remembered once submitted"
       },
       {
         "kind": "test",
@@ -291,7 +291,7 @@
       },
       {
         "kind": "test",
-        "title": "puts the site presets and the open paste box in the Presets card under Mode, above the Requirement options"
+        "title": "puts the site presets and the open paste box in the Presets card under Typing mode, above the Requirement options"
       },
       {
         "kind": "test",
@@ -400,7 +400,7 @@
       },
       {
         "kind": "test",
-        "title": "loads nothing that needs Node or the CLI's packages, though the Fun page shows the CLI's prompt"
+        "title": "loads nothing that needs Node or the CLI's packages, though the Fun page shows the CLI's prompt; zod only to check a configuration, never yaml"
       },
       {
         "kind": "group",
@@ -1796,6 +1796,27 @@
     ]
   },
   {
+    "file": "src/components/ModeChanged.test.tsx",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "a typing mode changed by hand"
+      },
+      {
+        "kind": "test",
+        "title": "says nothing while every option is the mode's own"
+      },
+      {
+        "kind": "test",
+        "title": "warns beside each option that differs, with the mode's value, and puts it back"
+      },
+      {
+        "kind": "test",
+        "title": "names a value as the form shows it"
+      }
+    ]
+  },
+  {
     "file": "src/components/NumberField.test.tsx",
     "titles": [
       {
@@ -2384,7 +2405,7 @@
       },
       {
         "kind": "test",
-        "title": "exports only the names spec §5 gives, and the zxcvbn reading is not one of them"
+        "title": "exports only the names the package README gives, and the zxcvbn reading is not one of them"
       },
       {
         "kind": "group",
@@ -3797,6 +3818,35 @@
     ]
   },
   {
+    "file": "src/lib/package.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the built package"
+      },
+      {
+        "kind": "test",
+        "title": "resolves, generates and scores in Node through the built files alone"
+      },
+      {
+        "kind": "test",
+        "title": "reads zxcvbn through its own entry, loading the library on first use"
+      },
+      {
+        "kind": "test",
+        "title": "declares only the index's exports, and the zxcvbn entry only its reading"
+      },
+      {
+        "kind": "test",
+        "title": "keeps zxcvbn out of the main entry: neither it nor the zxcvbn entry is imported there"
+      },
+      {
+        "kind": "test",
+        "title": "lists its dependencies as the app pins them"
+      }
+    ]
+  },
+  {
     "file": "src/lib/pipeline.test.ts",
     "titles": [
       {
@@ -4921,6 +4971,63 @@
     ]
   },
   {
+    "file": "src/state/configStore.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the configuration store"
+      },
+      {
+        "kind": "test",
+        "title": "keeps every typing mode and site preset through a save and a load, a changed option and the count included"
+      },
+      {
+        "kind": "test",
+        "title": "writes the options as values and the rules in full, with no site, as the config format names them"
+      },
+      {
+        "kind": "test",
+        "title": "keeps the count under its own key, and falls back to the default for one out of range"
+      },
+      {
+        "kind": "test",
+        "title": "leaves out a value that fails the check, names the field reset, and keeps the rest"
+      },
+      {
+        "kind": "test",
+        "title": "repairs a contradiction as the requirements always were, resetting as few fields as will do"
+      },
+      {
+        "kind": "test",
+        "title": "takes the defaults for anything that is not a configuration this release wrote"
+      },
+      {
+        "kind": "group",
+        "title": "settings saved under the earlier keys"
+      },
+      {
+        "kind": "test",
+        "title": "are read once with their repairs, written as the configuration, and removed"
+      },
+      {
+        "kind": "test",
+        "title": "stay where they are when the configuration cannot be written"
+      },
+      {
+        "kind": "test",
+        "title": "are ignored once a configuration is saved"
+      },
+      {
+        "kind": "group",
+        "title": "a My list entry's configuration"
+      },
+      {
+        "kind": "test",
+        "title": "is kept when it passes the check, and left out, keeping the password and hint, when it does not"
+      }
+    ]
+  },
+  {
     "file": "src/state/mappingStore.test.ts",
     "titles": [
       {
@@ -4929,7 +5036,7 @@
       },
       {
         "kind": "test",
-        "title": "round-trips through storage"
+        "title": "reads settings saved under the earlier key"
       },
       {
         "kind": "test",
@@ -4945,7 +5052,7 @@
       },
       {
         "kind": "test",
-        "title": "neither loads nor saves through a localStorage whose getter throws: an undefined store means defaults, quietly"
+        "title": "loads nothing through a localStorage whose getter throws: an undefined store means defaults, quietly"
       }
     ]
   },
@@ -5061,7 +5168,7 @@
       },
       {
         "kind": "test",
-        "title": "round-trips through a store and survives a missing store"
+        "title": "reads settings saved under the earlier keys, and survives a missing store"
       },
       {
         "kind": "group",

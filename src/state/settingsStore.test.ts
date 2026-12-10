@@ -11,8 +11,7 @@ import {
   loadRequirementsReport,
   parseSentenceOptions,
   REQUIREMENTS_KEY,
-  saveRequirements,
-  saveSentenceOptions,
+  SENTENCE_OPTIONS_KEY,
   REQUIREMENTS_VERSION,
   readRequirements,
   resetNotice,
@@ -97,11 +96,11 @@ describe('settings store', () => {
     expect(loadSort(undefined)).toBe('difficulty');
   });
 
-  it('round-trips through a store and survives a missing store', () => {
+  it('reads settings saved under the earlier keys, and survives a missing store', () => {
     const store = memoryStore();
     const req = { ...DEFAULT_REQUIREMENTS, targetBits: 60, separator: ' ' as const };
-    saveRequirements(store, req);
-    saveSentenceOptions(store, { ...DEFAULT_SENTENCE_OPTIONS, targetLength: 16 });
+    store.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...req, version: REQUIREMENTS_VERSION }));
+    store.setItem(SENTENCE_OPTIONS_KEY, JSON.stringify({ ...DEFAULT_SENTENCE_OPTIONS, targetLength: 16 }));
     expect(loadRequirementsReport(store).req).toEqual(req);
     expect(loadSentenceOptions(store).targetLength).toBe(16);
     expect(loadRequirementsReport(undefined).req).toBe(DEFAULT_REQUIREMENTS);
@@ -185,8 +184,7 @@ describe('stored requirements: contradictions, the reset report and older versio
     expect(readRequirements({ ...SAVED, separator: ';' }).req.separator).toBe(';'); // chosen since Automatic existed: kept
     expect(readRequirements({ ...SAVED, separator: 'auto', allowSpaces: true }).req.separator).toBe('auto');
     const store = memoryStore();
-    saveRequirements(store, DEFAULT_REQUIREMENTS);
-    expect(JSON.parse(store.getItem(REQUIREMENTS_KEY)!).version).toBe(REQUIREMENTS_VERSION);
+    store.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...DEFAULT_REQUIREMENTS, version: REQUIREMENTS_VERSION }));
     expect(loadRequirementsReport(store).req).toEqual(DEFAULT_REQUIREMENTS);
   });
 });
