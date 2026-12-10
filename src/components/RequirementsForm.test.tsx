@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import type { TypingMode } from '../lib/difficulty';
-import { DEFAULT_REQUIREMENTS, SEPARATOR_PREFERENCE, type Requirements } from '../lib/generate';
+import { DEFAULT_REQUIREMENTS, SEPARATOR_EXAMPLE, type Requirements } from '../lib/generate';
 import { MADE_UP_NOUNS, pools } from '../lib/grammar';
 import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
 import { RequirementsForm } from './RequirementsForm';
@@ -133,7 +133,7 @@ describe('RequirementsForm', () => {
     // The note is about that tap: it goes once the form moves on.
     fireEvent.click(screen.getByRole('button', { name: /Typical site/ }));
     expect(screen.queryByText(/separator set to Auto/)).toBeNull();
-    expect(screen.getByText(/^Auto: ";" under these rules/)).toBeTruthy();
+    expect(screen.getByText(/^Auto: one of 10 symbols under these rules, which adds 3\.3 bits\./)).toBeTruthy();
     // A separator the preset allows is left alone, with nothing to say.
     fireEvent.change(screen.getByLabelText('Separator symbol'), { target: { value: '#' } });
     fireEvent.click(screen.getByRole('button', { name: /Short max \(16\)/ }));
@@ -269,7 +269,8 @@ describe('RequirementsForm', () => {
     const field = screen.getByLabelText('Separator symbol') as HTMLInputElement;
     expect(pressed('Auto')).toBe('true'); // the default
     expect(field.value).toBe('');
-    expect(screen.getByText(/^Auto: ";" under these rules\. It is ";" whenever the site allows it/)).toBeTruthy();
+    // "-" is a pinky stretch, so ";" is the only symbol Auto draws from: nothing to draw.
+    expect(screen.getByText(/^Auto: ";" under these rules\. It is a symbol drawn at random, once for each password/)).toBeTruthy();
     fireEvent.change(field, { target: { value: '-' } });
     expect(req().separator).toBe('-');
     expect(pressed('Auto')).toBe('false');
@@ -306,7 +307,7 @@ describe('RequirementsForm', () => {
     const numberBits = Math.round(Math.log2(pools(DEFAULT_REQUIREMENTS.comfort).num.length));
     expect(screen.getByRole('checkbox', { name: new RegExp(`about ${numberBits} bits for two keystrokes`) })).toBeTruthy();
     expect(screen.getByText(new RegExp(`each is worth\\s+about ${Math.round(Math.log2(MADE_UP_NOUNS.length))} bits`))).toBeTruthy();
-    expect((screen.getByLabelText('Separator symbol') as HTMLInputElement).placeholder).toBe(`or ${SEPARATOR_PREFERENCE[0]}`);
+    expect((screen.getByLabelText('Separator symbol') as HTMLInputElement).placeholder).toBe(`or ${SEPARATOR_EXAMPLE}`);
   });
 
   it('cannot pick Space while spaces are not allowed, and flags a Space picked before they were ruled out', () => {
@@ -320,7 +321,7 @@ describe('RequirementsForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
     expect(document.querySelector('.field-error')).toBeNull();
     expect((screen.getByRole('button', { name: 'Space' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/^Auto: ";" under these rules/)).toBeTruthy();
+    expect(screen.getByText(/^Auto: one of 10 symbols under these rules/)).toBeTruthy();
   });
 });
 

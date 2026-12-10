@@ -70,6 +70,9 @@ export function isSuggestion(x: unknown): x is Suggestion {
     x.twists.every(isTwist) &&
     isFiniteNumber(x.twistBits) &&
     isFiniteNumber(x.twistOptions) &&
+    isString(x.separator) &&
+    isFiniteNumber(x.separatorOptions) &&
+    isFiniteNumber(x.separatorBits) &&
     isFiniteNumber(x.bits) &&
     isFiniteNumber(x.strength) &&
     isFiniteNumber(x.raw) &&
@@ -111,7 +114,7 @@ export function isOutcome(x: unknown): x is Outcome {
   if (x.ok !== true) return false;
   return (
     SENTENCE_KINDS.includes(x.source as SentenceKind) &&
-    isString(x.separator) &&
+    isStringArray(x.separators) &&
     Array.isArray(x.suggestions) &&
     x.suggestions.every(isSuggestion) &&
     isStringArray(x.warnings) &&

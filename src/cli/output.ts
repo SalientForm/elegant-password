@@ -71,7 +71,7 @@ export function planLines(plan: Plan): string[] {
 }
 
 /** The "Why?" of one password, as lines. */
-export function explainLines(s: Suggestion, context: { separator: string }): string[] {
+export function explainLines(s: Suggestion): string[] {
   const words = s.words.map((w) => {
     const role = roleLabel(w);
     return w.text === w.original ? `${w.text} (${role})` : `${w.text} for "${w.original}" (${role})`;
@@ -82,7 +82,7 @@ export function explainLines(s: Suggestion, context: { separator: string }): str
   const options = twistOptionsLine(s);
   if (options) out.push(options);
   for (const e of easedIn(s.password, s.hint)) out.push(`Deliberate swap: ${easedLine(e)}`);
-  out.push('Fast to type:', ...typingLines(s, context).map((l) => `  ${l}`));
+  out.push('Fast to type:', ...typingLines(s).map((l) => `  ${l}`));
   out.push('Rules:', ...s.checks.map((c) => `  ${c.met ? 'met' : 'NOT met'}: ${c.rule}: ${c.how}`));
   return out;
 }
@@ -91,7 +91,6 @@ export function renderTable(shown: Shown, p: Paint, explain: boolean): string {
   const { suggestions, outcome } = shown;
   const width = Math.max(...suggestions.map((s) => [...s.password].length));
   const index = String(suggestions.length).length;
-  const context = { separator: outcome.separator };
   const lines: string[] = [p.dim(configLine(shown.config))];
   if (explain && outcome.plan) lines.push(...planLines(outcome.plan).map((l) => p.dim(l)), '');
   suggestions.forEach((s, i) => {
@@ -102,7 +101,7 @@ export function renderTable(shown: Shown, p: Paint, explain: boolean): string {
     const pad = ' '.repeat(index + 2);
     lines.push(`${pad}${p.dim(`hint: ${s.hint}`)}`);
     if (explain) {
-      lines.push(...explainLines(s, context).map((l) => `${pad}${l}`));
+      lines.push(...explainLines(s).map((l) => `${pad}${l}`));
       if (i < suggestions.length - 1) lines.push('');
     }
   });
@@ -113,12 +112,11 @@ export const renderPlain = (shown: Shown) => `${shown.suggestions.map((s) => s.p
 
 export function renderJson(shown: Shown, explain: boolean): string {
   const { outcome } = shown;
-  const context = { separator: outcome.separator };
   return `${JSON.stringify(
     {
       mode: outcome.source === 'own' ? 'sentence' : 'generated', // tep's documented values, from before the one engine
       typingMode: shown.typingMode,
-      separator: outcome.separator,
+      separators: outcome.separators,
       sort: shown.sort,
       config: shown.config,
       warnings: shown.warnings,
@@ -128,6 +126,7 @@ export function renderJson(shown: Shown, explain: boolean): string {
         return {
           password: s.password,
           hint: s.hint,
+          separator: s.separator,
           strength: s.strength,
           raw: s.raw,
           bits: s.bits,
@@ -136,7 +135,7 @@ export function renderJson(shown: Shown, explain: boolean): string {
           difficultyLabel: s.difficulty.label,
           memorability: s.memorability,
           readings: { strength: r.strength.text, raw: r.raw.text, difficulty: r.difficulty.text, memorability: r.memorability.text },
-          ...(explain ? { explain: explainLines(s, context) } : {}),
+          ...(explain ? { explain: explainLines(s) } : {}),
         };
       }),
     },

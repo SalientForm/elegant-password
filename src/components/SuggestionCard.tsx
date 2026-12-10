@@ -85,7 +85,7 @@ export function ScoreBadges({ strength, raw, difficulty, memorability, zxcvbn, b
 export function BitsFigure({ bits, target }: { bits: number; target?: number }) {
   const below = target !== undefined && bits < target;
   const text =
-    `${bits.toFixed(1)} bits for an attacker who knows this tool and this session's swaps: the words drawn and where the swaps landed. This session only; not saved with the password. Unlike the plan's figure, it counts this one password, not every length the rules allow` +
+    `${bits.toFixed(1)} bits for an attacker who knows this tool and this session's swaps: the words drawn, the separator when Auto draws one, and where the swaps landed. This session only; not saved with the password. Unlike the plan's figure, it counts this one password, not every length the rules allow` +
     (below ? `. Below the ${target}-bit target` : '');
   return (
     <InstantTip content={text} className="badge-tip">
@@ -97,7 +97,6 @@ export function BitsFigure({ bits, target }: { bits: number; target?: number }) 
 }
 
 export interface CardContext {
-  separator: string;
   /** The strength target the batch was made for: a card below it is marked. */
   targetBits: number;
   /** 'own' when built from the user's own sentence. */
@@ -290,7 +289,7 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
           <section>
             <h3>Fast to type</h3>
             <ul>
-              {typingLines(suggestion, context).map((line) => (
+              {typingLines(suggestion).map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>

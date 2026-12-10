@@ -2,7 +2,7 @@
 // meets the target, and keeping Shift within one hand's reach. In a file of
 // their own: generate.test.ts is already the heaviest worker.
 import { describe, expect, it } from 'vitest';
-import { applyUppercase, automaticSeparator, DEFAULT_REQUIREMENTS, mappingBlock, plan, usableMappings, type Requirements } from './generate';
+import { applyUppercase, DEFAULT_REQUIREMENTS, separatorsFor, mappingBlock, plan, usableMappings, type Requirements } from './generate';
 import { generate } from './engine';
 import { isFarShift } from './keyboard';
 import { seeded } from './testRandom';
@@ -83,7 +83,7 @@ describe('keep Shift within reach', () => {
             expect(capitals, s.password).toHaveLength(1);
             const before = s.password[capitals[0]!.index - 1];
             // At the start, or after the separator: never after a swapped-in symbol or digit ("@Corns").
-            expect(before === undefined || before === r.separator, s.password).toBe(true);
+            expect(before === undefined || before === s.separator, s.password).toBe(true);
           }
         }
       }
@@ -115,8 +115,8 @@ describe('keep Shift within reach', () => {
   });
 
   it('keeps the automatic separator in reach: a space before a far symbol, and the closing mark with a warning when every symbol is far', () => {
-    expect(automaticSeparator(req({ shiftReach: true, allowedSymbols: '$%^&*', allowSpaces: true }))).toBe(' ');
-    expect(automaticSeparator(req({ shiftReach: true }))).toBe(';');
+    expect(separatorsFor(req({ shiftReach: true, allowedSymbols: '$%^&*', allowSpaces: true }))).toEqual([' ']);
+    expect(separatorsFor(req({ shiftReach: true }))).toEqual(['#', '.', ',', '?', ';']);
     const r = generate(req({ shiftReach: true, allowedSymbols: '$', allowSpaces: true, count: 2 }), { rng: seeded(1) });
     expect(r.warnings).toContainEqual(expect.stringMatching(/Every allowed symbol needs a Shift key out of one hand's reach, so the sentence ends with "\$"/));
     for (const s of r.suggestions) expect(s.password.endsWith('$')).toBe(true);

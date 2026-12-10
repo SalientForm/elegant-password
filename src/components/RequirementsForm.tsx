@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
 import { COMFORT_CHOICES, isSymbolSeparator, MUST_CONTAIN, SEPARATOR_KINDS, separatorChoices, separatorNote } from '../lib/choices';
-import { MAX_INITIALS, MAX_MADE_UP, MAX_SHORTHAND, SEPARATOR_PREFERENCE, STRENGTH_PRESETS, type Requirements } from '../lib/generate';
+import { MAX_INITIALS, MAX_MADE_UP, MAX_SHORTHAND, SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../lib/generate';
 import { MADE_UP_NOUNS, pools } from '../lib/grammar';
 import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
 import { MINIMAL_BITS, PROFILE_LABELS, unusedIn, type ProfileKey } from '../lib/modeProfiles';
@@ -286,7 +286,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
             maxLength={1}
             spellCheck={false}
             autoComplete="off"
-            placeholder={`or ${SEPARATOR_PREFERENCE[0]}`}
+            placeholder={`or ${SEPARATOR_EXAMPLE}`}
             aria-label="Separator symbol"
             value={symbolSeparator ? value.separator : ''}
             onChange={(e) => {

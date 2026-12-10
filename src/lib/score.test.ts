@@ -163,7 +163,7 @@ describe('scoreCold', () => {
     for (const s of r.suggestions) {
       const cold = scoreCold(s.password, s.hint);
       expect(s.hint.replace(/^[0-9]+ | [0-9]+$/, '')).toBe('the otters eat their salad at noon'); // a number for the digit rule may join the hint at either end
-      expect(s.bits).toBe(cold.bits);
+      expect(s.bits).toBe(cold.bits + s.separatorBits);
       expect(cold.template).toBeUndefined();
       expect(cold.twistCount).toBeGreaterThanOrEqual(2);
     }

@@ -368,7 +368,10 @@ test('pads a short sentence to the minimum with a length tag that states the len
     // own for the digit rule, took most of it), the tag alone covers it and states the true total: at most a "%NN" over.
     expect(p.length).toBeGreaterThanOrEqual(12);
     expect(p.length).toBeLessThanOrEqual(15);
-    expect(p).toMatch(new RegExp(`%${p.length}$`));
+    // The tag starts with "%", or "$" or "#" when Auto drew "%" as the separator: a tag never uses the separator.
+    const tag = p.match(new RegExp(`([%$#])${p.length}$`));
+    expect(tag, p).toBeTruthy();
+    expect(p.match(/hi(.)there/i)?.[1], p).not.toBe(tag![1]);
   }
 });
 

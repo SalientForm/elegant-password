@@ -62,8 +62,10 @@ import {
   fewerSwapsWarning,
   isSymbol,
   joinTokens,
+  drawSeparator,
   RequirementsError,
-  resolveSeparator,
+  separatorBits,
+  separatorsFor,
   trimSeparators,
   usableMappings,
   validate,
@@ -126,7 +128,8 @@ export interface SentenceResult {
    * swap can land in is one of these, or what is left of one.
    */
   words: string[];
-  separator: string;
+  /** The separators each password's was drawn from (one when there was no draw); each suggestion names its own. */
+  separators: string[];
   suggestions: Suggestion[];
   warnings: string[];
 }
@@ -164,7 +167,12 @@ interface Context {
   own: boolean;
   req: Requirements;
   opts: SentenceOptions;
+  /** This attempt's separator, drawn from `separators`. */
   separator: string;
+  /** The separators every password's is drawn from. */
+  separators: readonly string[];
+  /** What the draw adds to every password's bits: log2 of the number of separators. */
+  drawBits: number;
   /** The symbols a password's closing mark is drawn from. */
   closingChoices: string[];
   /** The message when closing marks are needed but none can be used. */
@@ -561,7 +569,7 @@ function fitLength(start: Token[], ctx: Context, pad = false): Attempt {
       if (!fits(f)) return false;
       let bits = bitsAt.get(i);
       if (bits === undefined) {
-        bits = scoreCold(f.draft.password, f.draft.hint, ctx.active).bits;
+        bits = scoreCold(f.draft.password, f.draft.hint, ctx.active).bits + ctx.drawBits;
         bitsAt.set(i, bits);
       }
       return bits >= req.targetBits;
@@ -674,7 +682,8 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
   // 7. Padding, when the sentence cannot supply the minimum on its own.
   let fluff: FluffPlan | undefined;
   if (length < req.minLength && pad) {
-    const comfortable = comfortableSymbols(req);
+    // Never the separator, which the edge trim would remove from the end and which would blur the tag.
+    const comfortable = comfortableSymbols(req).filter((c) => c !== separator);
     const repeatIndex = tokens.findIndex((t) => t.kind === 'word' && /[0-9]/.test(t.text));
     const symbolIndex = repeatIndex < 0 ? tokens.findIndex((t) => t.kind === 'word' && /[^a-zA-Z0-9]/.test(t.text)) : -1;
     const repeatAt = repeatIndex >= 0 ? repeatIndex : symbolIndex;
@@ -772,7 +781,7 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
   };
 }
 
-/** Step 8, on a draft that is kept: the cold score over the session's list, Strength and Raw from the password alone, and the rule checks. */
+/** Step 8, on a draft that is kept: the cold score over the session's list plus the separator's draw, Strength and Raw from the password alone, and the rule checks. */
 function scored(d: Draft, ctx: Context): Suggestion {
   const { password, hint, words, steps, twists, endSymbol, uppercaseHow, digitsHow, symbolsHow } = d;
   const score = scoreCold(password, hint, ctx.active);
@@ -784,7 +793,11 @@ function scored(d: Draft, ctx: Context): Suggestion {
     twists,
     twistBits: score.twistBits,
     twistOptions: score.twistOptions,
-    bits: score.bits,
+    separator: ctx.separator,
+    separatorOptions: ctx.separators.length,
+    separatorBits: ctx.drawBits,
+    // The draw is a fact of the session's rules, not something the text shows: added outside scoreCold, after its cap.
+    bits: score.bits + ctx.drawBits,
     strength: strengthBits(password),
     raw: rawBits(password),
     typing: score.typing,
@@ -892,30 +905,44 @@ function fit(
   const { rng = cryptoRandom, mappings = BUILT_IN_MAPPINGS } = options;
   const { words, roles, hint, steps: sentenceSteps } = sentenceLevel(sentenceWords, sentenceRoles, sentenceHint, req, rng, warnings);
   const allowed = allowedSymbolSet(req);
-  const separator = resolveSeparator(req);
-  const usable = usableMappings(mappings, req, separator);
-  const ctx: Context = {
-    base: words,
-    roles,
-    hint,
-    sentenceSteps,
-    own,
-    req,
-    opts,
-    separator,
-    closingChoices: closingChoices(req, allowed, separator),
-    closingProblem: noClosingProblem([...allowed], separator),
-    mappings: {
-      all: usable,
-      digit: usable.filter((m) => /[0-9]/.test(m.to)),
-      symbol: usable.filter((m) => [...m.to].some(isSymbol)),
-    },
-    active: mappings,
-    rng,
-    ladderCache: new Map(),
-  };
+  const separators = separatorsFor(req);
+  const drawBits = separatorBits(separators);
+  // Every separator Auto draws from is one symbol and takes the same room, so the attempts share one compression cache.
+  const ladderCache = new Map<string, Token[][]>();
+  // What an attempt needs for each separator it may draw: the closing marks and the swaps never produce it.
+  const contexts = new Map(
+    separators.map((separator): [string, Context] => {
+      const usable = usableMappings(mappings, req, separator);
+      return [
+        separator,
+        {
+          base: words,
+          roles,
+          hint,
+          sentenceSteps,
+          own,
+          req,
+          opts,
+          separator,
+          separators,
+          drawBits,
+          closingChoices: closingChoices(req, allowed, separator),
+          closingProblem: noClosingProblem([...allowed], separator),
+          mappings: {
+            all: usable,
+            digit: usable.filter((m) => /[0-9]/.test(m.to)),
+            symbol: usable.filter((m) => [...m.to].some(isSymbol)),
+          },
+          active: mappings,
+          rng,
+          ladderCache,
+        },
+      ];
+    }),
+  );
+  const separator = separators[0]!;
 
-  if (req.twists > 0 && usable.length === 0) {
+  if (req.twists > 0 && [...contexts.values()].every((c) => c.mappings.all.length === 0)) {
     const because = [req.avoidPinkyStretch ? 'needs a pinky stretch' : '', req.shiftReach ? "needs a Shift key out of one hand's reach" : ''].filter(Boolean);
     warnings.push(`Twists are on, but every enabled mapping uses a symbol this site does not allow${because.length ? ` or that ${because.join(' or ')}` : ''}.`);
   }
@@ -932,6 +959,8 @@ function fit(
   let missedTarget = false;
   const endings = new Set<string>();
   for (let attempts = 0; suggestions.length < req.count && attempts < req.count * MAX_ATTEMPTS_PER_SUGGESTION; attempts++) {
+    // One separator for the whole password, drawn before anything else about it.
+    const ctx = contexts.get(drawSeparator(separators, rng))!;
     const a = attempt(ctx);
     if (a.problem) problem = a.problem;
     if (!a.draft || seen.has(a.draft.password)) continue;
@@ -954,5 +983,5 @@ function fit(
   if (suggestions.length < req.count) {
     warnings.push(`Only ${plural(suggestions.length, 'different version')} ${suggestions.length === 1 ? 'fits' : 'fit'}; add twists or initials for more variety.`);
   }
-  return { words, separator, suggestions, warnings };
+  return { words, separators, suggestions, warnings };
 }

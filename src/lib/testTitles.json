@@ -2566,7 +2566,7 @@
       },
       {
         "kind": "test",
-        "title": "lists only the comfortable fallbacks for Auto"
+        "title": "lists only the comfortable symbols Auto draws from"
       }
     ]
   },
@@ -3489,7 +3489,7 @@
       },
       {
         "kind": "test",
-        "title": "defaults to the home-row semicolon, honours an explicitly chosen dash, and falls back to a stretch only when nothing else is allowed"
+        "title": "defaults to Automatic, honours an explicitly chosen dash, and falls back to a stretch only when nothing else is allowed"
       },
       {
         "kind": "test",
@@ -4480,11 +4480,11 @@
       },
       {
         "kind": "test",
-        "title": "is never below the exact figure in a shortest plan, made-up nouns or not"
+        "title": "is never below the exact figure less the separator's draw in a shortest plan, made-up nouns or not"
       },
       {
         "kind": "test",
-        "title": "without made-up nouns, outside shortest plans, is below the card's bits for at most 2 % of cards, by at most 3 bits"
+        "title": "without made-up nouns, outside shortest plans, is below the card's bits less the draw for at most 3 % of cards, by at most 4.5 bits, and below the bits for at most 13 %, by at most 8"
       }
     ]
   },
@@ -4717,15 +4717,27 @@
       },
       {
         "kind": "test",
-        "title": "is \";\" whenever allowed, else a space, else \".\" or \",\", else none"
+        "title": "draws from every allowed symbol that is comfortable to type and does not read as a vowel, else a space, else none"
       },
       {
         "kind": "test",
-        "title": "always resolves to a separator the rules allow, whatever the rules"
+        "title": "only ever draws a separator the rules allow, whatever the rules"
       },
       {
         "kind": "test",
-        "title": "is the default, and makes the same passwords the old \";\" default made"
+        "title": "is the default, and draws one separator for each password, the same in every gap, adding log2 of the choices to its bits"
+      },
+      {
+        "kind": "test",
+        "title": "draws nothing with one choice, so it makes the same passwords as that symbol chosen by hand"
+      },
+      {
+        "kind": "test",
+        "title": "counts the draw once in the plan: a separator row, and Shortest cut to the target less the draw"
+      },
+      {
+        "kind": "test",
+        "title": "never ends a password with its own separator, and never swaps it in, whichever is drawn"
       }
     ]
   },

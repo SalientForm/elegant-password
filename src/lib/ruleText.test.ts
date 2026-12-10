@@ -375,10 +375,12 @@ describe('applyParsedRules', () => {
     expect(alnum.notes).toEqual(['separator set to Auto (none), as ";" is not allowed']);
     const spaced = applyParsedRules({ ...DEFAULT_REQUIREMENTS, separator: ' ' }, parseRuleText('No spaces.'));
     expect(spaced.req.separator).toBe('auto');
-    expect(spaced.notes).toEqual(['separator set to Auto (";"), as spaces are not allowed']);
+    expect(spaced.notes).toEqual(['separator set to Auto (a symbol drawn at random from "#" "$" "%" "^" "&" "*" "." "," "?" ";"), as spaces are not allowed']);
     const excluded = applyParsedRules(semicolon, parseRuleText('Must not contain ; or :'));
     expect(excluded.req.separator).toBe('auto');
-    expect(excluded.notes).toEqual(['separator set to Auto (a space), as ";" is not allowed']);
+    expect(excluded.notes).toEqual(['separator set to Auto (a symbol drawn at random from "#" "$" "%" "^" "&" "*" "." "," "?"), as ";" is not allowed']);
+    const onlyStretches = applyParsedRules(semicolon, parseRuleText('Allowed symbols: ! -'));
+    if (onlyStretches.req.separator === 'auto') expect(onlyStretches.notes).toEqual(['separator set to Auto (a space), as ";" is not allowed']);
     // Automatic itself is never changed: it follows the rules on its own.
     expect(applyParsedRules(DEFAULT_REQUIREMENTS, parseRuleText('Letters and numbers only.')).notes).toEqual([]);
   });
