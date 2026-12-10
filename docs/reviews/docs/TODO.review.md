@@ -1,7 +1,7 @@
 ---
 path: docs/TODO.md
 kind: documentation
-lastModified: 2026-12-08
+lastModified: 2026-12-10
 verdict: current
 ---
 
@@ -9,7 +9,7 @@ verdict: current
 
 None found. Verified: moved from the root `TODO.md` on 2026-12-06 into the kit's format, keeping its wording; each entry's
 `Added` is the day it first appeared in git, and the core package, which has a spec and a plan, left it for the
-roadmap as EP-M1.1.
+roadmap as EP-M1.1, and EP-1 (Auto's random separator) as EP-M1.2 on 2026-12-10.
 
 ## Recommendation
 

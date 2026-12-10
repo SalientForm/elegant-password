@@ -1,32 +1,11 @@
 # TODO
 
-Reviewed: 2026-12-06
+Reviewed: 2026-12-10
 Next ID: 32
 
 Ideas, tasks and small items that are not yet planned. Each entry keeps its id (`EP-<n>`) for life; ids are
 never reused. Planning or finishing an entry deletes it from this file. Order is priority, highest first. Maintained by the
 `todo` skill.
-
-## EP-1 Auto picks a random symbol separator
-
-- **Area:** core
-- **Source:** dossier
-- **Added:** 2026-10-22
-
-Asked for by Dossier, which will use the core as a package for its
-password dialog and picks this up as it ships (asked for by the user on
-2026-10-22; the package itself shipped as EP-M1.1 on 2026-12-08).
-
-Today Auto is a fixed order:
-`;` when the site allows it, else a space, else the first allowed and
-comfortable of `. - , _`, else none. Make Auto choose at random among
-the symbols the rules allow and the comfort rules permit (pinky stretch,
-Shift reach), falling back to a space and then none when no symbol is
-allowed. One separator for the whole password, drawn once (2026-11-03,
-the user's decision): one per gap would add memory load the scorer
-charges for. The choice comes from `crypto.getRandomValues` and counts
-toward the bits exactly (log2 of the choices, once per password). Space, None and a
-fixed symbol stay as they are.
 
 ## EP-2 Two modes: Sentences and Keyboard patterns
 

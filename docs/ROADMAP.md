@@ -1,6 +1,6 @@
 # Roadmap
 
-Reviewed: 2026-12-08
+Reviewed: 2026-12-10
 
 What gets built next, and in what order. A **milestone** (`EP-M<n>`) is one outcome; a **phase** (`EP-M<n>.<k>`) is an
 independently shippable step towards it. The order under **Sequence** is a forecast, not a commitment. Shipped phases
@@ -11,8 +11,24 @@ Wayfinder's (its `docs/formats.md`).
 
 ## Sequence
 
-> **Not generated yet.** No planned work is open: EP-M1.1 shipped on 2026-12-08, and publishing the package to npm is still to be discussed (`docs/TODO.md`, EP-4).
-> **To fill:** write a spec for the next piece of work; its phase replaces this placeholder.
+1. EP-M1.2
+
+## EP-M1. The core as a package
+
+The core is a library other products can use: Dossier v1 builds its password dialog on it. Asked for by Dossier and
+the user on 2026-10-22; the package itself shipped as EP-M1.1, and Dossier picks up the rest of what it asked for as
+it ships.
+
+### EP-M1.2 Auto draws a random separator
+
+- **Status:** in progress
+- **Kind:** feature
+- **Goal:** Auto draws one separator at random for each password from the allowed symbols that are comfortable to
+  type, and the bits count the draw exactly (log2 of the choices, once per password).
+- **Not in scope:** a separator for each gap; a space among Auto's choices; how Strength reads a separator.
+- **Depends on:** EP-M1.1
+- **Spec:** docs/specs/2026-12-10-random-auto-separator-design.md
+- **Plan:** docs/plans/2026-12-10-random-auto-separator-plan.md
 
 ## Completed
 
