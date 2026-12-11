@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { automaticSeparator, DEFAULT_REQUIREMENTS, type Requirements } from './generate';
+import { DEFAULT_REQUIREMENTS, plan, separatorsFor, type Requirements } from './generate';
+import { fromSentence } from './fromSentence';
+import { scoreCold } from './score';
 import { generate } from './engine';
 import { seeded } from './testRandom';
 import { allowedSymbolSet, ignoredSymbols, RequirementsError, ruleProblems, separatorProblem, validate } from './validation';
@@ -106,17 +108,23 @@ describe('the symbols field', () => {
 });
 
 describe('the Automatic separator', () => {
-  it('is ";" whenever allowed, else a space, else "." or ",", else none', () => {
-    expect(automaticSeparator(DEFAULT_REQUIREMENTS)).toBe(';');
-    expect(automaticSeparator(req({ allowedSymbols: '!@#$%&*' }))).toBe(' ');
-    expect(automaticSeparator(req({ allowedSymbols: '!@#.,', allowSpaces: false }))).toBe('.');
-    expect(automaticSeparator(req({ allowedSymbols: '!@#,', allowSpaces: false }))).toBe(',');
-    expect(automaticSeparator(req({ allowedSymbols: '!@#-', allowSpaces: false }))).toBe(''); // "-" is a pinky stretch
-    expect(automaticSeparator(req({ allowedSymbols: '!@#-', allowSpaces: false, avoidPinkyStretch: false }))).toBe('-');
-    expect(automaticSeparator(req({ allowedSymbols: '', allowSpaces: false, minSymbols: 0 }))).toBe('');
+  it('draws from every allowed symbol that is comfortable to type and does not read as a vowel, else a space, else none', () => {
+    expect(separatorsFor(DEFAULT_REQUIREMENTS)).toEqual(['#', '$', '%', '^', '&', '*', '.', ',', '?', ';']);
+    expect(separatorsFor(req({ allowedSymbols: '!@#$%&*' }))).toEqual(['#', '$', '%', '&', '*']); // "!" is a pinky stretch, and "@" reads as an "a"
+    expect(separatorsFor(req({ allowedSymbols: '!@|', avoidPinkyStretch: false }))).toEqual([' ']); // every one reads as a vowel
+    expect(separatorsFor(req({ shiftReach: true }))).toEqual(['#', '.', ',', '?', ';']);
+    expect(separatorsFor(req({ allowedSymbols: '-', allowSpaces: true }))).toEqual([' ']);
+    expect(separatorsFor(req({ allowedSymbols: '-', allowSpaces: false }))).toEqual(['']);
+    expect(separatorsFor(req({ allowedSymbols: '-', allowSpaces: false, avoidPinkyStretch: false }))).toEqual(['-']);
+    expect(separatorsFor(req({ allowedSymbols: '', allowSpaces: false, minSymbols: 0 }))).toEqual(['']);
+    // Space, None and a symbol chosen by hand are that one.
+    expect(separatorsFor(req({ separator: ' ' }))).toEqual([' ']);
+    expect(separatorsFor(req({ separator: '' }))).toEqual(['']);
+    expect(separatorsFor(req({ separator: '-' }))).toEqual(['-']);
+    expect(() => separatorsFor(req({ separator: '+' }))).toThrow(RequirementsError);
   });
 
-  it('always resolves to a separator the rules allow, whatever the rules', () => {
+  it('only ever draws a separator the rules allow, whatever the rules', () => {
     const rng = seeded(7);
     const pick = <T,>(xs: readonly T[]) => xs[rng.uint32() % xs.length]!;
     for (let i = 0; i < 300; i++) {
@@ -124,17 +132,65 @@ describe('the Automatic separator', () => {
         allowedSymbols: pick(['', ';', '.', '!@#', '-_', ';.,', '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~', 'é', 'ab']),
         allowSpaces: pick([true, false]),
         avoidPinkyStretch: pick([true, false]),
+        shiftReach: pick([true, false]),
         minSymbols: 0,
       });
-      expect(separatorProblem(automaticSeparator(r), r), JSON.stringify(r)).toBeUndefined();
+      const choices = separatorsFor(r);
+      expect(choices.length, JSON.stringify(r)).toBeGreaterThan(0);
+      for (const c of choices) expect(separatorProblem(c, r), JSON.stringify(r)).toBeUndefined();
     }
   });
 
-  it('is the default, and makes the same passwords the old ";" default made', () => {
+  it('is the default, and draws one separator for each password, the same in every gap, adding log2 of the choices to its bits', () => {
     expect(DEFAULT_REQUIREMENTS.separator).toBe('auto');
-    const auto = generate(DEFAULT_REQUIREMENTS, { rng: seeded(11) });
-    const semicolon = generate({ ...DEFAULT_REQUIREMENTS, separator: ';' }, { rng: seeded(11) });
-    expect(auto.separator).toBe(';');
+    const choices = separatorsFor(DEFAULT_REQUIREMENTS);
+    const drawn = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = generate({ ...DEFAULT_REQUIREMENTS, count: 5 }, { rng: seeded(seed) });
+      expect(r.separators).toEqual(choices);
+      for (const s of r.suggestions) {
+        expect(choices).toContain(s.separator);
+        expect(s.separatorOptions).toBe(choices.length);
+        expect(s.separatorBits).toBeCloseTo(Math.log2(choices.length), 10);
+        expect(s.bits).toBeCloseTo(scoreCold(s.password, s.hint).bits + s.separatorBits, 10);
+        // Every gap between two words holds the drawn separator: the words joined with it are the password, closing marks aside.
+        expect(s.password.startsWith(s.words.map((w) => w.text).join(s.separator)), `${s.password} with ${s.separator}`).toBe(true);
+        drawn.add(s.separator);
+      }
+    }
+    expect(drawn.size).toBeGreaterThanOrEqual(8);
+  });
+
+  it('draws nothing with one choice, so it makes the same passwords as that symbol chosen by hand', () => {
+    const only = req({ allowedSymbols: ';!' }); // "!" is a pinky stretch: ";" is the only choice
+    expect(separatorsFor(only)).toEqual([';']);
+    const auto = generate(only, { rng: seeded(11) });
+    const semicolon = generate({ ...only, separator: ';' }, { rng: seeded(11) });
     expect(auto.suggestions.map((s) => s.password)).toEqual(semicolon.suggestions.map((s) => s.password));
+    for (const s of auto.suggestions) expect(s).toMatchObject({ separator: ';', separatorOptions: 1, separatorBits: 0 });
+  });
+
+  it('counts the draw once in the plan: a separator row, and Shortest cut to the target less the draw', () => {
+    const auto = plan(DEFAULT_REQUIREMENTS).plan;
+    const semicolon = plan({ ...DEFAULT_REQUIREMENTS, separator: ';' }).plan;
+    expect(auto.template).toEqual(semicolon.template);
+    expect(auto.bits).toBeCloseTo(semicolon.bits + Math.log2(10), 10);
+    expect(auto.breakdown.at(-1)).toEqual({ slot: 'separator', label: 'separator', poolSize: 10, bits: Math.log2(10) });
+    expect(semicolon.breakdown.some((b) => b.slot === 'separator')).toBe(false);
+    const shortest = { ...DEFAULT_REQUIREMENTS, shortest: true, targetBits: 40 };
+    const cut = plan(shortest).plan;
+    expect(cut.bits).toBeGreaterThanOrEqual(40);
+    expect(cut.bits - Math.log2(10)).toBeLessThan(40);
+    expect(cut.maxLength).toBeLessThanOrEqual(plan({ ...shortest, separator: ';' }).plan.maxLength);
+  });
+
+  it("never ends a password with its own separator, and never swaps it in, whichever is drawn", () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = fromSentence('red apples fall', req({ minSymbols: 4, twists: 2, count: 5 }), undefined, { rng: seeded(seed) });
+      for (const s of r.suggestions) {
+        expect(s.password.endsWith(s.separator), s.password).toBe(false);
+        for (const t of s.twists) expect(t.mapping.to.includes(s.separator), `${s.password}: ${t.mapping.to}`).toBe(false);
+      }
+    }
   });
 });

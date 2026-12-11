@@ -1,8 +1,8 @@
 // What a password's "Why?" says, as plain sentences: the web card renders
 // them (with its keyboard map and tables around them), and `tep g
 // --explain` prints them, so the two always explain a password the same
-// way. Everything here is read from the suggestion, its cold score and the
-// separator, like the card always did.
+// way. Everything here is read from the suggestion (its separator included)
+// and its cold score, like the card always did.
 
 import { describeRemoved, easeOf, type Ease } from './ease';
 import type { Suggestion } from './generate';
@@ -46,19 +46,23 @@ export function shiftReasons(password: string, words: readonly { text: string }[
   return reasons.join(' and ');
 }
 
-/** What the separator does for typing. */
-export function separatorPhrase(sep: string): string {
+/** What the separator does for typing, and what its draw adds when Auto drew it from several (`options`). */
+export function separatorPhrase(sep: string, options = 1): string {
   if (sep === ' ') return 'Spaces between words go to your thumb, so your fingers never leave the letters.';
   if (sep === '') return 'Words run together with no separator keys at all.';
   const stretch = isPinkyStretch(sep) ? ' It is a pinky stretch, kept because you chose it.' : '';
-  return `Words are joined with "${sep}", the same key every time, so it becomes a rhythm.${stretch}`;
+  const drawn =
+    options > 1
+      ? ` Auto drew it at random, once for the whole password, from the ${options} symbols the site allows that are comfortable to type, which adds ${Math.log2(options).toFixed(1)} bits.`
+      : '';
+  return `Words are joined with "${sep}", the same key every time, so it becomes a rhythm.${stretch}${drawn}`;
 }
 
 /** Words typed as one capital letter. */
 export const capitalInitials = (words: Suggestion['words']) => words.filter((w) => /^[A-Z]$/.test(w.text));
 
 /** The "Fast to type" lines, in the card's order. */
-export function typingLines(s: Pick<Suggestion, 'password' | 'words'> & { typing: TypingProfile }, context: { separator: string }): string[] {
+export function typingLines(s: Pick<Suggestion, 'password' | 'words' | 'separator' | 'separatorOptions'> & { typing: TypingProfile }): string[] {
   const { typing, password } = s;
   const letterRows = typing.rowsUsed.filter((r) => r > 0 && r < 4);
   return [
@@ -68,7 +72,7 @@ export function typingLines(s: Pick<Suggestion, 'password' | 'words'> & { typing
     `${Math.round(typing.sameRowShare * 100)}% of letter-to-letter moves stay on the same keyboard row.`,
     `Average reach is ${typing.averageDistance.toFixed(1)} key widths, with ${typing.sameFingerPairs} same-finger${typing.sameFingerPairs === 1 ? ' pair' : ' pairs'}.`,
     `Letters come from the ${letterRows.map((r) => ROW_NAMES[r]).join(', ')}${typing.rowsUsed.includes(0) ? ', plus short trips to the number row' : ''}.`,
-    separatorPhrase(context.separator),
+    separatorPhrase(s.separator, s.separatorOptions),
   ];
 }
 

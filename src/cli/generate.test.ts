@@ -74,10 +74,11 @@ describe('tep g: output', () => {
     const { code, io } = await run(['g', '-n', '2', '--typing-mode', 'two-finger', '--format', 'json']);
     expect(code).toBe(0);
     const data = JSON.parse(io.out());
-    expect(Object.keys(data)).toEqual(['mode', 'typingMode', 'separator', 'sort', 'config', 'warnings', 'suggestions']);
+    expect(Object.keys(data)).toEqual(['mode', 'typingMode', 'separators', 'sort', 'config', 'warnings', 'suggestions']);
     expect(data.config).toEqual({ file: null, path: null, why: 'no tep.yml in /nonexistent-tep-test-dir' });
-    expect(data).toMatchObject({ mode: 'generated', typingMode: 'two-finger', separator: ' ', sort: 'difficulty' });
-    expect(Object.keys(data.suggestions[0])).toEqual(['password', 'hint', 'strength', 'raw', 'bits', 'belowTarget', 'difficulty', 'difficultyLabel', 'memorability', 'readings']);
+    expect(data).toMatchObject({ mode: 'generated', typingMode: 'two-finger', separators: [' '], sort: 'difficulty' });
+    expect(data.suggestions[0].separator).toBe(' ');
+    expect(Object.keys(data.suggestions[0])).toEqual(['password', 'hint', 'separator', 'strength', 'raw', 'bits', 'belowTarget', 'difficulty', 'difficultyLabel', 'memorability', 'readings']);
     expect(Object.keys(data.suggestions[0].readings)).toEqual(['strength', 'raw', 'difficulty', 'memorability']);
     expect(data.suggestions[0].readings.difficulty).toMatch(/\(two-finger\)$/);
   });

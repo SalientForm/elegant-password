@@ -6,7 +6,7 @@
 import type { LengthTag } from './fluff';
 import type { ShrinkStyle } from './fromSentence';
 import { COMFORT_SHARE, type Comfort } from './grammar';
-import { automaticSeparator, SEPARATOR_PREFERENCE, type Requirements } from './generate';
+import { autoSymbols, separatorBits, separatorsFor, type Requirements } from './generate';
 import { isFarShift, isPinkyStretch } from './keyboard';
 import type { SortOrder } from './sort';
 import { allowedSymbolSet, separatorProblem } from './validation';
@@ -30,17 +30,13 @@ export const comfortLabel = (comfort: Comfort) => COMFORT_CHOICES.find((c) => c.
 
 /** The separators that are not a symbol: Auto, a space, or none. */
 export const SEPARATOR_KINDS: readonly Choice<string>[] = [
-  { value: 'auto', label: 'Auto', hint: `Whatever the site allows: "${SEPARATOR_PREFERENCE[0]}" if it can, else a space, else the first allowed and comfortable of "${SEPARATOR_PREFERENCE.slice(1).join(' ')}", else none` },
+  { value: 'auto', label: 'Auto', hint: 'A symbol drawn at random for each password from those the site allows that are comfortable to type (never @ ! |, which read as letters), else a space, else none' },
   { value: ' ', label: 'Space', hint: 'A space, typed with the thumb' },
   { value: '', label: 'None', hint: 'The words run together' },
 ];
 
 /** True when the separator is one symbol rather than Auto, Space or None. */
 export const isSymbolSeparator = (separator: string) => !SEPARATOR_KINDS.some((c) => c.value === separator);
-
-/** Whether the tool may pick a symbol on its own under the comfort rules: the pinky rule and Shift reach. */
-export const comfortableFor = (req: Pick<Requirements, 'avoidPinkyStretch' | 'shiftReach'>) => (c: string) =>
-  !(req.avoidPinkyStretch && isPinkyStretch(c)) && !(req.shiftReach && isFarShift(c));
 
 export interface SeparatorChoice extends Choice<string> {
   /** Why these rules rule the choice out (separatorProblem), or undefined when it can be used. */
@@ -54,8 +50,11 @@ export function separatorChoices(req: Pick<Requirements, 'allowSpaces' | 'allowe
   return [...kinds, ...symbols];
 }
 
-/** How a resolved separator reads in a sentence. */
+/** How a separator reads in a sentence. */
 export const describeSeparator = (separator: string) => (separator === ' ' ? 'a space' : separator === '' ? 'none, so the words run together' : `"${separator}"`);
+
+/** Symbols as a sentence lists them: "\";\" \".\" \",\"". */
+const quoted = (symbols: readonly string[]) => symbols.map((c) => `"${c}"`).join(' ');
 
 export interface SeparatorNote {
   text: string;
@@ -67,11 +66,13 @@ export interface SeparatorNote {
 export function separatorNote(req: Requirements): SeparatorNote {
   const symbol = isSymbolSeparator(req.separator);
   if (req.separator === 'auto') {
-    const others = SEPARATOR_PREFERENCE.slice(1)
-      .filter(comfortableFor(req))
-      .map((c) => `"${c}"`)
-      .join(' ');
-    const text = `Auto: ${describeSeparator(automaticSeparator(req))} under these rules. It is "${SEPARATOR_PREFERENCE[0]}" whenever the site allows it (home row, no Shift, and it counts as a symbol), else a space, else the first allowed of ${others}, else none.`;
+    const choices = separatorsFor(req);
+    const drawable = autoSymbols(req);
+    const under =
+      choices.length > 1
+        ? `one of ${choices.length} symbols under these rules, which adds ${separatorBits(choices).toFixed(1)} bits`
+        : `${describeSeparator(choices[0]!)} under these rules`;
+    const text = `Auto: ${under}. It is a symbol drawn at random, once for each password, from those the site allows that are comfortable to type and that do not read as a vowel (${drawable.length ? quoted(drawable) : 'none here'}), else a space, else none.`;
     return { text, kind: 'auto' };
   }
   if (req.separator === ' ') return { text: 'A space: typed with the thumb.', kind: 'space' };

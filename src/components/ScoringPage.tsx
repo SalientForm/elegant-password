@@ -105,8 +105,9 @@ export function ScoringPage() {
           Entropy: log2 of the number of passwords the generator could have produced in exactly the same way, assuming
           the attacker knows this tool, its word lists, the sentence patterns, every rule and the swaps switched on in
           this session, so only the random choices count. Which words were drawn, where the number went, which words
-          became random initials, which spellings the swaps chose: those add bits. Fixed rules add nothing:
-          capitalising the first letter, the separator, and the deliberate swaps that ease awkward words. The closing symbol
+          became random initials, which spellings the swaps chose, and which symbol Auto drew as the separator (once for
+          the whole password): those add bits. Fixed rules add nothing: capitalising the first letter, a separator you
+          chose, and the deliberate swaps that ease awkward words. The closing symbol
           is drawn at random for each password, for variety, but counts nothing either. 40 bits means about a
           trillion equally likely passwords.
         </p>

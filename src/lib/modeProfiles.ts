@@ -191,15 +191,15 @@ export const MODE_MEASURES: {
   defaults: Record<TypingMode, number>;
   byMode: Record<TypingMode, ModeMeasure>;
 } = {
-  asOf: '2026-12-06',
+  asOf: '2026-12-10',
   n: 600,
   rules: 'Typical site',
-  defaults: { 'two-finger': 47.8, 'ten-finger': 43.4, 'one-handed': 52.4, quick: 53.6 },
+  defaults: { 'two-finger': 48.5, 'ten-finger': 45.7, 'one-handed': 61.9, quick: 58 },
   byMode: {
     'two-finger': { difficulty: 32.9, tenFinger: 33.8, bits: 43.9, memorability: 70.7, length: 20.9 },
-    'ten-finger': { difficulty: 43.4, tenFinger: 43.4, bits: 49.9, memorability: 71.3, length: 24 },
-    'one-handed': { difficulty: 37.2, tenFinger: 32.1, bits: 52.1, memorability: 66.6, length: 26.2 },
-    quick: { difficulty: 47.6, tenFinger: 30.6, bits: 25.3, memorability: 78.1, length: 12.2 },
+    'ten-finger': { difficulty: 45.7, tenFinger: 45.7, bits: 53.3, memorability: 70.9, length: 24.1 },
+    'one-handed': { difficulty: 37.2, tenFinger: 32.1, bits: 52.1, memorability: 66.7, length: 26.2 },
+    quick: { difficulty: 47.6, tenFinger: 30.5, bits: 25.3, memorability: 78.2, length: 12.2 },
   },
 };
 

@@ -255,12 +255,15 @@ export function editMatch(rest: string, base: string, max: number): { length: nu
  * generator only ever twists on top of it, and reading it as a random swap
  * of the plain word would overstate the bits. Swapped spellings come from
  * the built-in table; a whole word not found that way is looked for within
- * a few edits, so a custom swap reads as the word, one step away.
+ * a few edits, so a custom swap reads as the word, one step away. With
+ * `plainEdges`, only a reading that starts and ends on a letter or digit:
+ * one that leaves a symbol at its edge to be the separator.
  */
-function bestMatch(rest: string, word: string): ScoredWord | undefined {
+function bestMatch(rest: string, word: string, plainEdges = false): ScoredWord | undefined {
   const forms = formsOf(word);
   let best: ScoredWord | undefined;
   const consider = (c: ScoredWord) => {
+    if (plainEdges && !/^[A-Za-z0-9](?:.*[A-Za-z0-9])?$/s.test(c.text)) return;
     if (
       !best ||
       c.text.length > best.text.length ||
@@ -308,27 +311,81 @@ function bestMatch(rest: string, word: string): ScoredWord | undefined {
  * last one ended and, failing that, further along the run of symbols that
  * follows (a separator, closing marks, the symbol of a length tag like
  * "%50"). Symbols are never skipped blindly: a twist can put one at the
- * start of a word ("apples" -> "@pples"), so matching in place always wins.
+ * start of a word ("apples" -> "@pples"). But a symbol at the edge of a
+ * match may be a separator that a swap could also make ("#" in
+ * "35#High#mops", or after the initial in "T#wyse"), so such a word is also
+ * read without it, past the symbols or stopping short of them, and the
+ * reading kept is the one that finds the most hint words, then reads the
+ * most letters and digits, then needs the fewest swaps; on a tie, the
+ * longest match in place.
  */
 function align(password: string, words: readonly string[]): { scored: ScoredWord[]; leftover: string } {
-  let pos = 0;
-  const out: ScoredWord[] = [];
-  const covered = new Array<boolean>(password.length).fill(false);
-  for (const word of words) {
+  interface Path {
+    /** One step a word: the match and where it starts, or no match for a dropped word. */
+    steps: { match?: ScoredWord; start: number }[];
+    dropped: number;
+    /** Letters and digits of the password the matches read. */
+    covered: number;
+    twists: number;
+  }
+  const isSymbolAt = (i: number) => i < password.length && /[^A-Za-z0-9]/.test(password[i]!);
+  const alnum = (text: string) => text.replace(/[^A-Za-z0-9]/g, '').length;
+  // The best way to read words i onward from pos; at most three ways a word, so memoised by (i, pos) it stays small.
+  const memo = new Map<string, Path>();
+  const walk = (i: number, pos: number): Path => {
+    if (i === words.length) return { steps: [], dropped: 0, covered: 0, twists: 0 };
+    const key = `${i}:${pos}`;
+    const hit = memo.get(key);
+    if (hit) return hit;
+    const word = words[i]!;
     let match = bestMatch(password.slice(pos), word);
     let skipped = 0;
-    while (!match && pos + skipped < password.length && /[^A-Za-z0-9]/.test(password[pos + skipped]!)) {
+    while (!match && isSymbolAt(pos + skipped)) {
       skipped++;
       match = bestMatch(password.slice(pos + skipped), word);
     }
-    if (!match) {
-      out.push({ word, form: 'dropped', base: '', text: '', twists: 0 });
-      continue;
+    const options: { match?: ScoredWord; start: number }[] = [{ match, start: pos + skipped }];
+    if (match && /^[^A-Za-z0-9]|[^A-Za-z0-9]$/.test(match.text)) {
+      // A match with a symbol at its edge: the word may also be read in place without it ("T", not "T#")...
+      const plain = bestMatch(password.slice(pos + skipped), word, true);
+      if (plain) options.push({ match: plain, start: pos + skipped });
+      // ...or, when it starts on one, past that run of symbols ("High", not "#H").
+      if (skipped === 0 && isSymbolAt(pos)) {
+        for (let k = 1; isSymbolAt(pos + k - 1); k++) {
+          const past = bestMatch(password.slice(pos + k), word);
+          if (past) {
+            options.push({ match: past, start: pos + k });
+            break;
+          }
+        }
+      }
     }
-    out.push(match);
-    covered.fill(true, pos + skipped, pos + skipped + match.text.length);
-    pos += skipped + match.text.length;
-  }
+    let best: Path | undefined;
+    for (const option of options) {
+      const rest = walk(i + 1, option.match ? option.start + option.match.text.length : pos);
+      const path: Path = {
+        steps: [option.match ? option : { start: pos }, ...rest.steps],
+        dropped: rest.dropped + (option.match ? 0 : 1),
+        covered: rest.covered + alnum(option.match?.text ?? ''),
+        twists: rest.twists + (option.match?.twists ?? 0),
+      };
+      // Fewest words dropped, then the most letters and digits read, then fewest swaps; on a tie the longest match in place, which comes first.
+      const order = best ? path.dropped - best.dropped || best.covered - path.covered || path.twists - best.twists : -1;
+      if (order < 0) best = path;
+    }
+    memo.set(key, best!);
+    return best!;
+  };
+  const out: ScoredWord[] = [];
+  const covered = new Array<boolean>(password.length).fill(false);
+  walk(0, 0).steps.forEach((step, i) => {
+    if (!step.match) {
+      out.push({ word: words[i]!, form: 'dropped', base: '', text: '', twists: 0 });
+      return;
+    }
+    out.push({ ...step.match });
+    covered.fill(true, step.start, step.start + step.match.text.length);
+  });
   // The password's text that no hint word accounts for, with the matched runs blanked out (by code unit, as `covered` is indexed).
   const leftover = password
     .split('')

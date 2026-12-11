@@ -67,7 +67,7 @@ describe('fromSentence', () => {
       expect(s.password.replace(/F/, '')).toMatch(/[A-Z]/); // plus one random initial
       const cold = scoreCold(s.password, s.hint);
       expect(cold.initialBits).toBeCloseTo(Math.log2(4)); // which of the 4 other words became the initial
-      expect(s.bits).toBe(cold.bits); // the words themselves count too, by the same text rule as any password
+      expect(s.bits).toBe(cold.bits + s.separatorBits); // the words themselves count too, by the same text rule as any password
     }
   });
 
@@ -127,7 +127,7 @@ describe('fromSentence', () => {
     // No random twists, no digit or symbol rule: the words themselves are scored from their text, nothing else.
     const plain = fromSentence('four little words here', req({ twists: 0, minDigits: 0, minSymbols: 0, count: 1 }), undefined, { rng: seeded() });
     const cold = scoreCold(plain.suggestions[0]!.password, plain.suggestions[0]!.hint);
-    expect(plain.suggestions[0]!.bits).toBe(cold.bits);
+    expect(plain.suggestions[0]!.bits).toBe(cold.bits + plain.suggestions[0]!.separatorBits); // and the separator's draw, outside the cold score
     expect(cold.twistCount).toBe(0);
     expect(cold.initialBits).toBe(0);
     // The words scored from their text, but never above the password's own text reading: a shortened word is charged by the letters typed.
@@ -136,9 +136,9 @@ describe('fromSentence', () => {
     // A digit rule forces one digit twist; where it lands is random, so it counts.
     const none = fromSentence('four little words here', req({ twists: 0, count: 1 }), undefined, { rng: seeded() });
     const forced = none.suggestions[0]!;
-    expect(forced.bits).toBe(scoreCold(forced.password, forced.hint).bits);
+    expect(forced.bits).toBe(scoreCold(forced.password, forced.hint).bits + forced.separatorBits);
     expect(forced.bits).toBeGreaterThan(0);
-    const some = fromSentence('four little words here', req({ twists: 2, count: 1 }), undefined, { rng: seeded(2) }); // a seed that meets the digit rule by a swap
+    const some = fromSentence('four little words here', req({ separator: ';', twists: 2, count: 1 }), undefined, { rng: seeded(2) }); // a seed that meets the digit rule by a swap
     expect(some.suggestions[0]!.bits).toBeGreaterThan(3);
     expect(some.suggestions[0]!.hint).toBe('four little words here');
   });
@@ -192,7 +192,7 @@ describe('padding', () => {
   });
 
   it('uses a factor tag when asked: the number divides the length of everything before it', () => {
-    const r = short({ minLength: 20, maxLength: 32 }, { lengthTag: 'factor' });
+    const r = short({ minLength: 20, maxLength: 32, separator: ';' }, { lengthTag: 'factor' });
     for (const s of r.suggestions) {
       expect(s.password).toHaveLength(20);
       const m = s.password.match(/@(\d+)$/);
@@ -345,14 +345,14 @@ describe('deliberate swaps in your own sentence', () => {
   const plainOpts = { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none' as const, smallWordInitials: false };
 
   it('swaps the words kept whole, scored cold at zero bits, with the sentence kept as the hint', () => {
-    const r = fromSentence('wise kids like cool bricks', req({ easeSwaps: true, twists: 0, minDigits: 0, minSymbols: 0, maxLength: 40, count: 3 }), plainOpts, { rng: seeded(3) });
+    const r = fromSentence('wise kids like cool bricks', req({ easeSwaps: true, separator: ';', twists: 0, minDigits: 0, minSymbols: 0, maxLength: 40, count: 3 }), plainOpts, { rng: seeded(3) });
     for (const s of r.suggestions) {
       expect(s.password.toLowerCase()).toBe('wyse;kyds;lyke;cul;brix');
       expect(s.hint).toBe('wise kids like cool bricks');
       const cold = scoreCold(s.password, s.hint);
       expect(cold.easedCount).toBe(5);
       expect(cold.twistCount).toBe(0);
-      expect(s.bits).toBe(cold.bits);
+      expect(s.bits).toBe(cold.bits + s.separatorBits);
       expect(s.bits).toBe(scoreCold('wise;kids;like;cool;bricks', s.hint).bits); // the same as the words unswapped
       for (const c of s.checks) expect(c.met, `${s.password}: ${c.rule}`).toBe(true);
     }
@@ -363,7 +363,7 @@ describe('deliberate swaps in your own sentence', () => {
     for (const s of r.suggestions) {
       const cold = scoreCold(s.password, s.hint);
       expect(cold.aligned, `${s.password} / ${s.hint}`).toBe(true);
-      expect(s.bits).toBe(cold.bits);
+      expect(s.bits).toBe(cold.bits + s.separatorBits);
       expect(cold.words.find((w) => w.word === 'the')?.form).toBe('initial');
       expect(cold.words.find((w) => w.word === 'bricks')?.form).toBe('short'); // "brcks": shortened, so not swapped
       expect(cold.words.find((w) => w.word === 'kids')).toMatchObject({ form: 'eased', base: 'kyds' });
@@ -380,7 +380,7 @@ describe('deliberate swaps in your own sentence', () => {
       const cold = scoreCold(s.password, s.hint);
       expect(cold.aligned, `${s.password} / ${s.hint}`).toBe(true);
       expect(cold.words.find((w) => w.word === 'cool')).toMatchObject({ form: 'eased', base: 'cul' });
-      expect(s.bits).toBe(cold.bits);
+      expect(s.bits).toBe(cold.bits + s.separatorBits);
       for (const c of s.checks) expect(c.met, `${s.password}: ${c.rule}`).toBe(true);
     }
   });
@@ -388,7 +388,7 @@ describe('deliberate swaps in your own sentence', () => {
   it('skips the swaps when they would leave too few letters for the uppercase rule', () => {
     // Swapped, "brix dux" has 7 letters; 8 capitals are needed, so the words stay as written.
     expect(`${easedText('bricks')} ${easedText('ducks')}`).toBe('brix dux');
-    const r = fromSentence('bricks ducks', req({ easeSwaps: true, minUppercase: 8, minDigits: 0, minSymbols: 0, minLength: 1, twists: 0, count: 1 }), plainOpts, { rng: seeded() });
+    const r = fromSentence('bricks ducks', req({ easeSwaps: true, separator: ';', minUppercase: 8, minDigits: 0, minSymbols: 0, minLength: 1, twists: 0, count: 1 }), plainOpts, { rng: seeded() });
     expect(r.suggestions[0]!.password).toBe('BRICKS;DUCKS');
     expect(scoreCold('BRICKS;DUCKS', 'bricks ducks').easedCount).toBe(0);
   });
@@ -550,7 +550,7 @@ describe('the budget: what a batch may cost', () => {
     expect(rawBits).toHaveBeenCalledTimes(r.suggestions.length);
     for (const sg of r.suggestions) {
       expect(sg.strength).toBe(strengthBits(sg.password));
-      expect(sg.bits).toBe(scoreCold(sg.password, sg.hint, BUILT_IN_MAPPINGS).bits);
+      expect(sg.bits).toBe(scoreCold(sg.password, sg.hint, BUILT_IN_MAPPINGS).bits + sg.separatorBits);
     }
   });
 

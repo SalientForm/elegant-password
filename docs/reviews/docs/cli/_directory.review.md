@@ -1,7 +1,7 @@
 ---
 path: docs/cli/
 kind: documentation
-lastModified: 2026-12-06
+lastModified: 2026-12-10
 verdict: current
 ---
 

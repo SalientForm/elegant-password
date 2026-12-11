@@ -144,12 +144,26 @@ describe('scoreCold', () => {
     }
   });
 
+  it('reads a symbol a swap could also make as the separator when that reads more of the password', () => {
+    // "#" separates the words, though h → # is a swap: "#H" ("hh" swapped) would leave "igh" unread.
+    const hash = scoreCold('35#High#mops#water', '35 high mops water');
+    expect(hash.aligned).toBe(true);
+    expect(hash.twistCount).toBe(0);
+    expect(hash.words.map((w) => [w.form, w.text])).toEqual([['number', '35'], ['word', 'High'], ['word', 'mops'], ['word', 'water']]);
+    // After a capital initial: "T", not "T#" ("th" with h → #), which would charge a swap that is not there.
+    expect(scoreCold('T#wyse#kyds', 'the wise kids').words[0]).toMatchObject({ form: 'initial', text: 'T', twists: 0 });
+    // The whole word past "$", not "$s" ("ss" swapped) with "carv35" left over.
+    expect(scoreCold('21$Fiery$akses$mash$scarv35', '21 fiery axes mash scarves').words.at(-1)).toMatchObject({ form: 'word', text: 'scarv35' });
+    // A swap at the start of a word is still read in place.
+    expect(scoreCold('Red;@pples', 'red apples').words[1]).toMatchObject({ form: 'word', text: '@pples', twists: 1 });
+  });
+
   it('agrees with fitting, which uses it for every card', () => {
     const r = fromSentence('the otters eat their salad at noon', req({ minDigits: 2, minSymbols: 3, twists: 2, count: 5 }), undefined, { rng: seeded(6) });
     for (const s of r.suggestions) {
       const cold = scoreCold(s.password, s.hint);
       expect(s.hint.replace(/^[0-9]+ | [0-9]+$/, '')).toBe('the otters eat their salad at noon'); // a number for the digit rule may join the hint at either end
-      expect(s.bits).toBe(cold.bits);
+      expect(s.bits).toBe(cold.bits + s.separatorBits);
       expect(cold.template).toBeUndefined();
       expect(cold.twistCount).toBeGreaterThanOrEqual(2);
     }

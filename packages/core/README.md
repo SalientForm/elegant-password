@@ -103,11 +103,11 @@ It gives `{ ok: true, sentence?, drawnBits?, suggestions, warnings }` or `{ ok: 
 for the settings.
 
 - `sentence` is the drawn sentence (its `text` to show), absent for the user's own.
-- `drawnBits` is the exact figure for drawing the sentence, for an attacker who knows this tool and these settings;
-  absent for the user's own.
+- `drawnBits` is the exact figure for drawing the sentence, for an attacker who knows this tool and these settings,
+  with the separator's draw when `separator` is `auto` (one symbol drawn for each password); absent for the user's own.
 - Each suggestion has its `password`, its `hint` (the sentence to remember), its rule `checks`, its `readings`
   (Strength, Raw, Difficulty for the configuration's typing mode, Memorability: each a `value`, a colour `band` and a
-  sentence) and its `bits`, counted from the password and hint, for every sentence.
+  sentence) and its `bits`, counted from the password and hint, plus the separator's draw, for every sentence.
 
 ### Scoring a password already made
 

@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { mappingBlock, MAX_TWISTS, type Requirements, resolveSeparator } from '../lib/generate';
+import { mappingBlock, MAX_TWISTS, type Requirements, separatorsFor } from '../lib/generate';
 import { easedText } from '../lib/ease';
 import { isListWord } from '../lib/grammar';
 import { normalizeSentence } from '../lib/text';
@@ -66,10 +66,15 @@ export function swapWords(box: string, madeUp: number, fitted: readonly string[]
 
 const show = (to: string) => (to === '' ? '–' : to);
 
-/** The separator the requirements resolve to, or none while they are invalid. */
+/**
+ * The separator every password uses, or none while the requirements are
+ * invalid. When Auto draws from several, none: a swap is skipped only on the
+ * passwords whose drawn separator it would produce, and used on the rest.
+ */
 function separatorInUse(req: Requirements): string {
   try {
-    return resolveSeparator(req);
+    const choices = separatorsFor(req);
+    return choices.length === 1 ? choices[0]! : '';
   } catch {
     return '';
   }

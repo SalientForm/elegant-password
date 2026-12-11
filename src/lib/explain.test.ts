@@ -23,15 +23,16 @@ describe('the "Why?" sentences', () => {
     expect(separatorPhrase('')).toBe('Words run together with no separator keys at all.');
     expect(separatorPhrase(';')).toBe('Words are joined with ";", the same key every time, so it becomes a rhythm.');
     expect(separatorPhrase('-')).toMatch(/It is a pinky stretch, kept because you chose it\.$/);
+    expect(separatorPhrase('#', 11)).toBe('Words are joined with "#", the same key every time, so it becomes a rhythm. Auto drew it at random, once for the whole password, from the 11 symbols the site allows that are comfortable to type, which adds 3.5 bits.');
   });
 
   it('give five "Fast to type" lines for any suggestion, the separator\'s last', () => {
     const r = generate({ ...DEFAULT_REQUIREMENTS, count: 3 }, { rng: seeded(3) });
     for (const s of r.suggestions) {
-      const lines = typingLines(s, { separator: r.separator });
+      const lines = typingLines(s);
       expect(lines).toHaveLength(5);
       expect(lines[1]).toMatch(/^\d+% of letter-to-letter moves stay on the same keyboard row\.$/);
-      expect(lines[4]).toBe(separatorPhrase(r.separator));
+      expect(lines[4]).toBe(separatorPhrase(s.separator, s.separatorOptions));
     }
   });
 

@@ -6,7 +6,7 @@
 
 import { COMFORT_CHOICES, LENGTH_TAG_CHOICES, SEPARATOR_KINDS, SHRINK_CHOICES, type Choice } from '../choices';
 import { SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE, type SentenceOptions } from '../fromSentence';
-import { SEPARATOR_PREFERENCE, STRENGTH_PRESETS, type Requirements } from '../generate';
+import { SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../generate';
 import { lookupKey } from '../keyboard';
 import { PROFILE_LABELS } from '../modeProfiles';
 import { lowerFirst } from '../text';
@@ -193,7 +193,7 @@ export function parseValue(f: FieldOf, raw: unknown): Parsed<unknown> {
       if (named) return { ok: true, value: named.value };
       if (typeof raw !== 'string' || [...raw].length !== 1) {
         const near = typeof raw === 'string' ? closest(raw, separatorNames) : undefined;
-        return { ok: false, error: `must be ${separatorNames.join(', ')}, or one symbol such as "${SEPARATOR_PREFERENCE[0]}"; found ${shown}${near ? `. Did you mean ${near}?` : ''}` };
+        return { ok: false, error: `must be ${separatorNames.join(', ')}, or one symbol such as "${SEPARATOR_EXAMPLE}"; found ${shown}${near ? `. Did you mean ${near}?` : ''}` };
       }
       const problem = symbolProblem(raw);
       if (problem) return { ok: false, error: `must be ${separatorNames.join(', ')}, or one symbol; ${problem}` };

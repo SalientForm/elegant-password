@@ -54,7 +54,7 @@ export function generate(req: Requirements, options: DrawnSentenceOptions = {}):
             : []),
         ...fitted.warnings,
       ];
-      return { ...(draw.plan ? { plan: draw.plan } : {}), separator: fitted.separator, suggestions: fitted.suggestions, warnings, sentence: draw.sentence, words: fitted.words };
+      return { ...(draw.plan ? { plan: draw.plan } : {}), separators: fitted.separators, suggestions: fitted.suggestions, warnings, sentence: draw.sentence, words: fitted.words };
     } catch (e) {
       if (kept || !(e instanceof RequirementsError) || i >= MAX_SENTENCE_DRAWS) throw e;
     }
@@ -78,7 +78,8 @@ export type Outcome =
   | {
       ok: true;
       source: SentenceKind;
-      separator: string;
+      /** The separators each password's was drawn from (one when there was no draw); each suggestion names its own. */
+      separators: string[];
       suggestions: Suggestion[];
       warnings: string[];
       /** The plan the sentence was drawn from, for the strength panel (a drawn sentence whose shape still fits the rules). */
@@ -109,10 +110,10 @@ export function runInputs(inputs: GenerateInputs): Outcome {
       // The same target warning as a drawn sentence's: when no card reaches it (each card below it is marked).
       const best = Math.max(...r.suggestions.map((s) => s.bits));
       const warnings = best < req.targetBits ? [fittedShortfallWarning(best, req, 'own'), ...r.warnings] : r.warnings;
-      return { ok: true, source: 'own', separator: r.separator, suggestions: r.suggestions, warnings, typedWords: r.words };
+      return { ok: true, source: 'own', separators: r.separators, suggestions: r.suggestions, warnings, typedWords: r.words };
     }
     const r = generate(req, { mappings, sentence: sentence ?? undefined, sentenceOptions });
-    return { ok: true, source: 'drawn', separator: r.separator, suggestions: r.suggestions, warnings: r.warnings, ...(r.plan ? { plan: r.plan } : {}), generated: r.sentence, typedWords: r.words };
+    return { ok: true, source: 'drawn', separators: r.separators, suggestions: r.suggestions, warnings: r.warnings, ...(r.plan ? { plan: r.plan } : {}), generated: r.sentence, typedWords: r.words };
   } catch (e) {
     if (e instanceof RequirementsError) return { ok: false, error: e.message };
     return { ok: false, error: e instanceof Error ? e.message : String(e), unexpected: true };

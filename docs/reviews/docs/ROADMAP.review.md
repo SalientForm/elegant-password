@@ -1,15 +1,15 @@
 ---
 path: docs/ROADMAP.md
 kind: documentation
-lastModified: 2026-12-08
+lastModified: 2026-12-10
 verdict: current
 ---
 
 ## Stale content
 
-None found. Verified: its one open phase, EP-M1.1, names the core package's spec and plan, both active; earlier work
-has no rows under Completed, as its specs were deleted once built and carried no ids.
+None found. Verified: no phase is open, so Sequence holds the placeholder; EP-M1.1 and EP-M1.2 are under Completed
+with docs/decisions.md, where their decisions live now that their specs are deleted.
 
 ## Recommendation
 
-Keep it through `assess-audit`: move EP-M1.1 to Completed when its plan's last step is done.
+Keep it through `assess-audit`: the next spec's phase replaces the placeholder.

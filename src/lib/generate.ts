@@ -30,6 +30,7 @@ import { cryptoRandom, randomInt, weightedIndex, type RandomSource } from './ran
 import { plainOf } from './ease';
 import { letterCount } from './text';
 import { countUpper } from './checks';
+import { VOWEL_STAND_INS } from './strength';
 import type { RequirementCheck, Requirements } from './requirements';
 import type { AppliedTwist, Mapping } from './twists';
 import { allowedSymbolSet, isSymbol, MAX_DIGITS, MAX_LENGTH, RequirementsError, separatorProblem, validate } from './validation';
@@ -74,7 +75,7 @@ export const STRENGTH_PRESETS: readonly StrengthPreset[] = [
 ];
 
 export interface SlotBreakdown {
-  slot: Slot | 'position' | 'initial' | 'shorthand' | 'madeUp';
+  slot: Slot | 'position' | 'separator' | 'initial' | 'shorthand' | 'madeUp';
   label: string;
   poolSize: number;
   bits: number;
@@ -127,7 +128,16 @@ export interface Suggestion {
   twistBits: number;
   /** Number of distinct ways the twists could have landed on these words. */
   twistOptions: number;
-  /** The session's figure, for an attacker who knows this tool and this session's swaps: scored cold from the password and hint over that list. Shown in the session only; not a score. */
+  /** This password's separator: the same in every gap. */
+  separator: string;
+  /** How many separators it was drawn from: Auto's choices under these rules, 1 when there was no draw. */
+  separatorOptions: number;
+  /** What the draw adds to the bits: log2(separatorOptions). */
+  separatorBits: number;
+  /**
+   * The session's figure, for an attacker who knows this tool and this session's swaps: scored cold from the password
+   * and hint over that list, plus the separator's draw. Shown in the session only; not a score.
+   */
   bits: number;
   /** Strength: for an attacker who knows English and the usual habits, not this tool. From the password alone (strength.ts). */
   strength: number;
@@ -143,7 +153,8 @@ export interface Suggestion {
 export interface GenerateResult {
   /** The plan the sentence was drawn from (a kept sentence's shape under these rules); absent when its shape no longer fits them. */
   plan?: Plan;
-  separator: string;
+  /** The separators each password's was drawn from (one when there was no draw); each suggestion names its own. */
+  separators: string[];
   suggestions: Suggestion[];
   warnings: string[];
   /** The sentence every suggestion was built from: the one passed in, or a new draw. */
@@ -163,14 +174,9 @@ export interface GeneratedSentence {
   words: string[];
 }
 
-// The Automatic separator. ";" comes first: it sits under the right pinky
-// on the home row (no reach, no Shift), counts toward the symbol rule, and
-// is what the defaults have always used. Then a space (the thumb) where the
-// site takes one; then "." (a bottom-row key near the letters); "," measures
-// cheap but reads badly between words; "-" is a pinky stretch and "_" also
-// needs Shift, so those two only come up with the pinky rule off.
-export const SEPARATOR_PREFERENCE = [';', '.', '-', ',', '_'] as const;
 export const END_PREFERENCE = ['.', '!', '?'] as const;
+/** The symbol the form and the config's messages offer as an example of a separator of your own. */
+export const SEPARATOR_EXAMPLE = ';';
 
 /** Allowed symbols the tool may pick on its own, honouring the pinky rule and the Shift-reach rule. */
 export function comfortableSymbols(req: Requirements): string[] {
@@ -178,24 +184,37 @@ export function comfortableSymbols(req: Requirements): string[] {
 }
 
 /**
- * What Automatic resolves to under these rules: ";" whenever the site
- * allows it, else a space, else the first allowed and comfortable of
- * ". - , _", else nothing (the words run together). Never a problem, so
- * a change of site rules can never leave it invalid.
+ * The symbols Auto draws a separator from: every allowed symbol that is
+ * comfortable to type (no pinky stretch while that rule is on, no far Shift
+ * while Keep Shift within reach is on) and that Strength does not read as a
+ * vowel (`@ ! |`, VOWEL_STAND_INS: between words they make the words beside
+ * them read as English, and Strength low).
  */
-export function automaticSeparator(req: Requirements): string {
-  const comfortable = comfortableSymbols(req);
-  if (comfortable.includes(SEPARATOR_PREFERENCE[0])) return SEPARATOR_PREFERENCE[0];
-  if (req.allowSpaces) return ' ';
-  return SEPARATOR_PREFERENCE.find((s) => comfortable.includes(s)) ?? '';
-}
+export const autoSymbols = (req: Requirements): string[] => comfortableSymbols(req).filter((c) => !VOWEL_STAND_INS.includes(c));
 
-/** The separator to use: Automatic resolved, or the user's own choice, which must be allowed. */
-export function resolveSeparator(req: Requirements): string {
-  if (req.separator === 'auto') return automaticSeparator(req);
+/**
+ * The separators a password's is drawn from under these rules. Auto: its
+ * symbols (autoSymbols); with none, a space if the site takes one, else
+ * nothing (the words run together).
+ * Never a problem, so a change of site rules can never leave it invalid.
+ * Space, None or a symbol chosen by hand: that one, which must be allowed.
+ */
+export function separatorsFor(req: Requirements): string[] {
+  if (req.separator === 'auto') {
+    const symbols = autoSymbols(req);
+    return symbols.length ? symbols : [req.allowSpaces ? ' ' : ''];
+  }
   const problem = separatorProblem(req.separator, req);
   if (problem) throw new RequirementsError(problem);
-  return req.separator;
+  return [req.separator];
+}
+
+/** What drawing one separator from these choices adds: log2 of their number, once per password, 0 for one. */
+export const separatorBits = (choices: readonly unknown[]) => Math.log2(Math.max(1, choices.length));
+
+/** One separator for a whole password, drawn at random when there are several; with one, nothing is drawn. */
+export function drawSeparator(choices: readonly string[], rng: RandomSource = cryptoRandom): string {
+  return choices.length > 1 ? choices[randomInt(choices.length, rng)]! : choices[0]!;
 }
 
 /**
@@ -406,6 +425,12 @@ export function joinTokens(words: readonly string[], glue: readonly boolean[], s
 /** What planning a template needs from the rules, worked out once. */
 interface PlanContext {
   allowed: string[];
+  /** The separators each password's is drawn from. */
+  separators: string[];
+  /**
+   * The first of them, which planning uses for all: every choice of a draw is one symbol, so each takes the same room,
+   * counts the same toward the symbol rule and leaves a closing mark to draw.
+   */
   separator: string;
   closing: string | undefined;
   withNumber: boolean;
@@ -414,8 +439,9 @@ interface PlanContext {
 function planContext(req: Requirements): PlanContext {
   validate(req);
   const allowed = allowedSymbolSet(req);
-  const separator = resolveSeparator(req);
-  return { allowed, separator, closing: closingSymbol(req, allowed, separator), withNumber: req.includeNumber || req.minDigits > 0 };
+  const separators = separatorsFor(req);
+  const separator = separators[0]!;
+  return { allowed, separators, separator, closing: closingSymbol(req, allowed, separator), withNumber: req.includeNumber || req.minDigits > 0 };
 }
 
 interface TemplateCandidate {
@@ -454,12 +480,14 @@ function candidateFor(template: Template, req: Requirements, ctx: PlanContext): 
     const count = model.count(lo, hi);
     if (count > 0) variants.push({ shape, model, count, endSymbol, lo, hi });
   }
-  const maxLength = req.shortest ? narrowed(variants, req) : req.maxLength;
+  const drawBits = separatorBits(ctx.separators);
+  const maxLength = req.shortest ? narrowed(variants, req, drawBits) : req.maxLength;
   const count = variants.reduce((sum, v) => sum + v.count, 0);
   if (count === 0) return { noClosing, tooFewLetters };
 
   const first = shapes[0]!;
-  const bits = Math.log2(count);
+  // The sentences the windows allow, times the separator's draw: every choice multiplies them alike.
+  const bits = Math.log2(count) + drawBits;
   const breakdown: SlotBreakdown[] = first.slots.map((slot, i) => {
     const size = slotPool(first, i, req.comfort, req.minDigits, req.easeSwaps).length;
     const form = first.madeUp.includes(i)
@@ -480,6 +508,7 @@ function candidateFor(template: Template, req: Requirements, ctx: PlanContext): 
   if (shapes.length > 1) {
     breakdown.push({ slot: 'position', label: 'number position', poolSize: shapes.length, bits: Math.log2(shapes.length) });
   }
+  if (drawBits > 0) breakdown.push({ slot: 'separator', label: 'separator', poolSize: ctx.separators.length, bits: drawBits });
   const unconstrained = breakdown.reduce((sum, b) => sum + b.bits, 0);
   const meanLength =
     variants.reduce((sum, v) => sum + (v.model.meanLength(v.lo, v.hi) + req.minLength - v.lo) * v.count, 0) / count;
@@ -506,14 +535,15 @@ function candidateFor(template: Template, req: Requirements, ctx: PlanContext): 
 /**
  * The shortest window that meets the target: the variants' windows are cut,
  * together, to the fewest characters at which their summed count reaches
- * 2^targetBits (one length when the first that fits already does). Every
+ * 2^(targetBits less the separator's draw, which multiplies every count
+ * alike) (one length when the first that fits already does). Every
  * variant keeps the same password length, so the sum is taken length by
  * length. Returns the longest password the cut windows allow; when no cut
  * reaches the target the windows stay as they are and the maximum is the
  * rule's, so the plan is honest about falling short.
  */
-function narrowed(variants: Variant[], req: Requirements): number {
-  const need = 2 ** req.targetBits;
+function narrowed(variants: Variant[], req: Requirements, drawBits: number): number {
+  const need = 2 ** (req.targetBits - drawBits);
   let total = 0;
   for (let length = req.minLength; length <= req.maxLength; length++) {
     for (const v of variants) {

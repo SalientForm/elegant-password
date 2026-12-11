@@ -1,7 +1,7 @@
 ---
 path: docs/decisions.md
 kind: documentation
-lastModified: 2026-12-08
+lastModified: 2026-12-10
 verdict: current
 ---
 

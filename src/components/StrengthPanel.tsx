@@ -14,6 +14,10 @@ const SPEEDS = andList(ATTACK_SCENARIOS.map((a) => largeNumber(a.guessesPerSecon
  */
 export const StrengthPanel = memo(function StrengthPanel({ plan, target }: { plan: Plan; target: number }) {
   const counted = plan.breakdown.filter((b) => b.poolSize > 1);
+  // Auto draws the separator from several symbols: a row of the table, not a fixed rule.
+  const drawn = plan.breakdown.some((b) => b.slot === 'separator');
+  const rules = ['Capitalisation', ...(drawn ? [] : ['the separator']), ...(plan.easeSwaps ? ['the deliberate swaps that ease awkward words'] : [])];
+  const fixed = `${rules.join(' and ')} ${rules.length > 1 ? 'follow fixed rules' : 'follows a fixed rule'}`;
 
   return (
     <section className="panel strength">
@@ -61,9 +65,8 @@ export const StrengthPanel = memo(function StrengthPanel({ plan, target }: { pla
       </table>
 
       <p className="hint">
-        Capitalisation and separators{plan.easeSwaps ? ' and the deliberate swaps that ease awkward words' : ''} follow
-        fixed rules, and the closing symbol, though drawn at random for variety, is not counted, so they add nothing
-        here. Random swaps add more on top. The bits figure beside each card's badges is counted from that password
+        {fixed}, and the closing symbol, though drawn at random for variety, is not counted, so they add nothing
+        here.{drawn ? " The separator row is Auto's draw, once for each password." : ''} Random swaps add more on top. The bits figure beside each card's badges is counted from that password
         and its hint with the swaps in force in this session; it does not know the length limits, so it can sit above
         this one, by more when Shortest is on.
       </p>

@@ -70,7 +70,7 @@ In a config file these are `rules.<name>`.
 | `--avoid-pinky`, `--no-avoid-pinky` | | Avoid pinky stretches. |
 | `--shift-reach`, `--no-shift-reach` | | Keep Shift within reach. |
 | `--ease-swaps`, `--no-ease-swaps` | | Ease awkward words with deliberate swaps. |
-| `--separator` | `auto`, `space`, `none`, or one allowed symbol | Between words. |
+| `--separator` | `auto`, `space`, `none`, or one allowed symbol | Between words. `auto` draws one symbol for each password. |
 | `--number`, `--no-number` | | Include a number even when digits are not required. |
 | `--swaps` | 0-3 | Minimum swaps per password. |
 | `--initials` | 0-3 | Words typed as one capital letter. |
@@ -122,8 +122,9 @@ More than one line, nothing at all, or a sentence over the length limit is a com
   line under it. `--explain` adds the card's "Why?": the words, the steps, the swaps, why it is fast to type, and each
   rule met or not.
 - **`plain`** (the default when piped): the passwords alone, one per line.
-- **`json`**: `mode` (`generated` or `sentence`), `typingMode`, `separator`, `sort`, `config`, `warnings`, and
-  `suggestions`, each with `password`, `hint`, `strength`, `raw`, `bits`, `belowTarget`, `difficulty`,
+- **`json`**: `mode` (`generated` or `sentence`), `typingMode`, `separators` (what `auto` draws each password's from,
+  or the one separator), `sort`, `config`, `warnings`, and `suggestions`, each with `password`, `hint`, `separator`,
+  `strength`, `raw`, `bits`, `belowTarget`, `difficulty`,
   `difficultyLabel`, `memorability` and `readings`. With `--explain`, a `plan` (for drawn sentences) and each
   suggestion's `explain` lines.
 

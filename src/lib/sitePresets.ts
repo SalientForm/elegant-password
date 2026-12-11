@@ -4,7 +4,7 @@
 // The patterns are generic and labelled as such; no preset claims to be a
 // particular company's current rules.
 
-import { allowedSymbolSet, automaticSeparator, DEFAULT_REQUIREMENTS, MAX_DIGITS, MAX_LOWERCASE, MAX_SYMBOLS, MAX_UPPERCASE, separatorProblem, type Requirements } from './generate';
+import { allowedSymbolSet, DEFAULT_REQUIREMENTS, MAX_DIGITS, MAX_LOWERCASE, MAX_SYMBOLS, MAX_UPPERCASE, separatorProblem, separatorsFor, type Requirements } from './generate';
 
 /** The fields that describe what a site accepts, as opposed to how the user likes passwords made. */
 export const RULE_KEYS = ['minLength', 'maxLength', 'minUppercase', 'minLowercase', 'minDigits', 'minSymbols', 'allowedSymbols', 'allowSpaces'] as const;
@@ -92,6 +92,9 @@ const COUNTS: ['minUppercase' | 'minLowercase' | 'minDigits' | 'minSymbols', num
 
 const shown = (separator: string) => (separator === ' ' ? 'a space' : separator === '' ? 'none' : `"${separator}"`);
 
+/** What Auto uses under these rules: one separator, or a symbol drawn at random from several. */
+const shownAuto = (choices: readonly string[]) => (choices.length > 1 ? `a symbol drawn at random from ${choices.map(shown).join(' ')}` : shown(choices[0]!));
+
 /**
  * New site rules (from a preset or pasted text) made consistent with the
  * rest of the settings, so a tap or a paste never leaves the form in a
@@ -145,7 +148,7 @@ export function settleRules(req: Requirements, stated: ReadonlySet<keyof Require
   if (separatorProblem(next.separator, next)) {
     const was = next.separator;
     next.separator = 'auto';
-    notes.push(`separator set to Auto (${shown(automaticSeparator(next))}), as ${was === ' ' ? 'spaces are' : `${shown(was)} is`} not allowed`);
+    notes.push(`separator set to Auto (${shownAuto(separatorsFor(next))}), as ${was === ' ' ? 'spaces are' : `${shown(was)} is`} not allowed`);
   }
   return { req: next, notes };
 }

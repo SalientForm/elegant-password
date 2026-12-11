@@ -31,7 +31,11 @@ describe('separatorChoices', () => {
 
 describe('separatorNote', () => {
   it('reads the same as the form: Auto resolved, space, none, a stretch, a far Shift, a plain symbol', () => {
-    expect(separatorNote(req({}))).toMatchObject({ kind: 'auto', text: expect.stringMatching(/^Auto: ";" under these rules\./) });
+    expect(separatorNote(req({}))).toEqual({
+      kind: 'auto',
+      text: 'Auto: one of 10 symbols under these rules, which adds 3.3 bits. It is a symbol drawn at random, once for each password, from those the site allows that are comfortable to type and that do not read as a vowel ("#" "$" "%" "^" "&" "*" "." "," "?" ";"), else a space, else none.',
+    });
+    expect(separatorNote(req({ allowedSymbols: '-' })).text).toMatch(/^Auto: a space under these rules\. .*\(none here\), else a space, else none\.$/);
     expect(separatorNote(req({ separator: ' ' }))).toEqual({ kind: 'space', text: 'A space: typed with the thumb.' });
     expect(separatorNote(req({ separator: '' }))).toEqual({ kind: 'none', text: 'None: the words run together.' });
     expect(separatorNote(req({ separator: '-', allowedSymbols: '-' }))).toEqual({ kind: 'stretch', text: '"-" is a pinky stretch; kept because you chose it.' });
@@ -39,8 +43,9 @@ describe('separatorNote', () => {
     expect(separatorNote(req({ separator: '.' }))).toEqual({ kind: 'symbol', text: 'Words are joined with ".".' });
   });
 
-  it('lists only the comfortable fallbacks for Auto', () => {
-    expect(separatorNote(req({ avoidPinkyStretch: false })).text).toContain('"." "-" "," "_"');
-    expect(separatorNote(req({})).text).toContain('"." ","');
+  it('lists only the comfortable symbols Auto draws from', () => {
+    expect(separatorNote(req({ avoidPinkyStretch: false })).text).toContain('"-" "_"');
+    expect(separatorNote(req({})).text).not.toContain('"-"');
+    expect(separatorNote(req({ shiftReach: true })).text).toMatch(/^Auto: one of 5 symbols .*\("#" "\." "," "\?" ";"\)/);
   });
 });

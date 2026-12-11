@@ -122,8 +122,7 @@ describe('generate', () => {
       expect(slots[slots.indexOf('verb') - 1]).toMatch(/noun|adv/);
     }
     expect(positions.size).toBeGreaterThan(1);
-    expect(result.plan!.breakdown.at(-1)?.label).toBe('number position');
-    expect(result.plan!.breakdown.at(-1)?.poolSize).toBeGreaterThan(1);
+    expect(result.plan!.breakdown.find((b) => b.slot === 'position')?.poolSize).toBeGreaterThan(1);
   });
 
   it('keeps automatic symbols off pinky stretches when asked', () => {
@@ -135,12 +134,14 @@ describe('generate', () => {
     expect(loose).toMatch(stretch);
   });
 
-  it('defaults to the home-row semicolon, honours an explicitly chosen dash, and falls back to a stretch only when nothing else is allowed', () => {
-    // The default is Automatic, which is ";" under the default rules: not a pinky stretch, while the pinky rule is on by default.
+  it('defaults to Automatic, honours an explicitly chosen dash, and falls back to a stretch only when nothing else is allowed', () => {
+    // Automatic draws from the comfortable symbols: none is a pinky stretch while the pinky rule is on, as it is by default.
     expect(DEFAULT_REQUIREMENTS.separator).toBe('auto');
     expect(DEFAULT_REQUIREMENTS.avoidPinkyStretch).toBe(true);
-    expect(generate(req({}), { rng: seeded() }).separator).toBe(';');
-    expect(generate(req({ separator: '-' }), { rng: seeded() }).separator).toBe('-');
+    expect(generate(req({}), { rng: seeded() }).separators).not.toContain('-');
+    const dash = generate(req({ separator: '-' }), { rng: seeded() });
+    expect(dash.separators).toEqual(['-']);
+    for (const s of dash.suggestions) expect(s.separator).toBe('-');
     const onlyBang = generate(req({ separator: ' ', minSymbols: 1, allowedSymbols: '!' }), { rng: seeded() });
     for (const s of onlyBang.suggestions) expect(s.password).toContain('!');
     expect(onlyBang.warnings.join(' ')).toMatch(/pinky stretch/);
@@ -156,7 +157,7 @@ describe('generate', () => {
     expect(() => generate(req({ separator: 'é', allowedSymbols: 'é!' }))).toThrow(/standard keyboard/);
     // Any allowed symbol works as the separator, not only the ones that used to be in a list.
     const plus = generate(req({ separator: '+', allowedSymbols: '+.', avoidPinkyStretch: false, count: 2 }), { rng: seeded() });
-    expect(plus.separator).toBe('+');
+    expect(plus.separators).toEqual(['+']);
     for (const s of plus.suggestions) {
       expect(s.password).toContain('+');
       for (const c of s.checks) expect(c.met, `${s.password}: ${c.rule}`).toBe(true);
@@ -316,7 +317,7 @@ describe('audit fixes', () => {
     const r = generate(req({ twists: 2, initials: 1, count: 10 }), { rng: seeded(3) });
     for (const s of r.suggestions) {
       const cold = scoreCold(s.password, s.hint);
-      expect(s.bits).toBe(cold.bits);
+      expect(s.bits).toBe(cold.bits + s.separatorBits);
       expect(s.twistBits).toBe(cold.twistBits);
       expect(s.difficulty).toEqual(cold.difficulty);
       expect(cold.aligned, `${s.password} / ${s.hint}`).toBe(true);
@@ -405,8 +406,8 @@ describe('variety across a batch', () => {
   });
 
   it('gives fewer cards, with a warning, when the sentence has too little to vary', () => {
-    // No swaps, and the separator supplies the symbol: every draw is the same password.
-    const r = generate({ ...DEFAULT_REQUIREMENTS, twists: 0, count: 5 }, { rng: seeded(4) });
+    // No swaps, and a separator chosen by hand supplies the symbol: every draw is the same password.
+    const r = generate({ ...DEFAULT_REQUIREMENTS, separator: ';', twists: 0, count: 5 }, { rng: seeded(4) });
     expect(r.suggestions).toHaveLength(1);
     expect(r.warnings.some((w) => w.startsWith('Only 1 different version fits'))).toBe(true);
   });
@@ -422,7 +423,7 @@ describe('variety across a batch', () => {
   it('keeps the opening capital on the first word, and the sentence-like start types fastest', () => {
     const r = generate({ ...DEFAULT_REQUIREMENTS, initials: 0, madeUp: 0, count: 20 }, { rng: seeded(6) });
     for (const s of r.suggestions) {
-      expect(s.password.split(';').find((w) => /[a-zA-Z]/.test(w))).toMatch(/^[0-9]*[A-Z]/); // the first word with letters, after any glued number
+      expect(s.password.split(s.separator).find((w) => /[a-zA-Z]/.test(w))).toMatch(/^[0-9]*[A-Z]/); // the first word with letters, after any glued number
       expect(s.typing.caseChanges).toBeLessThanOrEqual(1);
     }
   });
@@ -494,7 +495,7 @@ describe('deliberate swaps for typing ease', () => {
     for (const s of r.suggestions) {
       for (const c of s.checks) expect(c.met, `${s.password}: ${c.rule}`).toBe(true);
       const cold = scoreCold(s.password, s.hint);
-      expect(cold.bits).toBe(s.bits);
+      expect(cold.bits + s.separatorBits).toBe(s.bits);
       expect(cold.twistCount, s.password).toBe(0);
       expect(cold.aligned, s.password).toBe(true);
       for (const w of s.words.filter(whole)) expect(w.text.toLowerCase(), s.password).toBe(easedText(w.original));

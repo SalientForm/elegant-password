@@ -252,7 +252,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   // Kept until the batch or the target changes, so the cards' memo holds.
   const targetBits = applied.req.targetBits;
   const context = useMemo<CardContext | undefined>(
-    () => (outcome?.ok ? { separator: outcome.separator, source: outcome.source, targetBits } : undefined),
+    () => (outcome?.ok ? { source: outcome.source, targetBits } : undefined),
     [outcome, targetBits],
   );
   const sentenceField = useRef<HTMLTextAreaElement>(null);

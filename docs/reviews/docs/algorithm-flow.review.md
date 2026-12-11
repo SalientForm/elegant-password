@@ -1,7 +1,7 @@
 ---
 path: docs/algorithm-flow.md
 kind: documentation
-lastModified: 2026-10-22
+lastModified: 2026-12-10
 verdict: current
 ---
 

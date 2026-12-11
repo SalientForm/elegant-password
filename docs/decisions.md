@@ -26,6 +26,19 @@ accepted or declined; each item's decisions are recorded here.
   list, is the bits figure: shown only in the session, never saved,
   feeding no score. `src/lib/strength.ts`, `src/lib/score.ts`; the three
   attackers are in the algorithm flow, section 4.
+- **A symbol at the edge of a hint word's match may be the separator**
+  (2026-11-03, built 2026-12-10 with EP-M1.2). The aligner matched in place
+  first, so a separator a swap could also make was read as a swap:
+  `35#High#mops#water` read `#H` as "high" shortened and swapped and lost
+  the words after it, `T#wyse#kyds` charged a swap for the initial, and
+  `21$Fiery$akses$mash$scarv35` read `$s` as "scarves" swapped. With Auto
+  drawing its separator, `#` and `$` are separators often. A match with a
+  symbol at its edge is now also read without it (past the run of symbols,
+  or stopping short of it), and the reading kept finds the most hint
+  words, then reads the most letters and digits, then needs the fewest
+  swaps, the match in place winning a tie (`@pples` is still "apples"
+  swapped). Still a function of the password and its hint. `align` in
+  `src/lib/score.ts`.
 - **Raw reads repeated characters only, never sequences** (2026-10-20, the
   user's choice). `asdfasdfasdf` and `qwertyuiop` still read red, through
   Strength's bands, not through pattern detection in Raw, which stays the
@@ -80,7 +93,20 @@ accepted or declined; each item's decisions are recorded here.
   read once. An attacker who does not know the tool tries short strings
   first, so for a short pick from a list that also holds long ones
   Strength's lower figure is the honest one. Without made-up nouns,
-  outside shortest plans, at most 2 % of cards and 3 bits, held by a test.
+  outside shortest plans, at most 2 % of cards and 3 bits, held by a test
+  until Auto drew its separator.
+- **Strength against the bits with Auto's draw counted** (2026-12-10,
+  EP-M1.2). The bits count the draw (3.3 bits at the defaults) and Strength
+  reads the separator as it always has, one pick of 32 symbols, so the
+  margin that hid the cases above is smaller. Measured on 100 seeded
+  batches per setting, ten-finger without made-up nouns: below the card's
+  bits 4.4 to 9.6 % of cards (glue the most), by at most 7.5 bits; below
+  the bits less the draw 0.8 to 2.4 %, by at most 4.2. A shortest plan is
+  never below the exact figure less the draw (0.8 % and 2.8 % of
+  ten-finger cards below the exact figure itself, by at most 1.7 bits).
+  The other modes use a space and are unchanged. Held by
+  `src/lib/strengthFloor.test.ts`: against the bits less the draw at most
+  3 % of cards and 4.5 bits, with the draw at most 13 % and 8 bits.
 - **The zxcvbn reading is the library's crack time read as one of four
   words** (2026-10-20). An offline attack on a slow hash at 10^4 guesses a
   second: seconds or minutes are very weak, hours to weeks weak, months to
@@ -118,6 +144,66 @@ accepted or declined; each item's decisions are recorded here.
   measurement is under Generation, "Deliberate swaps, on by default".
 
 ## Generation
+
+### Auto's separator, drawn once per password (2026-12-10, EP-M1.2)
+
+- **Auto draws one symbol at random for each password** (the user's
+  decision, first asked for by Dossier; TODO EP-1) from the allowed
+  symbols that are comfortable to type (no pinky stretch while that rule
+  is on, no far Shift while Keep Shift within reach is on), through the
+  engine's random source (`crypto.getRandomValues`); with none, a space if
+  the site takes one, else none. It replaces a fixed order (`;` whenever
+  allowed, else a space, else the first allowed and comfortable of
+  `. - , _`, else none), under which the separator was a fixed rule worth
+  no bits. Space, None and a symbol chosen by hand are unchanged and draw
+  nothing, so their passwords are the same as before. `autoSymbols`,
+  `separatorsFor`, `drawSeparator` in `src/lib/generate.ts`; the draw is
+  made at the start of each attempt in `fit` (`src/lib/fromSentence.ts`).
+- **Never `@ ! |`** (2026-12-10, measured while building). Strength reads
+  them as vowels (`VOWEL_STAND_INS`), so between words they make the words
+  beside them read as English: `@` passwords read about 8 bits lower in
+  Strength than the same passwords with `;` (55.6 against 63.9 at the
+  defaults), and 44 % of ten-finger cards with two-letter words and `@`
+  read below their bits. Without them, mean Strength is unchanged by the
+  draw (64.3 to 64.1). A separator chosen by hand may still be one of them.
+- **One draw for the whole password, not one per gap** (the user's
+  decision, 2026-11-03). A separator that changed between words would be
+  one more thing to remember at every gap, memory load the scorer charges
+  for; one draw is one thing.
+- **It counts toward the bits exactly, once per password**: log2 of the
+  number of choices, 0 for one. Every choice is a single symbol, so it
+  takes the same room and counts the same toward the symbol rule, and each
+  choice multiplies the plan's count alike: the plan's bits are log2 of the
+  count plus log2 of the choices (a "separator" row in the strength panel
+  and `tep g --explain`), and Shortest cuts the windows where the count
+  reaches 2^(target less the draw). A card's session bits are the cold
+  figure plus the draw: the draw is a fact of the session's rules, not of
+  the password, so it is added outside `scoreCold`, after its text cap.
+  The package's `drawnBits` includes it.
+- **The scores do not depend on the draw.** Strength, Raw, Difficulty,
+  Memorability and the zxcvbn reading are worked out from the password as
+  typed (and its hint), separator and all, and never see how it came
+  about.
+- **Each draw rules itself out of the rest**: closing marks and swaps
+  never use the password's own separator (the edge trim would remove it),
+  nor do padding's `!` marks or the length tag's symbol (a `%` separator
+  gives a `$` tag). The swaps panel shows a swap blocked by the separator
+  only when Auto has one choice; with several, it is used on the
+  passwords that drew another.
+- **Each suggestion names its separator** (`separator`,
+  `separatorOptions`, `separatorBits`), and results carry the choices as
+  `separators`; `tep g --format json` gives `separators` in place of
+  `separator`, and each suggestion its own. A session saved before this
+  no longer validates and is generated again.
+- **Measured at the defaults** (100 seeded batches, 500 cards, against
+  `;` chosen by hand): 10 choices (`# $ % ^ & * . , ? ;`), 3.3 bits; the
+  plan keeps its template and expected length (28.8) and goes from 42.7 to
+  46.0 bits, the cards' bits from 50.2 to 53.4 on average. Shifted symbols
+  are choices unless Keep Shift within reach is on, so Shift presses rise
+  from 1.5 to 4.4 a password and mean difficulty from 43.1 to 44.8;
+  memorability (71.2 to 71.0) and Strength (64.3 to 64.1) are about
+  unchanged. More bits can let a shorter sentence meet the target under
+  other rules.
 
 ### One sentence, one engine (2026-11-26, 2026-12-01)
 
@@ -264,7 +350,10 @@ merge; where the review left the choice open, the outcome below was taken.
   in its own rubric than the defaults scored in it and meets its target:
   Two-finger 32.9 against 47.8, One-handed 37.2 against 52.4,
   Minimal-quick 47.6 against 53.6 (it was 38.2 against 49.8 before
-  fitting typed drawn sentences).
+  fitting typed drawn sentences). Rerun on 2026-12-10 with Auto's draw:
+  Ten-finger 43.4 to 45.7 and its bits 49.9 to 53.3; the defaults scored
+  in the other modes rose (One-handed 61.9, Minimal-quick 58, Two-finger
+  48.5), while the modes themselves, which use a space, are unchanged.
 - **Names**: `SentenceMode.tsx` is `Sentence.tsx`; the provider's
   `sentenceSource` is the engine's `SentenceKind` (`drawn` | `own`; the
   pill still says Generated or Custom); `MakeUpOptions` is
