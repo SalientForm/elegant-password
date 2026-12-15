@@ -13,7 +13,9 @@
  *
  * Heuristic, regex-based; confirm each hit before acting on it.
  */
-import { loadWorkspaceSettings } from '@salientform/workspace-wayfinder/check/index.mjs';
-import { printUnusedExports } from '@salientform/workspace-wayfinder/check/unused-exports.mjs';
+import { kit } from './kit.mjs';
+
+const { loadWorkspaceSettings } = await kit('check/index.mjs');
+const { printUnusedExports } = await kit('check/unused-exports.mjs');
 
 printUnusedExports(await loadWorkspaceSettings(), process.argv.slice(2));

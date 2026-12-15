@@ -7,6 +7,8 @@ description: Use when asked to list, audit, or update the frontend API surface �
 
 Read `REPOSITORY.md` beside this file first, if it exists: it holds this repository's own rules for this skill, and they take precedence over the examples here.
 
+**GitHub first.** Before this skill writes or changes any file, run `wayfinder github` from the workspace folder's install: `pnpm --dir <folder> exec wayfinder github` at the repository's root, where `<folder>` is the workspace folder, which holds the config `wayfinder.config` names (in the kit's own repository `node bin/wayfinder.mjs github`; in a workspace the kit hosts, `node ../../bin/wayfinder.mjs github` from its folder). It checks that the GitHub CLI (gh) is installed, that `WAYFINDER_GH_USER` (in the environment, else the repository's `.env`) names the GitHub account this repository uses, that gh has a login for it, and that the account can read the repository. Which account a repository uses is never assumed. When the check fails, stop and show the user what it printed: ask them to fix it, or to say to skip it. Go on without it only when the user says to skip, and for this run only; a skip is never assumed, and never carried to another run. Read GitHub only through gh as that account (`GH_TOKEN="$(gh auth token --user <login>)" gh …`, the login the check printed; `ghRun` in the kit's `check/github.mjs` for a script), never with gh's default login, a token already in the environment, or another client.
+
 ## Overview
 
 Keep the workspace's **API** area (`/api`) in sync with the real API surface: every operation in the API's OpenAPI document, whether the product consumes it through code called from a reachable page, and what it returns.
@@ -40,7 +42,7 @@ On a repository whose API area is new (the onboarding's first runs, `wayfinder-o
 | `document` | the OpenAPI document found (the first, when there are several: it lists them) |
 | `registry` | `api-endpoints.json` beside the About manifest |
 | `basePath` | the path segments every operation shares (`/api`), else `/` |
-| `callers.roots` | the source roots (a package's `src`) of the files whose `fetch('…')` or `<client>.GET('…')` calls a path under `basePath` |
+| `callers.roots` | where fetch sites could live, not only where they are today: the package of each file whose `fetch('…')` or `<client>.GET('…')` calls a path under `basePath` (its `src`), widened to its family where it sits among sibling packages below a top-level folder (`libs/features/orders` → `libs/features`), and the `src` of every front end (a package with an `index.html`) that depends on one of those packages |
 
 Write them into `areas.api`, replacing the placeholder. Then judge `generated`: the command that emits the document (a `package.json` script, a script the API's package runs) and any wire types generated from it, each with its `fix`. Record the commands in this skill's `REPOSITORY.md`, under the table the script printed.
 
@@ -86,6 +88,7 @@ Follow `ApiEndpoint` in the kit's `check/api-operations.d.mts` exactly:
 - `status`: `used` / `unused` / `stub` (responds with placeholder data)
 - `note`: redundancy with another route, planned owner (e.g. the milestone that wires it up), unread payload fields
 - `outsideDocument: true`: the API serves it but the document does not describe it (a health check; an auth library's mounted routes, one row for the surface)
+- `client`: the client library the product calls it through, which builds the path itself (`better-auth`'s client calls `/api/auth/*`), so no literal path names it; the row is `used`, its `note` says how it is called, and the check accepts it with nothing fetching it. `propose.mjs` keeps it
 
 Remove rows for deleted routes; do not keep history here — git has it.
 
@@ -98,6 +101,8 @@ Nothing to transcribe. Query, body and success-response shapes render from the d
 Bump `areas.api.reviewedAt` in the workspace config. Run the check script (`areas.about.checkScript`, default `workspace:check`) and whichever of lint, typecheck and tests the repository has (its root `package.json` scripts; a `REPOSITORY.md` beside this skill may add others); re-run the drift check (must exit 0); then open `/api` on the workspace dev server and confirm the counts in the status filter match the document and a row's expanded request and response read correctly.
 
 **Date rule:** The owning `reviewedAt` is the date the registry was actually last updated: a valid ISO date, not after today. It is not tied to git: set it on the day you make the change, and leave it alone when the change is committed, rebased or merged on a later day. Only the owning skill writes it. Bump `areas.api.reviewedAt` whenever the registry changes.
+
+**Over an existing workspace** (`wayfinder-onboard`'s section of that name, after `wayfinder init --over`): the registry an older install left is kept, and this skill runs its Workflow over it instead of the first run, keeping each entry's judgement and adding, removing or correcting what the repository now says. Settings the first run derives that the config lacks come from `propose.mjs`, run without `--write`. Where this skill's check cannot read the registry at all (a shape older than the kit reads), the first run rebuilds it, and each old entry's judgement is carried across by hand; name in `REPOSITORY.md` each one that could not be placed.
 
 ## Common Mistakes
 

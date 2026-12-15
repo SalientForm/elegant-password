@@ -25,7 +25,12 @@
 //   return [];
 // }
 
-/** More problems for a check, keyed by its name (about, audit, feature-audit, features, api, platform-docs). */
+/**
+ * More problems for a check, keyed by its name (about, audit, feature-audit, features, api, platform-docs). Only the
+ * running check's key is read (ctx.check names it); give each key a function of the context, so a check computes no
+ * other check's rules. Export each rule's own function too, and prove it in workspace.hooks.spec.mjs beside this file
+ * (node --test, run by the folder's check): the rule must name its problem on input broken on purpose.
+ */
 // export function extraChecks(ctx) {
-//   return {};
+//   return { api: ({ readRepo }) => [] };
 // }

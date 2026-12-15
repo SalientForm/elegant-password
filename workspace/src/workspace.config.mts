@@ -10,10 +10,9 @@ export default {
   product: 'Elegant Passwords',
   repository: { url: 'https://github.com/SalientForm/elegant-password', branch: 'main' },
   // The workspace's one port, inside the repository's block 4270-4279 (never a framework default) and in the hub's
-  // manifest. `preview` is only there because the kit's type still demands it; nothing serves it, and WW-30 in the
-  // kit's TODO list removes it. It sits outside the block so it holds no port there.
-  ports: { dev: 4274, preview: 14275 },
-  // The hosts the dev and preview servers answer besides localhost: Tailscale Serve proxies 4274 to the tailnet.
+  // manifest.
+  ports: { dev: 4274 },
+  // The hosts the dev server answers besides localhost: Tailscale Serve proxies 4274 to the tailnet.
   allowedHosts: ['.ts.net'],
   // Areas in header order: all six, always. An area the repository cannot support yet is a placeholder that says why
   // and what would fill it (see the onboarding skill, §2).
@@ -99,6 +98,7 @@ export default {
       '.agents/skills/{assess-*,document-repo,todo,wayfinder-onboard}/scripts/*.mjs',
       '.agents/skills/{assess-*,document-repo,todo,wayfinder-onboard}/REPOSITORY.md',
       'package.json',
+      'workspace/package.json',
     ],
     // The reviews folder: every markdown file, and each dot-directory it holds by a pattern naming it, since a glob
     // enters a dot-directory only where its pattern names one (the skills directory's review lands in

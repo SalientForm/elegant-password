@@ -18,6 +18,8 @@
  *
  * Usage (from the repository root): node .agents/skills/assess-workspace/scripts/check-about.mjs
  */
-import { runCheck } from '@salientform/workspace-wayfinder/check/run.mjs';
+import { kit } from './kit.mjs';
+
+const { runCheck } = await kit('check/run.mjs');
 
 await runCheck('about');

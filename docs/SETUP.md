@@ -20,7 +20,8 @@ git clone https://github.com/SalientForm/elegant-password.git && cd elegant-pass
 pnpm install
 ```
 
-The Workspace Wayfinder tarball is committed under `vendor/`, so the install needs no token. For the command line
+The engineering workspace is an install of its own: run `pnpm workspace:install` once after cloning. Its Workspace
+Wayfinder tarball is committed under `workspace/vendor/`, so neither install needs a token. For the command line
 alone, `pnpm link:cli` installs, builds and links it in one step ([`src/cli/`](../src/cli/README.md), "Install").
 
 ## Configure
@@ -28,8 +29,7 @@ alone, `pnpm link:cli` installs, builds and links it in one step ([`src/cli/`](.
 - **Ports**: the project's block, 4270-4279 on `127.0.0.1`, holds the servers people use: the app's dev server in
   `vite.config.ts` (4270) and the workspace's in `workspace/src/workspace.config.mts` (4274). One-off servers take the
   block shifted by 10000 and are not in the hub's manifest: the smoke-test targets in `playwright.config.ts` (14272,
-  14273). The workspace config's `preview: 14275` is a placeholder the kit's type still demands (WW-30 removes it);
-  nothing serves it. There are no preview servers: to try a branch, serve its worktree on the usual port ("Run").
+  14273). To try a branch, serve its worktree on the usual port ("Run").
 - **`.env.development`**: `VITE_OWN_HOSTS`, the hosts besides `localhost` and `127.0.0.1` where the dev server is the
   app's own origin, so My list may be stored (`src/state/origin.ts`).
 - **The deploy**: the repository variable `PAGES_DOMAIN` gives the app a domain of its own ("Deploy", below).
@@ -56,8 +56,7 @@ pnpm -C ~/projects/salientform/zirlyn hub start elegant-passwords web --checkout
 pnpm typecheck          # tsc -b
 pnpm test               # the unit tests (Vitest)
 pnpm test:e2e           # the browser smoke tests, against the build on 14272 and the dev server on 14273
-pnpm workspace:check    # the workspace's checks
-pnpm workspace:typecheck
+pnpm workspace:check    # the workspace's checks, its typecheck and its own tests
 pnpm measure:wizard     # times every tep config question against its 750 ms target
 ```
 
@@ -101,8 +100,8 @@ the checks pass ("Deploy", below). `tep` is not published: a checkout installs i
 
 ### Upgrading Workspace Wayfinder
 
-To upgrade Workspace Wayfinder: download the new release's tarball into `vendor/`, then
-`pnpm add -D file:vendor/salientform-workspace-wayfinder-<new>.tgz`, `git rm` the old one, `pnpm workspace:sync`
-(the workspace app and the kit's skills as the new version ships them) and `pnpm workspace:check`, review the diff and
-commit them together (the kit's README, "Upgrading"). The workspace app's files are rendered by `workspace:sync`: change
-the config, not them.
+To upgrade Workspace Wayfinder: download the new release's tarball into `workspace/vendor/`, `git rm` the old one, then
+`pnpm dlx --package="$PWD/workspace/vendor/salientform-workspace-wayfinder-<new>.tgz" wayfinder sync` (the folder's
+install files, the workspace app and the kit's skills as the new version ships them), `pnpm workspace:install` and
+`pnpm workspace:check`, review the diff and commit them together (the kit's README, "Upgrading"). The workspace app's
+files are rendered by `workspace:sync`: change the config, not them.

@@ -4,6 +4,7 @@
  * --write), never edited by hand: the About check fails when it differs from a fresh build.
  */
 import {
+  contentCollections,
   listCollection,
   platformDocPaths,
   type AboutManifest,
@@ -15,23 +16,23 @@ import settings from './workspace.config.mts';
 import { AUDIT_AREA } from './audit';
 import { FEATURES_AREA } from './features';
 
-const { implementation, ledger } = AUDIT_AREA.module;
+const { implementation, ledger, documents } = AUDIT_AREA.module;
 const FEATURES = FEATURES_AREA.module;
 
 /** Set by the assess-workspace skill when the manifest changes. */
-export const ABOUT_REVIEWED_AT = '2026-12-07';
+export const ABOUT_REVIEWED_AT = '2026-12-15';
 
 /** Workspace skills, ordered by the first area (header order) they maintain. */
 export const ABOUT_SKILLS: AboutSkill[] = [
-  { name: 'assess-audit', scripts: ['.agents/skills/assess-audit/scripts/check-audit-registries.mjs', '.agents/skills/assess-audit/scripts/propose.mjs'] },
+  { name: 'assess-audit', scripts: ['.agents/skills/assess-audit/scripts/add-id-prefix.mjs', '.agents/skills/assess-audit/scripts/check-audit-registries.mjs', '.agents/skills/assess-audit/scripts/propose.mjs'] },
   { name: 'todo', scripts: [] },
-  { name: 'assess-feature-audit', scripts: ['.agents/skills/assess-feature-audit/scripts/check-features-registry.mjs', '.agents/skills/assess-feature-audit/scripts/find-unused-exports.mjs', '.agents/skills/assess-feature-audit/scripts/propose.mjs'] },
+  { name: 'assess-feature-audit', scripts: ['.agents/skills/assess-feature-audit/scripts/check-features-registry.mjs', '.agents/skills/assess-feature-audit/scripts/find-unused-exports.mjs', '.agents/skills/assess-feature-audit/scripts/find-voice-signs.mjs', '.agents/skills/assess-feature-audit/scripts/propose.mjs'] },
   { name: 'assess-features', scripts: ['.agents/skills/assess-features/scripts/check-feature-catalogue.mjs', '.agents/skills/assess-features/scripts/propose.mjs'] },
   { name: 'assess-api', scripts: ['.agents/skills/assess-api/scripts/check-api-registry.mjs', '.agents/skills/assess-api/scripts/propose.mjs'] },
   { name: 'assess-platform-docs', scripts: ['.agents/skills/assess-platform-docs/scripts/check-platform-docs.mjs', '.agents/skills/assess-platform-docs/scripts/propose.mjs'] },
   { name: 'assess-workspace', scripts: ['.agents/skills/assess-workspace/scripts/check-about.mjs', '.agents/skills/assess-workspace/scripts/propose.mjs'] },
   { name: 'document-repo', scripts: ['.agents/skills/document-repo/scripts/check-documents.mjs', '.agents/skills/document-repo/scripts/list-skills.mjs'] },
-  { name: 'wayfinder-onboard', scripts: ['.agents/skills/wayfinder-onboard/scripts/propose.mjs', '.agents/skills/wayfinder-onboard/scripts/walk-pages.mjs'] },
+  { name: 'wayfinder-onboard', scripts: ['.agents/skills/wayfinder-onboard/scripts/inventory.mjs', '.agents/skills/wayfinder-onboard/scripts/propose.mjs', '.agents/skills/wayfinder-onboard/scripts/walk-pages.mjs'] },
 ];
 
 export const ABOUT_MANIFEST: AboutManifest = {
@@ -49,7 +50,9 @@ export const ABOUT_MANIFEST: AboutManifest = {
         { name: 'ROADMAP.md', file: 'docs/ROADMAP.md', source: 'markdown', holds: 'milestones, phases and their sequence', owner: 'assess-audit', count: implementation.openPhases.length, date: { name: 'Reviewed:', value: implementation.roadmap.reviewedAt } },
         { name: 'TODO.md', file: 'docs/TODO.md', source: 'markdown', holds: 'small unplanned items', owner: 'todo', count: implementation.todos.todos.length, date: { name: 'Reviewed:', value: implementation.todos.reviewedAt } },
         { name: 'ARCHITECTURE.md', file: 'docs/ARCHITECTURE.md', source: 'markdown', holds: 'the stack summary and the planned migrations', owner: 'assess-audit', count: implementation.stack.items.length, date: { name: 'Reviewed:', value: implementation.stack.reviewedAt } },
-        { name: 'reviews', file: 'docs/reviews/index.md', source: 'markdown', holds: 'a review per markdown file; the index holds the date, the All markdowns sections and the Documentation list', owner: 'assess-audit', count: ledger.docReviews.length, date: { name: 'reviewedAt', value: ledger.reviewedAt } },
+        { name: 'reviews', file: 'docs/reviews/index.md', source: 'markdown', holds: 'a review per markdown file; the index holds the date and the All markdowns sections', owner: 'assess-audit', count: ledger.docReviews.length, date: { name: 'reviewedAt', value: ledger.reviewedAt } },
+        { name: 'specs and plans', file: 'workspace/src/workspace.config.mts', source: 'markdown', holds: 'the state of every spec and plan, in its own front matter, under docs/specs and docs/plans (areas.audit.specDirs)', owner: 'assess-audit', count: ledger.specStatus.length, date: { name: 'reviewedAt', value: ledger.reviewedAt } },
+        { name: 'documents', file: 'docs/reviews/index.md', source: 'markdown', holds: "the documents readable in full under Documentation: the reviews index's documents list", owner: 'assess-audit', count: documents?.documents.length ?? 0, date: { name: 'reviewedAt', value: documents?.reviewedAt ?? '' } },
       ],
       models: [],
     },
@@ -70,6 +73,14 @@ export const ABOUT_MANIFEST: AboutManifest = {
       ],
       models: [],
     },
-    about: { registries: [], models: [] },
+    about: {
+      registries: [
+        { name: 'ABOUT_MANIFEST', file: 'workspace/src/about-manifest.ts', source: 'typed', holds: "each area's registries and models (this manifest)", owner: 'assess-workspace', count: 6, date: { name: 'ABOUT_REVIEWED_AT', value: ABOUT_REVIEWED_AT } },
+        { name: 'ABOUT_SKILLS', file: 'workspace/src/about-manifest.ts', source: 'typed', holds: 'the workspace skills and their scripts', owner: 'assess-workspace', count: ABOUT_SKILLS.length, date: { name: 'ABOUT_REVIEWED_AT', value: ABOUT_REVIEWED_AT } },
+        { name: 'virtual:workspace-content', file: 'workspace/vite.config.ts', source: 'generated', holds: "the content manifest: the repository files the workspace reads, by collection (the config's content)", count: contentCollections().reduce((n, c) => n + c.files, 0) },
+        { name: 'workspace.hooks.mjs', file: 'workspace/src/workspace.hooks.mjs', source: 'config', holds: "the repository's own hooks for the checks and the first runs (package.json wayfinder.hooks)" },
+      ],
+      models: [],
+    },
   },
 };

@@ -7,6 +7,8 @@ description: 'Use when asked to add, list, reprioritise, execute, plan, or drop 
 
 Read `REPOSITORY.md` beside this file first, if it exists: it holds this repository's own rules for this skill, and they take precedence over the examples here.
 
+**GitHub first.** Before this skill writes or changes any file, run `wayfinder github` from the workspace folder's install: `pnpm --dir <folder> exec wayfinder github` at the repository's root, where `<folder>` is the workspace folder, which holds the config `wayfinder.config` names (in the kit's own repository `node bin/wayfinder.mjs github`; in a workspace the kit hosts, `node ../../bin/wayfinder.mjs github` from its folder). It checks that the GitHub CLI (gh) is installed, that `WAYFINDER_GH_USER` (in the environment, else the repository's `.env`) names the GitHub account this repository uses, that gh has a login for it, and that the account can read the repository. Which account a repository uses is never assumed. When the check fails, stop and show the user what it printed: ask them to fix it, or to say to skip it. Go on without it only when the user says to skip, and for this run only; a skip is never assumed, and never carried to another run. Read GitHub only through gh as that account (`GH_TOKEN="$(gh auth token --user <login>)" gh …`, the login the check printed; `ghRun` in the kit's `check/github.mjs` for a script), never with gh's default login, a token already in the environment, or another client.
+
 The TODO list holds ideas, tasks and small items that are **not yet planned**. It is the source for the
 Engineering Workspace Todo page (`/audit/implementation/todo`, the kit's Audit implementation module) and is
 parsed by the kit's `check/audit-markdown.mjs` — a malformed file breaks the workspace build and the check script
@@ -33,7 +35,7 @@ belongs in `ROADMAP.md` (owned by `assess-audit`), not here.
 ## Format
 
 The normative format is "The TODO list" in the kit's `docs/formats.md` (installed:
-`node_modules/@salientform/workspace-wayfinder/docs/formats.md`).
+`<workspace folder>/node_modules/@salientform/workspace-wayfinder/docs/formats.md`).
 
     # TODO
 

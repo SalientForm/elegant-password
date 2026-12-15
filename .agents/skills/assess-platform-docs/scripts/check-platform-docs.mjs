@@ -15,6 +15,8 @@
  *
  * Usage (from the repository root): node .agents/skills/assess-platform-docs/scripts/check-platform-docs.mjs [--strict]
  */
-import { runCheck } from '@salientform/workspace-wayfinder/check/run.mjs';
+import { kit } from './kit.mjs';
+
+const { runCheck } = await kit('check/run.mjs');
 
 await runCheck('platform-docs');

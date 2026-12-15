@@ -25,7 +25,6 @@ password dialog), built and packed from `src/lib` but not yet on npm.
 | `scripts/` | `pnpm link:cli`, the development statistics, the common-password list and the test titles |
 | `docs/` | the algorithm flow, the design decisions, the document set, specs and plans while they are worked on, and the reviews |
 | `workspace/` | the engineering workspace (Workspace Wayfinder), a development tool outside the app's build and dependencies |
-| `vendor/` | the Workspace Wayfinder release tarball the workspace installs from |
 | `.agents/skills/`, `.claude/skills/` | the workspace's skills, and Claude Code's links to them |
 | `.github/workflows/` | `check.yml`, called by `ci.yml` (branches and pull requests) and `pages.yml` (the deploy) |
 
@@ -51,7 +50,7 @@ its Ref names the roadmap phase that delivers it.
 | Item | Status | Note | Ref |
 | --- | --- | --- | --- |
 | React 19 | current | | src/main.tsx |
-| Vite 8 | current | dev server, build and preview | vite.config.ts |
+| Vite 8 | current | dev server and build; serves the build for the e2e tests on a one-off port | vite.config.ts |
 | marked 18 | current | the Fun page's markdown | src/components/FunPage.tsx |
 
 ### Core
@@ -82,7 +81,7 @@ its Ref names the roadmap phase that delivers it.
 
 | Item | Status | Note | Ref |
 | --- | --- | --- | --- |
-| Workspace Wayfinder 0.3 | current | from the tarball in `vendor/` | workspace/src/workspace.config.mts |
+| Workspace Wayfinder 0.6 | current | the workspace folder's own install, from the tarball in `workspace/vendor/` | workspace/src/workspace.config.mts |
 | TanStack Router 1 | current | the workspace's router | workspace/src/router.tsx |
 
 ### Deployment

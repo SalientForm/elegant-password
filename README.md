@@ -120,7 +120,7 @@ own. Both are in [`docs/SETUP.md`](docs/SETUP.md#deploy).
 | `.github/workflows/` | `check.yml`, the checks, called by `ci.yml` (branches and pull requests) and `pages.yml` (the deploy) |
 | `docs/` | the algorithm flow, the design decisions, the roadmap and TODO list (`EP-` ids), and the document set |
 | `docs/features/`, `docs/cli/`, `docs/platform/` | the feature catalogue, the CLI pages and the plain-language guide the workspace renders |
-| `workspace/`, `vendor/`, `.agents/skills/` | the engineering workspace (Workspace Wayfinder), its kit's tarball and its skills |
+| `workspace/`, `.agents/skills/` | the engineering workspace (Workspace Wayfinder, an install of its own with its kit's tarball in `workspace/vendor/`) and its skills |
 | `docs/reviews/` | a review of every markdown file, which the workspace's Audit area reads |
 
 ## License

@@ -7,4 +7,4 @@
   the one beside the code, under `src/`) or `docs/algorithm-flow.md`, and the spec and its plan are deleted (`docs/decisions.md`). A shipped phase's Completed
   row has `—` for its spec and plan. While a spec or plan exists in `docs/specs/` or `docs/plans/`, it carries its
   front matter (`state`, `summary`, and `spec` on a plan) and its `**Milestone:**` line like any other.
-- Verification after a sweep: `pnpm workspace:check`, `pnpm typecheck`, `pnpm test`, and `pnpm workspace:typecheck`.
+- Verification after a sweep: `pnpm workspace:check` (which typechecks the workspace), `pnpm typecheck` and `pnpm test`.
