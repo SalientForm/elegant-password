@@ -28,8 +28,8 @@ alone, `pnpm link:cli` installs, builds and links it in one step ([`src/cli/`](.
 - **Ports**: the project's block, 4270-4279 on `127.0.0.1`, holds the servers people use: the app's dev server in
   `vite.config.ts` (4270) and the workspace's in `workspace/src/workspace.config.mts` (4274). One-off servers take the
   block shifted by 10000 and are not in the hub's manifest: the smoke-test targets in `playwright.config.ts` (14272,
-  14273) and the workspace's `preview` port, which the kit requires and nothing runs (14275). There are no preview
-  servers: to try a branch, serve its worktree on the usual port ("Run").
+  14273). The workspace config's `preview: 14275` is a placeholder the kit's type still demands (WW-30 removes it);
+  nothing serves it. There are no preview servers: to try a branch, serve its worktree on the usual port ("Run").
 - **`.env.development`**: `VITE_OWN_HOSTS`, the hosts besides `localhost` and `127.0.0.1` where the dev server is the
   app's own origin, so My list may be stored (`src/state/origin.ts`).
 - **The deploy**: the repository variable `PAGES_DOMAIN` gives the app a domain of its own ("Deploy", below).

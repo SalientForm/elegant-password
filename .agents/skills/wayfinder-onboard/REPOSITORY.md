@@ -16,11 +16,12 @@ The choices of the onboarding run on 2026-11-10 and the upgrade to 0.3.0 on 2026
 
 ## Ports
 
-4274 (dev), inside the repository's block 4270-4279 (the machine-wide port table, outside the repository). The kit
-requires `ports.preview` as well: 14275, outside the block. The user's rules of 2026-12-15: a branch is tried by serving
-its worktree on the usual port (`hub start --checkout`), never through a preview server, and one-off servers (previews,
-test targets) take ports above 11000, the block shifted by 10000, and stay out of the hub's manifest (WW-30 in the
-kit's TODO list). The repository has no preview script. It registers its ports in `docs/SETUP.md` ("Configure" and
+4274 (dev), inside the repository's block 4270-4279 (the machine-wide port table, outside the repository). It is the
+workspace's one port, registered in the block and the hub's manifest: the installed workspace is the repository's real
+one, not a preview. The kit's type still demands `ports.preview`, so the config holds 14275, outside the block, which
+nothing serves; WW-30 in the kit's TODO list removes it. The user's rules of 2026-12-15: a branch is tried by serving
+its worktree on the usual port (`hub start --checkout`), never through a preview server, and one-off servers (test
+targets) take ports above 11000, the block shifted by 10000, and stay out of the hub's manifest. The repository has no preview script. It registers its ports in `docs/SETUP.md` ("Configure" and
 "Run") and the README's "Use" commands. 4270 is the product's dev server; 14272 and 14273 its Playwright targets.
 
 ## Areas
