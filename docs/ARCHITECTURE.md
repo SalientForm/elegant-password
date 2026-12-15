@@ -100,15 +100,13 @@ The ports are the project's block, 4270-4279, bound to `127.0.0.1`.
 | Command | What it does | Port |
 | --- | --- | --- |
 | `pnpm dev` | the web app's dev server | 4270 |
-| `pnpm build && pnpm preview` | the built web app | 4271 |
 | `pnpm test` | the unit tests (Vitest) | |
 | `pnpm typecheck` | the types (`tsc -b`) | |
-| `pnpm test:e2e` | the browser smoke tests, against the build and the dev server they start | 4272, 4273 |
+| `pnpm test:e2e` | the browser smoke tests, against the build and the dev server they start | 14272, 14273 |
 | `pnpm build:cli`, `pnpm tep g` | the command line, `dist-cli/tep.mjs`, and a run of it | |
 | `pnpm link:cli` | builds `tep` and links `~/.local/bin/tep` to it | |
 | `pnpm build:package`, `pnpm pack:package` | the library, into `packages/core/dist/`, and its tarball | |
 | `pnpm workspace:dev` | the engineering workspace's dev server | 4274 |
-| `pnpm workspace:build && pnpm workspace:preview` | the built workspace | 4275 |
 | `pnpm workspace:check` | the workspace's checks: reviews, the document set, the skills, the feature catalogue, the Platform pages and the API placeholder | |
 
 ## Deployment

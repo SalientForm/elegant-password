@@ -92,7 +92,6 @@ Needs Node 24 and pnpm (`corepack enable pnpm`). Then `pnpm install`, and:
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | the app's dev server: http://127.0.0.1:4270 |
-| `pnpm build && pnpm preview` | the built app: http://127.0.0.1:4271 |
 | `pnpm test` | unit tests (Vitest) |
 | `pnpm test:e2e` | browser smoke tests (Playwright); see [`e2e/`](e2e/README.md) |
 | `pnpm build:cli` | the command line, `dist-cli/tep.mjs`; `pnpm tep g` runs it |

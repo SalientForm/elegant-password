@@ -17,7 +17,6 @@
     "unlink:cli": "node scripts/linkCli.mjs --remove",
     "build:package": "tsdown -c packages/core/tsdown.config.ts && cp LICENSE packages/core/LICENSE",
     "pack:package": "pnpm build:package && cd packages/core && pnpm pack",
-    "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b && tsc -p workspace",
@@ -33,7 +32,6 @@
     "workspace:sync": "wayfinder sync",
     "workspace:dev": "vite --config workspace/vite.config.ts",
     "workspace:build": "vite build --config workspace/vite.config.ts",
-    "workspace:preview": "vite preview --config workspace/vite.config.ts",
     "workspace:typecheck": "tsc -p workspace/tsconfig.json",
     "workspace:check": "node .agents/skills/assess-audit/scripts/check-audit-registries.mjs && node .agents/skills/assess-workspace/scripts/check-about.mjs && node .agents/skills/document-repo/scripts/check-documents.mjs && node .agents/skills/assess-features/scripts/check-feature-catalogue.mjs && node .agents/skills/assess-api/scripts/check-api-registry.mjs && node .agents/skills/assess-platform-docs/scripts/check-platform-docs.mjs"
   },

@@ -1,7 +1,7 @@
 # Browser smoke tests
 
 `pnpm test:e2e` drives a real Chromium through the app with Playwright. Run it after each iteration: it builds, starts
-its own servers on the project's spare ports, and fails on any console error.
+its own servers on ports above 11000 (the project's block shifted by 10000), and fails on any console error.
 
 First time only: `pnpm exec playwright install chromium-headless-shell`.
 
@@ -9,8 +9,8 @@ First time only: `pnpm exec playwright install chromium-headless-shell`.
 
 | Project | Spec | Target |
 | --- | --- | --- |
-| `built` | `smoke.spec.ts` | the built app, on 4272 |
-| `dev` | `smoke.spec.ts` | the dev server, on 4273 |
+| `built` | `smoke.spec.ts` | the built app, on 14272 |
+| `dev` | `smoke.spec.ts` | the dev server, on 14273 |
 | `phone` | `mobile.spec.ts` | the built app, at a phone's size |
 
 - **`smoke.spec.ts`** covers loading, drafting and applying changes, the saved list and the user's own sentence, copy

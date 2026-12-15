@@ -1122,8 +1122,7 @@ decisions taken on the recommendation alone, to revisit once it is in use.
   `target="_blank"` with `rel="noopener noreferrer"`, not `_top`: a
   sandboxed frame may not navigate the page above it, and a new tab shows
   the app's real address. Only in the production build, as the CSP is:
-  preview panes frame the dev server (`pnpm preview` serves the build, so
-  it refuses frames). The check is in the bundle because the CSP forbids
+  preview panes frame the dev server (a served build refuses frames). The check is in the bundle because the CSP forbids
   inline scripts. The notice is plain DOM, not static markup in
   `index.html` (a script would be needed to show or hide it either way)
   nor React (a root for one paragraph and a link); it uses no
@@ -1132,7 +1131,7 @@ decisions taken on the recommendation alone, to revisit once it is in use.
   `Content-Security-Policy: frame-ancestors 'none'` on a host that sends
   one (`docs/TODO.md`, EP-24).
 - **The smoke suites are the check that the built app works under the
-  CSP**, on this project's own ports: 4272 the build, 4273 the dev server.
+  CSP**, on ports of their own: 14272 the build, 14273 the dev server.
   The framing test needs no port: its framing page is served by request
   interception on `https://framer.test`, granted local network access,
   which Chromium requires before a page off the local network frames one

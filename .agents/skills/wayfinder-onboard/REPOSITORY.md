@@ -5,7 +5,7 @@ The choices of the onboarding run on 2026-11-10 and the upgrade to 0.3.0 on 2026
 ## Shape
 
 - A single-package pnpm repository (no workspaces, no monorepo tool). The workspace app is `workspace/`, run by the
-  root scripts `workspace:dev`, `workspace:build`, `workspace:preview` and `workspace:typecheck` with `--config workspace/vite.config.ts`;
+  root scripts `workspace:dev`, `workspace:build` and `workspace:typecheck` with `--config workspace/vite.config.ts`;
   its dependencies (the kit and `@tanstack/react-router`) are root dev dependencies; `@tanstack/react-query` and
   `@tanstack/router-core` went with 0.3.0. `react`, `react-dom`, `vite` and `@vitejs/plugin-react` were already there and kept their versions.
 - The workspace is a development tool: the product's production dependencies, its root `tsconfig.json` (which does
@@ -16,9 +16,12 @@ The choices of the onboarding run on 2026-11-10 and the upgrade to 0.3.0 on 2026
 
 ## Ports
 
-4274 (dev) and 4275 (preview), inside the repository's block 4270-4279 (the machine-wide port table, outside the
-repository). The repository registers its ports in `docs/SETUP.md` ("Configure" and "Run") and the README's "Use"
-commands, where the workspace's commands were added with them. 4270-4273 are the product's (dev, preview, the two Playwright targets).
+4274 (dev), inside the repository's block 4270-4279 (the machine-wide port table, outside the repository). The kit
+requires `ports.preview` as well: 14275, outside the block. The user's rules of 2026-12-15: a branch is tried by serving
+its worktree on the usual port (`hub start --checkout`), never through a preview server, and one-off servers (previews,
+test targets) take ports above 11000, the block shifted by 10000, and stay out of the hub's manifest (WW-30 in the
+kit's TODO list). The repository has no preview script. It registers its ports in `docs/SETUP.md` ("Configure" and
+"Run") and the README's "Use" commands. 4270 is the product's dev server; 14272 and 14273 its Playwright targets.
 
 ## Areas
 
@@ -40,7 +43,7 @@ commands, where the workspace's commands were added with them. 4270-4273 are the
   there is no API, which the kit cannot do yet (WW-24), so the header shows the placeholder. Monitor is gone from the
   kit.
 - **Contents links** on a rendered document miss their headings on the dev server (WW-22, the kit's heading ids
-  under React's StrictMode). A built workspace (`pnpm workspace:build`, `workspace:preview`) is not affected.
+  under React's StrictMode). A built workspace (`pnpm workspace:build`) is not affected.
 - **Hooks file:** `workspace/src/workspace.hooks.mjs` reads `PAGES` and `COLUMNS` from `src/App.tsx` for
   `productRoutes` (hash links as paths: `#/scoring` is `/scoring`) and `navLabels` (the pages, then the columns).
 - **Header links:** none. **Theme:** the kit's (`startTheme()` and `ThemeToggle`); the app has no theme system of its

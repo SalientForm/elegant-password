@@ -1,14 +1,15 @@
 // Browser smoke tests, run after each iteration: `pnpm test:e2e`.
 //
-// Two targets, both inside this project's port block (4270-4279, see
-// ~/.claude/CLAUDE.md): the production build on 4272, which checks the
+// Two targets: the production build on 14272, which checks the
 // Content-Security-Policy and the app as built and served, and the dev server on
-// 4273, which checks the React StrictMode path. The user's own dev server on
-// 4270 is left alone.
+// 14273, which checks the React StrictMode path. One-off test servers take ports
+// above 11000, the project's block 4270-4279 shifted by 10000, never the block
+// itself, and are not in the hub's manifest (see ~/.claude/CLAUDE.md). The
+// user's own dev server on 4270 is left alone.
 
 import { defineConfig, devices } from '@playwright/test';
 
-export const E2E_PORTS = { built: 4272, dev: 4273 } as const;
+export const E2E_PORTS = { built: 14272, dev: 14273 } as const;
 
 export default defineConfig({
   testDir: './e2e',

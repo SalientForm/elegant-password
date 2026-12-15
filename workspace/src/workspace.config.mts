@@ -9,9 +9,10 @@ export default {
   title: 'Elegant Passwords Workspace',
   product: 'Elegant Passwords',
   repository: { url: 'https://github.com/SalientForm/elegant-password', branch: 'main' },
-  // The workspace's own dev and preview ports, inside the repository's block 4270-4279 (never a framework default).
-  // wayfinder() serves on them.
-  ports: { dev: 4274, preview: 4275 },
+  // The workspace's dev port, inside the repository's block 4270-4279 (never a framework default). The kit requires a
+  // preview port too: one-off servers take ports above 11000, the block shifted by 10000, and are not in the hub's
+  // manifest (~/.claude/CLAUDE.md). Nothing here runs it (no preview script); WW-30 in the kit's TODO list.
+  ports: { dev: 4274, preview: 14275 },
   // The hosts the dev and preview servers answer besides localhost: Tailscale Serve proxies 4274 to the tailnet.
   allowedHosts: ['.ts.net'],
   // Areas in header order: all six, always. An area the repository cannot support yet is a placeholder that says why

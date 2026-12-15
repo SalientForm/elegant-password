@@ -25,9 +25,11 @@ alone, `pnpm link:cli` installs, builds and links it in one step ([`src/cli/`](.
 
 ## Configure
 
-- **Ports**: the project's block, 4270-4279 on `127.0.0.1`. The app's dev server and preview are set in
-  `vite.config.ts` (4270, 4271), the smoke-test targets in `playwright.config.ts` (4272, 4273), and the workspace's in
-  `workspace/src/workspace.config.mts` (4274, 4275).
+- **Ports**: the project's block, 4270-4279 on `127.0.0.1`, holds the servers people use: the app's dev server in
+  `vite.config.ts` (4270) and the workspace's in `workspace/src/workspace.config.mts` (4274). One-off servers take the
+  block shifted by 10000 and are not in the hub's manifest: the smoke-test targets in `playwright.config.ts` (14272,
+  14273) and the workspace's `preview` port, which the kit requires and nothing runs (14275). There are no preview
+  servers: to try a branch, serve its worktree on the usual port ("Run").
 - **`.env.development`**: `VITE_OWN_HOSTS`, the hosts besides `localhost` and `127.0.0.1` where the dev server is the
   app's own origin, so My list may be stored (`src/state/origin.ts`).
 - **The deploy**: the repository variable `PAGES_DOMAIN` gives the app a domain of its own ("Deploy", below).
@@ -37,10 +39,15 @@ alone, `pnpm link:cli` installs, builds and links it in one step ([`src/cli/`](.
 
 ```bash
 pnpm dev                                    # http://127.0.0.1:4270
-pnpm build && pnpm preview                  # http://127.0.0.1:4271
 pnpm build:cli && pnpm tep g                # the command line
 pnpm workspace:dev                          # the engineering workspace: http://127.0.0.1:4274
-pnpm workspace:build && pnpm workspace:preview   # http://127.0.0.1:4275
+```
+
+To try a worktree's changes, serve that checkout on the same port through the workspace hub, then put `main` back:
+
+```bash
+pnpm -C ~/projects/salientform/zirlyn hub start elegant-passwords web --checkout "$PWD/.worktrees/<name>"
+pnpm -C ~/projects/salientform/zirlyn hub start elegant-passwords web --checkout "$PWD"
 ```
 
 ## Test
@@ -48,7 +55,7 @@ pnpm workspace:build && pnpm workspace:preview   # http://127.0.0.1:4275
 ```bash
 pnpm typecheck          # tsc -b
 pnpm test               # the unit tests (Vitest)
-pnpm test:e2e           # the browser smoke tests, against the build on 4272 and the dev server on 4273
+pnpm test:e2e           # the browser smoke tests, against the build on 14272 and the dev server on 14273
 pnpm workspace:check    # the workspace's checks
 pnpm workspace:typecheck
 pnpm measure:wizard     # times every tep config question against its 750 ms target
