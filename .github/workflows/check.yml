@@ -22,7 +22,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm workspace:check # Workspace Wayfinder's registries against the repository (reads git's file list)
+      - run: pnpm workspace:install # the workspace folder is an install of its own
+      - run: pnpm workspace:check # Workspace Wayfinder's registries, the app's typecheck and its tests (reads git's file list)
       - run: pnpm build:cli
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e # builds the app itself and serves it on this project's ports

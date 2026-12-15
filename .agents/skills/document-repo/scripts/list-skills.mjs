@@ -7,8 +7,10 @@
  *
  * Usage (from the repository root): node .agents/skills/document-repo/scripts/list-skills.mjs
  */
-import { describeInventory, optionalSettings, skillInventory } from '@salientform/workspace-wayfinder/check/documents.mjs';
-import { repoRoot } from '@salientform/workspace-wayfinder/check';
+import { kit } from './kit.mjs';
+
+const { describeInventory, optionalSettings, skillInventory } = await kit('check/documents.mjs');
+const { repoRoot } = await kit('check/index.mjs');
 
 const settings = await optionalSettings(repoRoot);
 console.log(describeInventory(skillInventory({ root: repoRoot, settings })));

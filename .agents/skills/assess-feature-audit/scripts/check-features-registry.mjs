@@ -12,6 +12,8 @@
  *
  * Usage (from the repository root): node .agents/skills/assess-feature-audit/scripts/check-features-registry.mjs
  */
-import { runCheck } from '@salientform/workspace-wayfinder/check/run.mjs';
+import { kit } from './kit.mjs';
+
+const { runCheck } = await kit('check/run.mjs');
 
 await runCheck('feature-audit');

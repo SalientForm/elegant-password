@@ -7,6 +7,8 @@ description: Use when asked to review, audit, or refresh the repository's docume
 
 Read `REPOSITORY.md` beside this file first, if it exists: it holds this repository's own rules for this skill, and they take precedence over the examples here.
 
+**GitHub first.** Before this skill writes or changes any file, run `wayfinder github` from the workspace folder's install: `pnpm --dir <folder> exec wayfinder github` at the repository's root, where `<folder>` is the workspace folder, which holds the config `wayfinder.config` names (in the kit's own repository `node bin/wayfinder.mjs github`; in a workspace the kit hosts, `node ../../bin/wayfinder.mjs github` from its folder). It checks that the GitHub CLI (gh) is installed, that `WAYFINDER_GH_USER` (in the environment, else the repository's `.env`) names the GitHub account this repository uses, that gh has a login for it, and that the account can read the repository. Which account a repository uses is never assumed. When the check fails, stop and show the user what it printed: ask them to fix it, or to say to skip it. Go on without it only when the user says to skip, and for this run only; a skip is never assumed, and never carried to another run. Read GitHub only through gh as that account (`GH_TOKEN="$(gh auth token --user <login>)" gh …`, the login the check printed; `ghRun` in the kit's `check/github.mjs` for a script), never with gh's default login, a token already in the environment, or another client.
+
 ## Overview
 
 Keep the Engineering Workspace's **Audit** area accurate. This skill owns the reviews folder and each spec's and plan's front matter, and edits two of the three markdown sources, each with its own owner date (the feature audit, `areas.audit.featureAudit`, a JSON file, is `assess-feature-audit`'s):
@@ -47,7 +49,7 @@ This skill uses the names `ROADMAP.md`, `TODO.md` and `ARCHITECTURE.md` for what
 | `<P>-X<n>` | a spec or plan outside the roadmap | `ACME-X7` |
 | `<P>-<n>` | a TODO entry | `ACME-12` |
 
-Write the full id everywhere one is named: roadmap headings, Sequence, Completed and Outside the roadmap rows, `Depends on`, Milestone lines, `tracked`, stack `Ref`s, Planned migrations bullets, and in prose, commit messages and branch names (`feat/acme-m4-2-…`). An id without the prefix, or with another repository's, fails the parser or the check. The prefix is chosen once, at onboarding; changing it means rewriting every id in the repository's markdown in one change. The markdown files are parsed by the kit's `check/audit-markdown.mjs`; the reviews folder and the specs' and plans' front matter are read by the kit's `check/audit-registries.mjs` (`readAuditMarkdown`), which the workspace app, its search index and the check scripts all share. **A malformed file, front matter or review, or a kind or area the config does not list, breaks the workspace build** (the readers name the file, e.g. `docs/specs/x.md state "shiped" is not one of …`), so keep to the formats below and run the drift check after every edit. Format reference: the kit's `docs/formats.md`, "The spec ledger and reviews" (installed: `node_modules/@salientform/workspace-wayfinder/docs/formats.md`). A new kind or area is a config change (`areas.audit`), made deliberately, not a typo the parser tolerates.
+Write the full id everywhere one is named: roadmap headings, Sequence, Completed and Outside the roadmap rows, `Depends on`, Milestone lines, `tracked`, stack `Ref`s, Planned migrations bullets, and in prose, commit messages and branch names (`feat/acme-m4-2-…`). An id without the prefix, or with another repository's, fails the parser or the check. The prefix is chosen once, at onboarding; changing it means rewriting every id in the repository's markdown in one change. A repository whose documents carried ids without it (`M12.3`, `X2`, TODO `#7`) gains it once, at the onboarding, from `scripts/add-id-prefix.mjs` (First run, below). The markdown files are parsed by the kit's `check/audit-markdown.mjs`; the reviews folder and the specs' and plans' front matter are read by the kit's `check/audit-registries.mjs` (`readAuditMarkdown`), which the workspace app, its search index and the check scripts all share. **A malformed file, front matter or review, or a kind or area the config does not list, breaks the workspace build** (the readers name the file, e.g. `docs/specs/x.md state "shiped" is not one of …`), so keep to the formats below and run the drift check after every edit. Format reference: the kit's `docs/formats.md`, "The spec ledger and reviews" (installed: `node_modules/@salientform/workspace-wayfinder/docs/formats.md`). A new kind or area is a config change (`areas.audit`), made deliberately, not a typo the parser tolerates.
 
 Architecture and Roadmap are **separate concerns**: Architecture says what runs and what will replace it; Roadmap says what gets built next and in what order. Not every roadmap phase changes the architecture, and `ARCHITECTURE.md` names planned migrations **without detail** — goal, scope and sequencing live only in `ROADMAP.md`.
 
@@ -85,18 +87,37 @@ judged: the script lists each broken link; fix it, or exempt a path prefix whose
    its Completed rows from the `implemented` ones; with none, it holds the placeholder under Sequence. The
    architecture document has its six sections (`docs/formats.md`, "The architecture document"), each with what the
    repository says or a placeholder.
+   **Ids written bare.** Where the repository's documents carried ids without the prefix (a roadmap, TODO list, specs
+   and plans written before the kit: `M12.3`, `X2`, TODO `#7`), run
+   `node .agents/skills/assess-audit/scripts/add-id-prefix.mjs` once `idPrefix` is set and the documents are in
+   place. It is a dry run: per file, how many ids it would change, and the total. Then run it with `--write`. It
+   changes an id only where the checks read one (the roadmap's headings, Sequence, Completed and Outside the roadmap
+   IDs and `Depends on`, the TODO headings, the stack `Ref`s and Planned migrations, the `**Milestone:**` lines,
+   `tracked` and a feature's `roadmap`), and the anchors of the headings it renamed; an id already prefixed is left,
+   so a second run changes nothing. The ids it lists as left (another prefix, or no id at all) are yours to fix. It
+   never rewrites prose: `--prose` lists what reads like a bare id there; rewrite the ones that are this
+   repository's, and leave a chip's name or another repository's id as written (`docs/formats.md`, "Adding the prefix
+   to existing ids").
 In the onboarding, steps 2 and 3 are its §3 step 8, done once there: the first run checks them and writes nothing
 new. On a repository the onboarding did not just run on, the first run does them.
 
 2. **Front matter and Milestone lines.** Every document directly in `specDirs` gets its front matter (step 6) and the
    `**Milestone:**` line of the phase or X row step 1 gave it; a phase names it as Spec or Plan.
 3. **Reviews.** Stage everything written, then give every tracked markdown file a review (steps 2 to 6), the eight
-   documents included, and fill the index's Documentation list (step 9).
+   documents included, and fill the index's Documentation list (step 9). With the area in the config and the index
+   written, `propose.mjs --write` drafts a stub for each file without a review: its `path`, its `kind` (from the
+   index's kinds: `spec` and `plan` under `specDirs`, `config` for an agent's or a tool's configuration, else
+   `documentation`) and its `lastModified` (git's last commit, or today for a change not committed) filled, and
+   `verdict: drafted`. Read each document, then set the verdict, replace the drafted recommendation and add the
+   other sections it needs; a directory that wants one review gets it by hand, and its files' stubs are deleted. The
+   check names every stub still drafted.
 4. **Check.** The drift check (step 1 below), then the check script, until both print their OK lines. Read each
    placeholder they list after it and make sure it is true.
 
 An existing review, registry or other kit output is not kept or read as input: the first run proves what the kit can
 build. The repository's own records are the exception, because they are sources: they are read as step 1 says.
+
+**Over an existing workspace** (`wayfinder-onboard`'s section of that name, after `wayfinder init --over`): the registry an older install left is kept, and this skill runs its Workflow over it instead of the first run, keeping each entry's judgement and adding, removing or correcting what the repository now says. Settings the first run derives that the config lacks come from `propose.mjs`, run without `--write`. Where this skill's check cannot read the registry at all (a shape older than the kit reads), the first run rebuilds it, and each old entry's judgement is carried across by hand; name in `REPOSITORY.md` each one that could not be placed.
 
 ## Workflow
 

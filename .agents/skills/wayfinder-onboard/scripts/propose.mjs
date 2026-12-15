@@ -10,6 +10,8 @@
  *
  * Usage (from the repository root): node .agents/skills/wayfinder-onboard/scripts/propose.mjs [--write] [--json]
  */
-import { runPropose } from '@salientform/workspace-wayfinder/check/propose.mjs';
+import { kit } from './kit.mjs';
+
+const { runPropose } = await kit('check/propose.mjs');
 
 await runPropose('onboard');

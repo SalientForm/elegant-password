@@ -7,11 +7,13 @@ description: Use when asked to document a repository, to write or refresh its do
 
 Read `REPOSITORY.md` beside this file first, if it exists: it holds this repository's own rules for this skill, and they take precedence over the examples here.
 
+**GitHub first.** Before this skill writes or changes any file, run `wayfinder github` from the workspace folder's install: `pnpm --dir <folder> exec wayfinder github` at the repository's root, where `<folder>` is the workspace folder, which holds the config `wayfinder.config` names (in the kit's own repository `node bin/wayfinder.mjs github`; in a workspace the kit hosts, `node ../../bin/wayfinder.mjs github` from its folder). It checks that the GitHub CLI (gh) is installed, that `WAYFINDER_GH_USER` (in the environment, else the repository's `.env`) names the GitHub account this repository uses, that gh has a login for it, and that the account can read the repository. Which account a repository uses is never assumed. When the check fails, stop and show the user what it printed: ask them to fix it, or to say to skip it. Go on without it only when the user says to skip, and for this run only; a skip is never assumed, and never carried to another run. Read GitHub only through gh as that account (`GH_TOKEN="$(gh auth token --user <login>)" gh …`, the login the check printed; `ghRun` in the kit's `check/github.mjs` for a script), never with gh's default login, a token already in the environment, or another client.
+
 This skill writes and refreshes a repository's **document set**: eight markdown documents in `docs/`, each in the kit's
-format (`docs/formats.md`, "The document set"; installed at `node_modules/@salientform/workspace-wayfinder/docs/formats.md`,
-and in the kit's own repository at `docs/formats.md`). Every document is written from what the repository already
-says about itself — its files, its manifests, its configs, its README and docs, its git history — never from
-invention. A document the repository has nothing for yet is still written: as a **placeholder file** that says why, and
+format (`docs/formats.md`, "The document set"; installed at
+`<workspace folder>/node_modules/@salientform/workspace-wayfinder/docs/formats.md`, and in the kit's own repository at
+`docs/formats.md`). Every document is written from what the repository already says about itself — its files, its
+manifests, its configs, its README and docs, its git history — never from invention. A document the repository has nothing for yet is still written: as a **placeholder file** that says why, and
 what would fill it. A section with nothing to say is a placeholder too, beside sections that have content.
 
 The skill works the same in every repository, the kit's own included, and needs no workspace config. Where the root
@@ -66,7 +68,7 @@ Plain CommonMark, two labelled lines in one blockquote, exactly:
 2. **Move, then rewrite.** An existing document of the set in another place moves into `docs/` with `git mv`, so its
    history follows (git keeps it while the file stays similar; the rewrite below may change it past that, which is expected), and every mention of it is updated: links and prose in markdown, and comments and strings in code (`git grep -n '<old path>'`). A document in
    another shape is rewritten into the format, keeping its wording and its numbers (a TODO entry's, a phase's), each id given the prefix: `#4` becomes
-   `<P>-4`, `M2.1` becomes `<P>-M2.1`, and every mention of them in the repository's markdown follows. A list with no
+   `<P>-4`, `M2.1` becomes `<P>-M2.1`, and every mention of them in the repository's markdown follows. A document already in the format but with bare ids keeps its place; `assess-audit`'s `scripts/add-id-prefix.mjs` adds the prefix wherever the checks read an id, in it and in every spec, plan and review. A list with no
    numbers is numbered in its own order; an entry's `Added` is the day it first appeared in git (`git log -S`), or today;
    its `Source` is where it came from as the list says, for an entry or its group (a group's heading, `Asked for by X`,
    gives `x`), else `idea`; a group's introduction is copied into the body of each of its entries, so each reads on its
@@ -85,6 +87,8 @@ Plain CommonMark, two labelled lines in one blockquote, exactly:
    (`areas.about.checkScript`, default `workspace:check`), and give each new document its review (`assess-audit`).
 6. **Reviewed.** Every document written or changed gets today in its `Reviewed:` line; one left as it was keeps its
    date.
+
+**Over an existing workspace** (`wayfinder-onboard`'s section of that name): update each document of the set that exists, as on any later run, and write only the missing ones; move into the format only what is not in it yet.
 
 ## Each document
 
@@ -133,7 +137,15 @@ then on.
 **`FEATURES.md`** (`templates/FEATURES.md`): what the product does for the people who use it, one `## <Feature>`
 section each with a paragraph, `Where` (the paths that implement it) and `Status` (`shipped`, `partial`, or a
 roadmap id when it is planned). Read the routes, the entry points, the exports, the commands and the README's own
-list. **With the Features area**, the catalogue is the source of truth: `FEATURES.md` is a table of its files (each
+list, then write each paragraph in the feature's voice (the kit's `docs/formats.md`, "The document set", Each document
+in its own voice): why it exists and what using it is like, from the side of the people who use it, with no paths,
+code names, storage, formats or exit codes in the prose. Those belong in the README; `Where` holds the paths. Run
+`node <skillsDir>/assess-feature-audit/scripts/find-voice-signs.mjs` and fix what it flags in what you wrote.
+
+**The README is technical.** This skill does not write it, but reads it for every document: how the product works,
+runs, builds and is tested. Where a README section tells features from the user's side, as a pitch, or retells the
+catalogue, say so in your report (and, with a feature audit, `assess-feature-audit` records it as a `voice`
+finding); the README's owner rewrites it. **With the Features area**, the catalogue is the source of truth: `FEATURES.md` is a table of its files (each
 feature's title, its summary and a link to its catalogue file), never a second catalogue. A library's features are
 what a consumer can do with it; a tool's, its commands.
 
@@ -165,5 +177,6 @@ wrong and when. An issue is deleted when it is fixed. Ideas are not issues: they
 | Listing the kit's installed skills as the repository's own | Under "Wayfinder skills collection", apart — except in the kit's own repository |
 | Listing a vendor's or the user's skills | Leave them out; `list-skills.mjs` names them |
 | A second feature catalogue in `FEATURES.md` beside the Features area | A table of the catalogue's files |
+| A `FEATURES.md` section in the code's voice (paths, function names, storage, exit codes in its paragraph) | Write it from the user's side; the paths go in `Where`, the detail in the README |
 | Moving a document with a plain copy | `git mv`, then update every link to it |
 | Bumping `Reviewed:` on a document that did not change | Only a document written or changed gets today |

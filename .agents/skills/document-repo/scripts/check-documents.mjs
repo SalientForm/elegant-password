@@ -7,8 +7,10 @@
  *
  * Usage (from the repository root): node .agents/skills/document-repo/scripts/check-documents.mjs [--strict]
  */
-import { checkDocuments, describePlaceholder, optionalSettings } from '@salientform/workspace-wayfinder/check/documents.mjs';
-import { finish, repoRoot, today } from '@salientform/workspace-wayfinder/check';
+import { kit } from './kit.mjs';
+
+const { checkDocuments, describePlaceholder, optionalSettings } = await kit('check/documents.mjs');
+const { finish, repoRoot, today } = await kit('check/index.mjs');
 
 const settings = await optionalSettings(repoRoot);
 const { problems, placeholders, summary } = checkDocuments({ root: repoRoot, settings, today });

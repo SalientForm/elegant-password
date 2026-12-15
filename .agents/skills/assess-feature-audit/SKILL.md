@@ -1,15 +1,17 @@
 ---
 name: assess-feature-audit
-description: Use when asked to audit, find, or update dead code, unused or unreachable features, orphaned libraries, stale TODOs, or recommendations — after removing or landing a feature, or when the workspace's Features page under Audit needs refreshing. Findings are grouped by the audit's own sections.
+description: Use when asked to audit, find, or update dead code, unused or unreachable features, orphaned libraries, stale TODOs, documents in the wrong voice, or recommendations — after removing or landing a feature, or when the workspace's Features page under Audit needs refreshing. Findings are grouped by the audit's own sections.
 ---
 
 # Assess Feature Audit
 
 Read `REPOSITORY.md` beside this file first, if it exists: it holds this repository's own rules for this skill, and they take precedence over the examples here.
 
+**GitHub first.** Before this skill writes or changes any file, run `wayfinder github` from the workspace folder's install: `pnpm --dir <folder> exec wayfinder github` at the repository's root, where `<folder>` is the workspace folder, which holds the config `wayfinder.config` names (in the kit's own repository `node bin/wayfinder.mjs github`; in a workspace the kit hosts, `node ../../bin/wayfinder.mjs github` from its folder). It checks that the GitHub CLI (gh) is installed, that `WAYFINDER_GH_USER` (in the environment, else the repository's `.env`) names the GitHub account this repository uses, that gh has a login for it, and that the account can read the repository. Which account a repository uses is never assumed. When the check fails, stop and show the user what it printed: ask them to fix it, or to say to skip it. Go on without it only when the user says to skip, and for this run only; a skip is never assumed, and never carried to another run. Read GitHub only through gh as that account (`GH_TOKEN="$(gh auth token --user <login>)" gh …`, the login the check printed; `ghRun` in the kit's `check/github.mjs` for a script), never with gh's default login, a token already in the environment, or another client.
+
 ## Overview
 
-Find code and features that are **dead** (isolated: zero importers/callers) or **unreachable** (present but no route, link, or enablement leads to it), collect known TODOs and recommendations, and record them in the workspace's feature audit.
+Find code and features that are **dead** (isolated: zero importers/callers) or **unreachable** (present but no route, link, or enablement leads to it), collect known TODOs, recommendations and documents in the **wrong voice**, and record them in the workspace's feature audit.
 
 **The registry is data, not prose.** Findings go in the feature audit, the file `areas.audit.featureAudit` names in the workspace config (the file the root `package.json` `wayfinder.config` names; type `FeatureAudit` in the kit's `check/audit-registries.d.mts`), plus one entry in the TODO list (`areas.audit.todo`) per `kind: 'todo'` finding (`Source: feature-audit:<slug>`, so `areas.audit.todoSources` must list `feature-audit:`; format owned by the `todo` skill). The file holds `reviewedAt`, `groups` (the page's sections: `{ "id", "title", "blurb" }`, in page order) and `findings`. The Features page under Audit (`/audit/implementation/features`, the kit's Audit module, `createAuditArea`) renders the findings by group (badges, Copy-as-prompt via `formatFindingForPrompt()`). What the product ships, feature by feature, is the feature catalogue (`areas.features.directory`, the Features area), and the route mirror (`productRoutes`) belongs to it: both are the `assess-features` skill's. Never write findings to a markdown report, README, or new page.
 
@@ -24,14 +26,16 @@ On a repository with no feature audit yet (the onboarding's first runs, `wayfind
 
 | Setting | Proposed from |
 | --- | --- |
-| `unusedExports.roots` | the top-level directories that hold the repository's packages (`apps`, `libs`), else `src` |
-| `unusedExports.entries` | the kit's default entries, then each file under the roots that nothing imports but a tool runs: the test runners' setup files and global setup, the files an `index.html` loads, a package's `bin` and `main`, the files its scripts run (`tsx src/emit.ts`), and every tool config (`drizzle.config.ts`) |
+| `unusedExports.roots` | where the source files are: `src` when it holds code, and the top-level directory (`apps`, `libs`, `packages`) of each package with code of its own; a package of build config alone, whose bundler builds files under `src`, adds nothing |
+| `unusedExports.entries` | the kit's default entries, then each file under the roots that nothing imports but a tool runs: the test runners' setup files and global setup, the files an `index.html` loads, the files a bundler config's `entry` builds (tsdown, tsup, Rollup; a plain path or `fileURLToPath(new URL('…', import.meta.url))`, relative to the config), a package's `bin` and `main`, the files its scripts run (`tsx src/emit.ts`), and every tool config (`drizzle.config.ts`) |
 | `unusedExports.ignore` | the workspace app, and the fixture directories under the roots |
 | `featureAudit` | `feature-audit.json` beside the About manifest; `todoSources` gains `feature-audit:` |
 
 Write them into `areas.audit`, and add this skill's check to the check script. Judge only what the proposal cannot know, and record it in this skill's `REPOSITORY.md` under the table the script printed: a library whose exports are a public API (add it to `ignore`; its files still count as users), and an entry a tool reads by a name no config states. The proposal reads entries from the build, test and bundler configs (`tsdown`, `tsup`, Rollup), `index.html` and the package scripts.
 
 **Registry.** `propose.mjs --write` writes the feature audit when there is none: `reviewedAt` today, one group, `dead-code`, and one `dead-code` finding per file the sweep reports (its exports used nowhere, or that nothing imports it), with `files` filled. An export used only in its own file, or only by tests, is not dead code and makes no finding; `scripts/find-unused-exports.mjs` lists them apart, and the proposal counts them in a note. Confirm each finding (the sweep is a heuristic) and rewrite its title, summary and action; regroup into the groups this repository's page reads best in, recorded in `REPOSITORY.md`. Then add what only reading the product finds, by the Workflow below: `unreachable` findings (step 2, signals 4 to 7), `todo` and `recommendation` findings, and each `status` (`known` or `planned` with its `ref` where the repository already records it). A draft finding that is not dead after all (a file a tool loads by a name no config states, an export kept on purpose) is deleted, and its file added to `unusedExports.ignore` (a file path, or a directory ending in `/`) with the reason in `REPOSITORY.md`, so the next run does not report it again. With a feature audit, `propose.mjs` writes nothing: it lists the files the sweep reports that no finding names (`new:`) and the `dead-code` findings whose files it no longer reports (`gone:`).
+
+**Over an existing workspace** (`wayfinder-onboard`'s section of that name, after `wayfinder init --over`): the registry an older install left is kept, and this skill runs its Workflow over it instead of the first run, keeping each entry's judgement and adding, removing or correcting what the repository now says. Settings the first run derives that the config lacks come from `propose.mjs`, run without `--write`. Where this skill's check cannot read the registry at all (a shape older than the kit reads), the first run rebuilds it, and each old entry's judgement is carried across by hand; name in `REPOSITORY.md` each one that could not be placed.
 
 ## Workflow
 
@@ -57,6 +61,7 @@ Write them into `areas.audit`, and add this skill's check to the check script. J
 7. **API and schema** — handlers with no client in the repository; database tables referenced by no route or seed.
 8. **TODOs and stale tests** — `TODO|FIXME|placeholder|not yet` comments; scaffold tests that assert on removed text (run them to confirm).
 9. **Config drift** — package.json deps, Vite aliases, and `tsconfig.json` references that only point at dead libs.
+10. **Voice** — each document in its own voice (the kit's `docs/formats.md`, "The document set"): a feature is the user's side, a README the technical side. Run `node .agents/skills/assess-feature-audit/scripts/find-voice-signs.mjs`, a wrapper over the kit's `check/voice-signs.mjs`: it reads the feature files (`areas.features.directory`; without the Features area, the sections of `FEATURES.md`) and prints each plain sign of the code's voice: a missing or old section, a repository path, a code name, an exit code. It always exits 0. Read each file it names: a sign that is the user's own words (a command they type) is no finding. Then read the READMEs (the root's and those beside the code) against the features, for what no script finds: a README section that tells a feature from the user's side, as a pitch, or retells the catalogue; and a feature told in only one of the two (a feature with code worth explaining and no README that explains it, or a README section about something no feature names).
 
 Explore agents work well for the grep sweeps; keep the reachability reasoning (1, 4, 5) in the main session.
 
@@ -64,15 +69,15 @@ Explore agents work well for the grep sweeps; keep the reachability reasoning (1
 
 - Check the architecture document (`areas.audit.architecture`) and any earlier repository audits first. Anything already recorded there is `status: 'known'` with a `ref`; still list it so the page is complete.
 - **Already listed, new evidence** → update that entry (files, size, summary); never duplicate a slug.
-- **Fixed since logged** → delete the entry (and its TODO list entry, if `kind` was `todo`).
+- **Fixed since logged** → delete the entry (and its TODO list entry, if `kind` was `todo`). A `voice` finding whose document was rewritten, and which the signs script and a reading no longer flag, is fixed.
 - **New** → add an `AuditFinding` to `findings`.
 
 ### 4. Write the entries
 
 Follow the `AuditFinding` interface in the kit's `check/audit-registries.d.mts` exactly (the reader rejects an unknown key, a missing field or a value outside its list, naming the row):
 
-- `kind`: `dead-code` (isolated/unused) / `unreachable` (exists, no path leads there) / `todo` (stub, failing test, stale doc) / `recommendation` (not dead, but blocks acting on a finding — e.g. a missing dev-server proxy to the API)
-- `group`: an `id` from `groups`; `REPOSITORY.md` says which findings go in which group
+- `kind`: `dead-code` (isolated/unused) / `unreachable` (exists, no path leads there) / `todo` (stub, failing test, stale doc) / `recommendation` (not dead, but blocks acting on a finding — e.g. a missing dev-server proxy to the API) / `voice` (a document in the wrong voice, signal 10: one finding per document, `files` the document, `action` what to rewrite and where the technical detail goes, e.g. "rewrite What using it is like from the user's side; the storage detail belongs in `src/state/README.md`"). A `voice` finding needs no TODO list entry
+- `group`: an `id` from `groups`; `REPOSITORY.md` says which findings go in which group. A `voice` finding goes in the group `REPOSITORY.md` names for it; without one, add the group `voice` ("Documents in the wrong voice", blurb "Features told from the code, README sections told as a pitch, and features told in only one of the two.")
 - `summary`: one or two sentences — what is dead and *how you know* (no importer, no route, param mismatch, verified failing)
 - `files`: repo-relative paths; a trailing `/` means the whole tree. Enough for someone to act without re-searching
 - `action`: one imperative sentence naming the concrete change, with the alternative if there is a genuine choice ("delete X, or wire it into Y")
@@ -94,6 +99,7 @@ A route, sidebar item or page you find added, removed or unlinked changes the fe
 
 ```bash
 node .agents/skills/assess-feature-audit/scripts/find-unused-exports.mjs
+node .agents/skills/assess-feature-audit/scripts/find-voice-signs.mjs
 node .agents/skills/assess-feature-audit/scripts/check-features-registry.mjs
 ```
 
@@ -114,5 +120,7 @@ node .agents/skills/assess-feature-audit/scripts/check-features-registry.mjs
 | Omitting the reachability evidence | Summary must say how death was established |
 | Re-reporting a documented item as new | Cite the doc in `ref` and mark `status: 'known'` |
 | Adding a `todo` finding without a TODO list entry | Every `kind: 'todo'` finding needs an entry with `Source: feature-audit:<slug>` |
+| Recording every line `find-voice-signs.mjs` prints | Read the file: one `voice` finding per document whose voice is wrong, and none for a command the user types |
+| Rewriting a feature file or a README from this skill | Record the `voice` finding; `assess-features` rewrites a feature file, the README's owner the README |
 | Editing the feature catalogue or the route mirror from this skill | They are `assess-features`'; record the finding here and hand the change over |
 | Adding, renaming or removing a registry or setting without telling About | Run `assess-workspace`, whose `propose.mjs --write` rebuilds the About manifest from the config |

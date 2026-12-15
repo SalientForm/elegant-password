@@ -1,13 +1,16 @@
 # Wayfinder Onboard: Elegant Passwords
 
-The choices of the onboarding run on 2026-11-10 and the upgrade to 0.3.0 on 2026-12-06, for the next run to start from.
+The choices of the onboarding run on 2026-11-10, the upgrade to 0.3.0 on 2026-12-06 and the upgrade to 0.6.0 on
+2026-12-15, for the next run to start from.
 
 ## Shape
 
-- A single-package pnpm repository (no workspaces, no monorepo tool). The workspace app is `workspace/`, run by the
-  root scripts `workspace:dev`, `workspace:build` and `workspace:typecheck` with `--config workspace/vite.config.ts`;
-  its dependencies (the kit and `@tanstack/react-router`) are root dev dependencies; `@tanstack/react-query` and
-  `@tanstack/router-core` went with 0.3.0. `react`, `react-dom`, `vite` and `@vitejs/plugin-react` were already there and kept their versions.
+- A single-package pnpm repository (no workspaces, no monorepo tool). The workspace app is `workspace/`, an install
+  of its own since 0.6.0 (the kit's 0.5.0 layout): its rendered `package.json`, `pnpm-workspace.yaml` and `run.mjs`,
+  its lockfile and `vendor/` tarball. The root keeps the `wayfinder` pointer and the five launcher scripts
+  (`workspace:install`, `sync`, `dev`, `build`, `check`). The kit and `@tanstack/react-router` left the root's dev
+  dependencies with that upgrade, and the root `pnpm-workspace.yaml`, which only excluded the kit from pnpm's
+  release-age check, went with them. Vitest's root config excludes `workspace/**`.
 - The workspace is a development tool: the product's production dependencies, its root `tsconfig.json` (which does
   not include `workspace/`) and its GitHub Pages build (`pnpm build`, the root `vite.config.ts`) do not change.
 - No Tailwind: `workspace/src/styles.css` imports the kit's compiled `styles.css`.
@@ -17,12 +20,11 @@ The choices of the onboarding run on 2026-11-10 and the upgrade to 0.3.0 on 2026
 ## Ports
 
 4274 (dev), inside the repository's block 4270-4279 (the machine-wide port table, outside the repository). It is the
-workspace's one port, registered in the block and the hub's manifest: the installed workspace is the repository's real
-one, not a preview. The kit's type still demands `ports.preview`, so the config holds 14275, outside the block, which
-nothing serves; WW-30 in the kit's TODO list removes it. The user's rules of 2026-12-15: a branch is tried by serving
-its worktree on the usual port (`hub start --checkout`), never through a preview server, and one-off servers (test
-targets) take ports above 11000, the block shifted by 10000, and stay out of the hub's manifest. The repository has no preview script. It registers its ports in `docs/SETUP.md` ("Configure" and
-"Run") and the README's "Use" commands. 4270 is the product's dev server; 14272 and 14273 its Playwright targets.
+workspace's one port (the kit's only port since 0.6.0), registered in the block and the hub's manifest, Tailscale
+Serve `:4274`. The user's rules of 2026-12-15: a branch is tried by serving its worktree on the usual port
+(`hub start --checkout`), and one-off servers (test targets, a build being verified) take ports above 11000, the block
+shifted by 10000, recorded in no config, env file or manifest. It registers its ports in `docs/SETUP.md` ("Configure"
+and "Run") and the README's "Use" commands. 4270 is the product's dev server; 14272 and 14273 its Playwright targets.
 
 ## Areas
 
@@ -58,15 +60,14 @@ Installed in `.agents/skills` (the default), with a relative symlink per skill i
 ## The kit
 
 The kit is `@salientform/workspace-wayfinder` (SalientForm's own repository, `workspace-wayfinder`; proprietary),
-installed from the release tarball `vendor/salientform-workspace-wayfinder-0.3.0.tgz`, committed, as the root dev
-dependency `file:vendor/salientform-workspace-wayfinder-0.3.0.tgz`; there is no registry. 0.1.0 was installed on
-2026-11-11 and upgraded to 0.3.0 on 2026-12-06 (0.2.0's theme came with it). `pnpm-workspace.yaml` (settings only)
-excludes it from pnpm's release-age check, which a fresh install (CI) would otherwise fail on. To upgrade: the new
-release's tarball into `vendor/`, `pnpm add -D file:vendor/<tarball>`, the old one removed, `pnpm skills:install`,
-the kit README's notes for the versions between, `node .agents/skills/assess-workspace/scripts/propose.mjs --write`,
-`pnpm workspace:check`.
+installed from the release tarball `workspace/vendor/salientform-workspace-wayfinder-0.6.0.tgz`, committed, as the
+workspace folder's dependency (rendered by `wayfinder sync`); there is no registry. 0.1.0 was installed on 2026-11-11,
+upgraded to 0.3.0 on 2026-12-06 (0.2.0's theme came with it), to 0.4.0, and to 0.6.0 on 2026-12-15 (0.5.0's own
+install and 0.6.0's one port). To upgrade: the kit README's "Upgrading" (the new tarball into `workspace/vendor/`, the
+old one removed, `wayfinder sync` from the new tarball, `pnpm workspace:install`), its notes for the versions between,
+`node .agents/skills/assess-workspace/scripts/propose.mjs --write`, `pnpm workspace:check`.
 
 ## CI
 
-`check.yml`, which `ci.yml` and `pages.yml` call, runs `pnpm workspace:check` after the unit tests (the user's
-decision, 2026-11-11); the frozen install works there because the kit is committed.
+`check.yml`, which `ci.yml` and `pages.yml` call, runs `pnpm workspace:install` and `pnpm workspace:check` after the
+unit tests (the user's decision, 2026-11-11); the frozen installs work there because the kit is committed.

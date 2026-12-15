@@ -7,8 +7,10 @@ description: Use when a feature, route, test file or E2E spec is added, renamed 
 
 Read `REPOSITORY.md` beside this file first, if it exists: it holds this repository's own rules for this skill, and they take precedence over the examples here.
 
+**GitHub first.** Before this skill writes or changes any file, run `wayfinder github` from the workspace folder's install: `pnpm --dir <folder> exec wayfinder github` at the repository's root, where `<folder>` is the workspace folder, which holds the config `wayfinder.config` names (in the kit's own repository `node bin/wayfinder.mjs github`; in a workspace the kit hosts, `node ../../bin/wayfinder.mjs github` from its folder). It checks that the GitHub CLI (gh) is installed, that `WAYFINDER_GH_USER` (in the environment, else the repository's `.env`) names the GitHub account this repository uses, that gh has a login for it, and that the account can read the repository. Which account a repository uses is never assumed. When the check fails, stop and show the user what it printed: ask them to fix it, or to say to skip it. Go on without it only when the user says to skip, and for this run only; a skip is never assumed, and never carried to another run. Read GitHub only through gh as that account (`GH_TOKEN="$(gh auth token --user <login>)" gh …`, the login the check printed; `ghRun` in the kit's `check/github.mjs` for a script), never with gh's default login, a token already in the environment, or another client.
+
 ## Overview
-The feature catalogue lists every feature of the product, one markdown file each, with the routes it owns, the source files it claims and, through them, its tests. The Features area renders it (a Wayfinder module, `createFeaturesArea`, `src/features/` in the kit): an index, a page per feature with its unit and end-to-end tests by description, a Tests page and a Gaps page. What this skill needs to know about the repository comes from the workspace config (the file the root `package.json` `wayfinder.config` names); `REPOSITORY.md` gives this repository's values:
+The feature catalogue lists every feature of the product, one markdown file each, told from its user's side (why it exists, what the user wants from it, what using it is like), with the routes it owns, the source files it claims and, through them, its tests. The Features area renders it (a Wayfinder module, `createFeaturesArea`, `src/features/` in the kit): an index, a page per feature with its unit and end-to-end tests by description, a Tests page and a Gaps page. What this skill needs to know about the repository comes from the workspace config (the file the root `package.json` `wayfinder.config` names); `REPOSITORY.md` gives this repository's values:
 
 | Setting | Means |
 | --- | --- |
@@ -45,6 +47,8 @@ Write them into `areas.features` (replacing the placeholder) as proposed. Then j
 
 **Registry.** The route mirror is built, never written: with the hooks file's `productRoutes` hook (for a TanStack Router `createRoute` tree, `tanstackRoutes(readRepo(<routes file>))` from the kit's `check/route-readers.mjs`; otherwise a reader of the repository's own: of another router's table, or, for a product without a router library, of its own list of pages, each written as a path, `/scoring` for a hash route `#/scoring`), `propose.mjs --write` writes it, and the check compares it with the router from then on. Without the hook there is no mirror: write the hook first. Then the catalogue, from the mirror: one file per feature, a feature being a route or a group of routes a reader would name as one thing, with the sidebar's label as its title where it has one, and one file per feature without a route (a background job, a parked library, planned work on the roadmap). Claim each feature's page and the files it imports in `sources`, map every test (Tests, below), and set `reviewedAt`. Run the check until it prints its OK line, then open `/features/gaps`: every unclaimed file is claimed or explained.
 
+**Over an existing workspace** (`wayfinder-onboard`'s section of that name, after `wayfinder init --over`): the registry an older install left is kept, and this skill runs its Workflow over it instead of the first run, keeping each entry's judgement and adding, removing or correcting what the repository now says. Settings the first run derives that the config lacks come from `propose.mjs`, run without `--write`. Where this skill's check cannot read the registry at all (a shape older than the kit reads), the first run rebuilds it, and each old entry's judgement is carried across by hand; name in `REPOSITORY.md` each one that could not be placed.
+
 
 ```markdown
 ---
@@ -58,11 +62,19 @@ specs: [docs/specs/2026-03-01-order-detail-design.md]
 roadmap: [ACME-M3.2]
 ---
 
-The first paragraph: how the feature is reached, in a sentence or two.
+What the feature is for its user, in a sentence or two.
 
-## What it does
+## Why it exists
 
-## Edges
+The problem the user has without it, and why the product solves it this way.
+
+## What the user wants from it
+
+- One want per item, in the user's words.
+
+## What using it is like
+
+What the user sees and does, and what happens, from their side.
 ```
 
 - **Keys** (type `Feature` in the kit's `check/features.d.mts`; any other key fails): `title`, `status`, `summary` and `sources` are required, except that a `planned` feature has no `sources`. `routes`, `tests`, `platformDoc`, `specs` and `roadmap` are optional.
@@ -74,7 +86,7 @@ The first paragraph: how the feature is reached, in a sentence or two.
 - **`platformDoc`**: a Platform Docs file (under `areas['platform-docs'].directory`), optionally with `#anchor`, where the anchor is a `##` or `###` heading's slug.
 - **`roadmap`**: milestone, phase, Completed-row or Outside-the-roadmap ids from the roadmap (`areas.audit.roadmap`; the format is the kit's `docs/formats.md`).
 - **`tests`**: extra test globs, for a test that sits beside no file the feature's `sources` claim (one test file covering two components under other names).
-- **Body**: no `#` title (the page header shows it). Plain, factual, present tense; read the code, do not invent behaviour.
+- **Body: the user's side** (the kit's `docs/formats.md`, "The document set", Each document in its own voice). No `#` title (the page header shows it). A first paragraph saying what the feature is for its user, then `## Why it exists`, `## What the user wants from it` and `## What using it is like`, in that order. Write the business motivation, wholly from the user's experience: the problem they have without it, what they want from it, what they see and do. Pages, buttons and commands the user types are theirs to name; files, functions, storage, formats and exit codes are not, and belong in the README beside the code (write them there if it lacks them). Present tense; read the code to be right, and do not invent behaviour. A `planned` feature says what the user will get, in the same sections.
 
 ## Tests
 
@@ -94,7 +106,7 @@ Titles are the documentation: a top-level `describe` names the unit or the featu
 3. **A route was added, renamed or removed** → update the mirror (`routes`, and `sidebar` if the sidebar changed), then the feature that owns it: a new screen gets a new file, a renamed one keeps its id.
 4. **A feature's code moved** → update its `sources`. Open `/features/gaps` on the workspace dev server: every file under "Source files no feature claims" should be claimed, or be something no feature owns (the 404 page, a test helper, a handler nothing calls). Say which in the change.
 5. **A test file was added or moved** → it should land on a feature: claim the file it tests in that feature's `sources`, add a `tests` glob, or tag an E2E test `@feature:<id>`. List it under `tests.infrastructure` only when it tests tooling or shared code. Open `/features/tests` and check the Unassigned section is empty; Gaps' "Features with no tests" is reported, not failed.
-6. **Prose**: check each claim against the page, as `assess-platform-docs` does for Platform Docs, and keep the two consistent.
+6. **Prose**: check each claim against the page, as `assess-platform-docs` does for Platform Docs, and keep the two consistent. Then run `node .agents/skills/assess-feature-audit/scripts/find-voice-signs.mjs` and fix every sign it prints for a file you wrote: a missing or old section, a path, a code name or an exit code in the prose. Move the technical detail to the README beside the code rather than dropping it. A sign that is the user's own words (a command they type) stays.
 7. Bump `areas.features.reviewedAt` in the workspace config, re-run the script, then run the check script (`areas.about.checkScript`, default `workspace:check`) and whichever of lint, typecheck and tests the repository has (its root `package.json` scripts; a `REPOSITORY.md` beside this skill may add others). The workspace loads every feature at start-up and throws on a malformed file. Then open the area on the workspace dev server: `/features`, `/features/tests` and the pages you changed.
 
 **Date rule:** The owning `reviewedAt` is the date the registry was actually last updated: a valid ISO date, not after today. It is not tied to git: set it on the day you make the change, and leave it alone when the change is committed, rebased or merged on a later day. Only the owning skill writes it. The mirror has no date of its own; it moves with `areas.features.reviewedAt`.
@@ -105,9 +117,11 @@ Titles are the documentation: a top-level `describe` names the unit or the featu
 | A route in two features, or in none | One owner per route; split the feature or move the route |
 | `routes: /orders` without brackets | Every list is `[…]`, even with one item |
 | A lib-wide `src/**` for a shared lib | Name the library's files that are this feature's |
+| A feature file in the code's voice (paths, function names, storage, exit codes) | Write it from the user's side; the detail goes to the README beside the code |
+| The old `What it does` and `Edges` sections | The three sections: `Why it exists`, `What the user wants from it`, `What using it is like` |
 | Forgetting the API handler of a new endpoint | Add it to the `sources` of the feature owning each of the endpoint's pages |
 | Updating the router without the mirror | The mirror (`productRoutes`) and the owning feature move together; with a `productRoutes` rule the check compares the mirror with the router |
-| Writing an H1 or code-level prose | The header shows the title; write for an engineer new to the product |
+| Writing an H1 | The header shows the title |
 | Treating Gaps as failures | Unclaimed files are reported, not failed; claim them or leave them with a reason |
 | Listing a feature's test under `tests.infrastructure` to silence the check | Claim the code it tests in the feature's `sources`, or add a `tests` glob |
 | A new test project without the coverage block | Copy the block from any other project's test config, or its code reads "Not measured" |
