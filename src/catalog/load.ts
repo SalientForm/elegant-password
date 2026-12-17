@@ -10,9 +10,6 @@ import language from './languages/en/language.json';
 import cliMessages from './languages/en/messages/cli.json';
 import configMessages from './languages/en/messages/config.json';
 import coreMessages from './languages/en/messages/core.json';
-import promptsMessages from './languages/en/messages/prompts.json';
-import scoringPageMessages from './languages/en/messages/scoring-page.json';
-import webMessages from './languages/en/messages/web.json';
 import ruleText from './languages/en/rule-text.json';
 import words from './languages/en/words.json';
 import layout from './layouts/us-qwerty/layout.json';
@@ -638,16 +635,19 @@ export function loadCatalog(parts: CatalogParts): Catalog {
   return deepFreeze(catalog);
 }
 
-/** The files of the bundled catalogue: the shared part, us-qwerty and English. */
+/**
+ * The files of the bundled catalogue: the shared part, us-qwerty and English, with the core's, a configuration's and
+ * tep's messages. The web app adds its own (src/catalog/web.ts).
+ */
 export const BUNDLED_PARTS: CatalogParts = {
   shared: { folder: 'shared', files: { limits, presets, scoring, measures } },
   layout: { folder: 'layouts/us-qwerty', files: { layout, typing } },
-  language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords, ruleText, messages: { core: coreMessages, config: configMessages, cli: cliMessages, web: webMessages, scoringPage: scoringPageMessages, prompts: promptsMessages } } },
+  language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords, ruleText, messages: { core: coreMessages, config: configMessages, cli: cliMessages } } },
 };
 
 let built: Catalog | undefined;
 
-/** The bundled catalogue (us-qwerty, English), loaded on first use and the same object after. */
+/** The bundled catalogue (us-qwerty, English, without the web app's messages), loaded on first use and the same object after. */
 export function bundled(): Catalog {
   built ??= loadCatalog(BUNDLED_PARTS);
   return built;

@@ -3,7 +3,7 @@
 // the catalogue that was installed when its module was imported.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bundled, BUNDLED_PARTS, catalog, derived, loadCatalog, useCatalog, type Catalog } from './catalog';
+import { bundledWeb, BUNDLED_PARTS, catalog, derived, loadCatalog, useCatalog, type Catalog } from './catalog';
 import { commonPasswordCount, commonRank } from './common';
 import { fieldNamed } from './config/fields';
 import { typingModes } from './difficulty';
@@ -29,11 +29,11 @@ const modified = (language: Partial<Catalog['language']['language']> = {}, words
     },
   });
 
-afterEach(() => useCatalog(bundled()));
+afterEach(() => useCatalog(bundledWeb()));
 
 describe('the installed catalogue', () => {
-  it('is the bundled one in the tests, as in the front ends (src/test.setup.ts)', () => {
-    expect(catalog()).toBe(bundled());
+  it('is the web app\'s in the tests, as in the web app (src/test.setup.ts)', () => {
+    expect(catalog()).toBe(bundledWeb());
   });
 
   it('is the one installed last', () => {
@@ -67,7 +67,7 @@ describe('a derived table', () => {
     expect(locale()).toBe('EN-GB');
     expect(builds).toBe(2);
 
-    useCatalog(bundled());
+    useCatalog(bundledWeb());
     expect(locale()).toBe('EN');
     expect(builds).toBe(2); // the bundled catalogue's table was kept
   });
@@ -88,7 +88,7 @@ describe('the core\'s tables from the catalogue', () => {
     expect(isMadeUpNoun('pods')).toBe(false); // a key roll that is a word on the installed lists
     expect(smallWords().has('xyz')).toBe(true);
 
-    useCatalog(bundled());
+    useCatalog(bundledWeb());
     expect(pools('relaxed').noun).toBe(catalog().language.words.nouns);
     expect(isListWord('noun', 'cats')).toBe(true);
     expect(smallWords().has('xyz')).toBe(false);
@@ -102,7 +102,7 @@ describe('the core\'s tables from the catalogue', () => {
     useCatalog(modified({}, { nouns: [word, ...catalog().language.words.nouns] }));
     expect(isMadeUpNoun(word)).toBe(false);
     expect(madeUpNouns()).toHaveLength(made.length - 2); // lowercase and ALL CAPS
-    useCatalog(bundled());
+    useCatalog(bundledWeb());
     expect(isMadeUpNoun(word)).toBe(true);
     expect(easedText('wise')).toBe('wyse');
   });
@@ -132,7 +132,7 @@ describe('the core\'s tables from the catalogue', () => {
     expect(isFarShift('R')).toBe(true);
     expect(rawBits('1234')).toBe(4 * Math.log2(16));
 
-    useCatalog(bundled());
+    useCatalog(bundledWeb());
     expect(lookupKey('q')!.key.y).toBe(1);
     expect(keyRolls()).toContain('qwe');
     expect(rawBits('1234')).toBe(bits);
@@ -168,7 +168,7 @@ describe('the core\'s tables from the catalogue', () => {
     expect(twoLetter('gently')).toBe('gl'); // y is a vowel here
     expect(easedText('wise')).toBe('wyse');
 
-    useCatalog(bundled());
+    useCatalog(bundledWeb());
     expect(templates()).toHaveLength(bare);
     expect(shapes()).toHaveLength(drawn);
     expect(templates()[0]!.slots).toEqual(['noun', 'verb', 'noun']);
@@ -214,7 +214,7 @@ describe('the core\'s tables from the catalogue', () => {
     expect(fieldNamed('glue')!.label).toBe('joined words');
     expect(typingModes().find((m) => m.id === 'quick')!.label).toBe('Fast');
 
-    useCatalog(bundled());
+    useCatalog(bundledWeb());
     expect(defaultRequirements()).toEqual(before.defaults);
     expect(fieldLabels()).toEqual(before.labels);
     expect(fieldNamed('max-length')!.kind).toEqual(before.maxLength);
@@ -249,7 +249,7 @@ describe('the core\'s tables from the catalogue', () => {
     expect(parseRuleText('One of ! oder @')).toMatchObject({ rules: { minSymbols: 1, allowedSymbols: '!@' }, understood: ['a symbol from !@'] });
     expect(parseRuleText('At least 2 ziffern').rules).toEqual({ minDigits: 2 });
 
-    useCatalog(bundled());
+    useCatalog(bundledWeb());
     expect(texts.map((t) => parseRuleText(t).rules)).toEqual(before);
   });
 });

@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseRule, parseRules } from '../catalog/swapRules';
-import { bundled, BUNDLED_PARTS, loadCatalog, useCatalog, limits } from './catalog';
+import { bundledWeb, BUNDLED_PARTS, loadCatalog, useCatalog, limits } from './catalog';
 
 import {
   activeMappings,
@@ -28,7 +28,7 @@ import {
 } from './swaps';
 import { spellingsOf } from './twists';
 
-afterEach(() => useCatalog(bundled()));
+afterEach(() => useCatalog(bundledWeb()));
 
 describe('the swap notation', () => {
   it('reads from>to, and a position after from: ^ for the word end only, !letters for not before them', () => {
@@ -225,7 +225,7 @@ describe('a catalogue with a swap set of its own', () => {
   it('is gone when the bundled catalogue is installed again', () => {
     useCatalog(withLeet());
     expect(builtInMappings()).toHaveLength(66);
-    useCatalog(bundled());
+    useCatalog(bundledWeb());
     expect(builtInMappings()).toHaveLength(64);
     expect(isBuiltInKey('o>()')).toBe(false);
     expect(spellingsOf('dog', builtInMappings(), 1).map((s) => s.text)).not.toContain('d()g');

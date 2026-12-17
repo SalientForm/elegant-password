@@ -3,10 +3,10 @@
 // read (the vowels) the installed language's.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { bundled, BUNDLED_PARTS, loadCatalog, useCatalog } from './catalog';
+import { bundled, bundledWeb, BUNDLED_PARTS, loadCatalog, useCatalog } from './catalog';
 import { hooks, twoLetter } from './language';
 
-afterEach(() => useCatalog(bundled()));
+afterEach(() => useCatalog(bundledWeb()));
 
 describe("English's hooks", () => {
   it('type a word as two letters: its first letter and its last consonant', () => {

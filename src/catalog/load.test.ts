@@ -14,10 +14,11 @@ import limits from './shared/limits.json';
 import presets from './shared/presets.json';
 import scoring from './shared/scoring.json';
 import { bundled, BUNDLED_PARTS, CatalogError, loadCatalog, type CatalogParts } from './load';
+import { bundledWeb, WEB_PARTS } from './web';
 
-/** The bundled parts with one file's contents replaced. */
-function withFile(part: keyof CatalogParts, file: string, contents: unknown): CatalogParts {
-  return { ...BUNDLED_PARTS, [part]: { ...BUNDLED_PARTS[part], files: { ...BUNDLED_PARTS[part].files, [file]: contents } } };
+/** The bundled parts (or others) with one file's contents replaced. */
+function withFile(part: keyof CatalogParts, file: string, contents: unknown, parts: CatalogParts = BUNDLED_PARTS): CatalogParts {
+  return { ...parts, [part]: { ...parts[part], files: { ...parts[part].files, [file]: contents } } };
 }
 
 /** The CatalogError loading these parts throws. */
@@ -52,6 +53,22 @@ describe('the bundled catalogue', () => {
     loadCatalog(BUNDLED_PARTS);
     expect(Object.isFrozen(BUNDLED_PARTS.language.files.language)).toBe(false);
     expect(Object.isFrozen(BUNDLED_PARTS.language.files.words)).toBe(false);
+  });
+});
+
+describe('the web app\'s catalogue', () => {
+  it('is the bundled one with the web app\'s messages: tep and the package carry only the core\'s, a configuration\'s and tep\'s', () => {
+    expect(Object.keys(bundled().language.messages)).toEqual(['core', 'config', 'cli']);
+    expect(Object.keys(bundledWeb().language.messages)).toEqual(['core', 'config', 'cli', 'web', 'scoringPage', 'prompts']);
+    expect(bundledWeb().language.words).toEqual(bundled().language.words);
+    expect(bundledWeb()).toBe(bundledWeb());
+  });
+
+  it('checks the web app\'s messages as it checks the rest', () => {
+    const messages = WEB_PARTS.language.files.messages as { web: Record<string, string> };
+    expect(failure(withFile('language', 'messages', { ...messages, web: { ...messages.web, 'test.open': 'Hello {name' } }, WEB_PARTS)).problems).toEqual([
+      { file: 'languages/en/messages/web.json', path: 'test.open', message: 'expected , or } after {name (at character 12)' },
+    ]);
   });
 });
 
@@ -369,7 +386,7 @@ describe('a catalogue that fails its check', () => {
       { file: 'languages/en/messages/core.json', path: 'test.tag', message: '<em> is not closed (at character 1)' },
     ]);
     expect(failure(withFile('language', 'messages', { ...messages, cli: undefined })).problems).toEqual([{ file: 'languages/en/messages/cli.json', path: '', message: 'the file is missing' }]);
-    expect(failure(withFile('language', 'messages', {})).problems.map((p) => p.file)).toEqual(['core', 'config', 'cli', 'web', 'scoring-page', 'prompts'].map((f) => `languages/en/messages/${f}.json`));
+    expect(failure(withFile('language', 'messages', {})).problems.map((p) => p.file)).toEqual(['core', 'config', 'cli'].map((f) => `languages/en/messages/${f}.json`));
   });
 
   it('names a message id the data names that is not a message, or a message that takes values the code does not fill in', () => {

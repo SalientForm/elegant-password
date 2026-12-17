@@ -787,8 +787,19 @@ export const languageSchema = z.strictObject({
   swaps: swapsFileSchema,
   commonPasswords: commonPasswordsFileSchema,
   ruleText: ruleTextFileSchema,
-  /** The messages, one file for each part of the app (languages/<code>/messages/<file>.json). */
-  messages: z.strictObject(Object.fromEntries(MESSAGE_FILES.map((f) => [f, messagesFileSchema])) as Record<(typeof MESSAGE_FILES)[number], typeof messagesFileSchema>),
+  /**
+   * The messages, one file for each part of the app (languages/<code>/messages/<file>.json). Every catalogue has
+   * the core's, a configuration's and tep's; the web app's three are its alone (src/catalog/web.ts adds them), so
+   * tep and the package do not carry the web's words.
+   */
+  messages: z.strictObject({
+    core: messagesFileSchema,
+    config: messagesFileSchema,
+    cli: messagesFileSchema,
+    web: messagesFileSchema.optional(),
+    scoringPage: messagesFileSchema.optional(),
+    prompts: messagesFileSchema.optional(),
+  } satisfies Record<(typeof MESSAGE_FILES)[number], z.ZodType>),
 });
 
 // ---------------------------------------------------------------- the catalogue

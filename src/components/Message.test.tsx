@@ -5,7 +5,7 @@
 
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { bundled, BUNDLED_PARTS, loadCatalog, useCatalog, type Catalog } from '../lib/catalog';
+import { bundledWeb, BUNDLED_PARTS, loadCatalog, useCatalog, type Catalog } from '../lib/catalog';
 import { msgNodes } from '../lib/messages';
 import { Message } from './Message';
 
@@ -27,7 +27,7 @@ function withMessages(extra: Record<string, string>): Catalog {
 const html = (id: string, params?: Parameters<typeof msgNodes>[1]) => render(<p><Message id={id} params={params} /></p>).container.innerHTML;
 
 describe('a message read into runs and tags', () => {
-  afterEach(() => useCatalog(bundled()));
+  afterEach(() => useCatalog(bundledWeb()));
 
   it('holds each tag with what it encloses, and joins text next to text into one run', () => {
     useCatalog(withMessages(MESSAGES));
@@ -58,7 +58,7 @@ describe('a message read into runs and tags', () => {
 describe('<Message>', () => {
   afterEach(() => {
     cleanup();
-    useCatalog(bundled());
+    useCatalog(bundledWeb());
   });
 
   it('draws the tags as elements, the same markup as the JSX it stands in for', () => {

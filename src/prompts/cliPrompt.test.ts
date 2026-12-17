@@ -3,6 +3,7 @@ import { exitMeanings } from '../cli/errors';
 import { cliFields, keyPath, META_FLAGS } from '../cli/fields';
 import { main } from '../cli/main';
 import { fakeIo } from '../cli/testing';
+import { bundledWeb } from '../lib/catalog';
 import { buildCliPrompt, CLI_FILES, SHARED_CORE } from './cliPrompt';
 import { buildSpecPrompt } from './specPrompt';
 
@@ -43,7 +44,7 @@ describe('the CLI prompt', () => {
 
   it('gives the JSON output the keys tep g writes: the top level\'s and each suggestion\'s, in their order', async () => {
     const io = fakeIo();
-    expect(await main(['g', '--format', 'json', '-n', '1', '--quiet'], io)).toBe(0);
+    expect(await main(['g', '--format', 'json', '-n', '1', '--quiet'], io, bundledWeb)).toBe(0); // the web app's catalogue stays installed
     /** An object's keys as the prompt writes them: a map's and a list of maps' own keys after the key, nothing after any other. */
     const shapeOf = (value: object): string => {
       const within = (v: unknown) => (Array.isArray(v) ? (typeof v[0] === 'object' && v[0] !== null ? `: [${shapeOf(v[0] as object)}]` : '') : typeof v === 'object' && v !== null ? `: ${shapeOf(v)}` : '');

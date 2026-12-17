@@ -913,6 +913,7 @@ describe.skipIf(!ON)('the golden master', () => {
 
   it('tep: help, every flag, generate under every preset, config and uninstall, wizard transcripts', LONG, async () => {
     const { main } = await import('./cli/main');
+    const { bundledWeb } = await import('./lib/catalog');
     const { fakeIo } = await import('./cli/testing');
     const { cliFields, META_FLAGS } = await import('./cli/fields');
     const { modeNames, siteNames } = await import('./lib/config/fields');
@@ -926,7 +927,7 @@ describe.skipIf(!ON)('the golden master', () => {
     const tep = async (args: string[], over: Parameters<typeof fakeIo>[0] & { file?: string } = {}) => {
       reseed(5000 + n++);
       const io = fakeIo(over);
-      const code = await main(args, io);
+      const code = await main(args, io, bundledWeb); // the web app's catalogue stays installed for the pages
       const entry: Record<string, unknown> = { args: args.map(tidy), code, out: tidy(io.out()), err: tidy(io.err()) };
       if (over.steps) {
         entry.asked = JSON.parse(tidy(JSON.stringify(io.prompts.asked)));

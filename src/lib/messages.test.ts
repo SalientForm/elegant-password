@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseMessage } from '../catalog/messageFormat';
-import { bundled, BUNDLED_PARTS, loadCatalog, useCatalog, type Catalog } from './catalog';
+import { bundledWeb, BUNDLED_PARTS, loadCatalog, useCatalog, type Catalog } from './catalog';
 import { formatNumber, has, joinList, msg, plain } from './messages';
 
 const MESSAGES: Record<string, string> = {
@@ -31,7 +31,7 @@ function withMessages(extra: Record<string, string>): Catalog {
 }
 
 describe('a message filled in', () => {
-  afterEach(() => useCatalog(bundled()));
+  afterEach(() => useCatalog(bundledWeb()));
   const install = () => useCatalog(withMessages(MESSAGES));
 
   it('puts each value in where it is named, as it is', () => {
@@ -101,8 +101,8 @@ describe('a message filled in', () => {
 });
 
 describe('a message as it is written', () => {
-  it('reads every message of the bundled catalogue', () => {
-    for (const [file, messages] of Object.entries(bundled().language.messages)) for (const text of Object.values(messages)) expect(() => parseMessage(text), `${file}: ${text}`).not.toThrow();
+  it('reads every message of the web app\'s catalogue, the bundled one\'s included', () => {
+    for (const [file, messages] of Object.entries(bundledWeb().language.messages)) for (const text of Object.values(messages)) expect(() => parseMessage(text), `${file}: ${text}`).not.toThrow();
   });
 
   it.each([

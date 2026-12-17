@@ -2066,6 +2066,18 @@
       },
       {
         "kind": "group",
+        "title": "the web app's catalogue"
+      },
+      {
+        "kind": "test",
+        "title": "is the bundled one with the web app's messages: tep and the package carry only the core's, a configuration's and tep's"
+      },
+      {
+        "kind": "test",
+        "title": "checks the web app's messages as it checks the rest"
+      },
+      {
+        "kind": "group",
         "title": "a catalogue that fails its check"
       },
       {
@@ -4351,7 +4363,7 @@
       },
       {
         "kind": "test",
-        "title": "is the bundled one in the tests, as in the front ends (src/test.setup.ts)"
+        "title": "is the web app's in the tests, as in the web app (src/test.setup.ts)"
       },
       {
         "kind": "test",
@@ -5960,7 +5972,7 @@
       },
       {
         "kind": "test",
-        "title": "reads every message of the bundled catalogue"
+        "title": "reads every message of the web app's catalogue, the bundled one's included"
       },
       {
         "kind": "test",

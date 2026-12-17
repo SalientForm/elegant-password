@@ -3,7 +3,8 @@
 // (src/main.tsx), tep (src/cli/main.ts, from bin.ts) and the tests' setup
 // file (src/test.setup.ts) install it before anything is made. A caller
 // that installs none, such as a package user who imports one function, gets
-// the bundled English catalogue.
+// the bundled English catalogue. The web app installs `bundledWeb()`: the
+// bundled one with the web app's own messages (src/catalog/web.ts).
 //
 // A table built from the data (a key map, a pool, a rank list) goes through
 // `derived`, never a module-level constant: a constant is computed when its
@@ -15,6 +16,7 @@ import { bundled } from '../catalog/load';
 import type { Catalog } from '../catalog/schema';
 
 export { bundled, BUNDLED_PARTS, CatalogError, loadCatalog, type CatalogParts, type CatalogProblem, type PartFiles } from '../catalog/load';
+export { bundledWeb, WEB_PARTS } from '../catalog/web';
 export type { Catalog } from '../catalog/schema';
 
 let installed: Catalog | undefined;
