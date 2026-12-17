@@ -839,7 +839,8 @@ function sentenceLevel(words: readonly string[], roles: readonly WordRole[], hin
   let w = [...words];
   let r = [...roles];
   const steps: string[] = [];
-  if (req.includeNumber && !w.some(isNumber)) {
+  // A digit required means a leading number, as for a drawn sentence: the box reads "Always on while digits are required" (item 10).
+  if ((req.includeNumber || req.minDigits > 0) && !w.some(isNumber)) {
     const options = pools(req.comfort, req.minDigits).num;
     const n = options[randomInt(options.length, rng)]!;
     w = [n, ...w];

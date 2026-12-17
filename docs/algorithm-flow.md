@@ -24,7 +24,7 @@ their own step.
 | Deliberate swaps (typing ease) | specific | On by default. A whole word with a same-finger jump or a reach of 6+ key widths is typed with one fixed sound-alike misspelling that removes it (`wise` → `wyse`, `ease.ts`). A fixed function of the word: 0 bits. Planning counts words at their typed length with unchanged pool sizes; letters only, so the separator and symbol rules never meet it; fitting swaps the words still whole unless that leaves too few letters for the uppercase rule. |
 | Target bits | specific | Among templates that reach the target, the shortest expected length wins; otherwise the strongest, with a warning. A warning also says when no fitted password reaches the target, for a drawn sentence or the user's own, and each card below it is marked. |
 | Shortest that meets the target | specific | Before the choice, each template's length windows are cut, together, to the fewest characters at which its count reaches 2^target (one length when the first that fits already does; left alone when no cut reaches it). Bits are exact over the cut set. Fitting then compresses each password toward the shortest whose figure still reaches the target, for every sentence, kept or typed; a compress-toward length wins over it, and a sentence padded up to the minimum is not shortened first. |
-| Number | specific | Drawn: placed in front of a random noun phrase; the position is counted as bits. A sentence with no number gets one in front when a leading number is asked for, in the hint too. |
+| Number | specific | Drawn: placed in front of a random noun phrase; the position is counted as bits. A sentence with no number gets one in front when a leading number is asked for or a digit is required, in the hint too. |
 | Capital initials | specific | Fitting turns N random words into one capital letter, keeping enough letters for the uppercase rule. Drawing counts them at fixed-priority positions (the slot's pool becomes its distinct initials) so the sentence is long enough. Never swapped. |
 | Two-letter words | specific | Fitting types N random words of four or more letters as first letter + last consonant, the hint keeping the word. Drawing counts them at fixed-priority positions (pool becomes distinct pairs). Never swapped. |
 | Made-up nouns | specific | Drawn: the first N noun slots draw from the key-roll words (all lowercase or ALL CAPS). A sentence with fewer: nouns on the list become them, in the hint too, with a warning when there are too few. Never shrunk, swapped or recased. |
@@ -146,7 +146,7 @@ in the "Fitting the sentence" card; `tep g --sentence` takes the same path.
 ```mermaid
 flowchart TD
   A[Sentence] --> B[typed: normalise: strip accents, lowercase,\nremove apostrophes, split on non a-z0-9;\ndrawn: its words, with their parts of speech]
-  B --> B2[once per batch: a leading number first when asked for\nand there is none; nouns on the list → made-up nouns\nuntil there are as many as asked; both in the hint]
+  B --> B2[once per batch: a leading number first when asked for\nor a digit is required, and there is none; nouns on the list → made-up nouns\nuntil there are as many as asked; both in the hint]
   B2 --> C[tokens: word / number / small word / made-up noun]
   C --> D[small words → capital initials;\nN random words → initials;\nN random words of 4+ letters → two letters;\nall keep enough letters for the uppercase rule]
   D --> E[shrink long words: drop vowels or first + last]

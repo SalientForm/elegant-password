@@ -1521,7 +1521,7 @@
       },
       {
         "kind": "test",
-        "title": "a \"$\" separator after a shortened word is read by the memorability breakdown as a swapped \"s\", costing five points, though the card lists no random swap"
+        "title": "a \"$\" separator after a shortened word is read as the separator, not a swapped \"s\": the breakdown and memorability are as with \";\""
       },
       {
         "kind": "test",
@@ -4943,6 +4943,10 @@
       },
       {
         "kind": "test",
+        "title": "puts the leading number first whenever digits are required, with \"Include a number\" off too, as for a drawn sentence (item 10)"
+      },
+      {
+        "kind": "test",
         "title": "types random words of four or more letters as their first and last consonant, the hint keeping the word"
       },
       {
@@ -5930,6 +5934,10 @@
       {
         "kind": "test",
         "title": "reads a symbol a swap could also make as the separator when that reads more of the password"
+      },
+      {
+        "kind": "test",
+        "title": "reads a symbol that a swap could make but that separates initials as the separator, never as a swap (item 7)"
       },
       {
         "kind": "test",

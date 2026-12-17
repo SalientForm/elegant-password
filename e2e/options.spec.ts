@@ -1159,18 +1159,15 @@ test.describe('requirement fields', () => {
     // An uppercase letter required again is already there: the small word typed as a capital.
     await tick(page, 'Uppercase letters').check();
     expect(await submit(page)).toEqual([PLAIN]);
-    // As it is: with a digit required the box reads ticked and "always on", yet its own setting stays off, and the
-    // digit is one swap made for the rule, or one digit at either end, never the number.
+    // With a digit required the box reads ticked and "always on", and so it is: the number goes in front of the sentence,
+    // as for a drawn one (item 10), while the box's own setting stays off for when digits are no longer required.
     const number = tick(page, /^Include a number/);
     await tick(page, 'Digits').check();
     await expect(number).toBeChecked();
     await expect(number).toBeDisabled();
     await expect(page.getByText('Always on while digits are required under Must contain.')).toBeVisible();
     let made = await submit(page);
-    for (const password of made) {
-      expect(password.match(/\d/g), password).toHaveLength(1);
-      expect(password.split(' ').filter((word) => !/^\d$/.test(word)), password).toHaveLength(5);
-    }
+    for (const password of made) expect(password, password).toMatch(/^\d+ sally eats swts O sndys$/);
     expect(((await savedConfig(page)) as Config).options.number).toBe(false);
     await everyCheckMet(page);
     // With the box left on, the number goes in front of the sentence.

@@ -101,7 +101,9 @@ describe('fromSentence', () => {
   });
 
   it('meets "at least N" rules by swaps, a number of its own, or closing marks, and says which', () => {
-    const r = fromSentence('the otters eat their salad at noon', req({ minDigits: 2, minSymbols: 3, minUppercase: 3, separator: ' ', count: 10 }), undefined, {
+    // A sentence with no number takes a leading number of the digits required; one with a shorter number (here "2", one
+    // digit of two) has the rest made up by swaps or a number of its own at either end.
+    const r = fromSentence('the 2 otters eat their salad at noon', req({ minDigits: 2, minSymbols: 3, minUppercase: 3, separator: ' ', count: 10 }), undefined, {
       rng: seeded(6),
     });
     const hows = new Set<string>();
@@ -133,12 +135,13 @@ describe('fromSentence', () => {
     // The words scored from their text, but never above the password's own text reading: a shortened word is charged by the letters typed.
     expect(cold.bits).toBe(Math.min(cold.sentenceBits, cold.textBits));
     expect(cold.leftoverBits).toBe(0);
-    // A digit rule forces one digit twist; where it lands is random, so it counts.
+    // A digit rule adds a leading number, drawn, so it counts.
     const none = fromSentence('four little words here', req({ twists: 0, count: 1 }), undefined, { rng: seeded() });
+    expect(none.suggestions[0]!.hint).toMatch(/^[0-9]+ four little words here$/);
     const forced = none.suggestions[0]!;
     expect(forced.bits).toBe(scoreCold(forced.password, forced.hint).bits + forced.separatorBits);
     expect(forced.bits).toBeGreaterThan(0);
-    const some = fromSentence('four little words here', req({ separator: ';', twists: 2, count: 1 }), undefined, { rng: seeded(2) }); // a seed that meets the digit rule by a swap
+    const some = fromSentence('four little words here', req({ separator: ';', twists: 2, minDigits: 0, count: 1 }), undefined, { rng: seeded(2) });
     expect(some.suggestions[0]!.bits).toBeGreaterThan(3);
     expect(some.suggestions[0]!.hint).toBe('four little words here');
   });
@@ -176,8 +179,8 @@ describe('padding', () => {
   });
 
   it('adds a whole word only when more than 3 characters short, and uses repeats, digits and marks for the rest', () => {
-    // "Hi;th3re" is 8 characters; 12 wants 4 more: too few for a word, so one repeat and the tag.
-    const small = short({ minLength: 12, maxLength: 32 }, {}, 'hi there', 2).suggestions[0]!; // a seed that meets the digit rule by a swap
+    // "Hi;there" is 8 characters; 12 wants 4 more: too few for a word, so one repeat and the tag.
+    const small = short({ minLength: 12, maxLength: 32, minDigits: 0 }).suggestions[0]!;
     expect(small.password).toHaveLength(12);
     expect(small.words.some((w) => w.slot === 'fluff')).toBe(false);
     // 30 wants 22 more: words fill most of it.
@@ -320,8 +323,9 @@ describe('fromSentence: fits found by review', () => {
 describe('variety across a batch of one sentence', () => {
   it('ends passwords in different closing symbols, meets the digit rule by a swap or a number at either end, and varies the swaps', () => {
     const r = fromSentence(
-      'my dog runs fast',
-      req({ allowSpaces: true, separator: ' ', allowedSymbols: '!?.$#', minSymbols: 2, minDigits: 1, twists: 1, count: 20 }),
+      // A number in the sentence one digit short of the rule: the digit missing comes by a swap or a number at either end.
+      'my 1 dog runs fast',
+      req({ allowSpaces: true, separator: ' ', allowedSymbols: '!?.$#', minSymbols: 2, minDigits: 2, twists: 1, count: 20 }),
       undefined,
       { rng: seeded(8) },
     );
@@ -661,6 +665,22 @@ describe('the drawing options on any sentence', () => {
     const has = fromSentence('Sally paints 3 otters', req({ includeNumber: true, minDigits: 0 }), undefined, { rng: seeded(1) });
     expect(has.words).toEqual(['sally', 'paints', '3', 'otters']);
     expect(met(r) && met(has)).toBe(true);
+  });
+
+  it('puts the leading number first whenever digits are required, with "Include a number" off too, as for a drawn sentence (item 10)', () => {
+    for (const minDigits of [1, 2, 4]) {
+      const r = fromSentence(sentence, req({ includeNumber: false, minDigits, count: 5 }), undefined, { rng: seeded(minDigits) });
+      const n = r.words[0]!;
+      expect(n, `${minDigits}`).toMatch(minDigits === 1 ? /^[0-9]{1,2}$/ : new RegExp(`^[0-9]{${minDigits}}$`)); // one digit: 2 to 99, as drawn
+      for (const x of r.suggestions) {
+        expect(x.hint).toBe(`${n} ${sentence}`);
+        expect(x.steps[0]).toBe(`added ${n} in front: a leading number`);
+        expect(x.steps.join(' ')).not.toMatch(/for the digit rule/);
+      }
+      expect(met(r)).toBe(true);
+    }
+    // No digit required and the box off: no number.
+    expect(fromSentence(sentence, req({ includeNumber: false, minDigits: 0 }), undefined, { rng: seeded(1) }).words[0]).toBe('sally');
   });
 
   it('types random words of four or more letters as their first and last consonant, the hint keeping the word', () => {
