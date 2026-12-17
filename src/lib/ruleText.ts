@@ -162,7 +162,6 @@ function liftSymbolLists(text: string): { text: string; lists: SymbolList[] } {
       else if (')]}'.includes(raw.at(-1)!) && raw.length > 1 && !raw.includes({ ')': '(', ']': '[', '}': '{' }[raw.at(-1)!]!)) end--;
       else break;
     }
-    if (end <= start) continue;
     let parts = text
       .slice(start, end)
       .split(/\s+/)

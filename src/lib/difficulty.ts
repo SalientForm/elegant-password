@@ -234,10 +234,9 @@ export function measure(password: string, chunks: number, mode: TypingMode = DEF
   };
 }
 
+/** The level a value lands on: how many of the cut-points it has reached. */
 export function levelFor(value: number, cutPoints: Criterion['cutPoints'], higherIsEasier = false): Level {
-  let level = 0;
-  for (const cut of cutPoints) if (higherIsEasier ? value <= cut : value >= cut) level++;
-  return level as Level;
+  return cutPoints.filter((cut) => (higherIsEasier ? value <= cut : value >= cut)).length as Level;
 }
 
 /** Each level spans this many points: 0-20, 21-40, 41-60, 61-80, 81-100. */

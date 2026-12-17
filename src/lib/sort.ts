@@ -10,21 +10,17 @@ export const DEFAULT_SORT: SortOrder = 'difficulty';
 
 type Sortable = Pick<Suggestion, 'strength' | 'difficulty' | 'memorability'>;
 
-/** The comparisons for an order, first the main key, then the tie-breakers. */
-const KEYS: Record<SortOrder, ((a: Sortable, b: Sortable) => number)[]> = {
-  memorability: [(a, b) => b.memorability - a.memorability, (a, b) => a.difficulty.score - b.difficulty.score, (a, b) => b.strength - a.strength],
-  difficulty: [(a, b) => a.difficulty.score - b.difficulty.score, (a, b) => b.strength - a.strength, (a, b) => b.memorability - a.memorability],
-  strength: [(a, b) => b.strength - a.strength, (a, b) => a.difficulty.score - b.difficulty.score, (a, b) => b.memorability - a.memorability],
+/** Each key's comparison: the most memorable, the easiest to type, the strongest first. */
+const BY: Record<SortOrder, (a: Sortable, b: Sortable) => number> = {
+  memorability: (a, b) => b.memorability - a.memorability,
+  difficulty: (a, b) => a.difficulty.score - b.difficulty.score,
+  strength: (a, b) => b.strength - a.strength,
 };
+/** The keys that break an order's ties, in turn. */
+const THEN: Record<SortOrder, readonly SortOrder[]> = { memorability: ['difficulty', 'strength'], difficulty: ['strength', 'memorability'], strength: ['difficulty', 'memorability'] };
 
+/** Sorted by the order's key, then its tie-breakers; what is still tied stays in the order it came (the sort is stable). */
 export function sortSuggestions<T extends Sortable>(suggestions: readonly T[], order: SortOrder): T[] {
-  const indexed = suggestions.map((s, i) => ({ s, i }));
-  indexed.sort((a, b) => {
-    for (const key of KEYS[order]) {
-      const d = key(a.s, b.s);
-      if (d !== 0) return d;
-    }
-    return a.i - b.i;
-  });
-  return indexed.map((x) => x.s);
+  const keys = [order, ...THEN[order]].map((key) => BY[key]);
+  return [...suggestions].sort((a, b) => keys.map((by) => by(a, b)).find((d) => d !== 0) ?? 0);
 }
