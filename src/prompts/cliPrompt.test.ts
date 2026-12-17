@@ -32,7 +32,7 @@ describe('the CLI prompt', () => {
 
   it('lists every CLI file that exists', () => {
     const files = Object.keys(import.meta.glob('../cli/*.ts')).filter((f) => !/\.test\.ts$|testing\.ts$/.test(f)).map((f) => f.replace('../cli/', ''));
-    const listed = CLI_FILES.flatMap(([f]) => f.split(', '));
+    const listed = CLI_FILES.flat();
     expect(new Set(listed)).toEqual(new Set(files));
   });
 

@@ -1,6 +1,12 @@
-// The Markdown both of the Fun page's prompts are written in.
+// The Markdown both of the Fun page's prompts are written in. Their words are
+// messages of the catalogue's prompts.json (prompts.*), read with say(); the
+// shape (headings, lists, tables, code blocks) and every figure stay here.
 
+import { plain, type MessageParams } from '../lib/messages';
 import testTitles from '../lib/testTitles.json';
+
+/** A message of the prompt documents, as plain Markdown: `spec.intro` is prompts.spec.intro. */
+export const say = (id: string, params?: MessageParams) => plain(`prompts.${id}`, params);
 
 export const code = (s: string) => `\`${s}\``;
 

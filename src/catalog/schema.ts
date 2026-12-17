@@ -773,10 +773,11 @@ export const messagesFileSchema = z.record(messageKey, z.string());
  * config.json, a configuration's (src/lib/config); cli.json, tep's
  * (src/cli); web.json, the web app's (src/App.tsx, src/components,
  * src/state, src/frameGuard.ts); scoring-page.json, the Scoring page's
- * prose. A file's name in camelCase is its messages' first word:
+ * prose; prompts.json, the Fun page's two prompt documents (src/prompts). A
+ * file's name in camelCase is its messages' first word:
  * scoring-page.json's are scoringPage.*.
  */
-export const MESSAGE_FILES = ['core', 'config', 'cli', 'web', 'scoringPage'] as const;
+export const MESSAGE_FILES = ['core', 'config', 'cli', 'web', 'scoringPage', 'prompts'] as const;
 
 /** A language. */
 export const languageSchema = z.strictObject({

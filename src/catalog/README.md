@@ -18,7 +18,7 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
 | --- | --- | --- |
 | `shared/` | Data that is the same in every language: limits, presets, scoring tables, measures | `limits.json`, `presets.json`, `scoring.json`, `measures.json` (below) |
 | `layouts/<id>/` | A keyboard layout | `layout.json`, `typing.json` (below) |
-| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `grammar.json`, `swaps.json`, `common-passwords.json`, `rule-text.json`, `messages/core.json`, `messages/config.json`, `messages/cli.json`, `messages/web.json`, `messages/scoring-page.json` (below) |
+| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `grammar.json`, `swaps.json`, `common-passwords.json`, `rule-text.json`, `messages/core.json`, `messages/config.json`, `messages/cli.json`, `messages/web.json`, `messages/scoring-page.json`, `messages/prompts.json` (below) |
 
 ### shared/
 
@@ -128,11 +128,12 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
 - `rule-text.json`: the vocabulary the rules-text reader (`src/lib/ruleText.ts`) reads a site's pasted rules with
   (below).
 - `messages/core.json`, `messages/config.json`, `messages/cli.json`, `messages/web.json`,
-  `messages/scoring-page.json`: every sentence the core, a configuration (`src/lib/config/`: the settings'
-  descriptions, value errors, the checker's and the YAML reader's problems, the YAML text's comments), tep
-  (`src/cli/`: help, flags, errors, the wizard, output), the web app (`src/App.tsx`, `src/components/`, `src/state/`
-  and the frame guard: every heading, label, button, tooltip, hint and notice) and the Scoring page's prose say, by
-  key (below). `messages/` has one file a front end or area (`MESSAGE_FILES` in `schema.ts`); a file's name in
+  `messages/scoring-page.json`, `messages/prompts.json`: every sentence the core, a configuration (`src/lib/config/`:
+  the settings' descriptions, value errors, the checker's and the YAML reader's problems, the YAML text's comments),
+  tep (`src/cli/`: help, flags, errors, the wizard, output), the web app (`src/App.tsx`, `src/components/`,
+  `src/state/` and the frame guard: every heading, label, button, tooltip, hint and notice), the Scoring page's prose
+  and the Fun page's two prompt documents (`src/prompts/`: each heading, paragraph, list item and table heading of
+  the rebuild prompt, `prompts.spec.*`, and of the CLI prompt, `prompts.cli.*`) say, by key (below). `messages/` has one file a front end or area (`MESSAGE_FILES` in `schema.ts`); a file's name in
   camelCase is its messages' first word (`scoring-page.json`'s are `scoringPage.*`).
 
 Seeded draws index into the lists, so their order is part of the data: a word moved changes every password drawn after
@@ -244,12 +245,14 @@ the bullets and list markers, and the punctuation that ends a clause.
 
 Every sentence, label, hint, warning, step and problem the core and tep give is a message: `messages/core.json` maps
 a key (`warning.noSwaps`) to its text, and the code names it by id, the file's name and the key
-(`core.warning.noSwaps`); `config.json` holds `config.*`, `cli.json` `cli.*`, `web.json` `web.*` and
-`scoring-page.json` `scoringPage.*`. tep formats with `plain`: a terminal shows no tags. The web app formats plain
+(`core.warning.noSwaps`); `config.json` holds `config.*`, `cli.json` `cli.*`, `web.json` `web.*`,
+`scoring-page.json` `scoringPage.*` and `prompts.json` `prompts.*`. tep formats with `plain`: a terminal shows no tags. The web app formats plain
 text (a text node or an attribute) with `plain` too, and text with tags with `<Message>` (`src/components/Message.tsx`),
 which draws each tag as its element from `msgNodes(id, params)`, the message read into runs of text and tags; a value
 is always text there, never a tag. A layout (help's columns, the review screen, the example config, a page's
-paragraphs, lists and tables) stays code, and takes each paragraph, cell and comment from a message.
+paragraphs, lists and tables, a prompt document's headings, lists and tables) stays code, and takes each paragraph,
+cell and comment from a message. A prompt document is Markdown, read with `plain` (`say` in `src/prompts/markdown.ts`):
+its code spans and emphasis are Markdown, never tags, and a brace or backslash in it is escaped.
 The data names messages the same way: a label in `presets.json` is `core.site.typical.label`. `src/lib/messages.ts`
 formats them: `msg(id, params)` keeps the tags, `plain(id, params)` drops them; a missing message or parameter
 throws.

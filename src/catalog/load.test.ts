@@ -369,7 +369,7 @@ describe('a catalogue that fails its check', () => {
       { file: 'languages/en/messages/core.json', path: 'test.tag', message: '<em> is not closed (at character 1)' },
     ]);
     expect(failure(withFile('language', 'messages', { ...messages, cli: undefined })).problems).toEqual([{ file: 'languages/en/messages/cli.json', path: '', message: 'the file is missing' }]);
-    expect(failure(withFile('language', 'messages', {})).problems.map((p) => p.file)).toEqual(['core', 'config', 'cli', 'web', 'scoring-page'].map((f) => `languages/en/messages/${f}.json`));
+    expect(failure(withFile('language', 'messages', {})).problems.map((p) => p.file)).toEqual(['core', 'config', 'cli', 'web', 'scoring-page', 'prompts'].map((f) => `languages/en/messages/${f}.json`));
   });
 
   it('names a message id the data names that is not a message, or a message that takes values the code does not fill in', () => {

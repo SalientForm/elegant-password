@@ -3,7 +3,7 @@ title: Fun
 status: live
 summary: A full rebuild-the-app prompt for the app and then for the command line, generated from the code, to read or download.
 routes: [/fun]
-sources: [src/components/FunPage.tsx, 'src/prompts/**', 'src/lib/devStats*', src/lib/testTitles.json]
+sources: [src/components/FunPage.tsx, 'src/prompts/**', 'src/catalog/languages/*/messages/prompts.json', 'src/lib/devStats*', src/lib/testTitles.json]
 tests: [src/lib/testTitles.test.ts]
 ---
 
