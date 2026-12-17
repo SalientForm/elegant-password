@@ -214,21 +214,18 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
               <span className="field-label">Hint:</span> {hint}
             </p>
             <div className="chips">
-              {words.map((w, i) => (
-                <span
-                  className={`chip ${w.slot}${initials.includes(w) ? ' initial' : w.text !== w.original ? ' twisted' : ''}`}
-                  key={i}
-                  title={w.text !== w.original ? `changed from "${w.original}"` : undefined}
-                >
-                  <span>{w.text}</span>
-                  {(() => {
-                    // Your own words need no part-of-speech label; only show what they were when they changed.
-                    const label = w.slot === 'yours' ? '' : roleLabel(w);
-                    const text = w.text !== w.original ? (label ? `${label}: ${w.original}` : w.original) : label;
-                    return text ? <small>{text}</small> : null;
-                  })()}
-                </span>
-              ))}
+              {words.map((w, i) => {
+                const changed = w.text !== w.original;
+                // Your own words need no part-of-speech label; only show what they were when they changed.
+                const role = w.slot === 'yours' ? '' : roleLabel(w);
+                const label = changed ? (role ? `${role}: ${w.original}` : w.original) : role;
+                return (
+                  <span className={`chip ${w.slot}${initials.includes(w) ? ' initial' : changed ? ' twisted' : ''}`} key={i} title={changed ? `changed from "${w.original}"` : undefined}>
+                    <span>{w.text}</span>
+                    {label && <small>{label}</small>}
+                  </span>
+                );
+              })}
             </div>
             {mine ? (
               <p>It is your own sentence, so you already know it. Remember how it was changed:</p>

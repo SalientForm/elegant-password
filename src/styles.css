@@ -94,9 +94,8 @@ h3 { font-size: 0.95rem; margin-bottom: 0.5rem; }
 .topbar .credits { flex: none; display: grid; justify-items: end; gap: 0.1rem; }
 .topbar .brand, .topbar .license { font-size: 0.78rem; font-weight: 400; font-style: italic; white-space: nowrap; }
 .topbar .brand { opacity: 0.45; }
-.topbar .license { color: var(--muted); } /* a link people may need: muted, at full contrast (4.5:1 or better on both themes), not faded */
+.topbar .license { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; } /* a link people may need: muted, at full contrast (4.5:1 or better on both themes), not faded */
 .topbar .brand strong { font-weight: 700; }
-.topbar .license { text-decoration: underline; text-underline-offset: 2px; }
 .topbar .license:hover, .topbar .license:focus-visible { color: var(--ink); }
 /* Medium widths and below (1100 px): the credit keeps its place at the right of the title row, and the title, description and credit take fixed sizes. */
 @media (max-width: 1100px) {
@@ -149,7 +148,6 @@ main.columns > .sidebar::after, main.columns > .results::after, main.columns > .
 main.columns > .sidebar::after, main.columns > .aside::after { margin-top: -1rem; }
 main.columns > .results::after { margin-top: -0.9rem; }
 main.columns:has(.apply-bar) > .results::after { height: 7rem; } /* room under the column's end for the snackbar, a problem's two lines included */
-main.columns { padding-bottom: 0; }
 /*
  * Fewer than three columns fit (the app decides): between 800 and 1100 px two
  * columns stay open and stick like the desktop's; at 800 px and below the open
@@ -166,7 +164,6 @@ main.columns.narrow > .sidebar, main.columns.narrow > .results, main.columns.nar
 main.columns.narrow > .sidebar > *, main.columns.narrow > .results > *, main.columns.narrow > .aside > * { min-width: 0; } /* grid items would otherwise grow to their content and run under a strip */
 main.columns.narrow > .sidebar::after, main.columns.narrow > .results::after, main.columns.narrow > .aside::after { display: none; }
 main.columns > [hidden] { display: none; }
-fieldset { min-inline-size: 0; } /* the browser default, min-content, keeps a form from fitting a narrow column */
 main.columns > div:focus { outline: none; }
 main.columns > .strip { position: sticky; top: 0; height: 100vh; height: 100dvh; width: 2.25rem; display: flex; align-items: center; justify-content: center; align-self: start; }
 .strip-button { writing-mode: vertical-rl; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-weight: 600; font-size: 0.85rem; padding: 0.9rem 0.3rem; border-radius: 999px; min-height: 0; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); opacity: 0.65; }
@@ -204,7 +201,7 @@ main.columns.phone { display: block; }
 @media (max-width: 359px) { .phone-bar { grid-template-columns: 2.6rem minmax(0, 1fr) 0; } .phone-bar .section-tabs { gap: 0.25rem; } .phone-bar .section-tabs button { padding-inline: 0.45rem; } } /* below 360 px the empty track mirroring the hamburger gives its room to the tabs, which sit a little right of centre and closer together */
 @media (max-width: 600px) { main.columns.narrow { gap: 0.6rem; } main.columns > .strip { width: 2rem; } .strip-button { font-size: 0.8rem; padding: 0.8rem 0.25rem; } .segmented > button { min-width: 0; padding-inline: 0.3rem; font-size: 0.8rem; } }
 .segmented.sort { grid-template-columns: repeat(3, 1fr); }
-.scoring { display: grid; gap: 1rem; margin-bottom: 1rem; }
+.scoring, .fun { display: grid; gap: 1rem; margin-bottom: 1rem; }
 .scoring h3 { margin-top: 1rem; }
 .scoring .rubric-modes { grid-template-columns: repeat(4, 1fr); margin-top: 0.8rem; } /* the rubric's four modes in one row, two by two on a phone */
 @media (max-width: 600px) { .scoring .rubric-modes { grid-template-columns: repeat(2, 1fr); } }
@@ -231,7 +228,7 @@ main.columns.phone { display: block; }
 }
 
 .sidebar { display: grid; gap: 1rem; }
-.form, .twists { display: grid; gap: 0.9rem; }
+.form, .twists, .results, .batch { display: grid; gap: 0.9rem; }
 .twists h3 { font-size: 0.78rem; color: var(--muted); font-weight: 600; margin: 0.3rem 0 0.35rem; }
 .count { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 0.3rem; }
 .mappings { display: flex; flex-wrap: wrap; gap: 0.3rem; }
@@ -262,7 +259,7 @@ main.columns.phone { display: block; }
 .chip.twisted { outline: 1.5px solid var(--warn); }
 .twist-list { margin-top: 0.6rem !important; }
 .twist-list small { color: var(--muted); }
-fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.45rem; }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.45rem; min-inline-size: 0; } /* the browser default, min-content, keeps a form from fitting a narrow column */
 legend { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 0.35rem; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .field { display: grid; gap: 0.2rem; font-size: 0.85rem; }
@@ -301,15 +298,13 @@ button.ghost { border-color: transparent; color: var(--muted); }
 .paste-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: start; } /* what was understood beside the button, wrapping as it needs */
 .paste-actions .hint, .paste-actions .field-error { margin: 0; overflow-wrap: anywhere; } /* a long symbol list breaks rather than push the button off */
 
-.results { display: grid; gap: 0.9rem; }
 .results-head { display: flex; justify-content: space-between; align-items: center; }
 /* "Order by" over the three order buttons, and Refresh always at their right: the buttons shrink to make room, at any width, rather than wrap. */
 .results-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.3rem 0.75rem; }
 .results-tools > .field-label { grid-column: 1 / -1; }
-.results-tools .segmented.sort { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .results-tools .segmented.sort > button { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .results-tools .actions { flex-wrap: nowrap; }
-.panel.suggestions { container-type: inline-size; } /* the order row's narrowest rules go by the card's width */
+.panel.suggestions { display: grid; gap: 0.9rem; container-type: inline-size; } /* the order row's narrowest rules go by the card's width */
 .error, .warning { margin: 0; padding: 0.7rem 0.9rem; border-radius: var(--radius); font-size: 0.9rem; }
 .error { background: var(--bad-soft); color: var(--bad); }
 /* A batch that made no passwords: the reason, then the changes that would make some. */
@@ -321,8 +316,7 @@ div.error > * + * { margin-top: 0.4rem; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .card-head { display: grid; gap: 0.5rem; padding: 0.9rem 1.1rem; }
 .card-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; min-width: 0; }
-.card-row .actions { flex-wrap: wrap; min-width: 0; }
-.card-buttons { margin-left: auto; }
+.card-row .actions, .entry .actions { flex-wrap: wrap; min-width: 0; } /* badges, bits and buttons wrap onto new lines rather than widen the column */
 /* Every small icon button looks the same: one border colour, a white face and a subtle drop shadow. */
 .icon-button { width: 2rem; height: 2rem; padding: 0; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
 .icon-button.ghost { color: var(--muted); border-color: var(--line); }
@@ -333,7 +327,7 @@ div.error > * + * { margin-top: 0.4rem; }
 /* On a phone an icon button is as tall as a text field (its 0.9 rem line at 1.5, 0.4 rem padding top and bottom, and a 1 px border each side), and as wide, so it is easy to tap. */
 @media (max-width: 600px) { .icon-button { --field-height: calc(0.9rem * 1.5 + 0.8rem + 2px); width: var(--field-height); height: var(--field-height); } }
 /* One line; cut with an ellipsis only when it does not fit (the tip then shows it in full). */
-.password { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 100%; min-width: 0; }
+.password { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 100%; min-width: 0; user-select: text; }
 .card-row > .password { flex: 1 1 auto; min-width: 0; }
 /* Too narrow for the password and its buttons on one row: password, badges and buttons each on a row, centred. */
 .card-head.stacked .card-row { flex-direction: column; align-items: center; justify-content: center; } /* buttons and badges keep their own width, centred */
@@ -342,7 +336,7 @@ div.error > * + * { margin-top: 0.4rem; }
 .card-head.stacked .card-buttons { margin-left: 0; }
 .card-head.stacked .actions { justify-content: center; }
 .actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; } /* four badges and the bits figure wrap on a phone */
-.card-buttons { flex-wrap: nowrap; } /* its full width decides whether the card stacks */
+.card-buttons { margin-left: auto; flex-wrap: nowrap; } /* its full width decides whether the card stacks */
 .badge { font-size: 0.72rem; font-weight: 600; padding: 0.15rem 0.55rem; border-radius: 999px; white-space: nowrap; border: 1px solid currentColor; }
 .badge-tip { display: inline-block; }
 /* This session's bits figure: beside the badges, dim, not a score. */
@@ -381,9 +375,9 @@ table.rubric { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .chip.verb { background: var(--warn-soft); }
 
 .checks { list-style: none; padding: 0 !important; }
-.checks li::before { margin-right: 0.4rem; font-weight: 700; }
-.checks .met::before { content: '✓'; color: var(--accent); }
-.checks .unmet::before { content: '✗'; color: var(--bad); }
+.checks li::before, .typing-stats li::before { margin-right: 0.4rem; font-weight: 700; }
+.checks .met::before, .typing-stats .met::before { content: '✓'; color: var(--accent); }
+.checks .unmet::before, .typing-stats .unmet::before { content: '✗'; color: var(--bad); }
 
 /* The keyboard map scales with the viewport instead of scrolling: keys and gaps are in em. */
 .keyboard { margin-top: 0.8rem; display: grid; gap: 0.3em; font-family: ui-monospace, monospace; font-size: clamp(0.5rem, 2.2vw, 0.75rem); width: max-content; max-width: 100%; }
@@ -421,10 +415,9 @@ table.rubric { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
  * border, each choice a near-white button with the same darker border, the
  * active one filled.
  */
-.results-tools .segmented.sort { gap: 0.3rem; padding: 0.3rem; background: var(--bg); border: 1px solid var(--line-dark); border-radius: var(--radius); }
+.results-tools .segmented.sort { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.3rem; padding: 0.3rem; background: var(--bg); border: 1px solid var(--line-dark); border-radius: var(--radius); }
 .results-tools .segmented.sort button { border: 1px solid var(--line-dark); background: var(--toggle); padding: 0.5rem; border-radius: 7px; font-weight: 600; color: var(--muted); box-shadow: none; }
 .results-tools .segmented.sort button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.results-tools .segmented.sort button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 600px) { .results-tools .segmented.sort button { padding: 0.45rem 0.25rem; font-size: 0.75rem; } } /* on a phone the order labels are smaller and tighter, so all three fit on one row */
 /* The narrowest rows: each order button takes the width its label needs, out of what is shared, and the labels get smaller, so none is cut short before it has to be. */
 @container (max-width: 22rem) {
@@ -432,7 +425,6 @@ table.rubric { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
   .results-tools .segmented.sort { display: flex; gap: 0.15rem; padding: 0.2rem; }
   .results-tools .segmented.sort > button { flex: 1 1 auto; font-size: 0.7rem; padding-inline: 0.1rem; }
 }
-.panel.suggestions { display: grid; gap: 0.9rem; }
 .panel.suggestions > h2 { margin: 0; }
 .panel.suggestions .card { background: var(--bg); } /* a card inside the suggestions card */
 .sentence-in-question { margin: 0.5rem 0 0.25rem !important; }
@@ -467,7 +459,6 @@ textarea.sentence-text { display: block; font-family: inherit; color: var(--ink)
 .topnav { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); }
 .topnav a { padding: 0.5rem 0.9rem; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 0.9rem; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
-.fun { display: grid; gap: 1rem; margin-bottom: 1rem; }
 .fun-panel { display: grid; gap: 1rem; }
 .fun-head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; flex-wrap: wrap; }
 .fun-head > div:first-child { max-width: 60ch; }
@@ -504,22 +495,17 @@ textarea.sentence-text { display: block; font-family: inherit; color: var(--ink)
 
 /* Saved list, copy status and busy state */
 .selected-list { list-style: none; padding: 0; margin: 0.6rem 0 0; display: grid; gap: 0.6rem; }
-.entry { display: grid; gap: 0.4rem; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.entry { display: grid; gap: 0.4rem; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0; }
 .entry-main { display: grid; gap: 0.2rem; min-width: 0; }
 /* Never scroll sideways: a long password is cut with an ellipsis and shown in full on hover. */
 .entry .entry-password { font-size: 13pt; }
-.entry { min-width: 0; }
 /* The full-password tip: immediate, selectable, and stays while hovered. */
 .pw-tip-anchor { position: relative; display: block; min-width: 0; }
 .pw-tip-anchor:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 6px; } /* a focused badge shows its tip: that is how a keyboard user reads it */
 .tip-group { display: contents; } /* a row of badges is one tab stop, but its badges stay items of the row around it */
-.pw-tip:not(:has(> code)) { white-space: normal; word-break: normal; min-width: 14rem; font-family: inherit; font-size: 0.85rem; }
 /* Rendered at the document level with fixed positioning: nothing clips it, and it is kept inside the viewport. */
-.pw-tip { position: fixed; z-index: 60; padding: 0.5rem 0.65rem; background: var(--panel); color: var(--ink); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.2); max-width: min(60ch, calc(100vw - 16px)); white-space: pre-wrap; word-break: break-all; user-select: text; cursor: text; font-size: 0.95rem; pointer-events: auto; }
-.pw-tip code { background: transparent; }
-/* Badges, bits and buttons in an entry wrap onto new lines rather than widen the column. */
-.entry .actions { flex-wrap: wrap; min-width: 0; }
-.entry .badge, .entry .bits-label, .entry .copy-status { white-space: normal; }
+.pw-tip { position: fixed; z-index: 60; padding: 0.5rem 0.65rem; background: var(--panel); color: var(--ink); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.2); max-width: min(60ch, calc(100vw - 16px)); min-width: 14rem; user-select: text; cursor: text; font-size: 0.85rem; pointer-events: auto; }
+.entry .badge, .entry .copy-status { white-space: normal; }
 .selected .selected-list { overflow-x: clip; }
 .selected { display: grid; }
 .entry-hint { margin: 0; font-size: 0.85rem; color: var(--muted); }
@@ -529,18 +515,15 @@ textarea.sentence-text { display: block; font-family: inherit; color: var(--ink)
 .copy-status.failed { color: var(--warn); }
 .working { font-size: 0.8rem; color: var(--muted); }
 .batch.stale { opacity: 0.6; transition: opacity 0.2s; }
-.batch { display: grid; gap: 0.9rem; }
-.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 [role='tabpanel'][hidden] { display: none; }
-.actions .status { font-size: 0.75rem; }
 
 /* Floating submit / discard buttons: no backdrop, just the two buttons over the page, and what blocks Submit above them */
 /* The unapplied-changes snackbar: a card 1.5 rem above the bottom (plus the safe-area inset), the state or the first problem at its left and the buttons at its right, like a Material snackbar. */
-.apply-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); z-index: 20; width: max-content; max-width: min(48rem, calc(100vw - 2rem)); pointer-events: none; }
+.apply-bar, .slow-notice { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); z-index: 20; width: max-content; max-width: min(48rem, calc(100vw - 2rem)); pointer-events: none; }
 .snackbar { pointer-events: auto; display: flex; align-items: center; gap: 0.5rem 1rem; min-height: 3rem; padding: 0.5rem 0.6rem 0.5rem 1rem; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 1.25rem 12rem rgb(0 0 0 / 0.55), 0 16px 48px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.25); } /* a wide 12 rem blur lifts it well off whatever it floats over */
-.snackbar.blocked { border-color: var(--bad); }
+.snackbar.blocked, .snackbar.failed { border-color: var(--bad); }
 /* The slow-work error: the same card, in the error colour, above the unapplied-changes bar when both show. */
-.slow-notice { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); z-index: 21; width: max-content; max-width: min(48rem, calc(100vw - 2rem)); pointer-events: none; }
+.slow-notice { z-index: 21; }
 body:has(.apply-bar) .slow-notice { bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
 /* Framed by another page, the built app shows only this (src/frameGuard.ts): a card in the middle of the page, the link in the accent colour. */
 .framed-notice { max-width: 34rem; margin: 12vh auto 2rem; padding: 1.5rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -548,10 +531,8 @@ body:has(.apply-bar) .slow-notice { bottom: calc(6.5rem + env(safe-area-inset-bo
 .framed-notice p { margin: 0.75rem 0 0; }
 .framed-notice a { color: var(--accent); font-weight: 600; }
 .framed-notice code { overflow-wrap: anywhere; color: var(--muted); }
-.snackbar.failed { border-color: var(--bad); }
-.snackbar.failed .snackbar-text { color: var(--bad); }
 .snackbar-text { margin: 0; flex: 1 1 auto; min-width: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
-.snackbar.blocked .snackbar-text { color: var(--bad); }
+.snackbar.blocked .snackbar-text, .snackbar.failed .snackbar-text { color: var(--bad); }
 .snackbar-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; margin-left: auto; flex: 0 1 auto; min-width: 0; } /* on the narrowest phones the buttons wrap rather than run off the screen */
 .snackbar-actions button { font-size: 0.9rem; padding: 0.5rem 0.9rem; min-height: 0; }
 .snackbar-actions button.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--accent); font-weight: 600; } /* a snackbar's text actions */
@@ -573,12 +554,8 @@ body:has(.apply-bar) .slow-notice { bottom: calc(6.5rem + env(safe-area-inset-bo
 .testing-row p { min-width: 0; flex: 1 1 auto; }
 .typing-result .password { font-size: 1rem; }
 .typing-stats { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.15rem; }
-.typing-stats li::before { margin-right: 0.4rem; font-weight: 700; }
-.typing-stats .met::before { content: '✓'; color: var(--accent); }
-.typing-stats .unmet::before { content: '✗'; color: var(--bad); }
 
 /* A password cut short by its column is a button: a click shows the whole of it, wrapped, and the next folds it back. */
-.password { user-select: text; }
 .password.can-reveal { cursor: pointer; }
 .password.can-reveal:hover { color: var(--accent); }
 .password.can-reveal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }

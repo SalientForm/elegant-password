@@ -114,5 +114,5 @@
 
 - `src/App.tsx`: the pages, the header navigation and the three columns
 - `src/components/`: the React UI, one file per component with its test beside it
-- `src/prompts/specPrompt.ts`, `cliPrompt.ts`: the Fun page's two prompts, the app's and then the command line's
+- `src/prompts/specPrompt.ts`, `cliPrompt.ts`: the Fun page's two prompts, the app's and then the command line's; `markdown.ts`: the Markdown both are written in
 - `src/frameGuard.ts`: the built app, framed by another page, shows a notice and a link instead of itself
