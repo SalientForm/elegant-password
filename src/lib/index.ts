@@ -18,7 +18,7 @@
 
 import { APP_MODES as APP_MODE_LIST, SEPARATOR_KINDS } from './choices';
 import { checkConfig } from './config/check';
-import { APP_MODE_NAMES, fieldsIn, FIELDS as CONFIG_FIELDS, formatValue, keyPath, lookup, MODE_NAMES, reqField, SEPARATOR_NAMES, SITE_NAMES, slugOf, STRENGTH_NAMES, type ConfigField } from './config/fields';
+import { APP_MODE_NAMES, fieldsIn, FIELDS as CONFIG_FIELDS, formatValue, keyPath, lookup, MODE_NAMES, OUTPUT_KINDS, reqField, SEPARATOR_NAMES, SITE_NAMES, slugOf, STRENGTH_NAMES, type ConfigField } from './config/fields';
 import { CONFIG_VERSION, configToJson, configToText, type Config, type ConfigValue } from './config/json';
 import { changedOptions, configLayer, emptyLayer, layerSettings, unusedNote } from './config/resolve';
 import { configFromYaml as readYaml } from './config/yaml';
@@ -31,8 +31,8 @@ import { DEFAULT_SORT, inputsFor, presentSuggestions, type GenerationSettings } 
 import { passwordScores, scoreReadings, type Band, type Reading, type ScoreReadings } from './readings';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from './ruleText';
 import { rulesOf } from './sitePresets';
-import { capitalise, sentenceProblem } from './text';
-import { MAX_COUNT, MAX_TARGET_BITS, MIN_COUNT } from './validation';
+import { capitalise, MAX_HINT_LENGTH, sentenceProblem } from './text';
+import { MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT } from './validation';
 
 export { CONFIG_VERSION };
 export type { Band, Config, ConfigValue, Reading, RequirementCheck };
@@ -247,9 +247,17 @@ export function configToYaml(config: Config): string {
   return configToText(checked.config);
 }
 
-/** A configuration read from YAML text, as its JSON form at the current version, or every problem with its line. */
+/** tep's own section of a tep.yml, by name with its fields, as the reader takes a front end's sections. */
+const TEP_SECTIONS = { output: Object.entries(OUTPUT_KINDS).map(([name, kind]) => ({ name, kind })) };
+
+/**
+ * A configuration read from YAML text, as its JSON form at the current
+ * version, or every problem with its line. The text may be a tep.yml as
+ * tep config writes it: its `output` section, tep's own, is checked as tep
+ * checks it and left out, since a configuration has none.
+ */
 export function configFromYaml(text: string): { ok: true; config: Config } | { ok: false; problems: { path?: string; line: number; message: string }[] } {
-  const read = readYaml(text);
+  const read = readYaml(text, TEP_SECTIONS);
   if (read.ok) return { ok: true, config: configToJson(read.config) };
   return { ok: false, problems: read.problems.map((p) => ({ ...(p.path ? { path: p.path } : {}), line: p.line, message: p.message })) };
 }
@@ -367,9 +375,14 @@ export function generate(settings: Settings, request: GenerateRequest = {}): Out
  * scores a saved one, so it reads the same in a year. Difficulty is for
  * `typingMode` (a typing mode's name), ten-finger when left out. With no
  * hint, Memorability has nothing to compare with. Throws a RangeError for
- * a typing mode that does not exist.
+ * a typing mode that does not exist, and for a password or a hint longer
+ * than the front ends' fields hold (128 and 512 characters, as UTF-16
+ * units): scoring is quadratic in places, so no length is left open
+ * (docs/decisions.md, "Limits and caches").
  */
 export function scorePassword(password: string, hint: string, typingMode?: string): Readings {
+  if (password.length > MAX_LENGTH) throw new RangeError(`The password is ${password.length} characters; ${MAX_LENGTH} is the most this tool scores.`);
+  if (hint?.length > MAX_HINT_LENGTH) throw new RangeError(`The hint is ${hint.length} characters; ${MAX_HINT_LENGTH} is the most this tool takes.`);
   const found = typingMode === undefined ? undefined : lookup('typing mode', MODE_NAMES, typingMode);
   if (found && !found.ok) throw new RangeError(found.error);
   return scoreReadings(passwordScores(password, hint, found?.value ?? DEFAULT_TYPING_MODE));

@@ -31,6 +31,9 @@ export interface LoadedConfig {
   file: string;
 }
 
+/** The longest a line of the file is quoted under a problem: several times what a config's own lines are. */
+const MAX_QUOTED_LINE = 200;
+
 /** Read and check a config file's text. Throws a config error (exit 4) listing every problem. */
 export function parseConfig(text: string, file: string): LoadedConfig {
   const read = configFromYaml(text, { output: fieldsIn('output') });
@@ -39,11 +42,14 @@ export function parseConfig(text: string, file: string): LoadedConfig {
     if (p.code === 'empty') throw configError(`${file} is empty.`, `A tep config starts with "version: ${CONFIG_VERSION}". Run tep config to write one, or delete ${file}.`);
     if (p.code === 'too-big') throw tooBig(file, p.bytes);
   }
-  // Every problem, in line order as the core gives them, each with its line quoted.
-  const lines = text.split(/\r?\n/);
-  throw configError(
+  // Every problem, in line order as the core gives them, each with its line quoted. A file of one long line can have
+  // a problem at every character of it: the line is quoted cut short, and the details go in as a list, since there
+  // can be more of them than a call takes arguments.
+  const lines = text.split(/\r?\n/).map((line) => (line.length > MAX_QUOTED_LINE ? `${line.slice(0, MAX_QUOTED_LINE - 3)}...` : line));
+  throw new CliError(
+    EXIT.config,
     `${file} is not a valid tep config (${plural(read.problems.length, 'problem')}):`,
-    ...read.problems.flatMap((p) => [`${file}:${p.line}: ${worded(p)}`, `    ${String(p.line).padStart(3)} | ${lines[p.line - 1] ?? ''}`]),
+    read.problems.flatMap((p) => [`${file}:${p.line}: ${worded(p)}`, `    ${String(p.line).padStart(3)} | ${lines[p.line - 1] ?? ''}`]),
   );
 }
 

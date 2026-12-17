@@ -10,8 +10,8 @@
 import { SORT_CHOICES } from '../lib/choices';
 import {
   FIELDS as CONFIG_FIELDS,
-  int,
   MODE_NAMES,
+  OUTPUT_KINDS,
   SITE_NAMES,
   type ConfigField,
   type FieldGroup as ConfigGroup,
@@ -46,8 +46,8 @@ export const DEFAULT_SORT_HINT = lowerFirst(SORT_CHOICES.find((c) => c.value ===
 export const FIELDS: readonly CliField[] = [
   ...CONFIG_FIELDS,
   // Output.
-  { name: 'count', group: 'output', target: { kind: 'output', key: 'count' }, label: FIELD_LABELS.count, description: `How many passwords (${MIN_COUNT}-${MAX_COUNT}); ${COUNT_AT_TERMINAL} at a terminal, ${COUNT_PIPED} when piped`, kind: int(MIN_COUNT, MAX_COUNT) },
-  { name: 'sort', group: 'output', target: { kind: 'output', key: 'sort' }, label: 'order', description: `Order: ${wordList(SORT_ORDERS.map((c) => `${c.value} (${lowerFirst(c.hint)})`))}`, kind: { type: 'choice', choices: SORT_CHOICES } },
+  { name: 'count', group: 'output', target: { kind: 'output', key: 'count' }, label: FIELD_LABELS.count, description: `How many passwords (${MIN_COUNT}-${MAX_COUNT}); ${COUNT_AT_TERMINAL} at a terminal, ${COUNT_PIPED} when piped`, kind: OUTPUT_KINDS.count },
+  { name: 'sort', group: 'output', target: { kind: 'output', key: 'sort' }, label: 'order', description: `Order: ${wordList(SORT_ORDERS.map((c) => `${c.value} (${lowerFirst(c.hint)})`))}`, kind: OUTPUT_KINDS.sort },
 ];
 
 export const fieldNamed = (name: string) => FIELDS.find((f) => f.name === name);

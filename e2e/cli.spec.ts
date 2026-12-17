@@ -233,6 +233,8 @@ function run(args: string[], options: RunOptions = {}): Result {
     env: { HOME, PATH: NO_TOOLS, ...options.env },
     input: options.input ?? '',
     encoding: 'utf8',
+    // Room for every problem of a file that has tens of thousands.
+    maxBuffer: 64 * 1024 * 1024,
   });
   if (r.error) throw r.error;
   return { code: r.status, stdout: r.stdout, stderr: r.stderr };
@@ -1751,14 +1753,29 @@ const QUOTE_IT = 'Symbols such as ! & * # { } [ ] , : have a meaning in YAML; pu
 /** A config for a bank: two fingers, a short maximum, three passwords, strongest first. */
 const BANK = text('version: 2', 'typing-mode: two-finger', 'site: short-max-16', 'output:', '  count: 3', '  sort: strength');
 
-/** What tep g says of a config file that is not valid: each problem with its line number, and the line itself under it. */
-function invalid(file: string, content: string, problems: [line: number, problem: string][]): string {
+/** What tep g, or tep config, says of a config file that is not valid: each problem with its line number, and the line itself under it. */
+function invalid(file: string, content: string, problems: [line: number, problem: string][], who = 'tep g'): string {
   const lines = content.split('\n');
   return text(
-    `tep g: error: ${file} is not a valid tep config (${problems.length} problem${problems.length === 1 ? '' : 's'}):`,
+    `${who}: error: ${file} is not a valid tep config (${problems.length} problem${problems.length === 1 ? '' : 's'}):`,
     ...problems.flatMap(([line, problem]) => [`  ${file}:${line}: ${problem}`, `      ${String(line).padStart(3)} | ${lines[line - 1] ?? ''}`]),
   );
 }
+
+/** A tag YAML has for a value that is not plain (a set, an ordered map), as tep refuses it. */
+const noTag = (tag: string, key: string) => `Unresolved tag: tag:yaml.org,2002:${tag}: a value starting with "!" is read as a YAML tag, not as text. ${QUOTE_IT} ${key}: "...".`;
+
+/** Files with a pair that has no key or no value, a key that is no name, or a value that is not plain: the problems of each, by line. */
+const HALF_WRITTEN: [content: string, problems: [line: number, problem: string][]][] = [
+  ['version: 2\n- a\n', [[2, 'Implicit keys need to be on a single line'], [2, 'Unexpected block-seq-ind on same line with key'], [2, 'Implicit map keys need to be followed by map values']]],
+  ['version: 2\noptions:\n  separator: ?\n', [[3, `Nested mappings are not allowed in compact mappings. ${QUOTE_IT} separator: ";".`]]],
+  ['? a\n', [[1, `unknown key "a" in the top level. Did you mean app-mode? ${TOP_LEVEL_KEYS}`]]],
+  ['version: 2\nrules: {max-length}\n', [[2, 'rules.max-length must be a whole number from 1 to 128; found null.']]],
+  ['version: 2\nrules: !!set {a, b}\n', [[2, noTag('set', 'rules')]]],
+  ['version: 2\nswaps:\n  off: [a>@, ? ]\n', [[3, 'swaps.off entry 2 must be a built-in swap written "from>to", such as "a>@"; found a map.']]],
+  ['version: 2\nrules: !!omap [a: 1]\n', [[2, noTag('omap', 'rules')]]],
+  ['version: 2\n[a]: 1\n', [[2, 'a key must be a name, not a list, a map or a tagged value']]],
+];
 
 /** tep g refuses each file with exit code 4, and says exactly these problems of it. */
 function expectInvalid(files: [content: string, problems: [line: number, problem: string][]][]) {
@@ -1958,6 +1975,35 @@ test.describe('tep g: config files', () => {
     ]);
   });
 
+  test('a pair with no key or no value, a key that is no name, a set or an ordered map is not valid: each is named with its line', { tag: '@feature:tep-cli' }, () => {
+    expectInvalid(HALF_WRITTEN);
+  });
+
+  test('a file with tens of thousands of problems is refused the same way: exit code 4, each problem listed, a long line quoted cut short', { tag: '@feature:tep-cli' }, () => {
+    const cwd = withFiles(tmp(), { 'lines.yml': `version: 2\nrules: "${'x\n'.repeat(30_000)}"\n`, 'keys.yml': `version: 2\nrules: {${'a,'.repeat(20_000)}}\n` });
+
+    // A problem on each of 30,000 lines.
+    const lines = run(['g', '-c', 'lines.yml'], { cwd });
+    expect({ code: lines.code, stdout: lines.stdout }).toEqual({ code: EXIT.config, stdout: '' });
+    const said = linesOf(lines.stderr);
+    expect(said.slice(0, 5)).toEqual([
+      'tep g: error: lines.yml is not a valid tep config (60001 problems):',
+      `  lines.yml:2: Missing closing "quote. ${QUOTE_IT} rules: "...".`,
+      '        2 | rules: "x',
+      '  lines.yml:3: Implicit map keys need to be followed by map values',
+      '        3 | x',
+    ]);
+    expect(said).toHaveLength(1 + 2 * 60_001);
+
+    // 19,999 problems on one line of 40,000 characters: the line is quoted under each, cut to 200 characters.
+    const keys = run(['g', '-c', 'keys.yml'], { cwd });
+    expect({ code: keys.code, stdout: keys.stdout }).toEqual({ code: EXIT.config, stdout: '' });
+    const [title, ...problems] = linesOf(keys.stderr);
+    expect(title).toBe('tep g: error: keys.yml is not a valid tep config (19999 problems):');
+    expect(problems).toHaveLength(2 * 19_999);
+    expect([...new Set(problems)]).toEqual(['  keys.yml:2: a key appears twice in the same section; keep one', `        2 | rules: {${'a,'.repeat(94)}a...`]);
+  });
+
   test('a symbol that YAML reads its own way is explained, with the quotes that fix it', { tag: '@feature:tep-cli' }, () => {
     const noAlias = 'is a YAML alias, and aliases are not supported in a tep config. Write the value itself.';
     expectInvalid([
@@ -1972,8 +2018,7 @@ test.describe('tep g: config files', () => {
       ['version: 2\nrules:\n  symbols: *&^\n', [[3, `"*&^" ${noAlias} ${QUOTE_IT} symbols: "!@#$%".`]]],
       [
         'version: 2\noptions:\n  separator: #\n',
-        // The two full stops are as tep prints them.
-        [[3, `options.separator must be auto, space, none, or one symbol such as ";"; found null. A "#" after a space starts a comment in YAML, so the value was read as nothing. ${QUOTE_IT} options.separator: ";"..`]],
+        [[3, `options.separator must be auto, space, none, or one symbol such as ";"; found null. A "#" after a space starts a comment in YAML, so the value was read as nothing. ${QUOTE_IT} options.separator: ";".`]],
       ],
     ]);
   });
@@ -2014,8 +2059,7 @@ test.describe('tep g: config files', () => {
           [11, 'options.strength must be minimal, everyday, strong, very-strong, master-password, or a number of bits from 0 to 256; found "huge".'],
           [12, 'options.comfort must be one of strict, balanced, relaxed; found "easy".'],
           [13, 'options.separator must be auto, space, none, or one symbol such as ";"; found "ab".'],
-          // The question mark and full stop together are as tep prints them.
-          [15, 'sentence.shrink must be one of none, vowels, ends; found "nope". Did you mean none?.'],
+          [15, 'sentence.shrink must be one of none, vowels, ends; found "nope". Did you mean none?'],
           [16, 'sentence.target-length must be none or a whole number from 1 to 128; found 999.'],
           [18, 'output.count must be from 1 to 20; found 99.'],
           [19, 'output.sort must be one of memorability, difficulty, strength; found "random".'],
@@ -2224,6 +2268,22 @@ test.describe('tep config', () => {
     expect(fs.readdirSync(cwd).sort()).toEqual(['bad.yml', 'folder']);
   });
 
+  test('tep config names the same problems and lines in a file with a pair half written or a value that is not plain, and leaves it as it is', { tag: '@feature:tep-cli' }, async () => {
+    test.skip(!PTY, NEEDS_PTY);
+    const cwd = tmp();
+    for (const [i, [content, problems]] of HALF_WRITTEN.entries()) {
+      const file = `config-${i + 1}.yml`;
+      fs.writeFileSync(path.join(cwd, file), content);
+      const t = terminal(['config', file], { cwd });
+      expect({ content, code: await t.exit(), said: t.text() }).toEqual({
+        content,
+        code: EXIT.config,
+        said: `${invalid(file, content, problems, 'tep config')}  tep config does not overwrite a file it cannot read: fix ${file}, or move it aside and run tep config again.\n`,
+      });
+      expect(fs.readFileSync(path.join(cwd, file), 'utf8')).toBe(content);
+    }
+  });
+
   test('tep config with every answer as it is offered writes ./tep.yml, and tep g and the library read it', { tag: ['@feature:tep-cli', '@feature:library'] }, async () => {
     test.skip(!PTY, NEEDS_PTY);
     const cwd = tmp();
@@ -2268,7 +2328,7 @@ test.describe('tep config', () => {
     expect(breakers(report.suggestions.map((s) => s.password), TYPICAL)).toEqual([]);
   });
 
-  test('tep config with other answers writes them to the file named, and tep g -c makes passwords from it', { tag: '@feature:tep-cli' }, async () => {
+  test('tep config with other answers writes them to the file named, tep g -c makes passwords from it, and the library reads it', { tag: ['@feature:tep-cli', '@feature:library'] }, async () => {
     test.skip(!PTY, NEEDS_PTY);
     const cwd = tmp();
     const t = terminal(['config', 'bank.yml'], { cwd });
@@ -2315,6 +2375,8 @@ test.describe('tep config', () => {
     const report = json(['g', '-c', 'bank.yml', '-q'], { cwd });
     expect({ typingMode: report.typingMode, sort: report.sort, count: report.suggestions.length }).toEqual({ typingMode: 'two-finger', sort: 'strength', count: 3 });
     expect(breakers(report.suggestions.map((s) => s.password), SITES['short-max-16']!)).toEqual([]);
+    // The library reads the same file: the output section is the command line's, so the configuration is the rest.
+    expect(lib.configFromYaml(fs.readFileSync(path.join(cwd, 'bank.yml'), 'utf8'))).toEqual({ ok: true, config: { version: 2, 'app-mode': 'sentences', 'typing-mode': 'two-finger', site: 'short-max-16' } });
   });
 
   test('tep config asks each rule and each option one by one when told to, and writes every one of them', { tag: '@feature:tep-cli' }, async () => {
@@ -2606,7 +2668,9 @@ test.describe('tep uninstall, and the link pnpm link:cli makes', () => {
       const r = run(['uninstall', '--yes'], { env: { HOME: home, PATH: dirs.locked! } });
       expect({ code: r.code, stdout: r.stdout }).toEqual({ code: EXIT.failed, stdout: '' });
       const [title, ...details] = linesOf(r.stderr);
-      expect(title!.startsWith(`tep uninstall: error: ${link} could not be removed: EACCES`), title).toBe(true);
+      // Why is in Node's words (its code, then "permission denied" one way or another), and the link is named once.
+      expect(title).toMatch(/ could not be removed: EACCES[:,] permission denied[^']*\.$/i);
+      expect(title!.split(link)).toEqual(['tep uninstall: error: ', expect.stringMatching(/^ could not be removed: EACCES/)]);
       expect(details).toEqual(['  Remove it by hand, or run tep uninstall as a user who can.']);
       expect(isLink(link)).toBe(true);
     } finally {
@@ -2892,13 +2956,20 @@ test.describe('the library', () => {
     expect(zxcvbn).toContain("from '@salientform/elegant-passwords/zxcvbn'");
 
     // "In brief", then a line that prints what it made. Its own console.log prints a line first: the password, the
-    // hint, the bits and the Strength figure (run together where the password has a % that console.log reads as a format).
-    const printed = inApp('readme-brief.mjs', `${brief}\nconsole.log(JSON.stringify({ outcome: outcome.ok, password: outcome.suggestions[0].password, own: typeof own.ok }));\n`);
+    // hint, the bits and the Strength figure, each as it is.
+    const printed = inApp('readme-brief.mjs', `${brief}\nconst [first] = outcome.suggestions;\nconsole.log(JSON.stringify({ outcome: outcome.ok, password: first.password, hint: first.hint, bits: first.bits, strength: first.readings.strength.value, own: typeof own.ok }));\n`);
     expect(printed).toHaveLength(2);
-    expect(printed[0]!.length).toBeGreaterThan(8);
-    const made = JSON.parse(printed[1]!) as { outcome: boolean; password: string; own: string };
-    expect({ ...made, password: '' }).toEqual({ outcome: true, password: '', own: 'boolean' });
+    const made = JSON.parse(printed[1]!) as { outcome: boolean; password: string; hint: string; bits: number; strength: string; own: string };
+    expect({ outcome: made.outcome, own: made.own }).toEqual({ outcome: true, own: 'boolean' });
     expect(broken(made.password, SITES['short-max-16']!)).toEqual([]);
+    expect(printed[0]).toBe(`${made.password} ${made.hint} ${made.bits} ${made.strength}`);
+
+    // The same line with a password whose separator is "%", a symbol Auto draws: console.log would read a password
+    // handed to it first as a format ("%d" a number, "%s" the next value), so the example must not print it that way.
+    const [printing] = brief!.split('\n').filter((line) => line.includes('console.log('));
+    expect(printing).toBeDefined();
+    const percent = { password: 'E3lz%draw%7%tubs%sew%jam', hint: '3 lazy draws 7 tubs sew jam', bits: 41.5, readings: { strength: { value: '52' } } };
+    expect(inApp('readme-percent.mjs', `const s = ${JSON.stringify(percent)};\n${printing}\n`)).toEqual(['E3lz%draw%7%tubs%sew%jam 3 lazy draws 7 tubs sew jam 41.5 52']);
 
     // The zxcvbn entry, with the password its comment is about.
     const [reading] = inApp('readme-zxcvbn.mjs', `const password = '5;W@vy;ztwrds;dr@w;rndr';\n${zxcvbn}\nconsole.log(JSON.stringify({ label, crackTime }));\n`);
@@ -3060,8 +3131,7 @@ test.describe('the library', () => {
       { keys: ['typing-mode'], message: `typing-mode: "three-finger" is not a typing mode. ${TYPING_MODE_NAMES} Did you mean ten-finger?` },
       { keys: ['site'], message: `site: "x" is not a site preset. ${SITE_NAMES}` },
       { keys: ['rules.min-digits'], message: 'rules.min-digits must be from 0 to 4; found 9.' },
-      // The question mark and full stop together are as the library gives them.
-      { keys: ['sentence.shrink'], message: 'sentence.shrink must be one of none, vowels, ends; found "no". Did you mean none?.' },
+      { keys: ['sentence.shrink'], message: 'sentence.shrink must be one of none, vowels, ends; found "no". Did you mean none?' },
       { keys: ['options.strength'], message: 'options.strength must be minimal, everyday, strong, very-strong, master-password, or a number of bits from 0 to 256; found "huge".' },
     ]);
   });
@@ -3261,6 +3331,50 @@ test.describe('the library', () => {
     expect(() => lib.scorePassword(password, hint, 'three-finger')).toThrow(`"three-finger" is not a typing mode. ${TYPING_MODE_NAMES} Did you mean ten-finger?`);
   });
 
+  test('text longer than the fields of the web app hold is refused at once, each function its own way: nothing hangs or runs out of memory', { tag: '@feature:library' }, () => {
+    // In a process of its own, with little memory and a time limit: a password of 100,000 letters once ran out of memory,
+    // and 100,000 characters of a password or 52,000 of a hint overflowed the stack.
+    const file = path.join(APP, 'limits.mjs');
+    fs.writeFileSync(
+      file,
+      text(
+        "import { configFromYaml, generate, readRulesText, resolveConfig, scorePassword } from '@salientform/elegant-passwords';",
+        'const { settings } = resolveConfig({ version: 2 });',
+        'const thrown = (call) => { try { call(); return null; } catch (e) { return `${e.name}: ${e.message}`; } };',
+        "const long = 'x'.repeat(1_000_000);",
+        'const started = performance.now();',
+        'const out = {',
+        "  letters: thrown(() => scorePassword('a'.repeat(100_000), '')),",
+        "  mixed: thrown(() => scorePassword('ab1!'.repeat(25_000), '')),",
+        "  hint: thrown(() => scorePassword('Correct Horse', 'x'.repeat(52_000))),",
+        "  over: [thrown(() => scorePassword('a'.repeat(129), '')), thrown(() => scorePassword('a', 'x'.repeat(513)))],",
+        "  within: scorePassword('a'.repeat(128), 'x'.repeat(512)).strength.label,",
+        "  typingMode: thrown(() => scorePassword('a', '', long))?.slice(0, 14),",
+        "  sentence: generate(settings, { sentence: 'word '.repeat(200_000) }),",
+        "  rules: readRulesText('8-20 characters. '.repeat(200_000)),",
+        "  yaml: configFromYaml('version: 2\\n'.repeat(200_000)),",
+        "  names: resolveConfig({ version: 2, 'typing-mode': long, site: long, [long]: 1 }).problems.map((p) => p.message.slice(0, 16)),",
+        '};',
+        'console.log(JSON.stringify({ ...out, quick: performance.now() - started < 5_000 }));',
+      ),
+    );
+    const r = spawnSync(process.execPath, ['--max-old-space-size=256', file], { cwd: APP, env: { HOME, PATH: NO_TOOLS }, encoding: 'utf8', timeout: 60_000 });
+    expect({ status: r.status, stderr: r.stderr }).toEqual({ status: 0, stderr: '' });
+    expect(JSON.parse(r.stdout)).toEqual({
+      letters: 'RangeError: The password is 100000 characters; 128 is the most this tool scores.',
+      mixed: 'RangeError: The password is 100000 characters; 128 is the most this tool scores.',
+      hint: 'RangeError: The hint is 52000 characters; 512 is the most this tool takes.',
+      over: ['RangeError: The password is 129 characters; 128 is the most this tool scores.', 'RangeError: The hint is 513 characters; 512 is the most this tool takes.'],
+      within: 'Strength',
+      typingMode: 'RangeError: "x',
+      sentence: { ok: false, problem: { keys: [], message: 'The sentence is 1000000 characters; 512 is the most this tool takes. Use a shorter sentence.' } },
+      rules: { rules: {}, understood: [], unsupported: ['The rules text is 3400000 characters; 2000 is the most this tool reads. Copy just the password rules.'] },
+      yaml: { ok: false, problems: [{ line: 1, message: 'the text is 2148 KB, too big to be a configuration (they are a few hundred bytes).' }] },
+      names: ['unknown key "xxx'],
+      quick: true,
+    });
+  });
+
   test('readRulesText reads sign-up text as rules, with what it understood and what it cannot keep', { tag: '@feature:library' }, () => {
     expect(lib.readRulesText('8-20 characters, at least one number and one of !@#$%')).toEqual({
       rules: { 'min-length': 8, 'max-length': 20, 'min-digits': 1, 'min-symbols': 1, symbols: '!@#$%' },
@@ -3294,8 +3408,20 @@ test.describe('the library', () => {
     expect(lib.configFromYaml('')).toEqual({ ok: false, problems: [{ line: 1, message: 'the configuration is empty. It starts with "version: 2".' }] });
     expect(lib.configFromYaml('version: 3\n')).toEqual({ ok: false, problems: [{ path: 'version', line: 1, message: 'version 3 was written by a newer release; this one reads versions 1 and 2.' }] });
     expect(lib.configFromYaml('version: 2\nrules: [\n')).toEqual({ ok: false, problems: [{ line: 3, message: 'Flow sequence in block collection must be sufficiently indented and end with a ]' }] });
-    // A tep.yml with the command line's output section is not a configuration for the library.
-    expect(lib.configFromYaml(BANK)).toEqual({ ok: false, problems: [{ path: 'output', line: 4, message: `unknown key "output" in the top level. ${LIBRARY_KEYS}` }] });
+    // A pair half written, or a value that is not plain, is a problem with its line, as it is for tep.
+    for (const [content, problems] of HALF_WRITTEN) {
+      expect({ content, ...lib.configFromYaml(content) }).toMatchObject({ content, ok: false, problems: problems.map(([line, message]) => ({ line, message })) });
+    }
+    // A tep.yml may hold the command line's output section: it is checked as tep checks it, and is no part of the configuration.
+    expect(lib.configFromYaml(BANK)).toEqual({ ok: true, config: { version: 2, 'typing-mode': 'two-finger', site: 'short-max-16' } });
+    expect(lib.configFromYaml('version: 2\noutput:\n  count: 99\n  sort: random\n')).toEqual({
+      ok: false,
+      problems: [
+        { path: 'output.count', line: 3, message: 'output.count must be from 1 to 20; found 99.' },
+        { path: 'output.sort', line: 4, message: 'output.sort must be one of memorability, difficulty, strength; found "random".' },
+      ],
+    });
+    expect(lib.configFromYaml('version: 2\noutput:\n  order: strength\n')).toEqual({ ok: false, problems: [{ path: 'output.order', line: 3, message: 'unknown key "order" in output. The keys there are: count, sort.' }] });
   });
 
   test('configToYaml writes a configuration as tep.yml text with comments, which configFromYaml reads back', { tag: '@feature:library' }, () => {

@@ -8,7 +8,7 @@
 // preset added to the app is a name tep knows; with "did you mean" for a
 // name that is not one.
 
-import { APP_MODES, COMFORT_CHOICES, LENGTH_TAG_CHOICES, SEPARATOR_KINDS, SHRINK_CHOICES, type AppMode, type Choice } from '../choices';
+import { APP_MODES, COMFORT_CHOICES, LENGTH_TAG_CHOICES, SEPARATOR_KINDS, SHRINK_CHOICES, SORT_CHOICES, type AppMode, type Choice } from '../choices';
 import { TYPING_MODES, type TypingMode } from '../difficulty';
 import { SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE, type SentenceOptions } from '../fromSentence';
 import { SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../generate';
@@ -16,7 +16,7 @@ import { lookupKey } from '../keyboard';
 import { PROFILE_LABELS } from '../modeProfiles';
 import { SITE_PRESETS, type SitePreset } from '../sitePresets';
 import { lowerFirst } from '../text';
-import { FIELD_LABELS, isSymbol, MIN_LENGTH, MAX_DIGITS, MAX_INITIALS, MAX_LENGTH, MAX_MADE_UP, MAX_SHORTHAND, MAX_SYMBOLS, MAX_TARGET_BITS, MAX_TWISTS, MAX_LOWERCASE, MAX_UPPERCASE } from '../validation';
+import { FIELD_LABELS, isSymbol, MIN_LENGTH, MAX_COUNT, MAX_DIGITS, MAX_INITIALS, MAX_LENGTH, MAX_MADE_UP, MAX_SHORTHAND, MAX_SYMBOLS, MAX_TARGET_BITS, MAX_TWISTS, MAX_LOWERCASE, MAX_UPPERCASE, MIN_COUNT } from '../validation';
 
 // ---------------------------------------------------------------- names
 
@@ -45,6 +45,9 @@ export function distance(a: string, b: string): number {
 export function closest(input: string, candidates: readonly string[]): string | undefined {
   const typed = input.toLowerCase();
   if (!typed) return undefined;
+  // Text over twice as long as every candidate is a slip for none of them (the edits alone pass a third of its
+  // length), and counting them fills a table as large as the text: a megabyte in place of a name took seconds.
+  if (typed.length > 2 * Math.max(...candidates.map((c) => c.length))) return undefined;
   const prefixed = candidates.filter((c) => c.startsWith(typed));
   if (prefixed.length === 1) return prefixed[0];
   let best: string | undefined;
@@ -190,6 +193,15 @@ export const FIELDS: readonly ConfigField[] = [
   { name: 'padding', group: 'sentence', target: sentence('padding'), label: 'padding', description: 'Pad a sentence under the minimum length', kind: bool },
   { name: 'length-tag', group: 'sentence', target: sentence('lengthTag'), label: 'length tag', description: 'The tag that ends padding', kind: { type: 'choice', choices: LENGTH_TAG_CHOICES } },
 ];
+
+/**
+ * What the keys of a tep.yml's `output` section accept. The section is tep's
+ * own and no part of a configuration, but a file tep config wrote has it:
+ * said here once, so tep, which gives the keys their flags and help
+ * (src/cli/fields.ts), and the package, which reads the file and leaves the
+ * section out, check it the same way.
+ */
+export const OUTPUT_KINDS = { count: int(MIN_COUNT, MAX_COUNT), sort: { type: 'choice', choices: SORT_CHOICES } } satisfies Record<string, FieldKind>;
 
 export const fieldNamed = (name: string) => FIELDS.find((f) => f.name === name);
 export const reqField = (key: keyof Requirements) => FIELDS.find((f) => f.target.kind === 'req' && f.target.key === key);

@@ -312,6 +312,14 @@
       },
       {
         "kind": "test",
+        "title": "a pair with no key or no value, a key that is no name, a set or an ordered map is not valid: each is named with its line"
+      },
+      {
+        "kind": "test",
+        "title": "a file with tens of thousands of problems is refused the same way: exit code 4, each problem listed, a long line quoted cut short"
+      },
+      {
+        "kind": "test",
         "title": "a symbol that YAML reads its own way is explained, with the quotes that fix it"
       },
       {
@@ -356,11 +364,15 @@
       },
       {
         "kind": "test",
+        "title": "tep config names the same problems and lines in a file with a pair half written or a value that is not plain, and leaves it as it is"
+      },
+      {
+        "kind": "test",
         "title": "tep config with every answer as it is offered writes ./tep.yml, and tep g and the library read it"
       },
       {
         "kind": "test",
-        "title": "tep config with other answers writes them to the file named, and tep g -c makes passwords from it"
+        "title": "tep config with other answers writes them to the file named, tep g -c makes passwords from it, and the library reads it"
       },
       {
         "kind": "test",
@@ -493,6 +505,10 @@
       {
         "kind": "test",
         "title": "scorePassword reads a password from itself and its hint alone, for the typing mode given"
+      },
+      {
+        "kind": "test",
+        "title": "text longer than the fields of the web app hold is refused at once, each function its own way: nothing hangs or runs out of memory"
       },
       {
         "kind": "test",
@@ -2099,6 +2115,10 @@
       },
       {
         "kind": "test",
+        "title": "a pair with no key or no value, a set, an ordered map: each a config error naming its line, not a crash in the reader or passwords from an empty section"
+      },
+      {
+        "kind": "test",
         "title": "an alias that loops back on its own anchor: both named, nothing thrown while describing them"
       },
       {
@@ -2136,6 +2156,10 @@
       {
         "kind": "test",
         "title": "every problem at once, in line order, each followed by its line"
+      },
+      {
+        "kind": "test",
+        "title": "a file of one long line with a problem at every comma: still a config error listing each, the line quoted cut short"
       },
       {
         "kind": "test",
@@ -4094,6 +4118,10 @@
       },
       {
         "kind": "test",
+        "title": "a value close to a choice: the question of which was meant ends the problem, no full stop after it"
+      },
+      {
+        "kind": "test",
         "title": "options as a map: each value checked, in the field table's order, the preset left behind"
       },
       {
@@ -4152,6 +4180,10 @@
       {
         "kind": "test",
         "title": "finds the closest candidate within a third of its length, or by a unique prefix"
+      },
+      {
+        "kind": "test",
+        "title": "gives up at once on text far longer than every candidate: none is a slip for it, and counting the edits takes a table as large as the text"
       }
     ]
   },
@@ -4197,6 +4229,22 @@
       {
         "kind": "test",
         "title": "a key twice, and YAML that does not parse"
+      },
+      {
+        "kind": "test",
+        "title": "a pair written without its key or its value is a problem on its line, never a throw"
+      },
+      {
+        "kind": "test",
+        "title": "reads plain values only: a tag for a set, an ordered map, bytes or a date is refused on its line, not taken for an empty section"
+      },
+      {
+        "kind": "test",
+        "title": "reads the same values whatever version of YAML the text says it is: no dates, no yes for true, no merged keys"
+      },
+      {
+        "kind": "test",
+        "title": "a key is the name written, and one that is a list, a map or a tagged value is refused on its line"
       },
       {
         "kind": "test",
@@ -5245,6 +5293,22 @@
       },
       {
         "kind": "group",
+        "title": "the limits on text, which are those of the front ends' fields"
+      },
+      {
+        "kind": "test",
+        "title": "scorePassword takes a password up to 128 characters and a hint up to 512, and refuses longer with a RangeError before scoring anything"
+      },
+      {
+        "kind": "test",
+        "title": "generate gives a problem for a sentence over 512 characters, readRulesText reads nothing of text over 2,000, configFromYaml gives one problem for text over 64 KB"
+      },
+      {
+        "kind": "test",
+        "title": "resolveConfig answers at once for a name far too long to be one"
+      },
+      {
+        "kind": "group",
         "title": "readRulesText"
       },
       {
@@ -5273,7 +5337,15 @@
       },
       {
         "kind": "test",
+        "title": "read a tep.yml with tep's own output section: checked as tep checks it, and left out of the configuration"
+      },
+      {
+        "kind": "test",
         "title": "give every problem with its line and key path"
+      },
+      {
+        "kind": "test",
+        "title": "give a problem with its line, never a throw, for a pair with no value, a set or an ordered map"
       },
       {
         "kind": "test",
@@ -5447,6 +5519,10 @@
       {
         "kind": "test",
         "title": "keeps zxcvbn out of the main entry: neither it nor the zxcvbn entry is imported there"
+      },
+      {
+        "kind": "test",
+        "title": "names the repository a clone is made from, in its package.json and in its README"
       },
       {
         "kind": "test",
@@ -6409,6 +6485,10 @@
       {
         "kind": "test",
         "title": "covers every flag, config key and exit code from the live definitions"
+      },
+      {
+        "kind": "test",
+        "title": "gives the JSON output the keys tep g writes: the top level's and each suggestion's, in their order"
       },
       {
         "kind": "test",

@@ -224,6 +224,35 @@ describe('scorePassword', () => {
   });
 });
 
+describe('the limits on text, which are those of the front ends\' fields', () => {
+  it('scorePassword takes a password up to 128 characters and a hint up to 512, and refuses longer with a RangeError before scoring anything', () => {
+    expect(() => scorePassword('a'.repeat(129), '')).toThrow(RangeError);
+    expect(() => scorePassword('a'.repeat(129), '')).toThrow('The password is 129 characters; 128 is the most this tool scores.');
+    expect(() => scorePassword('Correct Horse', 'x'.repeat(513))).toThrow(RangeError);
+    expect(() => scorePassword('Correct Horse', 'x'.repeat(513))).toThrow('The hint is 513 characters; 512 is the most this tool takes.');
+    expect(scorePassword('a'.repeat(128), 'x'.repeat(512)).strength.label).toBe('Strength');
+  });
+
+  it('generate gives a problem for a sentence over 512 characters, readRulesText reads nothing of text over 2,000, configFromYaml gives one problem for text over 64 KB', () => {
+    const { settings } = settingsFor({ version: 2 });
+    expect(generate(settings, { sentence: 'word '.repeat(103) })).toEqual({ ok: false, problem: { keys: [], message: 'The sentence is 515 characters; 512 is the most this tool takes. Use a shorter sentence.' } });
+    expect(readRulesText(`8-20 characters ${'x'.repeat(MAX_RULES_TEXT_LENGTH)}`)).toEqual({ rules: {}, understood: [], unsupported: ['The rules text is 2016 characters; 2000 is the most this tool reads. Copy just the password rules.'] });
+    expect(configFromYaml(`version: 2\n#${'x'.repeat(64 * 1024)}\n`)).toEqual({ ok: false, problems: [{ line: 1, message: 'the text is 64 KB, too big to be a configuration (they are a few hundred bytes).' }] });
+  });
+
+  it('resolveConfig answers at once for a name far too long to be one', () => {
+    const started = performance.now();
+    const long = 'x'.repeat(200_000);
+    expect(resolveConfig({ version: 2, 'typing-mode': long, site: long, [long]: 1 })).toMatchObject({ ok: false, problems: [{ keys: [long] }] });
+    expect(resolveConfig({ version: 2, 'typing-mode': long, site: long, options: { strength: long, separator: long }, sentence: { shrink: long } })).toMatchObject({
+      ok: false,
+      problems: [{ keys: ['typing-mode'] }, { keys: ['site'] }, { keys: ['sentence.shrink'] }, { keys: ['options.strength'] }, { keys: ['options.separator'] }],
+    });
+    expect(() => scorePassword('x', 'y', long)).toThrow(RangeError);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});
+
 describe('readRulesText', () => {
   it('reads sign-up text as rules values in config keys, ready to merge into rules', () => {
     expect(readRulesText('8-20 characters, at least one number and one of !@#$%')).toEqual({
@@ -268,6 +297,21 @@ describe('configToYaml and configFromYaml', () => {
     expect(configFromYaml('version: 1\nmode: quick\nrules:\n  max-length: 20\n')).toEqual({ ok: true, config: { version: 2, 'typing-mode': 'quick', rules: { 'max-length': 20 } } });
   });
 
+  it('read a tep.yml with tep\'s own output section: checked as tep checks it, and left out of the configuration', () => {
+    expect(configFromYaml('version: 2\ntyping-mode: two-finger\noutput:\n  count: 3\n  sort: strength\n')).toEqual({ ok: true, config: { version: 2, 'typing-mode': 'two-finger' } });
+    expect(configFromYaml('version: 2\noutput:\n')).toEqual({ ok: true, config: { version: 2 } });
+    expect(configFromYaml('version: 2\noutput:\n  count: 99\n  sort: random\n')).toEqual({
+      ok: false,
+      problems: [
+        { path: 'output.count', line: 3, message: 'output.count must be from 1 to 20; found 99.' },
+        { path: 'output.sort', line: 4, message: 'output.sort must be one of memorability, difficulty, strength; found "random".' },
+      ],
+    });
+    expect(configFromYaml('version: 2\noutput:\n  order: strength\n')).toEqual({ ok: false, problems: [{ path: 'output.order', line: 3, message: 'unknown key "order" in output. The keys there are: count, sort.' }] });
+    // As plain data a configuration has no output: the section is the file's, not the configuration's.
+    expect(resolveConfig({ version: 2, output: { count: 3 } })).toMatchObject({ ok: false, problems: [{ keys: ['output'] }] });
+  });
+
   it('give every problem with its line and key path', () => {
     const r = configFromYaml('version: 2\nrules:\n  max-length: 999\n  min-digits: lots\n');
     expect(r.ok).toBe(false);
@@ -275,6 +319,13 @@ describe('configToYaml and configFromYaml', () => {
       [3, 'rules.max-length'],
       [4, 'rules.min-digits'],
     ]);
+  });
+
+  it('give a problem with its line, never a throw, for a pair with no value, a set or an ordered map', () => {
+    for (const [text, line] of [['version: 2\n- a\n', 2], ['version: 2\noptions:\n  separator: ?\n', 3], ['? a\n', 1], ['version: 2\nrules: {max-length}\n', 2], ['version: 2\nrules: !!set {a, b}\n', 2], ['version: 2\nswaps:\n  off: [a>@, ? ]\n', 3], ['version: 2\nrules: !!omap [a: 1]\n', 2]] as const) {
+      const r = configFromYaml(text);
+      expect(!r.ok && r.problems[0], text).toMatchObject({ line, message: expect.stringMatching(/\S/) });
+    }
   });
 
   it('refuse to write a configuration that is not one', () => {
