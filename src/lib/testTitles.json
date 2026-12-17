@@ -1,5 +1,518 @@
 [
   {
+    "file": "e2e/cli.spec.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "tep: the commands and their help"
+      },
+      {
+        "kind": "test",
+        "title": "tep on its own prints the overview, and so do tep help, --help and -h"
+      },
+      {
+        "kind": "test",
+        "title": "tep --version prints the name and the version of the checkout"
+      },
+      {
+        "kind": "test",
+        "title": "tep help g lists every flag of tep g, by either name of the command"
+      },
+      {
+        "kind": "test",
+        "title": "tep help config explains the questions and the format of the file"
+      },
+      {
+        "kind": "test",
+        "title": "tep help uninstall says what is removed and what stays"
+      },
+      {
+        "kind": "test",
+        "title": "a command that tep does not have is refused with exit code 2 and the commands it has"
+      },
+      {
+        "kind": "test",
+        "title": "a flag before the command is refused with exit code 2 and where it goes"
+      },
+      {
+        "kind": "group",
+        "title": "tep g: what the command line takes"
+      },
+      {
+        "kind": "test",
+        "title": "an unknown flag is refused with exit code 2, and a near miss is named"
+      },
+      {
+        "kind": "test",
+        "title": "a flag that was renamed, or that has no off form, says what to write instead"
+      },
+      {
+        "kind": "test",
+        "title": "a flag without its value is refused with an example of one"
+      },
+      {
+        "kind": "test",
+        "title": "an on-off flag refuses a value, and a value that starts with a dash is joined with an equals sign"
+      },
+      {
+        "kind": "test",
+        "title": "anything that is not a flag is refused, with the flag it may have meant"
+      },
+      {
+        "kind": "test",
+        "title": "a flag given twice, or both on and off, is refused"
+      },
+      {
+        "kind": "test",
+        "title": "a number outside its range is refused with the range and an example"
+      },
+      {
+        "kind": "test",
+        "title": "a name that is not one of the choices is refused with the choices, and the nearest one"
+      },
+      {
+        "kind": "test",
+        "title": "a separator or a symbol list that is not made of symbols is refused with the reason"
+      },
+      {
+        "kind": "test",
+        "title": "flags that cannot go together, and a sentence typed as an argument, are refused"
+      },
+      {
+        "kind": "test",
+        "title": "rules text that cannot be read or kept is refused, never cut down to fit"
+      },
+      {
+        "kind": "test",
+        "title": "short flags, joined values, either case and the other names of a value are all taken"
+      },
+      {
+        "kind": "group",
+        "title": "tep g: what it prints"
+      },
+      {
+        "kind": "test",
+        "title": "piped, tep g prints one password on stdout and where its settings came from on stderr"
+      },
+      {
+        "kind": "test",
+        "title": "--quiet leaves stderr empty, warnings and notes alike"
+      },
+      {
+        "kind": "test",
+        "title": "--count makes that many different passwords, from 1 to 20"
+      },
+      {
+        "kind": "test",
+        "title": "--format table prints numbered rows with four badges and the bits, and the hint under each"
+      },
+      {
+        "kind": "test",
+        "title": "--format json prints one object: the settings in force, then every password with its figures and readings"
+      },
+      {
+        "kind": "test",
+        "title": "--sort orders the passwords by difficulty, memorability or strength, and difficulty is the default"
+      },
+      {
+        "kind": "test",
+        "title": "--explain adds the plan and, under each password, its words, its swaps and every rule it meets"
+      },
+      {
+        "kind": "test",
+        "title": "--explain --format json adds the plan, slot by slot, and each password its explanation"
+      },
+      {
+        "kind": "test",
+        "title": "at a terminal tep g prints the table with 5 passwords, in colour unless --no-color or NO_COLOR says otherwise"
+      },
+      {
+        "kind": "test",
+        "title": "colour is for a terminal only: FORCE_COLOR does not colour piped output, and an error is red at a terminal"
+      },
+      {
+        "kind": "test",
+        "title": "tep g ignores stdin unless asked for a sentence, and ends quietly when its reader stops reading"
+      },
+      {
+        "kind": "group",
+        "title": "tep g: the site's rules"
+      },
+      {
+        "kind": "test",
+        "title": "every site preset makes passwords that obey its rules, with separators from its own symbols"
+      },
+      {
+        "kind": "test",
+        "title": "--rules reads a sign-up form, says how it read it, and makes passwords that obey it"
+      },
+      {
+        "kind": "test",
+        "title": "the rule flags are obeyed together: lengths, each must-have, the symbols and spaces"
+      },
+      {
+        "kind": "test",
+        "title": "--separator sets what goes between the words: a space, nothing, one symbol, or one drawn for each password"
+      },
+      {
+        "kind": "test",
+        "title": "rules that contradict each other stop with exit code 3, naming each value, where it came from and the fix"
+      },
+      {
+        "kind": "test",
+        "title": "a separator the rules do not allow stops with exit code 3, and several contradictions are numbered"
+      },
+      {
+        "kind": "test",
+        "title": "rules that leave nothing to make stop with exit code 3 and the changes that would make passwords"
+      },
+      {
+        "kind": "test",
+        "title": "rules that no drawn sentence fits exactly still make passwords, from the nearest sentence, with a warning"
+      },
+      {
+        "kind": "test",
+        "title": "a strength target the rules cannot reach is a warning that names the target, the limit and the fix"
+      },
+      {
+        "kind": "test",
+        "title": "passwords short of a target given in bits say so on each row and in the JSON"
+      },
+      {
+        "kind": "test",
+        "title": "an option the typing mode has no use for, and a site with no separator to offer, are warnings"
+      },
+      {
+        "kind": "group",
+        "title": "tep g: typing modes and options"
+      },
+      {
+        "kind": "test",
+        "title": "each typing mode draws from its own plan: its sentence shape, its pools of words and its separators"
+      },
+      {
+        "kind": "test",
+        "title": "each typing mode makes passwords that obey the rules and names itself in the difficulty reading"
+      },
+      {
+        "kind": "test",
+        "title": "each option changes the plan the way it says: comfort, pinky, Shift, number, twists, strength and separator"
+      },
+      {
+        "kind": "test",
+        "title": "each site preset changes the plan with its lengths and its symbols"
+      },
+      {
+        "kind": "test",
+        "title": "--swaps is a minimum: every password has that many swaps, or a warning says which fall short"
+      },
+      {
+        "kind": "test",
+        "title": "--no-number leaves the number out of the sentence, and by default one is in it"
+      },
+      {
+        "kind": "group",
+        "title": "tep g: your own sentence"
+      },
+      {
+        "kind": "test",
+        "title": "a sentence left as written has exactly one version, and its figures are the same on every run"
+      },
+      {
+        "kind": "test",
+        "title": "--explain says of a sentence left as written that every word is yours, how it types and which rules it meets"
+      },
+      {
+        "kind": "test",
+        "title": "each way of fitting a sentence gives the versions it should: shrinking, a target length, dropping words"
+      },
+      {
+        "kind": "test",
+        "title": "each twist gives every version it allows: separators, capitals, initials and two-letter words"
+      },
+      {
+        "kind": "test",
+        "title": "a number goes in front of the sentence and into its hint, and glue attaches it to the first word"
+      },
+      {
+        "kind": "test",
+        "title": "a sentence under the minimum length is padded with a word and a tag that tells its length"
+      },
+      {
+        "kind": "test",
+        "title": "with the default settings a sentence of your own is fitted to the rules, and its hint keeps your words"
+      },
+      {
+        "kind": "test",
+        "title": "a sentence that cannot be used is refused with exit code 2: none, two lines, no letters, too long"
+      },
+      {
+        "kind": "test",
+        "title": "a sentence that cannot be made to fit the rules stops with exit code 3 and the changes that would fit it"
+      },
+      {
+        "kind": "test",
+        "title": "at a terminal the sentence is asked for and not shown as it is typed, and Ctrl+C stops with exit code 130"
+      },
+      {
+        "kind": "test",
+        "title": "the same sentence and settings give the same versions with the same figures, run after run"
+      },
+      {
+        "kind": "test",
+        "title": "the readings tep g prints are the ones the library gives for the same password, hint and typing mode"
+      },
+      {
+        "kind": "group",
+        "title": "tep g: config files"
+      },
+      {
+        "kind": "test",
+        "title": "tep g reads ./tep.yml when there is one, and says so on stderr, in the table and in the JSON"
+      },
+      {
+        "kind": "test",
+        "title": "a flag wins over the config file, the file wins over the defaults, and --no-config reads no file"
+      },
+      {
+        "kind": "test",
+        "title": "-c names the config file to read in place of ./tep.yml, by a relative or an absolute path"
+      },
+      {
+        "kind": "test",
+        "title": "a typing mode given as a flag brings its own options in place of the options of the file"
+      },
+      {
+        "kind": "test",
+        "title": "a version 1 file, which calls the typing mode \"mode\", still reads"
+      },
+      {
+        "kind": "test",
+        "title": "the config files shown in the documentation and in tep help config are accepted as written"
+      },
+      {
+        "kind": "test",
+        "title": "every section of the file is taken: the preset options, sentence fitting, swaps, empty sections, Windows line ends"
+      },
+      {
+        "kind": "test",
+        "title": "a config file that cannot be read stops with exit code 4: missing, a directory, empty, too big"
+      },
+      {
+        "kind": "test",
+        "title": "a config file without read permission stops with exit code 4 and how to check it"
+      },
+      {
+        "kind": "test",
+        "title": "a file with no version, a newer version, or the other version's name for the typing mode is not valid"
+      },
+      {
+        "kind": "test",
+        "title": "a file that is not a map of the known keys is not valid: broken YAML, a list, unknown or repeated keys, wrong shapes"
+      },
+      {
+        "kind": "test",
+        "title": "a symbol that YAML reads its own way is explained, with the quotes that fix it"
+      },
+      {
+        "kind": "test",
+        "title": "every value that is not valid is reported at once, each with its line"
+      },
+      {
+        "kind": "test",
+        "title": "a contradiction in a config file stops with exit code 3 and names the lines of the file"
+      },
+      {
+        "kind": "group",
+        "title": "tep g --copy"
+      },
+      {
+        "kind": "test",
+        "title": "--copy puts the first password, and nothing else, on the clipboard and says which tool took it"
+      },
+      {
+        "kind": "test",
+        "title": "--copy uses the tool of the session: wl-copy on Wayland, xclip or xsel on X11, clip.exe on WSL"
+      },
+      {
+        "kind": "test",
+        "title": "--copy with no clipboard tool stops with exit code 2 and names the tools it tried"
+      },
+      {
+        "kind": "test",
+        "title": "a clipboard tool that fails stops with exit code 1 and what the tool said"
+      },
+      {
+        "kind": "group",
+        "title": "tep config"
+      },
+      {
+        "kind": "test",
+        "title": "tep config asks questions, so piped it is refused with exit code 2 and writes nothing"
+      },
+      {
+        "kind": "test",
+        "title": "tep config stops with exit code 4 at a file it could not write, or could not read back"
+      },
+      {
+        "kind": "test",
+        "title": "tep config with every answer as it is offered writes ./tep.yml, and tep g and the library read it"
+      },
+      {
+        "kind": "test",
+        "title": "tep config with other answers writes them to the file named, and tep g -c makes passwords from it"
+      },
+      {
+        "kind": "test",
+        "title": "tep config asks each rule and each option one by one when told to, and writes every one of them"
+      },
+      {
+        "kind": "test",
+        "title": "tep config reads rules pasted from a sign-up form, says how it read them, and writes them"
+      },
+      {
+        "kind": "test",
+        "title": "tep config opens a file that is there on the review, goes back with Esc, and asks before it overwrites"
+      },
+      {
+        "kind": "test",
+        "title": "quitting the review with q or Esc, or stopping with Ctrl+C, writes nothing"
+      },
+      {
+        "kind": "group",
+        "title": "tep uninstall, and the link pnpm link:cli makes"
+      },
+      {
+        "kind": "test",
+        "title": "tep uninstall with nothing linked says so and removes nothing"
+      },
+      {
+        "kind": "test",
+        "title": "tep uninstall asks first, so piped without --yes it is refused with exit code 2 and the link stays"
+      },
+      {
+        "kind": "test",
+        "title": "tep uninstall --yes removes every link to a built tep, in $TEP_BIN_DIR, ~/.local/bin and the PATH, and nothing else"
+      },
+      {
+        "kind": "test",
+        "title": "a link that cannot be removed stops tep uninstall with exit code 1 and what to do"
+      },
+      {
+        "kind": "test",
+        "title": "tep uninstall takes --yes and nothing else"
+      },
+      {
+        "kind": "test",
+        "title": "at a terminal tep uninstall lists the links and asks: No keeps them, Ctrl+C stops with exit code 130, Yes removes them"
+      },
+      {
+        "kind": "test",
+        "title": "pnpm link:cli links tep from ~/.local/bin or $TEP_BIN_DIR, says whether the shell will find it, and the link runs"
+      },
+      {
+        "kind": "test",
+        "title": "pnpm link:cli leaves alone a tep that is not its own, and needs the build first"
+      },
+      {
+        "kind": "test",
+        "title": "pnpm unlink:cli removes the link to a built tep and nothing else"
+      },
+      {
+        "kind": "group",
+        "title": "the library"
+      },
+      {
+        "kind": "test",
+        "title": "the package exports the names its README documents, from the files its package.json points at"
+      },
+      {
+        "kind": "test",
+        "title": "the type declarations are built and declare the same names, and the main entry never loads zxcvbn"
+      },
+      {
+        "kind": "test",
+        "title": "a project that has the package installed imports both entries, and its package.json, by name"
+      },
+      {
+        "kind": "test",
+        "title": "the examples in the README run as written against the installed package"
+      },
+      {
+        "kind": "test",
+        "title": "the choices to build a form from are the modes, the site presets and the strength presets, frozen"
+      },
+      {
+        "kind": "test",
+        "title": "FIELDS describes every rules, options and sentence key: its kind, its range or choices, its default and its label"
+      },
+      {
+        "kind": "test",
+        "title": "resolveConfig gives settings, warnings, notes and changed options for a valid configuration, all plain data"
+      },
+      {
+        "kind": "test",
+        "title": "resolveConfig reads a version 1 configuration and says so in notes"
+      },
+      {
+        "kind": "test",
+        "title": "resolveConfig refuses what is not a configuration, naming the key at fault"
+      },
+      {
+        "kind": "test",
+        "title": "resolveConfig reports every value that is not valid at once, each with its key"
+      },
+      {
+        "kind": "test",
+        "title": "resolveConfig refuses rules that contradict each other, and fixes nothing to make them fit"
+      },
+      {
+        "kind": "test",
+        "title": "resolveConfig warns, and still resolves, when a target is out of reach, an option has no use or no sentence fits exactly"
+      },
+      {
+        "kind": "test",
+        "title": "generate draws a sentence and makes one password from it, with its checks, its readings and its bits"
+      },
+      {
+        "kind": "test",
+        "title": "generate makes as many passwords as asked, 1 to 20, and keeps a drawn sentence for Refresh, even through JSON"
+      },
+      {
+        "kind": "test",
+        "title": "generate fits a sentence of your own, and one left as written has one version with the same figures as tep g"
+      },
+      {
+        "kind": "test",
+        "title": "generate gives a problem, never an exception, for a sentence it cannot use"
+      },
+      {
+        "kind": "test",
+        "title": "every site preset with every typing mode resolves and makes passwords that obey the preset"
+      },
+      {
+        "kind": "test",
+        "title": "scorePassword reads a password from itself and its hint alone, for the typing mode given"
+      },
+      {
+        "kind": "test",
+        "title": "readRulesText reads sign-up text as rules, with what it understood and what it cannot keep"
+      },
+      {
+        "kind": "test",
+        "title": "configFromYaml reads tep.yml text as a configuration, or gives every problem with its line and key path"
+      },
+      {
+        "kind": "test",
+        "title": "configToYaml writes a configuration as tep.yml text with comments, which configFromYaml reads back"
+      },
+      {
+        "kind": "test",
+        "title": "the zxcvbn entry gives the zxcvbn reading of a password: its word, its crack time and how it was estimated"
+      }
+    ]
+  },
+  {
     "file": "e2e/mobile.spec.ts",
     "titles": [
       {
@@ -53,6 +566,692 @@
       {
         "kind": "test",
         "title": "the Scoring and Fun pages fit a phone"
+      }
+    ]
+  },
+  {
+    "file": "e2e/options.spec.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "typing modes"
+      },
+      {
+        "kind": "test",
+        "title": "four typing modes are offered, with Ten-finger picked and described on a first visit"
+      },
+      {
+        "kind": "test",
+        "title": "Two-finger fills in its own options as a draft, with the two it has no use for switched off; submitted, it is saved with them, draws a new sentence and types with spaces"
+      },
+      {
+        "kind": "test",
+        "title": "One-handed fills in its own options as a draft; submitted, it is saved with them, draws a new sentence and types with spaces"
+      },
+      {
+        "kind": "test",
+        "title": "Minimal-quick fills in its own options as a draft; submitted, it is saved with them, draws a new sentence and types passwords about as short as the site allows"
+      },
+      {
+        "kind": "test",
+        "title": "picking Ten-finger again puts its options back, which leaves nothing to submit until another mode has been applied"
+      },
+      {
+        "kind": "test",
+        "title": "a sentence of your own stays when a new mode is submitted, and a generated one is drawn again for each new mode"
+      },
+      {
+        "kind": "test",
+        "title": "every option changed away from the mode says what the mode sets it to, and the mode is marked as changed"
+      },
+      {
+        "kind": "test",
+        "title": "each \"Put back\" restores one option to the mode's own value, and the last one clears the mark"
+      },
+      {
+        "kind": "test",
+        "title": "the notes name the picked mode and its own values, and picking the mode again puts all of them back"
+      },
+      {
+        "kind": "test",
+        "title": "a mode's space between words gives way to Auto where the site allows no spaces, and the mode is not marked for it"
+      },
+      {
+        "kind": "test",
+        "title": "the Scoring page lists each mode's options side by side, with a footnote for the two that Two-finger has no use for"
+      },
+      {
+        "kind": "group",
+        "title": "site presets"
+      },
+      {
+        "kind": "test",
+        "title": "six site presets are offered, each with what it sets and where the pattern comes from, and Typical site is the one in use"
+      },
+      {
+        "kind": "test",
+        "title": "the \"No spaces\" preset fills in its rules, is saved as them, and every password keeps them"
+      },
+      {
+        "kind": "test",
+        "title": "the \"No symbols\" preset fills in its rules, is saved as them, and every password is letters and digits run together"
+      },
+      {
+        "kind": "test",
+        "title": "the \"Short max (16)\" preset fills in its rules, is saved as them, and every password keeps them"
+      },
+      {
+        "kind": "test",
+        "title": "the \"8-20, few symbols\" preset fills in its rules, is saved as them, and every password keeps them"
+      },
+      {
+        "kind": "test",
+        "title": "the \"NIST passphrase\" preset fills in its rules, is saved as them, and leaves even the number to choice"
+      },
+      {
+        "kind": "test",
+        "title": "Typical site puts the default rules back, and a preset leaves strength, comfort, style, fitting and swaps as they were"
+      },
+      {
+        "kind": "test",
+        "title": "a preset is marked only while the rules are exactly its own, whatever order the symbols are in"
+      },
+      {
+        "kind": "test",
+        "title": "a separator the preset rules out becomes Auto, and a note beside the presets says which, what Auto draws from and why"
+      },
+      {
+        "kind": "group",
+        "title": "pasted rules"
+      },
+      {
+        "kind": "test",
+        "title": "rules typed into the box are only read back until \"Fill in\", which fills the form as a draft"
+      },
+      {
+        "kind": "test",
+        "title": "pasted rules fill the form at once, and a discarded fill leaves its message in the box"
+      },
+      {
+        "kind": "test",
+        "title": "rules worded as a bulleted checklist are read back, filled in, and kept by every password"
+      },
+      {
+        "kind": "test",
+        "title": "rules worded as a numbered list, one of them about the username, are read back, filled in, and kept by every password"
+      },
+      {
+        "kind": "test",
+        "title": "rules that give a count for each kind of character are read back, filled in, and kept by every password"
+      },
+      {
+        "kind": "test",
+        "title": "a minimum above the maximum in the form raises the maximum to fit, and says so"
+      },
+      {
+        "kind": "test",
+        "title": "more required digits than the tool can ask for are capped at four, and the message says so"
+      },
+      {
+        "kind": "test",
+        "title": "a maximum longer than the tool makes is filled in as 128, and the message says so"
+      },
+      {
+        "kind": "test",
+        "title": "a maximum below the minimum stated with it gives way to the minimum, and the message says so"
+      },
+      {
+        "kind": "test",
+        "title": "\"Letters and numbers only\" takes the symbols away and leaves spaces allowed, unlike the No symbols preset"
+      },
+      {
+        "kind": "test",
+        "title": "pasted \"No spaces\" is the No spaces preset, and a space between words it rules out becomes Auto, named in the message"
+      },
+      {
+        "kind": "test",
+        "title": "a rule the tool cannot keep is listed under \"Not kept\" with the reason, never applied, and the rest is filled in"
+      },
+      {
+        "kind": "test",
+        "title": "text with nothing the tool can keep, or with no rules in it, says so and changes nothing"
+      },
+      {
+        "kind": "test",
+        "title": "the rules box is full at 2000 characters: it says so, takes no more typing, and still reads what it holds"
+      },
+      {
+        "kind": "group",
+        "title": "requirement fields"
+      },
+      {
+        "kind": "test",
+        "title": "the minimum and maximum length bound every password, down to one exact length"
+      },
+      {
+        "kind": "test",
+        "title": "ticking a \"Must contain\" box asks for one, its count for more, and unticking drops the requirement and empties the count"
+      },
+      {
+        "kind": "test",
+        "title": "with nothing required, no number, no swaps and a space between words, a sentence of your own is typed one way only"
+      },
+      {
+        "kind": "test",
+        "title": "only the symbols listed under \"Site allows\" are used, and what is not a keyboard symbol there is named as not used"
+      },
+      {
+        "kind": "test",
+        "title": "with Spaces unticked no password holds a space, and Space can no longer be picked as the separator"
+      },
+      {
+        "kind": "test",
+        "title": "Auto draws one comfortable symbol for each password and uses it between all of its words"
+      },
+      {
+        "kind": "test",
+        "title": "Space, None and a symbol of your own each join the words their own way, and clearing the symbol goes back to Auto"
+      },
+      {
+        "kind": "test",
+        "title": "a separator of your own that is awkward to type is kept, and the form says what is awkward about it"
+      },
+      {
+        "kind": "test",
+        "title": "Auto never draws a separator that is a pinky stretch, or out of Shift's reach, while those options are on"
+      },
+      {
+        "kind": "test",
+        "title": "\"Include a number\" puts a number in front of your own sentence, and Glue joins it and the small words to the next word"
+      },
+      {
+        "kind": "test",
+        "title": "Capital initials, Two-letter words and Made-up nouns each change that many words of the sentence"
+      },
+      {
+        "kind": "test",
+        "title": "each strength preset sets the target in bits and is saved by name, and every card says when it falls short of the target"
+      },
+      {
+        "kind": "test",
+        "title": "a target typed in bits presses no preset, is saved as the number, and matches a preset again when it is one"
+      },
+      {
+        "kind": "test",
+        "title": "\"Shortest that meets the target\" types the sentence as short as the target allows"
+      },
+      {
+        "kind": "test",
+        "title": "each typing comfort says which words it keeps, and what the number is worth among them"
+      },
+      {
+        "kind": "test",
+        "title": "\"Avoid pinky stretches\" keeps the symbols it names out of every password"
+      },
+      {
+        "kind": "test",
+        "title": "\"Keep Shift within reach\" keeps far symbols out of every password and puts the capital on a word Shift can reach"
+      },
+      {
+        "kind": "test",
+        "title": "the required capitals go on the first word, or with Shift kept within reach on the first word that does not start far from it"
+      },
+      {
+        "kind": "test",
+        "title": "\"Ease awkward words\" types an awkward word with its one fixed misspelling, and off it types the word as written"
+      },
+      {
+        "kind": "group",
+        "title": "number fields and contradictions"
+      },
+      {
+        "kind": "test",
+        "title": "a number out of range is brought into range when its field is left, and what is not a whole number puts the last value back"
+      },
+      {
+        "kind": "test",
+        "title": "Enter in a number field brings what was typed into range and submits that"
+      },
+      {
+        "kind": "test",
+        "title": "a contradiction a number passes through while it is typed is never flashed; one that stays shows after a pause, or at once when the field is left"
+      },
+      {
+        "kind": "test",
+        "title": "required characters that add up to more than the maximum are refused, with every field involved marked, until one of them gives way"
+      },
+      {
+        "kind": "test",
+        "title": "symbols required while what is listed as allowed holds no keyboard symbol is refused, naming what was listed"
+      },
+      {
+        "kind": "test",
+        "title": "Space kept as the separator when spaces are ruled out is a problem on the Space button, which Auto solves"
+      },
+      {
+        "kind": "test",
+        "title": "a separator typed in that is not an allowed symbol, not a symbol at all, or not on the keyboard is refused with the reason"
+      },
+      {
+        "kind": "group",
+        "title": "fitting the sentence"
+      },
+      {
+        "kind": "test",
+        "title": "long words are kept whole, lose their vowels or keep two letters, with an example of each"
+      },
+      {
+        "kind": "test",
+        "title": "only words of the given number of letters or more are shrunk"
+      },
+      {
+        "kind": "test",
+        "title": "a small word is typed as its capital letter, or in full with that option off"
+      },
+      {
+        "kind": "test",
+        "title": "\"Compress toward\" shortens the words to the length asked for, and empty it leaves them as the other options make them"
+      },
+      {
+        "kind": "test",
+        "title": "a very short target drops words, small ones first, unless dropping is off, when every word stays as an initial and a warning says the target was missed"
+      },
+      {
+        "kind": "test",
+        "title": "a sentence under the minimum is padded up to it, ending in the tag chosen: the whole length, a factor of it, or none"
+      },
+      {
+        "kind": "test",
+        "title": "with padding off a sentence under the minimum makes nothing, and the page says which changes would"
+      },
+      {
+        "kind": "test",
+        "title": "padding goes without its tag when the site allows none of the symbols the tag needs, and the card says which"
+      },
+      {
+        "kind": "group",
+        "title": "swaps"
+      },
+      {
+        "kind": "test",
+        "title": "the swaps come in three built-in groups, all switched on, and nothing is saved about them until one changes"
+      },
+      {
+        "kind": "test",
+        "title": "Minimum swaps asks for that many random swaps in every password, and a warning says when the sentence cannot take them"
+      },
+      {
+        "kind": "test",
+        "title": "a swap whose letters are not in the sentence is greyed and cannot be pressed, following the sentence as it is typed"
+      },
+      {
+        "kind": "test",
+        "title": "a built-in swap switched off is no longer used, is saved as off through a reload, and is used again once switched on"
+      },
+      {
+        "kind": "test",
+        "title": "a swap of your own is added in lowercase, used in the passwords, saved through a reload, and removed with its button"
+      },
+      {
+        "kind": "test",
+        "title": "a swap of your own that cannot be used is refused with the reason and left in the boxes; Enter adds one without submitting the draft"
+      },
+      {
+        "kind": "test",
+        "title": "a swap the rules or the comfort options rule out stays switched on, is marked as skipped, and says why"
+      },
+      {
+        "kind": "test",
+        "title": "\"Reset mappings to defaults\" switches every built-in swap back on and removes your own, as a draft"
+      },
+      {
+        "kind": "group",
+        "title": "the draft"
+      },
+      {
+        "kind": "test",
+        "title": "Discard puts back every kind of edit at once: the mode, the rules, the options, the fitting, the swaps and the sentence"
+      },
+      {
+        "kind": "test",
+        "title": "an edit put back by hand leaves nothing to submit"
+      },
+      {
+        "kind": "test",
+        "title": "Enter in a field of the options submits the draft, Enter on a button only presses it, and Escape leaves a field before it discards"
+      },
+      {
+        "kind": "group",
+        "title": "saved settings"
+      },
+      {
+        "kind": "test",
+        "title": "every option is saved in one record on Submit, with the count beside it, and the whole column comes back from them after a reload"
+      },
+      {
+        "kind": "test",
+        "title": "settings saved under the four earlier keys are read once, shown in the form, saved as one configuration and removed"
+      },
+      {
+        "kind": "test",
+        "title": "earlier settings from before the Auto separator load with \";\" as Auto, the old \"auto\" as a space where spaces are allowed, and \"ease\" switched on"
+      },
+      {
+        "kind": "test",
+        "title": "earlier settings that cannot be used go back to their defaults, are named in a notice, and the notice goes with the next Submit"
+      },
+      {
+        "kind": "test",
+        "title": "a saved configuration with a value that cannot be used keeps the rest, and names what went back to its default"
+      },
+      {
+        "kind": "test",
+        "title": "a configuration from a newer version, or one that is not a configuration at all, is left unread: the defaults, with no notice"
+      },
+      {
+        "kind": "test",
+        "title": "a configuration that names only a mode and a rule gets the mode's own options and the default for every other rule"
+      }
+    ]
+  },
+  {
+    "file": "e2e/pages.spec.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "Header and document"
+      },
+      {
+        "kind": "test",
+        "title": "the header shows the title, the tagline, the credit and the licence link on every page"
+      },
+      {
+        "kind": "test",
+        "title": "the document has its title, language and meta tags, and the title is the same on every page"
+      },
+      {
+        "kind": "group",
+        "title": "Pages and routing"
+      },
+      {
+        "kind": "test",
+        "title": "the three page links carry their hashes, and only the open page is marked current"
+      },
+      {
+        "kind": "test",
+        "title": "a link straight to the Scoring or the Fun page opens that page, and a reload stays on it"
+      },
+      {
+        "kind": "test",
+        "title": "an unknown or misspelt hash opens the Passwords page"
+      },
+      {
+        "kind": "test",
+        "title": "Back and Forward move through the pages visited"
+      },
+      {
+        "kind": "test",
+        "title": "the Scoring and Fun pages fetch their code on the first visit only, behind a Loading line"
+      },
+      {
+        "kind": "test",
+        "title": "the Passwords page stays as it was left behind the other pages: a draft, an open Why, a half-typed sentence and the typing test"
+      },
+      {
+        "kind": "test",
+        "title": "keys do nothing to the Passwords page while another page shows: Escape discards nothing and Enter submits nothing"
+      },
+      {
+        "kind": "group",
+        "title": "Scoring page"
+      },
+      {
+        "kind": "test",
+        "title": "the Scoring page has three sections, each under its heading, with their parts in order"
+      },
+      {
+        "kind": "test",
+        "title": "the Scoring page links only to the common-password list and to zxcvbn, each in a new tab with no referrer"
+      },
+      {
+        "kind": "test",
+        "title": "the Strength text gives the alphabet sizes, the bits per letter and the badge thresholds, and typed passwords land on the right side of them"
+      },
+      {
+        "kind": "test",
+        "title": "the zxcvbn text names the library, its version and its four words, and a password reads as one of them"
+      },
+      {
+        "kind": "test",
+        "title": "the Bits text says what 40 bits means and counts the built-in swap mappings, as many as the Swaps panel lists"
+      },
+      {
+        "kind": "test",
+        "title": "the time-to-guess table has a row for each strength target, named and sized as the strength control names them"
+      },
+      {
+        "kind": "test",
+        "title": "the rubric shows one typing mode at a time, ten-finger first, and each mode weighs its own criteria to 100"
+      },
+      {
+        "kind": "test",
+        "title": "a card scores its password with the rubric of the chosen typing mode: the criteria, weights and totals the Scoring page gives"
+      },
+      {
+        "kind": "test",
+        "title": "difficulty totals name their level, and a typed password reads effortless, easy or moderate at the totals given"
+      },
+      {
+        "kind": "test",
+        "title": "the options-by-mode table has a column for each typing mode and a footnote for each option a mode cannot use"
+      },
+      {
+        "kind": "test",
+        "title": "picking a typing mode fills in the Options form exactly as its column of the Scoring table says, for all four modes"
+      },
+      {
+        "kind": "test",
+        "title": "a mode that asks for a space between words takes Auto where the site allows no spaces"
+      },
+      {
+        "kind": "test",
+        "title": "the measured table gives each mode five figures to one decimal, from a dated measurement"
+      },
+      {
+        "kind": "test",
+        "title": "the Memorability text gives the weights, the brevity range and the cost of a swap, and each card works its score out with them"
+      },
+      {
+        "kind": "test",
+        "title": "the memorability badge is green above 75, yellow above 45, red below, and reads n/a until there is a hint"
+      },
+      {
+        "kind": "group",
+        "title": "Fun page"
+      },
+      {
+        "kind": "test",
+        "title": "the Fun page says what the two prompts are for and how the app was made, each figure in its format"
+      },
+      {
+        "kind": "test",
+        "title": "the two prompts are tabs: one tab stop, the arrow keys, Home and End choose, and only the chosen panel has anything in it"
+      },
+      {
+        "kind": "test",
+        "title": "the web app prompt reads as a document: its title, eighteen numbered sections, tables, and the algorithm flow with its diagrams as code"
+      },
+      {
+        "kind": "test",
+        "title": "the web app prompt lists every test by file, the smoke tests by their titles among them"
+      },
+      {
+        "kind": "test",
+        "title": "the web app prompt states the live constants: the site presets, strength targets, typing modes and storage keys of this very page"
+      },
+      {
+        "kind": "test",
+        "title": "the web app prompt carries the same options-by-mode table as the Scoring page, footnotes and all"
+      },
+      {
+        "kind": "test",
+        "title": "the command-line prompt is a document of its own: its title, eight sections, a config file in YAML and the command-line tests"
+      },
+      {
+        "kind": "test",
+        "title": "Copy puts on the clipboard, byte for byte, the file Download saves, for each prompt under its own name"
+      },
+      {
+        "kind": "test",
+        "title": "Copy says Copied for a moment, on the button and to a screen reader, then offers to copy again"
+      },
+      {
+        "kind": "test",
+        "title": "when the clipboard refuses, Copy selects the whole prompt and says so, and the message clears by itself"
+      },
+      {
+        "kind": "test",
+        "title": "Copy sentence copies the sentence in the box, and selects it there when the clipboard refuses"
+      },
+      {
+        "kind": "group",
+        "title": "Accessibility and keyboard"
+      },
+      {
+        "kind": "test",
+        "title": "every page has one banner and one navigation named Pages; only the Passwords page has a main landmark"
+      },
+      {
+        "kind": "test",
+        "title": "headings run in order with no level skipped: one title, sections beneath it, and on the Fun page the prompt starting again at a title of its own"
+      },
+      {
+        "kind": "test",
+        "title": "every button and link on every page has an accessible name"
+      },
+      {
+        "kind": "test",
+        "title": "every field, tick box and number box on the Passwords page has a label"
+      },
+      {
+        "kind": "test",
+        "title": "a row of choices says which one is pressed: exactly one in each, and pressing another moves it"
+      },
+      {
+        "kind": "test",
+        "title": "Tab goes through the header links and on into the options, each with a focus ring that shows, and Enter follows a link"
+      },
+      {
+        "kind": "test",
+        "title": "on the Scoring page Tab stops only at the header, the two links and the rubric choices, never inside the hidden Passwords page"
+      },
+      {
+        "kind": "test",
+        "title": "About this sentence opens and closes from the keyboard"
+      },
+      {
+        "kind": "test",
+        "title": "with unapplied changes, Enter on About this sentence submits them and leaves it closed, while Space opens it and keeps them"
+      },
+      {
+        "kind": "group",
+        "title": "Failure handling"
+      },
+      {
+        "kind": "group",
+        "title": "a page whose code cannot be fetched"
+      },
+      {
+        "kind": "test",
+        "title": "a page whose code cannot load shows the error page, and its button reloads into that page with the session forgotten and the rest kept"
+      },
+      {
+        "kind": "group",
+        "title": "a stored session that cannot be drawn"
+      },
+      {
+        "kind": "test",
+        "title": "a stored session the page cannot draw brings the error page back on every reload, until its button forgets the session"
+      },
+      {
+        "kind": "test",
+        "title": "work that takes over two seconds raises a notice naming it and how long it took, on every page until dismissed"
+      },
+      {
+        "kind": "test",
+        "title": "Escape inside the slow notice dismisses it and leaves unapplied changes alone; the notice stands above their bar"
+      },
+      {
+        "kind": "group",
+        "title": "Network and storage"
+      },
+      {
+        "kind": "test",
+        "title": "the build carries a Content-Security-Policy, first in its head, that allows its own files and no connection; the dev server carries none"
+      },
+      {
+        "kind": "test",
+        "title": "a whole session asks nothing of any other origin, sends nothing and opens no socket to one"
+      },
+      {
+        "kind": "group",
+        "title": "a request to another origin"
+      },
+      {
+        "kind": "test",
+        "title": "the Content-Security-Policy of the build stops a request to another origin, whatever makes it: fetch, a socket, a beacon or an image"
+      },
+      {
+        "kind": "test",
+        "title": "on its own origin the app keeps exactly five records: settings, count, order and My list in localStorage, the session in sessionStorage"
+      },
+      {
+        "kind": "group",
+        "title": "Columns and scrolling"
+      },
+      {
+        "kind": "test",
+        "title": "the layout changes exactly at 1100, 800 and 600 px, and a draft, an open Why and the passwords stay through every change"
+      },
+      {
+        "kind": "test",
+        "title": "the medium range starts over with Options open each time the width enters it, while the narrow range keeps the column chosen"
+      },
+      {
+        "kind": "test",
+        "title": "a column opened from its strip button takes keyboard focus, and Tab goes on into it"
+      },
+      {
+        "kind": "test",
+        "title": "a wheel that counts in lines or screens moves the page first like one that counts in pixels; a zooming wheel and a wheel upwards are left alone"
+      },
+      {
+        "kind": "test",
+        "title": "in the medium range the wheel moves the page first and then the column; in the narrow range it only ever moves the page"
+      },
+      {
+        "kind": "test",
+        "title": "where scroll bars take up room, an area shows its bar only while the pointer is over it or it scrolls; overlay scroll bars are left alone"
+      },
+      {
+        "kind": "group",
+        "title": "Phone bar"
+      },
+      {
+        "kind": "test",
+        "title": "phone: the menu button opens and closes the page links, and a tap anywhere else closes them"
+      },
+      {
+        "kind": "test",
+        "title": "phone: Escape closes the menu, hands focus back to its button and leaves unapplied changes alone"
+      },
+      {
+        "kind": "test",
+        "title": "phone: choosing a page closes the menu, names the page in the bar and marks it current; the column chosen is open again on return"
+      },
+      {
+        "kind": "test",
+        "title": "phone: the section tabs are a tab list: the arrow keys, Home and End choose the column, and each tab names its panel"
       }
     ]
   },
@@ -170,6 +1369,315 @@
       {
         "kind": "test",
         "title": "two tabs queue additions behind the same list lock and both survive reload"
+      }
+    ]
+  },
+  {
+    "file": "e2e/suggestions.spec.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the sentence card"
+      },
+      {
+        "kind": "test",
+        "title": "an edit labels the sentence Custom, and edited back to the generated words it is Generated again"
+      },
+      {
+        "kind": "test",
+        "title": "an empty sentence box has no label, and submitted as spaces alone it draws a new sentence"
+      },
+      {
+        "kind": "test",
+        "title": "the sentence box takes at most 512 characters, typed or pasted, and a pasted line break becomes a space"
+      },
+      {
+        "kind": "test",
+        "title": "Enter in the sentence box submits the whole draft and never adds a line; Escape first leaves the box, then discards"
+      },
+      {
+        "kind": "test",
+        "title": "the die says what a press will do: replace a custom sentence, submit a draft too, or nothing while the rules contradict"
+      },
+      {
+        "kind": "test",
+        "title": "the die replaces a custom sentence with a generated one, submits a draft with it, and draws another on each press"
+      },
+      {
+        "kind": "test",
+        "title": "Copy sentence puts the text in the box on the clipboard, an unsubmitted edit included"
+      },
+      {
+        "kind": "test",
+        "title": "when the clipboard refuses, Copy sentence selects the sentence and says so"
+      },
+      {
+        "kind": "test",
+        "title": "\"About this sentence\" stays folded until opened, and says what Generated and Custom mean and where the sentence is kept"
+      },
+      {
+        "kind": "group",
+        "title": "a suggestion card"
+      },
+      {
+        "kind": "test",
+        "title": "a card reads Strength, Raw, Difficulty, zxcvbn and Memorability in that order, then the bits, each with its band and full reading"
+      },
+      {
+        "kind": "test",
+        "title": "each badge and the bits figure open a tip with the full reading on hover; a focused tip closes on Escape, which leaves a draft alone, and on scroll"
+      },
+      {
+        "kind": "test",
+        "title": "\"Why?\" opens one card's explanation in five sections and \"Hide why\" takes it away again"
+      },
+      {
+        "kind": "test",
+        "title": "the \"Why?\" of a generated password gives the sentence as its hint, a chip for each word in the order typed, and the picture to imagine"
+      },
+      {
+        "kind": "test",
+        "title": "the \"Why?\" of a custom sentence says it is your own, shows the number put in front and the capital that stands for a small word"
+      },
+      {
+        "kind": "test",
+        "title": "\"Fast to type\" names the separator the password uses and lights exactly its keys on the keyboard map"
+      },
+      {
+        "kind": "test",
+        "title": "a sentence that fits one way makes one card and a warning, each check says how it is met, and a capital before a digit is a Shift press given no reason"
+      },
+      {
+        "kind": "test",
+        "title": "the difficulty table in \"Why?\" adds up to the score on the badge, and its size is the length of the password"
+      },
+      {
+        "kind": "test",
+        "title": "the memorability breakdown in \"Why?\" works out to the number on the badge"
+      },
+      {
+        "kind": "test",
+        "title": "the checks in \"Why?\" list each default requirement with how this password meets it"
+      },
+      {
+        "kind": "test",
+        "title": "a requirement of several reads \"At least N\", one not required is not listed, and the passwords keep the counts"
+      },
+      {
+        "kind": "test",
+        "title": "a card keeps its open \"Why?\" when the order moves it, and a new batch starts with every card closed"
+      },
+      {
+        "kind": "test",
+        "title": "Add marks its card Added until the entry is removed, through a reload"
+      },
+      {
+        "kind": "test",
+        "title": "Practise carries the card's hint to the typing test, which reads the same badges and the same estimate as the card"
+      },
+      {
+        "kind": "test",
+        "title": "picking a typing mode previews its difficulty on the cards, My list and the typing test at once, before anything is submitted"
+      },
+      {
+        "kind": "test",
+        "title": "\"Why?\" lists each random swap by its letters, word and kind, and says how many ways they could have landed; a password short of the minimum is counted in a warning"
+      },
+      {
+        "kind": "test",
+        "title": "a \"$\" separator after a shortened word is read by the memorability breakdown as a swapped \"s\", costing five points, though the card lists no random swap"
+      },
+      {
+        "kind": "test",
+        "title": "with random swaps off, \"Why?\" lists only the deliberate swaps, each with what it removes, and memorability takes no penalty"
+      },
+      {
+        "kind": "group",
+        "title": "on a touch screen"
+      },
+      {
+        "kind": "test",
+        "title": "every card and list entry has a Copy button that puts its own password on the clipboard"
+      },
+      {
+        "kind": "test",
+        "title": "when the clipboard refuses, a card's Copy selects its password and says so"
+      },
+      {
+        "kind": "group",
+        "title": "the order and Refresh"
+      },
+      {
+        "kind": "test",
+        "title": "each order sorts by its figure with the next figure breaking ties, and shows the same passwords"
+      },
+      {
+        "kind": "test",
+        "title": "the order is saved under its own key and restored on reload; an earlier name for it is read, and one that cannot be read falls back to Difficulty"
+      },
+      {
+        "kind": "test",
+        "title": "Refresh says it keeps the sentence, shows \"Working…\" and marks the column busy while the batch is made; a rule change dims the old batch meanwhile"
+      },
+      {
+        "kind": "group",
+        "title": "the bits panel"
+      },
+      {
+        "kind": "test",
+        "title": "for a generated sentence the panel's rows add up to its total, which sets the times to guess"
+      },
+      {
+        "kind": "test",
+        "title": "the panel and the cards follow the applied strength target: a draft changes nothing, a target out of reach is marked and warned about, a low one is met"
+      },
+      {
+        "kind": "test",
+        "title": "a custom sentence gets \"Bits for your sentence\": the range of its cards' bits, an estimate with no draw to count"
+      },
+      {
+        "kind": "test",
+        "title": "a generated sentence the new rules would not draw is fitted all the same, and its panel says there is no plan to count it against"
+      },
+      {
+        "kind": "group",
+        "title": "rules that leave nothing to make"
+      },
+      {
+        "kind": "test",
+        "title": "a custom sentence too long for a small maximum, with dropping off, says why and lists the changes that would make passwords, and each one does"
+      },
+      {
+        "kind": "test",
+        "title": "a kept generated sentence that cannot be fitted says so with fixes that work, and the die, with no sentence it can fit, leaves the box empty"
+      },
+      {
+        "kind": "test",
+        "title": "a sentence with no letter or digit is refused with the reason and no fixes, and one with accents is taken"
+      },
+      {
+        "kind": "test",
+        "title": "rules that no drawn sentence fits draw the nearest one, with warnings that give the bits the cards reach"
+      },
+      {
+        "kind": "test",
+        "title": "a short custom sentence under a high target warns that no card reaches it and that short sentences are easy to guess"
+      },
+      {
+        "kind": "group",
+        "title": "the typing test"
+      },
+      {
+        "kind": "test",
+        "title": "a first run is reported against the rubric's estimate: time, words per minute, corrections and accuracy, with keys that are not typing left out"
+      },
+      {
+        "kind": "test",
+        "title": "later runs are checked against the password under test, which stays through a mismatch, and the last four are listed until Clear"
+      },
+      {
+        "kind": "test",
+        "title": "a pasted password is kept exactly, spaces at either end included, with one trailing line break dropped, and is never typed into the field"
+      },
+      {
+        "kind": "test",
+        "title": "a paste of several lines, of spaces alone or of more than 128 characters is refused with the reason, and the password under test stays"
+      },
+      {
+        "kind": "test",
+        "title": "a password with no hint can be given one, which scores memorability and nothing else; Enter in the hint goes back to the typing field"
+      },
+      {
+        "kind": "test",
+        "title": "with \"Show as typed\" off the password under test is a row of dots and the field is masked"
+      },
+      {
+        "kind": "test",
+        "title": "a common password under test is refused with its place on the list and a strength of zero"
+      },
+      {
+        "kind": "test",
+        "title": "the newest list entry is the password under test, after a reload too, and removing an entry never swaps it for another"
+      },
+      {
+        "kind": "group",
+        "title": "My list"
+      },
+      {
+        "kind": "test",
+        "title": "entries keep the order they were added in, each with its hint, its zxcvbn line and the same badges as its card"
+      },
+      {
+        "kind": "test",
+        "title": "the list is stored in localStorage as the password, its hint, zxcvbn's reading and the configuration that made it, and nothing else"
+      },
+      {
+        "kind": "test",
+        "title": "removing an entry leaves the others in order and frees its card; \"Remove all\" asks once more, and looking away takes the question back"
+      },
+      {
+        "kind": "test",
+        "title": "Practise on a list entry makes it the password under test, with its hint, and changes nothing in the list"
+      },
+      {
+        "kind": "test",
+        "title": "a stored list that is not a list is empty, and one holding garbage shows its usable entries only, once each"
+      },
+      {
+        "kind": "test",
+        "title": "a change another tab makes to the list shows here at once: an addition, a removal, a clear and a wiped store"
+      },
+      {
+        "kind": "group",
+        "title": "this session"
+      },
+      {
+        "kind": "test",
+        "title": "the session card says where the session is kept, and Forget asks once more, taking the question back when focus leaves"
+      },
+      {
+        "kind": "test",
+        "title": "forgetting the session replaces the sentence, the passwords and the stored session, and leaves My list, the settings and the order"
+      },
+      {
+        "kind": "test",
+        "title": "a stored session that does not parse, or lacks what a card reads, is dropped on load and the page draws afresh"
+      },
+      {
+        "kind": "test",
+        "title": "a stored sentence the tool could not have drawn is dropped and a new one drawn in its place"
+      },
+      {
+        "kind": "test",
+        "title": "a stored custom sentence past the 512-character cap is refused with the reason, and a shorter one typed over it works"
+      },
+      {
+        "kind": "test",
+        "title": "a stored session that crashes a render shows the error page, whose button forgets the session and reloads; My list and the settings stay"
+      },
+      {
+        "kind": "group",
+        "title": "when a write to storage fails"
+      },
+      {
+        "kind": "test",
+        "title": "settings that cannot be saved say so with \"Try again\", still apply, and are saved once storage works"
+      },
+      {
+        "kind": "test",
+        "title": "a list that cannot be saved says so with \"Try again\", keeps the entry on screen, and saves it once storage works"
+      },
+      {
+        "kind": "test",
+        "title": "a session that cannot be saved says a reload loses it, and \"Try saving again\" puts that right once storage works"
+      },
+      {
+        "kind": "group",
+        "title": "slow work"
+      },
+      {
+        "kind": "test",
+        "title": "work that takes over two seconds is reported in a notice that names it and stays until dismissed, by its button or by Escape inside it"
       }
     ]
   },
