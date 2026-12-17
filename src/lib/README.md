@@ -260,4 +260,4 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 - `random.ts`, `text.ts`, `sort.ts`, `typingTest.ts`, `fluff.ts`: randomness, text helpers, the sort orders, the typing
   test's maths, padding
 - `devStats.ts`, `testRandom.ts`: measurement and seeded randomness for the tests and `pnpm stats`
-- `index.ts`, `api/`, `config/`, `zxcvbnEntry.ts`: the library's entry and its config format
+- `index.ts`, `config/`, `zxcvbnEntry.ts`: the library's entry (its whole API) and its config format
