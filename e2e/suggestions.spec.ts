@@ -1253,6 +1253,25 @@ test.describe('rules that leave nothing to make', () => {
     await everyCheckMet(page);
   });
 
+  test('the changes offered for one sentence under one set of rules are the same every time they are worked out', { tag: '@feature:site-rules' }, async ({ page }) => {
+    // Item 20. "Turn glue on" makes passwords from this sentence only now and then, and each change was tried twice
+    // at random: it was offered in 10 runs of 12. Each try now draws the same way for the same inputs.
+    const OFFERED = ['Set the separator to none.', 'Turn glue on.', 'Raise the maximum length to 5.', 'Require no digits.'];
+    await settledPasswords(page);
+    await useSentence(page, 'sleepy otters swim daily in big lakes');
+    await minimum(page).fill('1');
+    for (let run = 0; run < 6; run++) {
+      await maximum(page).fill('4');
+      await submitDraft(page);
+      await expect(failure(page).locator('p').first()).toHaveText('Even compressed, your sentence makes 5 characters, over the 4 maximum. Use fewer words or raise the maximum.');
+      await expect(fixes(page)).toHaveText(OFFERED);
+      // A maximum that fits makes passwords again, so the next round works the changes out afresh.
+      await maximum(page).fill('5');
+      for (const password of await submit(page)) expect(password.length, password).toBeLessThanOrEqual(5);
+      await expect(failure(page)).toHaveCount(0);
+    }
+  });
+
   test('a kept generated sentence that cannot be fitted says so with fixes that work, and the die, with no sentence it can fit, leaves the box empty', { tag: '@feature:site-rules' }, async ({ page }) => {
     await settledPasswords(page);
     const drawn = await sentenceBox(page).inputValue();

@@ -14,6 +14,43 @@ export const cryptoRandom: RandomSource = {
   },
 };
 
+/**
+ * A source that gives the same numbers for the same text, every time and on
+ * every machine: for trying a configuration the same way each time it is
+ * tried (fitFixes), so that what is found depends on the configuration
+ * alone. Never for a password anyone will use: those are drawn from
+ * cryptoRandom, and nothing made from this source is shown or kept.
+ */
+export function repeatableRandom(text: string): RandomSource {
+  // The text hashed into four words of state, each mixing every UTF-16 unit and the word before it (cyrb128), ...
+  let h1 = 1779033703;
+  let h2 = 3144134277;
+  let h3 = 1013904242;
+  let h4 = 2773480762;
+  for (let i = 0; i < text.length; i++) {
+    const unit = text.charCodeAt(i);
+    h1 = h2 ^ Math.imul(h1 ^ unit, 597399067);
+    h2 = h3 ^ Math.imul(h2 ^ unit, 2869860233);
+    h3 = h4 ^ Math.imul(h3 ^ unit, 951274213);
+    h4 = h1 ^ Math.imul(h4 ^ unit, 2716044179);
+  }
+  let a = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+  let b = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+  let c = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+  let d = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+  // ...and stepped as a small fast counter generator does (sfc32): a 32-bit counter keeps every cycle long.
+  return {
+    uint32() {
+      const sum = (((a + b) | 0) + d) | 0;
+      d = (d + 1) | 0;
+      a = b ^ (b >>> 9);
+      b = (c + (c << 3)) | 0;
+      c = ((c << 21) | (c >>> 11)) + sum | 0;
+      return sum >>> 0;
+    },
+  };
+}
+
 /** Uniform integer in [0, max), using rejection to avoid modulo bias. */
 export function randomInt(max: number, rng: RandomSource = cryptoRandom): number {
   if (!Number.isInteger(max) || max <= 0 || max > 2 ** 32) {

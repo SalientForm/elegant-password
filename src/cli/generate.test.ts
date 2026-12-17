@@ -6,10 +6,6 @@ import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
 import { EXIT } from './errors';
 import { main, VERSION } from './main';
 import { fakeIo, scratch, type FakeIo } from './testing';
-import { FIT_FIXES_DEFAULTS } from '../lib/fitFixes';
-
-// Which fixes are found is checked here, not how fast: a search cut short by a loaded machine would find fewer.
-FIT_FIXES_DEFAULTS.budgetMs = 60_000;
 
 async function run(args: string[], over: Parameters<typeof fakeIo>[0] = {}): Promise<{ code: number; io: FakeIo }> {
   const io = fakeIo(over);

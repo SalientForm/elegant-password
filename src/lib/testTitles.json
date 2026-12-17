@@ -1585,6 +1585,10 @@
       },
       {
         "kind": "test",
+        "title": "the changes offered for one sentence under one set of rules are the same every time they are worked out"
+      },
+      {
+        "kind": "test",
         "title": "a kept generated sentence that cannot be fitted says so with fixes that work, and the die, with no sentence it can fit, leaves the box empty"
       },
       {
@@ -4609,7 +4613,19 @@
       },
       {
         "kind": "test",
-        "title": "stops at its time budget with what it has found"
+        "title": "stops when its tries are spent, with what it has found: counted, never timed"
+      },
+      {
+        "kind": "test",
+        "title": "finds the same fixes however slow the machine is (item 19: a one-second clock cut the search short under load)"
+      },
+      {
+        "kind": "test",
+        "title": "offers the same fixes for the same inputs, every time (item 20: a fix that worked now and then was offered now and then)"
+      },
+      {
+        "kind": "test",
+        "title": "tries a change the same way each time: the engine is handed a source that repeats for the same inputs"
       },
       {
         "kind": "test",
@@ -5630,6 +5646,22 @@
       {
         "kind": "test",
         "title": "never picks zero-weight entries and follows the weights"
+      },
+      {
+        "kind": "group",
+        "title": "repeatableRandom"
+      },
+      {
+        "kind": "test",
+        "title": "gives the same numbers for the same text, every time"
+      },
+      {
+        "kind": "test",
+        "title": "gives other numbers for another text, however small the difference"
+      },
+      {
+        "kind": "test",
+        "title": "spreads its numbers evenly enough for a trial: every value of a small range, about as often"
       }
     ]
   },

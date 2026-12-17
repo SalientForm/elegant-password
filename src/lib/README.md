@@ -257,7 +257,7 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 - `common.ts`, `commonPasswords.ts`: a password's rank among the most common passwords, and the list
 - `engine.ts`: generation as one pure function of plain inputs: draw when there is no sentence, then fit
 - `fitFixes.ts`: when no password can be made, the single changes that would make some, each tried twice with the
-  engine
+  engine on draws seeded by what is tried and within a fixed number of tries, so the same inputs get the same fixes
 - `pipeline.ts`: settings to engine inputs, and suggestions as shown (rescored for the typing mode, put in one of the
   sort orders); how long one piece of work may take before it is a failure (2 s), for both front ends
 - `readings.ts`: a password's four scores and how they read (badge label, figure, band, sentence), and how long an

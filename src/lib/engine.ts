@@ -19,7 +19,7 @@ import {
   type Requirements,
   type Suggestion,
 } from './generate';
-import { cryptoRandom } from './random';
+import { cryptoRandom, type RandomSource } from './random';
 import { mappingKey, type Mapping } from './twists';
 
 export interface DrawnSentenceOptions extends GenerateOptions {
@@ -102,16 +102,21 @@ export type Outcome =
       unexpected?: boolean;
     };
 
-/** Run the generator for these inputs. Never throws: problems come back as an outcome. */
-export function runInputs(inputs: GenerateInputs): Outcome {
+/**
+ * Run the generator for these inputs. Never throws: problems come back as
+ * an outcome. Passwords are drawn from cryptoRandom; `rng` is for a run
+ * that only asks whether these inputs make passwords and must answer the
+ * same each time (fitFixes), never for a password that is shown.
+ */
+export function runInputs(inputs: GenerateInputs, rng?: RandomSource): Outcome {
   try {
     const { req, sentenceOptions, mappings, sentence } = inputs;
     if (typeof sentence === 'string') {
-      const r = fromSentence(sentence, req, sentenceOptions, { mappings });
+      const r = fromSentence(sentence, req, sentenceOptions, { mappings, rng });
       // The same target warning as a drawn sentence's.
       return { ok: true, source: 'own', separators: r.separators, suggestions: r.suggestions, warnings: [...fittedShortfall(r.suggestions, req, 'own'), ...r.warnings], typedWords: r.words };
     }
-    const r = generate(req, { mappings, sentence: sentence ?? undefined, sentenceOptions });
+    const r = generate(req, { mappings, sentence: sentence ?? undefined, sentenceOptions, rng });
     return { ok: true, source: 'drawn', separators: r.separators, suggestions: r.suggestions, warnings: r.warnings, ...(r.plan ? { plan: r.plan } : {}), generated: r.sentence, typedWords: r.words };
   } catch (e) {
     if (e instanceof RequirementsError) return { ok: false, error: e.message };
