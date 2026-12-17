@@ -308,9 +308,13 @@ function bestMatch(rest: string, word: string, plainEdges = false): ScoredWord |
  * longest match in place.
  */
 function align(password: string, words: readonly string[]): { scored: ScoredWord[]; leftover: string } {
+  /** One step a word: the match and where it starts, or no match for a dropped word. */
+  interface Step {
+    match?: ScoredWord;
+    start: number;
+  }
   interface Path {
-    /** One step a word: the match and where it starts, or no match for a dropped word. */
-    steps: { match?: ScoredWord; start: number }[];
+    steps: Step[];
     dropped: number;
     /** Letters and digits of the password the matches read. */
     covered: number;
@@ -326,27 +330,22 @@ function align(password: string, words: readonly string[]): { scored: ScoredWord
     const hit = memo.get(key);
     if (hit) return hit;
     const word = words[i]!;
-    let match = bestMatch(password.slice(pos), word);
-    let skipped = 0;
-    while (!match && isSymbolAt(pos + skipped)) {
-      skipped++;
-      match = bestMatch(password.slice(pos + skipped), word);
-    }
-    const options: { match?: ScoredWord; start: number }[] = [{ match, start: pos + skipped }];
-    if (match && /^[^A-Za-z0-9]|[^A-Za-z0-9]$/.test(match.text)) {
-      // A match with a symbol at its edge: the word may also be read in place without it ("T", not "T#")...
-      const plain = bestMatch(password.slice(pos + skipped), word, true);
-      if (plain) options.push({ match: plain, start: pos + skipped });
-      // ...or, when it starts on one, past that run of symbols ("High", not "#H").
-      if (skipped === 0 && isSymbolAt(pos)) {
-        for (let k = 1; isSymbolAt(pos + k - 1); k++) {
-          const past = bestMatch(password.slice(pos + k), word);
-          if (past) {
-            options.push({ match: past, start: pos + k });
-            break;
-          }
-        }
+    /** The word read at `from`, or failing that further along the run of symbols there. */
+    const readFrom = (from: number): Step => {
+      for (let start = from; ; start++) {
+        const match = bestMatch(password.slice(start), word);
+        if (match || !isSymbolAt(start)) return { match, start };
       }
+    };
+    const first = readFrom(pos);
+    const options = [first];
+    if (first.match && /^[^A-Za-z0-9]|[^A-Za-z0-9]$/.test(first.match.text)) {
+      // A match with a symbol at its edge: the word may also be read in place without it ("T", not "T#")...
+      const plain = bestMatch(password.slice(first.start), word, true);
+      if (plain) options.push({ match: plain, start: first.start });
+      // ...or, when it starts on one, past that run of symbols ("High", not "#H").
+      const past = first.start === pos && isSymbolAt(pos) ? readFrom(pos + 1) : undefined;
+      if (past?.match) options.push(past);
     }
     let best: Path | undefined;
     for (const option of options) {
