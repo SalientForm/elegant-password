@@ -1083,7 +1083,7 @@ test.describe('the order and Refresh', () => {
   });
 });
 
-/** A time as the bits panel writes it (src/lib/checks.ts): "instantly", "44 seconds", "5.1 days", "111,103 years", "12 million years". */
+/** A time as the bits panel writes it (src/lib/readings.ts): "instantly", "44 seconds", "5.1 days", "111,103 years", "12 million years". */
 function duration(seconds: number): string {
   if (seconds < 1) return 'instantly';
   const units: [string, number][] = [['year', 365.25 * 24 * 3600], ['day', 24 * 3600], ['hour', 3600], ['minute', 60], ['second', 1]];

@@ -5049,6 +5049,10 @@
       {
         "kind": "test",
         "title": "keeps the automatic separator in reach: a space before a far symbol, and the closing mark with a warning when every symbol is far"
+      },
+      {
+        "kind": "test",
+        "title": "says which closing marks out of reach were used in the order the site lists them, whatever order the draws used them in (item 22)"
       }
     ]
   },
@@ -5086,6 +5090,10 @@
       {
         "kind": "test",
         "title": "warns rather than failing when the limits cap the strength"
+      },
+      {
+        "kind": "test",
+        "title": "says a password short of a minimum of one swap has none, not \"fewer than 1 swaps\" (item 34)"
       },
       {
         "kind": "test",

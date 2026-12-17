@@ -1,6 +1,9 @@
 // What a module has worked out and may be asked again: kept per object for
-// as long as the object lives, or per text up to a cap. One of each, so no
-// module keeps a cache of its own making.
+// as long as the object lives, or per text up to a cap. Most caches are one
+// of these two; three keep their own, each bounded its own way:
+// generate.ts's length models (the least recently used dropped), twists.ts's
+// spellings (capped by the spellings, not the words) and fromSentence.ts's
+// compression ladders (one batch's rungs, started afresh when full).
 
 /** `f` worked out once per object (a pool, a swap list) and kept for as long as the object lives. */
 export function memo<K extends object, V>(f: (key: K) => V): (key: K) => V {
