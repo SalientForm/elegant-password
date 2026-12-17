@@ -3,14 +3,13 @@
 // src/cli/resolve.test.ts, since the core's tests do not reach the CLI.
 
 import { describe, expect, it } from 'vitest';
-import * as api from '../index';
-import { DEFAULT_REQUIREMENTS } from '../generate';
-import { MAX_RULES_TEXT_LENGTH } from '../ruleText';
-import { difficultyIn } from '../difficulty';
-import { scoreCold } from '../score';
-import { rawBits, strengthBits } from '../strength';
-import { scoreReadings } from '../readings';
-import { settingsData } from './config';
+import * as api from './index';
+import { DEFAULT_REQUIREMENTS } from './generate';
+import { MAX_RULES_TEXT_LENGTH } from './ruleText';
+import { difficultyIn } from './difficulty';
+import { scoreCold } from './score';
+import { rawBits, strengthBits } from './strength';
+import { scoreReadings } from './readings';
 
 const {
   APP_MODES,
@@ -89,7 +88,7 @@ describe('resolveConfig', () => {
   it('resolves the configuration that states nothing to the defaults and the ten-finger options', () => {
     const r = settingsFor(DEFAULT_CONFIG);
     expect(r).toMatchObject({ warnings: [], notes: [], changed: [] });
-    expect(settingsData(r.settings)).toMatchObject({ req: DEFAULT_REQUIREMENTS, typingMode: 'ten-finger' });
+    expect(r.settings).toMatchObject({ req: DEFAULT_REQUIREMENTS, typingMode: 'ten-finger' });
   });
 
   it('names the keys of every schema problem at once', () => {
@@ -141,7 +140,7 @@ describe('resolveConfig', () => {
 
   it('reads a version 1 configuration, its mode as the typing mode, and says so', () => {
     const r = settingsFor({ version: 1, mode: 'quick' });
-    expect(settingsData(r.settings).typingMode).toBe('quick');
+    expect(r.settings).toMatchObject({ typingMode: 'quick' });
     expect(r.notes).toHaveLength(1);
   });
 

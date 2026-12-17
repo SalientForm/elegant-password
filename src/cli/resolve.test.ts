@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { TypingMode } from '../lib/difficulty';
 import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { profileValues, withProfile } from '../lib/modeProfiles';
+import type { GenerationSettings } from '../lib/pipeline';
 import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
 import { applyPreset, SITE_PRESETS } from '../lib/sitePresets';
 import { CliError, EXIT } from './errors';
-import { settingsData } from '../lib/api/config';
 import { MODE_NAMES, SITE_NAMES } from '../lib/config/names';
 import { configFromYaml, resolveConfig } from '../lib/index';
 import { layerOf, parseConfig } from './config';
@@ -191,7 +192,8 @@ describe('the package resolves a configuration to the same settings as tep', () 
   const coreOf = (config: unknown) => {
     const r = resolveConfig(config);
     if (!r.ok) throw new Error(JSON.stringify(r.problems));
-    return settingsData(r.settings);
+    // What the package's opaque settings hold: plain data, the engine's own.
+    return r.settings as unknown as Omit<GenerationSettings, 'sentence'> & { typingMode: TypingMode };
   };
 
   it('for every site preset and typing mode', () => {
