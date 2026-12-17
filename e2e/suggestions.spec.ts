@@ -896,15 +896,18 @@ test.describe('a suggestion card', () => {
     expect(Math.min(...cramped)).toBeLessThan(2);
   });
 
-  // As the app behaves today, and it looks wrong: the breakdown is read from the password and its hint alone, and it takes
-  // a "$" separator after a shortened word for that word's "s" swapped. The card, which knows what was swapped, lists
-  // nothing; the score still loses the five points. A fix changes this test on purpose.
-  test('a "$" separator after a shortened word is read by the memorability breakdown as a swapped "s", costing five points, though the card lists no random swap', { tag: '@feature:scoring' }, async ({ page }) => {
+  // The breakdown is read from the password and its hint alone. "$" is an "s" swapped, but between the initials it is the
+  // separator: once "S$" was read as "sweets" shortened to "ss" with a swap, costing five points the card never charged (item 7).
+  test('a "$" separator after a shortened word is read as the separator, not a swapped "s": the breakdown and memorability are as with ";"', { tag: '@feature:scoring' }, async ({ page }) => {
     await settledPasswords(page);
     const symbols = page.getByRole('textbox', { name: 'Symbols', exact: true });
     const breakdown = (i: number) => cards(page).nth(i).locator('.why > section').nth(3).locator('ul li');
     const swapLines = (i: number) => cards(page).nth(i).locator('.twist-list:not(.eased-list) li:has(small)');
-    const memorability = async () => (await figures(page)).map((f) => f.memorability);
+    // A password's shape, whatever its digit and separator: the memorability of one shape is the same with either separator.
+    const byShape = async (passwords: string[]) => {
+      const memorability = (await figures(page)).map((f) => f.memorability);
+      return new Map(passwords.map((p, i) => [p.replace(/\d/, '#').replace(/[$;]/g, '|'), memorability[i]]));
+    };
 
     // One allowed symbol, so it is Auto's separator in every password; eight characters leave the sentence as initials.
     await symbols.fill('$');
@@ -916,14 +919,13 @@ test.describe('a suggestion card', () => {
       expect(password).toMatch(/^(\d\$E\$S\$S|E\$S\$S\$\d)$/);
       await openWhy(page, i);
       await expect(swapLines(i)).toHaveCount(0);
-      // The digit for the rule goes in front or at the end, and the "$" beside the next initial is read into it.
-      await expect(breakdown(i).nth(0)).toContainText(password.startsWith('E') ? '“eats” became “E” (1 of 4 letters), “sweets” became “S$” (2 of 6 letters)' : '“eats” became “E$” (2 of 4 letters), “sweets” became “S” (1 of 6 letters)');
-      await expect(breakdown(i).nth(2)).toHaveText('1 word has random swaps: −5 points.');
+      await expect(breakdown(i).nth(0)).toContainText('“eats” became “E” (1 of 4 letters), “sweets” became “S” (1 of 6 letters)');
+      await expect(breakdown(i).nth(2)).toHaveText('No random swaps, so no penalty.');
     }
     expect((await storedSession(page)).outcome!.suggestions.map((s) => s.twists.length)).toEqual([0, 0, 0, 0, 0]);
-    const withDollar = await memorability();
+    const withDollar = await byShape(dollars);
 
-    // The same passwords with another separator: no swap is read, and each scores higher.
+    // The same passwords with another separator: the same reading, and the same memorability.
     await symbols.fill(';');
     const semicolons = await submit(page);
     for (const [i, password] of semicolons.entries()) {
@@ -933,7 +935,7 @@ test.describe('a suggestion card', () => {
       await expect(breakdown(i).nth(0)).toContainText('“eats” became “E” (1 of 4 letters), “sweets” became “S” (1 of 6 letters)');
       await expect(breakdown(i).nth(2)).toHaveText('No random swaps, so no penalty.');
     }
-    expect(Math.min(...(await memorability()))).toBeGreaterThan(Math.max(...withDollar));
+    for (const [shape, memorability] of await byShape(semicolons)) if (withDollar.has(shape)) expect(memorability, shape).toBe(withDollar.get(shape));
   });
 
   test('with random swaps off, "Why?" lists only the deliberate swaps, each with what it removes, and memorability takes no penalty', { tag: '@feature:swaps' }, async ({ page }) => {

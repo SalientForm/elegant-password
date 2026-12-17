@@ -422,13 +422,21 @@ function align(password: string, words: readonly string[]): { scored: ScoredWord
     };
     const first = readFrom(pos);
     const options = [first];
-    if (first.match && /^[^A-Za-z0-9]|[^A-Za-z0-9]$/.test(first.match.text)) {
-      // A match with a symbol at its edge: the word may also be read in place without it ("T", not "T#")...
-      const plain = matchAt(first.start, word, true);
-      if (plain) options.push({ match: plain, start: first.start });
-      // ...or, when it starts on one, past that run of symbols ("High", not "#H").
+    const symbolAtEdge = (step: Step) => !!step.match && /^[^A-Za-z0-9]|[^A-Za-z0-9]$/.test(step.match.text);
+    /** A match with a symbol at its edge: the word may also be read in place without it ("T", not "T#"). */
+    const withPlain = (step: Step) => {
+      const plain = symbolAtEdge(step) ? matchAt(step.start, word, true) : undefined;
+      if (plain) options.push({ match: plain, start: step.start });
+    };
+    if (symbolAtEdge(first)) {
+      withPlain(first);
+      // ...or, when it starts on one, past that run of symbols ("High", not "#H"), and that too without a symbol at
+      // its edge: in "E$S$S" the "$" between the initials is the separator, never an "s" of "sweets" swapped (item 7).
       const past = first.start === pos && isSymbolAt(pos) ? readFrom(pos + 1) : undefined;
-      if (past?.match) options.push(past);
+      if (past?.match) {
+        options.push(past);
+        withPlain(past);
+      }
     }
     let best: Path | undefined;
     for (const option of options) {

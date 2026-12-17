@@ -158,6 +158,21 @@ describe('scoreCold', () => {
     expect(scoreCold('Red;@pples', 'red apples').words[1]).toMatchObject({ form: 'word', text: '@pples', twists: 1 });
   });
 
+  it('reads a symbol that a swap could make but that separates initials as the separator, never as a swap (item 7)', () => {
+    const hint = 'Sally eats sweets on Sundays';
+    const semicolons = scoreCold('E;S;S;4', `${hint} 4`);
+    // "$" is s swapped, so "S$" (or "$S") could be "ss", the short form of "sweets": read so, it charged a swap that is not there.
+    // The number for the digit rule joins the hint at the end it goes to.
+    for (const [password, withNumber] of [['E$S$S$4', `${hint} 4`], ['4$E$S$S', `4 ${hint}`]] as const) {
+      const dollars = scoreCold(password, withNumber);
+      expect(dollars.twistCount, password).toBe(0);
+      expect(dollars.words.filter((w) => w.form === 'initial').map((w) => [w.word, w.text]), password).toEqual([['eats', 'E'], ['sweets', 'S'], ['sundays', 'S']]);
+      expect(dollars.memorability.swappedWords, password).toBe(0);
+    }
+    expect(scoreCold('E$S$S$4', `${hint} 4`).memorability.score).toBe(semicolons.memorability.score);
+    expect(scoreCold('holie$S$bury$80grsy$S', 'holy servants bury 80 grassy stoves').words[1]).toMatchObject({ form: 'initial', text: 'S', twists: 0 });
+  });
+
   it('agrees with fitting, which uses it for every card', () => {
     const r = fromSentence('the otters eat their salad at noon', req({ minDigits: 2, minSymbols: 3, twists: 2, count: 5 }), undefined, { rng: seeded(6) });
     for (const s of r.suggestions) {
