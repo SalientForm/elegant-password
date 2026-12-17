@@ -1,13 +1,14 @@
-import {lstatSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REQUIREMENTS } from '../lib/generate';
-import { MAX_CONFIG_BYTES } from '../lib/config/json';
+import { defaultRequirements } from '../lib/generate';
+
 import { layerOf, loadConfig, parseConfig, readConfigFile, writeAtomic, type WriteFs } from './config';
 import { emptyModel, serializeConfig, type ConfigModel } from './fields';
 import { CliError, EXIT } from './errors';
 import { resolve } from './resolve';
 import { flagsLayer, scratch } from './testing';
+import { limits } from '../lib/catalog';
 
 /** The error a config text raises: its title and detail lines. */
 function problems(text: string, file = 'tep.yml') {
@@ -316,7 +317,7 @@ describe('files on disk', () => {
 
   it('a file far too big to be a config is refused without reading it', () => {
     const path = join(dir, 'big.yml');
-    writeFileSync(path, 'x'.repeat(MAX_CONFIG_BYTES + 1));
+    writeFileSync(path, 'x'.repeat(limits().maxConfigBytes + 1));
     expect(() => readConfigFile(path, 'big.yml')).toThrow(expect.objectContaining({ title: 'big.yml is 64 KB, too big to be a tep config (they are a few hundred bytes).' }));
   });
 
@@ -377,6 +378,6 @@ describe('files on disk', () => {
 
   it('the defaults written out are the defaults read back', () => {
     const r = resolve(layerOf(parseConfig(serializeConfig(emptyModel(), '2026-10-20'), 'x')), flagsLayer({}), { tty: true });
-    expect(r.generation.req).toEqual({ ...DEFAULT_REQUIREMENTS, count: 5 });
+    expect(r.generation.req).toEqual({ ...defaultRequirements(), count: 5 });
   });
 });

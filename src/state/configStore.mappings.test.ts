@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeMappings } from '../lib/mappingSettings';
-import { BUILT_IN_MAPPINGS } from '../lib/twists';
+import { activeMappings, builtInMappings } from '../lib/swaps';
 import { loadMappingSettings, parseMappingSettings, MAPPINGS_KEY as STORAGE_KEY } from './configStore';
 
 describe('mapping settings', () => {
@@ -11,7 +10,7 @@ describe('mapping settings', () => {
     const loaded = loadMappingSettings(storage);
     expect(loaded).toEqual({ disabled: ['a>@'], custom: [{ from: 'cat', to: 'k@' }] });
     const active = activeMappings(loaded);
-    expect(active).toHaveLength(BUILT_IN_MAPPINGS.length);
+    expect(active).toHaveLength(builtInMappings().length);
     expect(active.at(-1)).toEqual({ from: 'cat', to: 'k@', kind: 'custom' });
   });
 

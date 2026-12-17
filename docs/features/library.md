@@ -2,8 +2,8 @@
 title: Library
 status: live
 summary: '@salientform/elegant-passwords, the core other projects build on: generate and score passwords, configured by typing mode, site preset and overrides in the same config format as tep.'
-sources: [src/lib/index.ts, 'src/lib/config/**', src/lib/zxcvbnEntry.ts, src/lib/README.md, 'packages/core/**']
-tests: [src/lib/package.test.ts]
+sources: [src/lib/index.ts, 'src/lib/config/**', src/lib/zxcvbnEntry.ts, src/lib/README.md, 'packages/core/**', 'src/catalog/**', src/lib/catalog.ts, 'src/lib/messages.*', src/test.setup.ts]
+tests: [src/lib/package.test.ts, src/lib/domains.test.ts]
 roadmap: [EP-M1.1]
 ---
 

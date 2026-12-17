@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { configProblems, PLAN_PROBLEM_FIELDS, drawProblems, reachableBits, warningsOf } from './consistency';
-import { DEFAULT_REQUIREMENTS, plan, planProblem, RequirementsError, type Requirements } from './generate';
+import { configProblems, planProblemFields, drawProblems, reachableBits, warningsOf } from './consistency';
+import { defaultRequirements, plan, planProblem, RequirementsError, type Requirements } from './generate';
 import { ruleProblems } from './validation';
 
-const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, ...over });
+const req = (over: Partial<Requirements>): Requirements => ({ ...defaultRequirements(), ...over });
 
 /** One example of each planning problem, found with the rules themselves in agreement. */
 const PLAN_CASES: Record<'no-fit' | 'too-few-letters' | 'no-closing', Partial<Requirements>> = {
@@ -29,7 +29,7 @@ describe('configProblems', () => {
 
 describe('drawProblems', () => {
   it('finds nothing in the defaults or any mode-free preset of them', () => {
-    expect(drawProblems(DEFAULT_REQUIREMENTS)).toEqual([]);
+    expect(drawProblems(defaultRequirements())).toEqual([]);
   });
 
   it('reports every rule problem, tagged as the rules, before planning is tried', () => {
@@ -46,7 +46,7 @@ describe('drawProblems', () => {
       expect(ruleProblems(r)).toEqual([]);
       const problems = drawProblems(r);
       expect(problems).toHaveLength(1);
-      expect(problems[0]).toMatchObject({ source: 'plan', code, fields: PLAN_PROBLEM_FIELDS[code as keyof typeof PLAN_CASES] });
+      expect(problems[0]).toMatchObject({ source: 'plan', code, fields: planProblemFields()[code as keyof typeof PLAN_CASES] });
       // The same message plan() throws: the early exit changes the speed, not the answer.
       expect(() => plan(r)).toThrow(new RequirementsError(problems[0]!.message));
     });
@@ -72,7 +72,7 @@ describe('drawProblems', () => {
 
 describe('warningsOf', () => {
   it('says nothing when the target is within reach', () => {
-    expect(warningsOf(DEFAULT_REQUIREMENTS)).toEqual([]);
+    expect(warningsOf(defaultRequirements())).toEqual([]);
   });
 
   it('warns when the rules cannot reach the target, with the bits they do reach, and is not a problem', () => {

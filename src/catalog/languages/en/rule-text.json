@@ -1,0 +1,98 @@
+{
+  "abbreviations": ["e.g", "i.e", "etc", "min", "max", "incl", "approx"],
+  "signs": { "≥": "at least", "≤": "at most" },
+  "classRanges": { "A-Z": "uppercase", "a-z": "lowercase", "0-9": "digits" },
+  "noise": ["\\bbase[\\s-]?10\\b"],
+  "listJoiners": ["or", "and"],
+  "listCue": [
+    "symbol", "special", "character", "punctuation", "following", "allowed", "permitted", "accepted", "include",
+    "contain", "\\b\\d+ of\\b", "such as", "\\beg\\b", "like"
+  ],
+  "exampleCue": "\\b(?:eg|for example|for instance|such as|like|including|includes)\\s*[:,]?\\s*[([{\"']?\\s*$",
+  "pieces": {
+    "n": "(\\d{1,3})",
+    "ch": ["characters?", "chars?", "long", "in length"],
+    "classWord": ["types?", "class(?:es)?", "sets?", "categor(?:y|ies)", "groups?", "kinds?"],
+    "after": "(?=\\s*(?:characters?\\b(?!\\s*{classWord}\\b)|chars?\\b(?!\\s*{classWord}\\b)|long\\b|in length\\b|$|[,:;()]|(?:and|or|but|with|including|includes|containing|that|which)\\b))",
+    "minCue": ["at least", "minimum", "min", "(?:no|not) (?:fewer|less|shorter) than"],
+    "maxCue": [
+      "(?:no|not) (?:more|longer) than", "at most", "up to", "maximum", "max", "cannot exceed", "can't exceed",
+      "can not exceed", "must not exceed", "may not exceed", "should not exceed", "not to exceed", "not exceed",
+      "limited to", "limit of"
+    ],
+    "label": "(?:\\s+(?:password\\s+)?(?:length|characters|chars|number of characters))?\\s*(?:is|of|:|=|-)?\\s*",
+    "kindsWord": "(?:(?:different|distinct|separate)\\s+)?(?:(?:character|char)\\s+)?{classWord}",
+    "filler": "(?:(?!characters?\\b|chars?\\b|long\\b|with\\b|in\\b|and\\b|or\\b|includ|contain)[a-z'-]+\\s+){0,2}",
+    "letters": "(?:letters?|alphabets?)(?:\\s*\\([^)]*\\))?",
+    "digits": "(?:numbers?|digits?|numerals?)(?:\\s*\\([^)]*\\))?",
+    "alnum": "(?<!non[\\s-]?)alpha[\\s-]?numerics?(?:\\s+characters?)?"
+  },
+  "lengths": {
+    "aboutLength": "\\b(?:characters?|chars?|length|long)\\b",
+    "namesLength": "\\b(?:length|long)\\b",
+    "patterns": [
+      { "pattern": "\\bexactly\\s+{n}\\s*{ch}", "reads": "exactly" },
+      { "pattern": "\\b(?:between|from)\\s+{n}\\s*(?:and|to|-)\\s*{n}{after}", "reads": "range", "needs": "aboutLength" },
+      { "pattern": "\\b{n}\\s*(?:-|to|through)\\s*{n}\\s*{ch}", "reads": "range" },
+      { "pattern": "\\b{minCue}{label}{n}\\s*(?:-|to)\\s*{n}{after}", "reads": "range", "needs": "aboutLength" },
+      { "pattern": "\\b{minCue}{label}(?:at least\\s*)?{n}{after}", "reads": "min", "needs": "aboutLength" },
+      { "pattern": "(?<!\\bno |\\bnot )\\b(?:longer than|more than|over)\\s+{n}{after}", "reads": "above", "needs": "aboutLength" },
+      { "pattern": "\\b{n}\\s*(?:\\+|or more|or longer|or greater|and (?:up|above|over)){after}", "reads": "min", "needs": "aboutLength" },
+      { "pattern": "\\b{n}\\s*{ch}\\s*(?:or more|or longer|minimum|min|at (?:the )?least|and (?:up|above|over))\\b", "reads": "min" },
+      { "pattern": "\\b{maxCue}{label}{n}{after}", "reads": "max", "needs": "aboutLength" },
+      { "pattern": "(?<!\\bno |\\bnot )\\b(?:fewer than|less than|shorter than|under)\\s+{n}{after}", "reads": "below", "needs": "aboutLength" },
+      { "pattern": "\\b{n}\\s*{ch}\\s*(?:or (?:less|fewer|shorter)|maximum|max|at (?:the )?most)\\b", "reads": "max" },
+      { "pattern": "\\b{n}\\s*(?:-|to)\\s*{n}{after}", "reads": "range", "needs": "namesLength" }
+    ],
+    "bare": "\\b{n}\\s*(?:characters?|chars?)\\b(?!\\s*(?:in a row|consecutive|repeated|identical|sequential|from|of|code|pin|{classWord})\\b)"
+  },
+  "kinds": {
+    "symbol": "\\b(?:special(?:\\s+(?:characters?|chars?|symbols?|keys?))?|symbols?|non[\\s-]?alpha[\\s-]?numerics?(?:al)?(?:\\s+(?:characters?|chars?|symbols?))?|non[\\s-]?alphabetic(?:al)?(?:\\s+(?:characters?|chars?))?|punctuation(?:\\s+(?:marks?|characters?))?)\\b",
+    "upper": "\\b(?:upper(?:[\\s-]?case)?(?=\\s*(?:and|&|\\/|or|,)\\s*lower)|upper[\\s-]?case|capitals?|caps|mixed[\\s-]?case)(?:\\s+(?:letters?|characters?|chars?|alphabets?|alphabetic characters?))?\\b",
+    "lower": "\\b(?:lower(?=\\s*(?:and|&|\\/|or|,)\\s*upper)|lower[\\s-]?case(?:\\s+(?:letters?|characters?|chars?|alphabets?))?|small letters?)\\b",
+    "digit": "\\b(?:digits?|numbers?\\b(?!\\s+of\\b)|numerals?|numeric(?:al)?(?:\\s+(?:characters?|chars?|digits?|values?))?)\\b",
+    "space": "\\b(?:white[\\s-]?spaces?|blank spaces?|spaces?)\\b",
+    "letter": "\\b(?:letters?|alphabetic(?:al)?(?:\\s+characters?)?|alphabets?|alpha[\\s-]?numerics?(?:\\s+characters?)?)\\b"
+  },
+  "cues": {
+    "optional": [
+      "optional(?:ly)?", "not required", "not mandatory", "not necessary", "not needed",
+      "(?:do|does|need) not (?:need|have) to", "need not", "(?:don't|doesn't) (?:need|have) to"
+    ],
+    "ignored": ["(?:no|not) (?:fewer|less|more) than"],
+    "ruledOut": [
+      "(?:must|should|may|can|shall|do|does|will) not(?: (?:contain|include|have|use|be))?",
+      "cannot(?: (?:contain|include|have|use|be))?", "can't(?: (?:contain|include|have|use|be))?",
+      "(?:don't|doesn't)(?: (?:contain|include|have|use))?",
+      "not (?:be )?(?:allowed|permitted|accepted|supported|valid)", "disallowed", "prohibited", "forbidden",
+      "invalid", "excluding", "exclude", "without", "never", "avoid(?:ing)?", "no"
+    ],
+    "allowed": [
+      "allowed", "permitted", "accepted", "acceptable", "supported", "valid",
+      "can(?: (?:contain|include|have|use|be))?", "may(?: (?:contain|include|have|use|be))?", "recommended",
+      "encouraged", "suggested", "ok", "okay"
+    ],
+    "required": [
+      "must(?: (?:contain|include|have|use|be))?", "should", "shall", "requires?", "required", "requirements?",
+      "mandatory", "needs?", "needed", "includes?", "including", "included", "contains?", "containing", "with", "has",
+      "have", "having", "use", "using", "mix(?:ture)?(?: of)?", "combination of", "at least", "minimum", "min",
+      "each", "plus"
+    ]
+  },
+  "countTail": "(?:\\b(no more than|not more than|at most|up to|maximum(?: of)?|max)\\s*)?\\b(an?|\\d{1,3})\\b\\s*(?:\\+|or more)?\\s*(of each\\s*:?\\s*)?{filler}$",
+  "countAfter": "^\\s*(?:letters?|characters?|chars?)?\\s*(?:(?::|=)\\s*(\\d{1,3})\\b(?!\\s*-)|\\(?\\s*(?:at least|minimum(?:\\s+of)?|min)\\s*(\\d{1,3})\\b)",
+  "split": ",|;|\\b(?:but|and|or|nor|while|whereas)\\b",
+  "edge": "\\b(?:leading|trailing|begin|beginning|start|starting|end|ending|first|last)\\b",
+  "except": "\\b(?:other than|except(?: for)?|besides|apart from)\\s*$",
+  "choice": "\\b(?:(?:at least|a minimum of|minimum of|min|any)\\s+)?(\\d)\\s*(?:\\+|or more)?\\s+(?:(?:out\\s+)?of(?!\\s+each\\b)(?:\\s+(?:the|these|those))?(?:\\s+(following|listed|below))?(?:\\s+(\\d)\\b)?(?:\\s+(following|listed|below))?(?:\\s+({kindsWord}))?|({kindsWord}))\\b",
+  "orGap": "^\\s*,?\\s*(?:either\\s+)?(?:and\\s*\\/\\s*)?or\\s+(?:(?:at least\\s+)?(?:an?|1)\\s+)?$",
+  "onlyAlnum": [
+    "\\b(?:only|just)\\s+(?:use\\s+)?(?:{letters}\\s*(?:,|and|or|&|/|\\+)\\s*{digits}|{alnum})",
+    "(?:{letters}\\s*(?:,|and|or|&|/|\\+)\\s*{digits}|{alnum})\\s+only",
+    "\\b(?:must|should|can only|may only)\\s+be\\s+(?:{alnum})",
+    "\\b(?:may|can)\\s+only\\s+(?:contain|include|use|have)\\s+(?:{letters}\\s*(?:,|and|or|&|/)\\s*{digits}|{alnum})"
+  ],
+  "usualKinds": ["upper", "lower", "digit", "symbol"],
+  "saidOrder": ["letter", "upper", "lower", "digit", "symbol"],
+  "cheapest": ["letter", "lower", "upper", "digit", "symbol"]
+}

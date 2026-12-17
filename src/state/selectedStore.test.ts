@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadSelected, parseSelected, saveSelected, withEntry, withoutEntry } from './selectedStore';
-import { MAX_STORED_HINT, memoryStore } from './storage';
-import { MAX_LENGTH } from '../lib/validation';
+import { maxStoredHint, memoryStore } from './storage';
+import { limits } from '../lib/catalog';
+
 
 const entry = (password: string, hint = 'a hint') => ({ password, hint });
 
@@ -25,8 +26,8 @@ describe('selected passwords', () => {
   });
 
   it('drops an entry whose password or hint is longer than the app ever makes: each entry is scored on every load, and such text could hold every tab for good', () => {
-    const password = 'a'.repeat(MAX_LENGTH);
-    const hint = 'h'.repeat(MAX_STORED_HINT);
+    const password = 'a'.repeat(limits().maxLength);
+    const hint = 'h'.repeat(maxStoredHint());
     expect(parseSelected([{ password, hint }, { password: `${password}a`, hint: '' }, { password: 'p', hint: `${hint}h` }, { password: 'q', hint: '' }])).toEqual([
       { password, hint },
       { password: 'q', hint: '' },

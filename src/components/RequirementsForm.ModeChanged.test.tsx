@@ -6,10 +6,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { COMFORT_CHOICES } from '../lib/choices';
-import { TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
-import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
-import { modeLabel, optionValueText, PROFILE_KEYS, PROFILE_LABELS, profileValues, withProfile, type ProfileKey } from '../lib/modeProfiles';
+import { comfortChoices } from '../lib/choices';
+import { typingModeIds, type TypingMode } from '../lib/difficulty';
+import { defaultRequirements, type Requirements } from '../lib/generate';
+import { modeLabel, optionValueText, PROFILE_KEYS, profileLabels, profileValues, withProfile, type ProfileKey } from '../lib/modeProfiles';
 import { RequirementsForm } from './RequirementsForm';
 import { TwistsPanel } from './TwistsPanel';
 
@@ -36,7 +36,7 @@ function otherValue<K extends ProfileKey>(key: K, own: Requirements[K]): Require
       : key === 'targetBits'
         ? (v === 60 ? 50 : 60)
         : key === 'comfort'
-          ? COMFORT_CHOICES.find((c) => c.value !== v)!.value
+          ? comfortChoices().find((c) => c.value !== v)!.value
           : key === 'separator'
             ? (v === 'auto' ? '' : 'auto')
             : v === 0 ? 1 : 0;
@@ -45,20 +45,20 @@ function otherValue<K extends ProfileKey>(key: K, own: Requirements[K]): Require
 
 describe('a typing mode changed by hand', () => {
   it('says nothing while every option is the mode\'s own', () => {
-    for (const mode of TYPING_MODE_IDS) {
-      render(<Harness initial={withProfile(DEFAULT_REQUIREMENTS, mode).req} typingMode={mode} />);
+    for (const mode of typingModeIds()) {
+      render(<Harness initial={withProfile(defaultRequirements(), mode).req} typingMode={mode} />);
       expect(screen.queryByRole('button', { name: /^Put back/ })).toBeNull();
       cleanup();
     }
   });
 
   it('warns beside each option that differs, with the mode\'s value, and puts it back', { timeout: 30_000 }, () => {
-    for (const mode of TYPING_MODE_IDS) {
-      const base = withProfile(DEFAULT_REQUIREMENTS, mode).req;
+    for (const mode of typingModeIds()) {
+      const base = withProfile(defaultRequirements(), mode).req;
       const own = profileValues(mode, base);
       for (const key of PROFILE_KEYS) {
         render(<Harness initial={{ ...base, [key]: otherValue(key, own[key]) }} typingMode={mode} />);
-        const label = `Put back ${PROFILE_LABELS[key]} to ${modeLabel(mode)}'s`;
+        const label = `Put back ${profileLabels()[key]} to ${modeLabel(mode)}'s`;
         expect(screen.getAllByRole('button', { name: /^Put back/ }).map((b) => b.getAttribute('aria-label')), `${mode}, ${key}`).toEqual([label]);
         expect(screen.getByText(`${modeLabel(mode)} sets this to ${optionValueText(key, own[key])}.`)).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: label }));

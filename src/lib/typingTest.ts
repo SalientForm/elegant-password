@@ -4,6 +4,8 @@
 // are checked against it. With the lock on, the target never changes, even
 // if Enter is pressed on a mistyped attempt. Nothing here is stored.
 
+import { plain } from './messages';
+
 export interface KeyPress {
   /** The key as the browser names it: a character, "Backspace", "Delete", ... */
   key: string;
@@ -86,9 +88,9 @@ export function recordChange(recording: Recording, before: string, after: string
 export function pastedTarget(text: string, maxLength: number): { password: string } | { problem: string } | undefined {
   const line = text.replace(/\r?\n$/, '');
   if (line === '') return undefined;
-  if (!line.trim()) return { problem: 'Not set: the pasted text is only spaces.' };
-  if (/[\r\n]/.test(line)) return { problem: 'Not set: the pasted text has more than one line. A password is one line; copy just the password and paste again.' };
-  if ([...line].length > maxLength) return { problem: `Not set: the pasted text is longer than ${maxLength} characters.` };
+  if (!line.trim()) return { problem: plain('core.typingTest.pasteSpaces') };
+  if (/[\r\n]/.test(line)) return { problem: plain('core.typingTest.pasteLines') };
+  if ([...line].length > maxLength) return { problem: plain('core.typingTest.pasteTooLong', { max: maxLength }) };
   return { password: line };
 }
 

@@ -1,0 +1,26 @@
+{
+  "sets": [
+    { "id": "symbol", "kind": "symbol", "label": "core.swaps.set.symbol", "one": "core.swaps.set.symbol.one", "rules": "a>@ at>@ and>& l>! i>! s>$ c>( h># t>+ x>* i>| ll>!!" },
+    {
+      "id": "digit",
+      "kind": "digit",
+      "label": "core.swaps.set.digit", "one": "core.swaps.set.digit.one",
+      "rules": "o>0 i>1 l>1 e>3 a>4 s>5 g>6 t>7 b>8 g>9 z>2 to>2 too>2 for>4 ate>8 one>1 won>1 four>4"
+    },
+    {
+      "id": "spelling",
+      "kind": "spelling",
+      "label": "core.swaps.set.spelling", "one": "core.swaps.set.spelling.one",
+      "rules": "ph>f f>ph ck>k c>k ce>z qu>kw x>ks cks>x s>z z>s ee>ea ea>ee ie>ee oo>u ou>ow er>a ight>ite you>u are>r see>c ie>y y>ie tion>shun wh>w th>d ing>in ll>l tt>t ss>s pp>p le>el ei>ie ise>ize i>y"
+    },
+    { "id": "custom", "kind": "custom", "label": "core.swaps.set.custom", "one": "core.swaps.set.custom.one", "rules": "" },
+    {
+      "id": "ease",
+      "kind": "ease",
+      "label": "core.swaps.set.ease", "one": "core.swaps.set.ease.one",
+      "rules": "i>y ee>ea ea>ee oo>u ou>ow z>s ck>k ph>f qu>kw ight>ite c!eiyhk>k s^>z er^>a ers^>as ce^>z cks^>x ing^>in ies^>ys"
+    }
+  ],
+  "tagSymbols": { "total": ["%", "$", "#"], "factor": ["@"] },
+  "endPreference": [".", "!", "?"]
+}

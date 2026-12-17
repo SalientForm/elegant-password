@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { difficultyIn } from './difficulty';
 import { runInputs } from './engine';
-import { DEFAULT_SENTENCE_OPTIONS } from './fromSentence';
-import { DEFAULT_REQUIREMENTS, type Suggestion } from './generate';
-import { activeMappings } from './mappingSettings';
+import { defaultSentenceOptions } from './fromSentence';
+import { defaultRequirements, type Suggestion } from './generate';
+import { activeMappings } from './swaps';
 import { inputsFor, presentSuggestions, type GenerationSettings } from './pipeline';
 import { sortSuggestions } from './pipeline';
 
 const settings: GenerationSettings = {
-  req: { ...DEFAULT_REQUIREMENTS, count: 6 },
+  req: { ...defaultRequirements(), count: 6 },
   sentence: '',
-  sentenceOptions: DEFAULT_SENTENCE_OPTIONS,
+  sentenceOptions: defaultSentenceOptions(),
   mappingSettings: { disabled: ['a>@'], custom: [{ from: 'cat', to: 'k@' }] },
 };
 

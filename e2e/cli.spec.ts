@@ -2811,17 +2811,23 @@ test.describe('tep uninstall, and the link pnpm link:cli makes', () => {
 // ------------------------------------------------------------ the library
 
 /** Every value the package's entry exports, and every type its declarations export. */
-const EXPORTED_VALUES = ['APP_MODES', 'CONFIG_VERSION', 'DEFAULT_CONFIG', 'FIELDS', 'SITE_PRESETS', 'STRENGTH_PRESETS', 'TYPING_MODES', 'configFromYaml', 'configToYaml', 'generate', 'readRulesText', 'resolveConfig', 'scorePassword'];
+const EXPORTED_VALUES = ['APP_MODES', 'CONFIG_VERSION', 'CatalogError', 'DEFAULT_CONFIG', 'FIELDS', 'SITE_PRESETS', 'STRENGTH_PRESETS', 'TYPING_MODES', 'configFromYaml', 'configToYaml', 'generate', 'loadCatalog', 'loadDomains', 'readRulesText', 'resolveConfig', 'scorePassword', 'useCatalog'];
 const EXPORTED_TYPES = [
   'Band',
+  'Catalog',
+  'CatalogDomains',
+  'CatalogParts',
+  'CatalogProblem',
   'Config',
   'ConfigValue',
+  'DomainName',
   'DrawnSentence',
   'Field',
   'GenerateRequest',
   'Message',
   'ModeChoice',
   'Outcome',
+  'PartFiles',
   'Problem',
   'Reading',
   'Readings',
@@ -2926,7 +2932,8 @@ test.describe('the library', () => {
     expect(exportedNames(built('index.d.mts'))).toEqual([...EXPORTED_VALUES, ...EXPORTED_TYPES].sort());
     expect(exportedNames(built('zxcvbn.d.mts'))).toEqual(['ZxcvbnLabel', 'ZxcvbnReading', 'zxcvbnReading']);
     expect(exportedNames(built('index.mjs'))).toEqual(EXPORTED_VALUES);
-    expect(built('index.mjs')).not.toMatch(/["']zxcvbn["']/);
+    // An import of it, not the word: "zxcvbn" is on the common-passwords list the main entry carries.
+    expect(built('index.mjs')).not.toMatch(/(?:\bfrom\s*|\bimport\s*\(?\s*)["']zxcvbn["']/);
     expect(built('zxcvbn.mjs')).toMatch(/import\(["']zxcvbn["']\)/);
   });
 

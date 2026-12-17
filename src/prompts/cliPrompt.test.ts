@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { EXIT_MEANINGS } from '../cli/errors';
-import { FIELDS, keyPath, META_FLAGS } from '../cli/fields';
+import { exitMeanings } from '../cli/errors';
+import { cliFields, keyPath, META_FLAGS } from '../cli/fields';
 import { main } from '../cli/main';
 import { fakeIo } from '../cli/testing';
+import { complete } from '../catalog/complete';
 import { buildCliPrompt, CLI_FILES, SHARED_CORE } from './cliPrompt';
 import { buildSpecPrompt } from './specPrompt';
 
@@ -28,22 +29,22 @@ describe('the CLI prompt', () => {
 
   it('lists every CLI file that exists', () => {
     const files = Object.keys(import.meta.glob('../cli/*.ts')).filter((f) => !/\.test\.ts$|testing\.ts$/.test(f)).map((f) => f.replace('../cli/', ''));
-    const listed = CLI_FILES.flatMap(([f]) => f.split(', '));
+    const listed = CLI_FILES.flat();
     expect(new Set(listed)).toEqual(new Set(files));
   });
 
   it('covers every flag, config key and exit code from the live definitions', () => {
-    for (const f of FIELDS) {
+    for (const f of cliFields()) {
       expect(prompt, f.name).toContain(`\`${keyPath(f)}\``);
       expect(prompt, f.name).toContain(`--${f.name}`);
     }
     for (const m of META_FLAGS) expect(prompt, m.name).toContain(`--${m.name}`);
-    for (const e of EXIT_MEANINGS) expect(prompt).toContain(`| ${e.code} | ${e.meaning} |`);
+    for (const e of exitMeanings()) expect(prompt).toContain(`| ${e.code} | ${e.meaning} |`);
   });
 
   it('gives the JSON output the keys tep g writes: the top level\'s and each suggestion\'s, in their order', async () => {
     const io = fakeIo();
-    expect(await main(['g', '--format', 'json', '-n', '1', '--quiet'], io)).toBe(0);
+    expect(await main(['g', '--format', 'json', '-n', '1', '--quiet'], io, complete)).toBe(0); // the complete catalogue stays installed
     /** An object's keys as the prompt writes them: a map's and a list of maps' own keys after the key, nothing after any other. */
     const shapeOf = (value: object): string => {
       const within = (v: unknown) => (Array.isArray(v) ? (typeof v[0] === 'object' && v[0] !== null ? `: [${shapeOf(v[0] as object)}]` : '') : typeof v === 'object' && v !== null ? `: ${shapeOf(v)}` : '');

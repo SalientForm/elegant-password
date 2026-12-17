@@ -14,6 +14,7 @@
 - [The Scoring and Fun pages](#the-scoring-and-fun-pages)
 - [Accessibility](#accessibility)
 - [When something fails](#when-something-fails)
+- [Words on screen](#words-on-screen)
 - [Files](#files)
 
 ## The sentence box
@@ -118,6 +119,27 @@
 - **Framed by another page**, the built app mounts nothing and shows a notice with a link that opens it in a tab of
   its own (`src/frameGuard.ts`). The dev server stays frameable, for preview panes.
 
+## Words on screen
+
+- **Every word is a message.** What the web app says, from the title to a tooltip, is a message of the catalogue
+  ([`src/catalog/`](../catalog/README.md#messages)): `web.json` (`web.*`) for the app, `scoring-page.json`
+  (`scoringPage.*`) for the Scoring page's prose, `prompts.json` (`prompts.*`) for the Fun page's prompts. These three
+  are the web app's own: `src/main.tsx` installs `webCatalog()` (`src/catalog/web.ts`), whose source offers them as
+  domains, so tep and the package do not carry them. `web.json` comes with the first load; the others, and the other
+  domains a page reads, load when the page is first shown: `PAGE_NEEDS` in `src/App.tsx` lists each page's, and
+  `Needs.tsx` waits for them behind the loading line. A component names its messages by id; the shape of what it draws
+  (paragraphs, lists, tables, which element holds what) stays in the component, and a figure it quotes is a parameter.
+- **Plain text** (a text node, a `title`, an `aria-label`, a `placeholder`) is `plain(id, params)` from
+  `src/lib/messages.ts`.
+- **Text with tags** (`<code>`, `<strong>`, `<em>`, `<a href>`) is `<Message id params />` (`Message.tsx`), which draws
+  each tag as its element from the message's parts (`msgNodes`), never from `msg()`'s string: a value, a password or a
+  pasted rule is always text. A link in a message goes to another site, so it opens in a new tab with no referrer.
+  `Message` draws the same markup the JSX it replaced did, text node for text node as `innerHTML` reads it.
+- **What stays in the code.** The error page's words (it is also the page for a catalogue that failed its check, when
+  there is no message to read), notation (a range's `–`, the rubric's `<` and `≥`, a swap's `→`, a footnote's number),
+  class names, ids, storage keys and developer errors (`usePasswords` outside its provider). The prose scan
+  (`src/catalog/coverage.test.ts`) fails on any other sentence left in the code.
+
 ## Files
 
 - `src/App.tsx`: the pages, the header navigation, the three columns and the error page
@@ -134,6 +156,8 @@
     entry), `StrengthPanel.tsx` (the two bits cards): the Suggestions column
   - `TypingTest.tsx`, `SelectedList.tsx` (My list and the session card): the Testing column
   - `ApplyBar.tsx`: the two snackbars, unapplied changes and slow work
+  - `Message.tsx`: a message of the catalogue with its tags drawn as elements
+  - `Needs.tsx`: its children once the catalogue's domains they read are loaded, suspending until then
   - `ScoringPage.tsx` (with its rubric and mode tables), `FunPage.tsx`: the other two pages
   - `scrollbars.ts`, `columnScroll.ts`: scroll bars shown while in use, and the page scrolling before its columns
 - `src/prompts/specPrompt.ts`, `cliPrompt.ts`: the Fun page's two prompts, the app's and then the command line's; `markdown.ts`: the Markdown both are written in

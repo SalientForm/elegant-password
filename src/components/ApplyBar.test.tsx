@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_REQUIREMENTS } from '../lib/generate';
+import { defaultRequirements } from '../lib/generate';
 import { loadSettings } from '../state/configStore';
 import { memoryStore } from '../state/storage';
 import { PasswordsProvider, usePasswords } from '../state/PasswordsProvider';
@@ -131,7 +131,7 @@ describe('ApplyBar', () => {
     for (const key of [{ key: 'Enter' }, { key: 'Enter', ctrlKey: true }, { key: 'Enter', metaKey: true }]) fireEvent.keyDown(window, key);
     fireEvent.click(submit);
     expect(bar()).toBeTruthy();
-    expect(screen.getByTestId('applied-symbols').textContent).toBe(DEFAULT_REQUIREMENTS.allowedSymbols);
+    expect(screen.getByTestId('applied-symbols').textContent).toBe(defaultRequirements().allowedSymbols);
     fireEvent.click(within(bar()!).getByRole('button', { name: 'Show' }));
     expect(show).toHaveBeenCalledOnce();
     // Discard still works, and once fixed, Submit does too.

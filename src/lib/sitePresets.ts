@@ -4,15 +4,22 @@
 // The patterns are generic and labelled as such; no preset claims to be a
 // particular company's current rules.
 
-import { allowedSymbolSet, DEFAULT_REQUIREMENTS, separatorProblem, separatorsFor, type Requirements } from './generate';
-import { FIELD_LABELS, MUST_CONTAIN } from './validation';
+import { RULE_KEYS } from '../catalog/schema';
+import { derived } from './catalog';
+import { allowedSymbolSet, defaultRequirements, separatorProblem, separatorsFor, type Requirements } from './generate';
+import { plain } from './messages';
+import { fieldLabels, mustContain, symbolsIn } from './validation';
 
-/** The fields that describe what a site accepts, as opposed to how the user likes passwords made. */
-export const RULE_KEYS = ['minLength', 'maxLength', 'minUppercase', 'minLowercase', 'minDigits', 'minSymbols', 'allowedSymbols', 'allowSpaces'] as const;
+/** The fields that describe what a site accepts, as opposed to how the user likes passwords made (the code's: a preset sets them). */
+export { RULE_KEYS };
 export type RuleKey = (typeof RULE_KEYS)[number];
 export type RuleFields = Pick<Requirements, RuleKey>;
 
 export interface SitePreset {
+  /** Its name in a configuration (`site`) and tep's --site. */
+  id: string;
+  /** Other names it is also taken by. */
+  aliases: readonly string[];
   label: string;
   /** A few words under the label. */
   note: string;
@@ -21,50 +28,27 @@ export interface SitePreset {
   rules: RuleFields;
 }
 
-/** Every printable ASCII symbol: what a site accepts when it accepts anything. */
-export const ALL_SYMBOLS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
-
 export const rulesOf = (req: RuleFields): RuleFields => Object.fromEntries(RULE_KEYS.map((key) => [key, req[key]])) as RuleFields;
 
-const typical = rulesOf(DEFAULT_REQUIREMENTS);
 const lengths = (r: RuleFields) => `${r.minLength}-${r.maxLength}`;
 
-/** The preset whose rules are the defaults, first in the list: what tep's questions and pasted rules start from. */
-export const DEFAULT_SITE_PRESET: SitePreset = {
-  label: 'Typical site',
-  note: `${lengths(typical)}, A + 1 + #`,
-  hint: `The defaults: ${lengths(typical)} characters, an uppercase letter, a digit and a symbol, spaces allowed.`,
-  rules: typical,
-};
+/**
+ * The site presets (presets.json), each rule it leaves out the default's,
+ * its symbols the layout's where it names them, `{lengths}` in its words
+ * its length range. The first states no rules: it is the defaults.
+ */
+export const sitePresets = (): readonly SitePreset[] =>
+  derived('sitePresets.presets', (c) => {
+    const typical = rulesOf(defaultRequirements());
+    return c.shared.presets.sitePresets.map((p) => {
+      const { allowedSymbols, ...stated } = p.rules;
+      const rules: RuleFields = { ...typical, ...stated, ...(allowedSymbols === undefined ? {} : { allowedSymbols: symbolsIn(c, allowedSymbols) }) };
+      return { id: p.id, aliases: p.aliases, label: plain(p.label), note: plain(p.note, { lengths: lengths(rules) }), hint: plain(p.hint, { lengths: lengths(rules) }), rules };
+    });
+  });
 
-export const SITE_PRESETS: readonly SitePreset[] = [
-  DEFAULT_SITE_PRESET,
-  { label: 'No spaces', note: 'as typical, no spaces', hint: 'The defaults, but the site rejects spaces, as many do.', rules: { ...typical, allowSpaces: false } },
-  {
-    label: 'No symbols',
-    note: 'letters and digits',
-    hint: 'Letters and digits only ("alphanumeric"): no symbols, no spaces.',
-    rules: { ...typical, minSymbols: 0, allowedSymbols: '', allowSpaces: false },
-  },
-  {
-    label: 'Short max (16)',
-    note: '8-16, !@#$%&*',
-    hint: 'Common on banking and older sites: 8-16 characters, an uppercase letter, a digit and one of a narrow set of symbols, no spaces.',
-    rules: { minLength: 8, maxLength: 16, minUppercase: 1, minLowercase: 0, minDigits: 1, minSymbols: 1, allowedSymbols: '!@#$%&*', allowSpaces: false },
-  },
-  {
-    label: '8-20, few symbols',
-    note: 'one of !@#$%^&*',
-    hint: 'A very common sign-up rule: 8-20 characters, an uppercase letter, a digit and one of the shifted number-row symbols, no spaces.',
-    rules: { minLength: 8, maxLength: 20, minUppercase: 1, minLowercase: 0, minDigits: 1, minSymbols: 1, allowedSymbols: '!@#$%^&*', allowSpaces: false },
-  },
-  {
-    label: 'NIST passphrase',
-    note: '15-64, no must-haves',
-    hint: 'NIST SP 800-63B guidance: at least 15 characters when the password is the only factor, up to at least 64, every printable symbol and the space accepted, no "must contain" rules.',
-    rules: { minLength: 15, maxLength: 64, minUppercase: 0, minLowercase: 0, minDigits: 0, minSymbols: 0, allowedSymbols: ALL_SYMBOLS, allowSpaces: true },
-  },
-];
+/** The preset whose rules are the defaults, first in the list: what tep's questions and pasted rules start from. */
+export const defaultSitePreset = (): SitePreset => sitePresets()[0]!;
 
 /** The requirements with these rules in place; every other setting untouched. */
 export const withRules = (req: Requirements, rules: Partial<RuleFields>): Requirements => ({ ...req, ...rules });
@@ -75,10 +59,10 @@ export interface Settled {
   notes: string[];
 }
 
-const shown = (separator: string) => (separator === ' ' ? 'a space' : separator === '' ? 'none' : `"${separator}"`);
+const shown = (separator: string) => (separator === ' ' ? plain('core.separator.aSpace') : separator === '' ? plain('core.separator.none') : plain('core.text.quote', { text: separator }));
 
 /** What Auto uses under these rules: one separator, or a symbol drawn at random from several. */
-const shownAuto = (choices: readonly string[]) => (choices.length > 1 ? `a symbol drawn at random from ${choices.map(shown).join(' ')}` : shown(choices[0]!));
+const shownAuto = (choices: readonly string[]) => (choices.length > 1 ? plain('core.separator.drawnFrom', { symbols: choices.map(shown).join(' ') }) : shown(choices[0]!));
 
 /**
  * New site rules (from a preset or pasted text) made consistent with the
@@ -91,49 +75,51 @@ const shownAuto = (choices: readonly string[]) => (choices.length > 1 ? `a symbo
 export function settleRules(req: Requirements, stated: ReadonlySet<keyof Requirements>): Settled {
   const next = { ...req };
   const notes: string[] = [];
-  for (const { key, max } of MUST_CONTAIN) {
+  const labels = fieldLabels();
+  for (const { key, max } of mustContain()) {
     if (next[key] > max) {
       next[key] = max;
-      notes.push(`${FIELD_LABELS[key]} capped at ${max}`);
+      notes.push(plain('core.settle.capped', { label: labels[key], max }));
     }
   }
   if (next.minLength > next.maxLength) {
     if (!stated.has('maxLength')) {
       next.maxLength = next.minLength;
-      notes.push(`maximum raised to ${next.maxLength} to fit`);
+      notes.push(plain('core.settle.maxRaised', { n: next.maxLength }));
     } else if (!stated.has('minLength')) {
       next.minLength = next.maxLength;
-      notes.push(`minimum lowered to ${next.minLength} to fit`);
+      notes.push(plain('core.settle.minLowered', { n: next.minLength }));
     }
   }
   if (next.minSymbols > 0 && allowedSymbolSet(next).length === 0) {
     if (!stated.has('allowedSymbols')) {
-      next.allowedSymbols = DEFAULT_REQUIREMENTS.allowedSymbols;
-      notes.push(`symbols ${next.allowedSymbols} allowed, as none were`);
+      next.allowedSymbols = defaultRequirements().allowedSymbols;
+      notes.push(plain('core.settle.symbolsAllowed', { symbols: next.allowedSymbols }));
     } else if (!stated.has('minSymbols')) {
       next.minSymbols = 0;
-      notes.push('symbols no longer required, as none are allowed');
+      notes.push(plain('core.settle.symbolsNotRequired'));
     }
   }
   // Required characters beyond the maximum: lower the counts the rules did not set, the largest first, then raise an unstated maximum.
-  const total = () => MUST_CONTAIN.reduce((n, { key }) => n + next[key], 0);
-  for (const { key } of MUST_CONTAIN.filter(({ key }) => !stated.has(key)).sort((a, b) => next[b.key] - next[a.key])) {
+  const total = () => mustContain().reduce((n, { key }) => n + next[key], 0);
+  for (const { key } of mustContain().filter(({ key }) => !stated.has(key)).sort((a, b) => next[b.key] - next[a.key])) {
     const over = total() - next.maxLength;
     if (over <= 0) break;
     const lowered = Math.max(0, next[key] - over);
     if (lowered === next[key]) continue;
     next[key] = lowered;
-    notes.push(lowered ? `${FIELD_LABELS[key]} lowered to ${lowered} to fit` : `${FIELD_LABELS[key]} no longer required, to fit`);
+    notes.push(lowered ? plain('core.settle.lowered', { label: labels[key], n: lowered }) : plain('core.settle.notRequired', { label: labels[key] }));
   }
   if (total() > next.maxLength && !stated.has('maxLength')) {
     next.maxLength = total();
-    notes.push(`maximum raised to ${next.maxLength} to fit`);
+    notes.push(plain('core.settle.maxRaised', { n: next.maxLength }));
   }
   // A separator the new rules rule out becomes Automatic, which always picks one they allow.
   if (separatorProblem(next.separator, next)) {
     const was = next.separator;
     next.separator = 'auto';
-    notes.push(`separator set to Auto (${shownAuto(separatorsFor(next))}), as ${was === ' ' ? 'spaces are' : `${shown(was)} is`} not allowed`);
+    const auto = shownAuto(separatorsFor(next));
+    notes.push(was === ' ' ? plain('core.settle.separatorAutoSpaces', { auto }) : plain('core.settle.separatorAuto', { auto, separator: shown(was) }));
   }
   return { req: next, notes };
 }
@@ -149,4 +135,4 @@ export function sameRules(a: RuleFields, b: RuleFields): boolean {
 }
 
 /** The preset these rules match exactly, if any. */
-export const matchingPreset = (req: RuleFields): SitePreset | undefined => SITE_PRESETS.find((p) => sameRules(p.rules, req));
+export const matchingPreset = (req: RuleFields): SitePreset | undefined => sitePresets().find((p) => sameRules(p.rules, req));

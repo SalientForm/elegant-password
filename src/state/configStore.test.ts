@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { TYPING_MODE_IDS } from '../lib/difficulty';
-import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
-import { DEFAULT_REQUIREMENTS } from '../lib/generate';
-import { DEFAULT_MAPPING_SETTINGS } from '../lib/mappingSettings';
+import { typingModeIds } from '../lib/difficulty';
+import { defaultSentenceOptions } from '../lib/fromSentence';
+import { defaultRequirements } from '../lib/generate';
+import { DEFAULT_MAPPING_SETTINGS } from '../lib/swaps';
 import { withProfile } from '../lib/modeProfiles';
-import { SITE_PRESETS } from '../lib/sitePresets';
+import { sitePresets } from '../lib/sitePresets';
 import { CONFIG_KEY, configOf, COUNT_KEY, EARLIER_KEYS, entryConfig, loadSettings, readConfig, readCount, saveSettings, MAPPINGS_KEY, REQUIREMENTS_KEY, SENTENCE_OPTIONS_KEY, TYPING_MODE_KEY, type StoredSettings } from './configStore';
 import { parseSelected } from './selectedStore';
 import { memoryStore, type KeyValueStore } from './storage';
 
-const DEFAULTS: StoredSettings = { req: DEFAULT_REQUIREMENTS, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappingSettings: DEFAULT_MAPPING_SETTINGS, typingMode: 'ten-finger' };
+const DEFAULTS: StoredSettings = { req: defaultRequirements(), sentenceOptions: defaultSentenceOptions(), mappingSettings: DEFAULT_MAPPING_SETTINGS, typingMode: 'ten-finger' };
 
 /** The settings, saved and loaded again. */
 function roundTrip(s: StoredSettings) {
@@ -20,16 +20,16 @@ function roundTrip(s: StoredSettings) {
 
 describe('the configuration store', () => {
   it('keeps every typing mode and site preset through a save and a load, a changed option and the count included', () => {
-    for (const mode of TYPING_MODE_IDS) {
-      for (const site of SITE_PRESETS) {
-        const req = { ...withProfile({ ...DEFAULT_REQUIREMENTS, ...site.rules }, mode).req, count: 7 };
+    for (const mode of typingModeIds()) {
+      for (const site of sitePresets()) {
+        const req = { ...withProfile({ ...defaultRequirements(), ...site.rules }, mode).req, count: 7 };
         const s: StoredSettings = { ...DEFAULTS, req, typingMode: mode };
         expect(roundTrip(s), `${mode}, ${site.label}`).toEqual({ ...s, reset: [] });
       }
     }
     const changed: StoredSettings = {
-      req: { ...DEFAULT_REQUIREMENTS, twists: 3, comfort: 'strict', glue: true },
-      sentenceOptions: { ...DEFAULT_SENTENCE_OPTIONS, targetLength: 16, shrink: 'none' },
+      req: { ...defaultRequirements(), twists: 3, comfort: 'strict', glue: true },
+      sentenceOptions: { ...defaultSentenceOptions(), targetLength: 16, shrink: 'none' },
       mappingSettings: { disabled: ['a>@'], custom: [{ from: 'cat', to: 'k@' }] },
       typingMode: 'one-handed',
     };
@@ -42,39 +42,39 @@ describe('the configuration store', () => {
     expect(config).not.toHaveProperty('site');
     expect(config.options).not.toBe('preset');
     expect(Object.keys(config.rules!)).toEqual(['min-length', 'max-length', 'min-uppercase', 'min-lowercase', 'min-digits', 'min-symbols', 'symbols', 'spaces']);
-    expect(config.options).toMatchObject({ strength: 'everyday', swaps: DEFAULT_REQUIREMENTS.twists, separator: 'auto' });
+    expect(config.options).toMatchObject({ strength: 'everyday', swaps: defaultRequirements().twists, separator: 'auto' });
     expect(config.sentence).toMatchObject({ shrink: 'vowels', 'target-length': 'none' });
     expect(config).not.toHaveProperty('swaps'); // none switched off or added
   });
 
   it('keeps the count under its own key, and falls back to the default for one out of range', () => {
     const store = memoryStore();
-    saveSettings(store, { ...DEFAULTS, req: { ...DEFAULT_REQUIREMENTS, count: 12 } });
+    saveSettings(store, { ...DEFAULTS, req: { ...defaultRequirements(), count: 12 } });
     expect(JSON.parse(store.getItem(COUNT_KEY)!)).toBe(12);
     expect(JSON.parse(store.getItem(CONFIG_KEY)!)).not.toHaveProperty('count');
-    expect(readCount(0)).toBe(DEFAULT_REQUIREMENTS.count);
-    expect(readCount(99)).toBe(DEFAULT_REQUIREMENTS.count);
-    expect(readCount(2.5)).toBe(DEFAULT_REQUIREMENTS.count);
-    expect(readCount('3')).toBe(DEFAULT_REQUIREMENTS.count);
+    expect(readCount(0)).toBe(defaultRequirements().count);
+    expect(readCount(99)).toBe(defaultRequirements().count);
+    expect(readCount(2.5)).toBe(defaultRequirements().count);
+    expect(readCount('3')).toBe(defaultRequirements().count);
   });
 
   it('leaves out a value that fails the check, names the field reset, and keeps the rest', () => {
-    const config = configOf({ ...DEFAULTS, req: { ...DEFAULT_REQUIREMENTS, twists: 3, maxLength: 20 } });
+    const config = configOf({ ...DEFAULTS, req: { ...defaultRequirements(), twists: 3, maxLength: 20 } });
     const loaded = readConfig({ ...config, rules: { ...config.rules, 'min-length': 'long' }, options: { ...(config.options as object), bogus: 1 }, extra: true });
-    expect(loaded.req).toEqual({ ...DEFAULT_REQUIREMENTS, twists: 3, maxLength: 20 });
+    expect(loaded.req).toEqual({ ...defaultRequirements(), twists: 3, maxLength: 20 });
     expect(loaded.reset).toEqual(['minLength']);
   });
 
   it('repairs a contradiction as the requirements always were, resetting as few fields as will do', () => {
-    const config = configOf({ ...DEFAULTS, req: { ...DEFAULT_REQUIREMENTS, minLength: 30, maxLength: 20, twists: 3 } });
+    const config = configOf({ ...DEFAULTS, req: { ...defaultRequirements(), minLength: 30, maxLength: 20, twists: 3 } });
     const loaded = readConfig(config);
-    expect(loaded.req).toEqual({ ...DEFAULT_REQUIREMENTS, maxLength: 20, twists: 3 });
+    expect(loaded.req).toEqual({ ...defaultRequirements(), maxLength: 20, twists: 3 });
     expect(loaded.reset).toEqual(['minLength']);
   });
 
   it('writes the symbols the tool uses and nothing else the field held, so what is saved passes the check on the next load', () => {
     for (const typed of ['!@ aé', '!@!', '!@a', ' ! @ ']) {
-      const s: StoredSettings = { ...DEFAULTS, req: { ...DEFAULT_REQUIREMENTS, allowedSymbols: typed } };
+      const s: StoredSettings = { ...DEFAULTS, req: { ...defaultRequirements(), allowedSymbols: typed } };
       expect(configOf(s).rules, typed).toMatchObject({ symbols: '!@' });
       expect(roundTrip(s), typed).toEqual({ ...s, req: { ...s.req, allowedSymbols: '!@' }, reset: [] });
     }
@@ -84,11 +84,11 @@ describe('the configuration store', () => {
     const config = configOf(DEFAULTS);
     for (const typed of ['!@ aé', '!@!', '!@a']) {
       const loaded = readConfig({ ...config, rules: { ...config.rules, symbols: typed } });
-      expect(loaded.req, typed).toEqual({ ...DEFAULT_REQUIREMENTS, allowedSymbols: '!@' });
+      expect(loaded.req, typed).toEqual({ ...defaultRequirements(), allowedSymbols: '!@' });
       expect(loaded.reset, typed).toEqual([]);
     }
     // Symbols that are not text are still left out, and named.
-    expect(readConfig({ ...config, rules: { ...config.rules, symbols: 5 } })).toMatchObject({ req: DEFAULT_REQUIREMENTS, reset: ['allowedSymbols'] });
+    expect(readConfig({ ...config, rules: { ...config.rules, symbols: 5 } })).toMatchObject({ req: defaultRequirements(), reset: ['allowedSymbols'] });
   });
 
   it('takes the defaults for anything that is not a configuration this release wrote', () => {
@@ -100,8 +100,8 @@ describe('settings saved under the earlier keys', () => {
   function earlier(): KeyValueStore {
     const store = memoryStore();
     // Saved before version 2 of the requirements: ";" was the default separator and loads as Automatic.
-    store.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...DEFAULT_REQUIREMENTS, separator: ';', twists: 3, count: 9 }));
-    store.setItem(SENTENCE_OPTIONS_KEY, JSON.stringify({ ...DEFAULT_SENTENCE_OPTIONS, targetLength: 18 }));
+    store.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...defaultRequirements(), separator: ';', twists: 3, count: 9 }));
+    store.setItem(SENTENCE_OPTIONS_KEY, JSON.stringify({ ...defaultSentenceOptions(), targetLength: 18 }));
     store.setItem(TYPING_MODE_KEY, JSON.stringify('two-finger'));
     store.setItem(MAPPINGS_KEY, JSON.stringify({ disabled: ['a>@'], custom: [] }));
     return store;
@@ -111,8 +111,8 @@ describe('settings saved under the earlier keys', () => {
     const store = earlier();
     const loaded = loadSettings(store);
     const expected = {
-      req: { ...DEFAULT_REQUIREMENTS, separator: 'auto', twists: 3, count: 9 },
-      sentenceOptions: { ...DEFAULT_SENTENCE_OPTIONS, targetLength: 18 },
+      req: { ...defaultRequirements(), separator: 'auto', twists: 3, count: 9 },
+      sentenceOptions: { ...defaultSentenceOptions(), targetLength: 18 },
       mappingSettings: { disabled: ['a>@'], custom: [] },
       typingMode: 'two-finger',
       reset: [],

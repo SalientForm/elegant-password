@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFarShift, isPinkyStretch, isRoll, lookupKey, transitionCost, typingProfile, wordCost } from './keyboard';
+import { farShiftLetters, farShiftSymbols, isFarShift, isPinkyStretch, isRoll, keyboardRows, letterRows, lookupKey, offModelPress, pinkyStretchSymbols, pressFor, rollRows, transitionCost, typingProfile, wordCost } from './keyboard';
 
 const key = (c: string) => lookupKey(c)!.key;
 
@@ -49,5 +49,31 @@ describe('keyboard model', () => {
     expect(['Z', 'A', 'Q', 'E', 'R', '!', '@', '#', 'P', 'K', 'M', ':', '"', '?', '>', '{', '+', ')'].filter(isFarShift)).toEqual([]);
     expect(['T', 'G', 'B', 'Y', 'H', 'N', 'U', 'J', 'I', '$', '%', '^', '&', '*', '('].every(isFarShift)).toBe(true);
     expect(isFarShift('t')).toBe(false); // not shifted
+  });
+
+  it('builds its keys from the layout: rows, stagger, fingers and the space bar as they always were', () => {
+    expect(keyboardRows()).toEqual([
+      { keys: [...'`1234567890-='], offset: 0 },
+      { keys: [...'qwertyuiop[]\\'], offset: 1.5 },
+      { keys: [..."asdfghjkl;'"], offset: 1.75 },
+      { keys: [...'zxcvbnm,./'], offset: 2.25 },
+    ]);
+    expect(lookupKey('g')).toEqual({ key: { base: 'g', x: 5.75, y: 2, finger: 3 }, shifted: false });
+    expect(lookupKey('?')).toEqual({ key: { base: '/', x: 11.25, y: 3, finger: 7 }, shifted: true });
+    expect(lookupKey(' ')).toEqual({ key: { base: ' ', x: 6.5, y: 4, finger: 8 }, shifted: false });
+    expect(lookupKey('Q')!.key).toBe(lookupKey('q')!.key);
+    expect(offModelPress()).toEqual({ key: lookupKey('`')!.key, shifted: true });
+    expect(pressFor('£')).toBe(offModelPress());
+  });
+
+  it('derives the rows a walk and a key roll run along from the layout, the same as the rows once written out', () => {
+    expect(letterRows()).toEqual(['qwertyuiop', 'asdfghjkl', 'zxcvbnm']);
+    expect(rollRows()).toEqual(['qwert', 'asdfg', 'zxcvb', 'yuiop', 'hjkl', 'nm']);
+  });
+
+  it('names the stretch and far Shift keys in keyboard order', () => {
+    expect(pinkyStretchSymbols().join(' ')).toBe('` ~ ! ) - _ + = ] } \\ |');
+    expect(farShiftSymbols().join(' ')).toBe('$ % ^ & * (');
+    expect(farShiftLetters().join(' ')).toBe('T G B Y H N U J I');
   });
 });

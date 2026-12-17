@@ -8,10 +8,13 @@
 
 import type { LengthTag } from './fluff';
 import type { ShrinkStyle } from './fromSentence';
-import { COMFORT_SHARE, type Comfort } from './grammar';
+import { catalog, derived, type Catalog } from './catalog';
+import type { Comfort } from './grammar';
 import { autoSymbols, separatorBits, separatorsFor, type Requirements } from './generate';
 import { isFarShift, isPinkyStretch } from './keyboard';
 import type { SortOrder } from './pipeline';
+import { plain, type MessageParams } from './messages';
+import type { APP_MODE_IDS } from '../catalog/schema';
 import { allowedSymbolSet, separatorProblem } from './validation';
 
 export interface Choice<T> {
@@ -21,33 +24,51 @@ export interface Choice<T> {
   hint: string;
 }
 
-export type AppMode = 'sentences';
+/**
+ * A choice with a stable name: `id` is how a configuration names it, never
+ * made from its label, so a label in another language renames nothing;
+ * `aliases` are other names it is also taken by.
+ */
+export interface NamedChoice<T> extends Choice<T> {
+  id: string;
+  aliases: readonly string[];
+}
 
-export const APP_MODES: readonly { id: AppMode; label: string; hint: string }[] = [
-  { id: 'sentences', label: 'Sentences', hint: 'A password made from a sentence: one drawn for you, or your own.' },
-];
+export type AppMode = (typeof APP_MODE_IDS)[number];
 
-export const DEFAULT_APP_MODE: AppMode = 'sentences';
+/** A choice as presets.json lists it, its value its id, its label and hint the messages they name (the hint filled in with `params`). */
+const valued = <T extends string>(
+  list: readonly { readonly id: T; readonly aliases: readonly string[]; readonly label: string; readonly hint: string }[],
+  params?: (id: T) => MessageParams,
+): NamedChoice<T>[] => list.map((c) => ({ id: c.id, aliases: c.aliases, value: c.id, label: plain(c.label), hint: plain(c.hint, params?.(c.id)) }));
+
+/** The choices of one kind (presets.json), built once for each catalogue. */
+const listed = <T>(key: string, build: (choices: Catalog['shared']['presets']['choices'], c: Catalog) => T): (() => T) => () => derived(`choices.${key}`, (c) => build(c.shared.presets.choices, c));
+
+/** The app modes: what kind of password the app makes. */
+export const appModes = listed('appModes', (l): readonly { id: AppMode; aliases: readonly string[]; label: string; hint: string }[] =>
+  l.appModes.map((m) => ({ id: m.id, aliases: m.aliases, label: plain(m.label), hint: plain(m.hint) })),
+);
+
+export const defaultAppMode = (): AppMode => catalog().shared.presets.choices.defaultAppMode;
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
-export const COMFORT_CHOICES: readonly Choice<Comfort>[] = [
-  { value: 'strict', label: 'Strict', hint: `Only the easiest ${percent(COMFORT_SHARE.strict)} of words. Smoothest to type, a little longer.` },
-  { value: 'balanced', label: 'Balanced', hint: `Drops the ${percent(1 - COMFORT_SHARE.balanced)} of words with the most awkward reaches.` },
-  { value: 'relaxed', label: 'Relaxed', hint: 'Every word. Shortest for a given strength.' },
-];
+/** The typing comforts, strictest first, each hint naming the share of words it keeps ({share}) or drops ({dropped}). */
+export const comfortChoices = listed('comforts', (l, c): readonly NamedChoice<Comfort>[] =>
+  valued(l.comforts, (id) => {
+    const share = c.shared.presets.comfortShares[id];
+    return { share: percent(share), dropped: percent(1 - share) };
+  }),
+);
 
-export const comfortLabel = (comfort: Comfort) => COMFORT_CHOICES.find((c) => c.value === comfort)!.label;
+export const comfortLabel = (comfort: Comfort) => comfortChoices().find((c) => c.value === comfort)!.label;
 
 /** The separators that are not a symbol: Auto, a space, or none. */
-export const SEPARATOR_KINDS: readonly Choice<string>[] = [
-  { value: 'auto', label: 'Auto', hint: 'A symbol drawn at random for each password from those the site allows that are comfortable to type (never @ ! |, which read as letters), else a space, else none' },
-  { value: ' ', label: 'Space', hint: 'A space, typed with the thumb' },
-  { value: '', label: 'None', hint: 'The words run together' },
-];
+export const separatorKinds = listed('separators', (l): readonly NamedChoice<string>[] => l.separators.map((c) => ({ id: c.id, aliases: c.aliases, value: c.value, label: plain(c.label), hint: plain(c.hint) })));
 
 /** True when the separator is one symbol rather than Auto, Space or None. */
-export const isSymbolSeparator = (separator: string) => !SEPARATOR_KINDS.some((c) => c.value === separator);
+export const isSymbolSeparator = (separator: string) => !separatorKinds().some((c) => c.value === separator);
 
 export interface SeparatorChoice extends Choice<string> {
   /** Why these rules rule the choice out (separatorProblem), or undefined when it can be used. */
@@ -56,16 +77,17 @@ export interface SeparatorChoice extends Choice<string> {
 
 /** Every separator these rules could take: Auto, Space, None, then each allowed keyboard symbol, each with why it cannot be used, if it cannot. */
 export function separatorChoices(req: Pick<Requirements, 'allowSpaces' | 'allowedSymbols'>): SeparatorChoice[] {
-  const kinds = SEPARATOR_KINDS.map((c) => ({ ...c, problem: separatorProblem(c.value, req) }));
-  const symbols = allowedSymbolSet(req).map((c) => ({ value: c, label: `"${c}"`, hint: `Words are joined with "${c}"`, problem: separatorProblem(c, req) }));
+  const kinds = separatorKinds().map(({ value, label, hint }) => ({ value, label, hint, problem: separatorProblem(value, req) }));
+  const symbols = allowedSymbolSet(req).map((c) => ({ value: c, label: plain('core.text.quote', { text: c }), hint: plain('core.separator.joinedWith', { separator: c }), problem: separatorProblem(c, req) }));
   return [...kinds, ...symbols];
 }
 
 /** How a separator reads in a sentence. */
-export const describeSeparator = (separator: string) => (separator === ' ' ? 'a space' : separator === '' ? 'none, so the words run together' : `"${separator}"`);
+export const describeSeparator = (separator: string) =>
+  separator === ' ' ? plain('core.separator.aSpace') : separator === '' ? plain('core.separator.noneRunTogether') : plain('core.text.quote', { text: separator });
 
 /** Symbols as a sentence lists them: "\";\" \".\" \",\"". */
-const quoted = (symbols: readonly string[]) => symbols.map((c) => `"${c}"`).join(' ');
+const quoted = (symbols: readonly string[]) => symbols.map((c) => plain('core.text.quote', { text: c })).join(' ');
 
 export interface SeparatorNote {
   text: string;
@@ -80,36 +102,24 @@ export function separatorNote(req: Requirements): SeparatorNote {
     const drawable = autoSymbols(req);
     const under =
       choices.length > 1
-        ? `one of ${choices.length} symbols under these rules, which adds ${separatorBits(choices).toFixed(1)} bits`
-        : `${describeSeparator(choices[0]!)} under these rules`;
-    const text = `Auto: ${under}. It is a symbol drawn at random, once for each password, from those the site allows that are comfortable to type and that do not read as a vowel (${drawable.length ? quoted(drawable) : 'none here'}), else a space, else none.`;
+        ? plain('core.separator.note.autoMany', { n: choices.length, bits: separatorBits(choices).toFixed(1) })
+        : plain('core.separator.note.autoOne', { separator: describeSeparator(choices[0]!) });
+    const text = plain('core.separator.note.auto', { under, symbols: drawable.length ? quoted(drawable) : plain('core.separator.note.noneHere') });
     return { text, kind: 'auto' };
   }
-  if (req.separator === ' ') return { text: 'A space: typed with the thumb.', kind: 'space' };
-  if (req.separator === '') return { text: 'None: the words run together.', kind: 'none' };
+  if (req.separator === ' ') return { text: plain('core.separator.note.space'), kind: 'space' };
+  if (req.separator === '') return { text: plain('core.separator.note.none'), kind: 'none' };
   // Anything else is a symbol.
-  if (req.avoidPinkyStretch && isPinkyStretch(req.separator)) return { text: `"${req.separator}" is a pinky stretch; kept because you chose it.`, kind: 'stretch' };
-  if (req.shiftReach && isFarShift(req.separator)) return { text: `"${req.separator}" needs a Shift key out of one hand's reach; kept because you chose it.`, kind: 'far' };
-  return { text: `Words are joined with "${req.separator}".`, kind: 'symbol' };
+  if (req.avoidPinkyStretch && isPinkyStretch(req.separator)) return { text: plain('core.separator.note.stretch', { separator: req.separator }), kind: 'stretch' };
+  if (req.shiftReach && isFarShift(req.separator)) return { text: plain('core.separator.note.far', { separator: req.separator }), kind: 'far' };
+  return { text: plain('core.separator.note.symbol', { separator: req.separator }), kind: 'symbol' };
 }
 
 /** The orders suggestions can be shown in, with the toggle's words. */
-export const SORT_CHOICES: readonly Choice<SortOrder>[] = [
-  { value: 'memorability', label: 'Memorability', hint: 'Most memorable first' },
-  { value: 'difficulty', label: 'Difficulty', hint: 'Easiest to type first' },
-  { value: 'strength', label: 'Strength', hint: 'Strongest first' },
-];
+export const sortChoices = listed('sorts', (l): readonly NamedChoice<SortOrder>[] => valued(l.sorts));
 
 /** How fitting shrinks a sentence's long words. */
-export const SHRINK_CHOICES: readonly Choice<ShrinkStyle>[] = [
-  { value: 'none', label: 'Keep', hint: 'Words stay whole unless the target length needs them shorter.' },
-  { value: 'vowels', label: 'Drop vowels', hint: 'sweets → swts, jupiter → jptr' },
-  { value: 'ends', label: 'First + last', hint: 'Two letters, first and last consonant: jupiter → jr, piece → pc' },
-];
+export const shrinkChoices = listed('shrinks', (l): readonly NamedChoice<ShrinkStyle>[] => valued(l.shrinks));
 
 /** The tag that ends a sentence's padding. */
-export const LENGTH_TAG_CHOICES: readonly Choice<LengthTag>[] = [
-  { value: 'total', label: '%total: the whole length (%50 = 50 characters in all)', hint: 'The tag says the whole length.' },
-  { value: 'factor', label: '@factor: a number that divides the length before it (@3)', hint: 'The tag gives a number that divides the length before it.' },
-  { value: 'none', label: 'None', hint: 'Padding goes untagged.' },
-];
+export const lengthTagChoices = listed('lengthTags', (l): readonly NamedChoice<LengthTag>[] => valued(l.lengthTags));

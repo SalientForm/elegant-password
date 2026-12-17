@@ -390,6 +390,35 @@ test.describe('Pages and routing', () => {
     expect(scripts.length).toBe(fetched);
   });
 
+  test('each page loads its own part of the configuration library: the Passwords page none of the Scoring or Fun page\'s words, each of those its own on the first visit', { tag: ['@feature:scoring', '@feature:fun'] }, async ({ page }) => {
+    // A domain of the catalogue is a chunk of its own when built (assets/prompts-<hash>.js), a JSON module in dev.
+    const domain = (name: string) => new RegExp(`/${name}(?:-[\\w-]+\\.js|\\.json\\?import)$`);
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(new URL(request.url()).pathname + new URL(request.url()).search));
+    const loaded = (name: string) => asked.some((url) => domain(name).test(url));
+    await start(page);
+    await expect(zxcvbnBadge(cards(page).first())).toHaveText(ZXCVBN_WORD); // nothing else is on its way
+    expect(loaded('common-passwords'), 'the Passwords page checks every password against the common ones').toBe(true);
+    expect(loaded('scoring-page')).toBe(false);
+    expect(loaded('prompts')).toBe(false);
+    expect(loaded('cli')).toBe(false);
+    await visit(page, 'Scoring');
+    expect(loaded('scoring-page')).toBe(true);
+    expect(loaded('prompts')).toBe(false);
+    await visit(page, 'Fun');
+    await expect(prose(page)).toBeVisible();
+    expect(loaded('prompts')).toBe(true);
+    expect(loaded('cli')).toBe(true);
+    // Straight to the Fun page: its words and the Passwords page's behind it, never the Scoring page's.
+    asked.length = 0;
+    await page.goto('about:blank');
+    await page.goto('/#/fun');
+    await showing(page, 'Fun');
+    await expect(prose(page)).toBeVisible();
+    expect(['prompts', 'cli', 'common-passwords'].filter((name) => !loaded(name))).toEqual([]);
+    expect(loaded('scoring-page')).toBe(false);
+  });
+
   test('the Passwords page stays as it was left behind the other pages: a draft, an open Why, a half-typed sentence and the typing test', { tag: '@feature:passwords' }, async ({ page }) => {
     const before = await start(page);
     const result = await underTest(page, 'Sleepy;otters');
@@ -1351,8 +1380,8 @@ test.describe('Failure handling', () => {
 
       await page.route('**/*', (route) => (route.request().resourceType() === 'script' ? route.abort() : route.continue()));
       await pageLink(page, 'Fun').click();
-      await expect(errorPage(page)).toBeVisible();
-      await expect(errorPage(page).getByRole('paragraph').first()).toHaveText(/^Failed to fetch dynamically imported module: http:\/\/127\.0\.0\.1:\d+\/\S*FunPage\S*$/);
+      await expect(errorPage(page)).toBeVisible(); // its code or one of its domains, whichever fails first
+      await expect(errorPage(page).getByRole('paragraph').first()).toHaveText(/^Failed to fetch dynamically imported module: http:\/\/127\.0\.0\.1:\d+\/\S*(FunPage|prompts|cli)\S*$/);
       await expect(errorPage(page)).toContainText('This is a bug in the app, not a problem with your settings. Nothing has been sent anywhere. Starting again forgets the passwords on screen and the sentences in this tab; My list and your settings stay.');
       // The error page stands in for the whole app: no header, no page links, nothing of the pages.
       await expect(page.getByRole('banner')).toHaveCount(0);

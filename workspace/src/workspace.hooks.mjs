@@ -4,10 +4,19 @@
  * { settings, repoRoot, readRepo, exists }.
  *
  * The app has no router library: its three pages are hash links in src/App.tsx (`PAGES`, `#/`, `#/scoring`, `#/fun`),
- * and the Passwords page's three columns (`COLUMNS`) are the phone bar's tabs. Both lists are read from that file.
+ * and the Passwords page's three columns (`COLUMNS`) are the phone bar's tabs. Both lists are read from that file, and
+ * their labels from the English catalogue's web messages (`web.page.<id>`, `web.column.<id>`).
  */
 
 const APP = 'src/App.tsx';
+const MESSAGES = 'src/catalog/languages/en/messages/web.json';
+
+/** A label of the web app, by its key in web.json, or a failure naming it. */
+function label(readRepo, key) {
+  const text = JSON.parse(readRepo(MESSAGES))[key];
+  if (typeof text !== 'string') throw new Error(`workspace.hooks: ${MESSAGES} has no ${key}; the reader needs updating`);
+  return text;
+}
 
 /** The `[ … ]` literal assigned to `const <name>` in `source`, or a failure naming it. */
 function literal(source, name) {
@@ -18,9 +27,9 @@ function literal(source, name) {
 
 /** `{ href, label }` of each page in `PAGES`, in navigation order. */
 function pages(readRepo) {
-  return [...literal(readRepo(APP), 'PAGES').matchAll(/href:\s*'([^']+)',\s*label:\s*'([^']+)'/g)].map(([, href, label]) => ({
+  return [...literal(readRepo(APP), 'PAGES').matchAll(/id:\s*'([^']+)',\s*href:\s*'([^']+)'/g)].map(([, id, href]) => ({
     href,
-    label,
+    label: label(readRepo, `page.${id}`),
   }));
 }
 
@@ -36,6 +45,6 @@ export function productRoutes({ readRepo }) {
 /** The navigation labels some Platform Docs page should mention: the pages, then the Passwords page's columns. */
 export function navLabels({ readRepo }) {
   const source = readRepo(APP);
-  const columns = [...literal(source, 'COLUMNS').matchAll(/label:\s*'([^']+)'/g)].map(([, label]) => label);
+  const columns = [...literal(source, 'COLUMNS').matchAll(/id:\s*'([^']+)'/g)].map(([, id]) => label(readRepo, `column.${id}`));
   return [...pages(readRepo).map((p) => p.label), ...columns];
 }

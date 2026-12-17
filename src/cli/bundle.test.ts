@@ -8,7 +8,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { checkRequirements, DEFAULT_REQUIREMENTS } from '../lib/generate';
+import { checkRequirements, defaultRequirements } from '../lib/generate';
 import pkg from '../../package.json';
 import { scratch } from './testing';
 
@@ -38,7 +38,7 @@ describe('the tep bundle', () => {
     expect(r.err).toBe(`tep g: note: Config: none (no tep.yml in ${cwd})\n`);
     const [pw, ...rest] = r.out.trimEnd().split('\n');
     expect(rest).toEqual([]);
-    expect(checkRequirements(pw!, DEFAULT_REQUIREMENTS).filter((c) => !c.met)).toEqual([]);
+    expect(checkRequirements(pw!, defaultRequirements()).filter((c) => !c.met)).toEqual([]);
   });
 
   it('JSON: every password meets every rule, by the engine\'s own checks', () => {
@@ -46,7 +46,7 @@ describe('the tep bundle', () => {
     expect(r.code).toBe(0);
     const data = JSON.parse(r.out) as { suggestions: { password: string }[] };
     expect(data.suggestions).toHaveLength(5);
-    const rules = { ...DEFAULT_REQUIREMENTS, minLength: 8, maxLength: 16, allowedSymbols: '!@#$%&*', allowSpaces: false };
+    const rules = { ...defaultRequirements(), minLength: 8, maxLength: 16, allowedSymbols: '!@#$%&*', allowSpaces: false };
     for (const s of data.suggestions) expect(checkRequirements(s.password, rules).filter((c) => !c.met), s.password).toEqual([]);
   });
 

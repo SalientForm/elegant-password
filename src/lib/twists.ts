@@ -5,68 +5,14 @@
 // password we count every distinct way the chosen number of twists could have
 // been applied, pick one uniformly, and report log2 of that count as the bits
 // it added. The same table answers "how many ways were there" for a password
-// scored cold from its hint.
+// scored cold from its hint. Which swaps there are, and which are on, is the
+// swap manager's (src/lib/swaps.ts).
 
 import { Capped, memo } from './cache';
-import { lookupKey } from './keyboard';
+import { limits } from './catalog';
 import { weightedIndex, type RandomSource } from './random';
-import { letterCount, pairsOf } from './text';
-
-export type MappingKind = 'symbol' | 'digit' | 'spelling' | 'custom';
-
-export interface Mapping {
-  from: string;
-  to: string;
-  kind: MappingKind;
-}
-
-export const MAPPING_KIND_LABELS: Record<MappingKind, string> = {
-  symbol: 'Symbol swaps',
-  digit: 'Number swaps',
-  spelling: 'Misspellings',
-  custom: 'Your mappings',
-};
-
-/** The built-in kinds in the order they are listed: symbol swaps, number swaps, misspellings. */
-export const BUILT_IN_KINDS = ['symbol', 'digit', 'spelling'] as const satisfies readonly MappingKind[];
-
-const pairs = (kind: MappingKind, spec: string): Mapping[] => pairsOf(spec).map(([from, to]) => ({ from, to, kind }));
-
-// 64 built-in mappings: 12 symbol swaps, 18 number swaps, 34 misspellings.
-export const BUILT_IN_MAPPINGS: readonly Mapping[] = [
-  ...pairs('symbol', 'a>@ at>@ and>& l>! i>! s>$ c>( h># t>+ x>* i>| ll>!!'),
-  ...pairs('digit', 'o>0 i>1 l>1 e>3 a>4 s>5 g>6 t>7 b>8 g>9 z>2 to>2 too>2 for>4 ate>8 one>1 won>1 four>4'),
-  ...pairs(
-    'spelling',
-    `ph>f f>ph ck>k c>k ce>z qu>kw x>ks cks>x s>z z>s ee>ea ea>ee ie>ee oo>u
-     ou>ow er>a ight>ite you>u are>r see>c ie>y y>ie tion>shun wh>w th>d
-     ing>in ll>l tt>t ss>s pp>p le>el ei>ie ise>ize i>y`,
-  ),
-];
-
-export const mappingKey = (m: Pick<Mapping, 'from' | 'to'>) => `${m.from}>${m.to}`;
-
-/** The most characters either side of a custom swap may have: Replace is 1 to this many lowercase letters, With at most this many characters. */
-export const MAX_MAPPING_LENGTH = 8;
-const CUSTOM_FROM = new RegExp(`^[a-z]{1,${MAX_MAPPING_LENGTH}}$`);
-
-/**
- * Reason a custom mapping is unusable, or undefined if it is fine. The
- * output may only use lowercase letters, digits and keyboard symbols: a
- * capital in the middle of a word would make the case alternate, which the
- * typing model never allows, and it would be silently skipped anyway.
- */
-export function validateMapping(from: string, to: string): string | undefined {
-  if (!CUSTOM_FROM.test(from)) return `Replace: 1-${MAX_MAPPING_LENGTH} lowercase letters.`;
-  if (to.length > MAX_MAPPING_LENGTH) return `With: at most ${MAX_MAPPING_LENGTH} characters.`;
-  if (to === from) return 'Replace and With are the same.';
-  for (const c of to) {
-    if (c === ' ') return 'With: spaces are not allowed.';
-    if (/[A-Z]/.test(c)) return 'With: lowercase letters only, so the case never alternates inside a word.';
-    if (!lookupKey(c)) return `With: "${c}" is not on a standard keyboard.`;
-  }
-  return undefined;
-}
+import { mappingKey, type Mapping } from './swaps';
+import { letterCount } from './text';
 
 export interface AppliedTwist {
   wordIndex: number;
@@ -137,11 +83,12 @@ function candidatesFor(word: string, mappings: readonly Mapping[], protectStart:
   return out;
 }
 
-/**
- * The most characters written out for one word's spellings: every way of
- * placing twists on the word writes it once, and the ways grow with the
- * word's length to the power of the twists. So a word takes only as many
- * twists as this allows: three on any word up to some 20 letters (15 of
+/*
+ * The spelling budget (limits.json's spellingBudget, 2^19): the most
+ * characters written out for one word's spellings. Every way of placing
+ * twists on the word writes it once, and the ways grow with the word's
+ * length to the power of the twists. So a word takes only as many twists
+ * as it allows: three on any word up to some 20 letters (15 of
  * nothing but letters with several swaps), two up to some 40, one beyond.
  * What is left out are the spellings with more twists on that one word, for
  * the draw and for the count alike, so the count is exact for what can be
@@ -149,11 +96,10 @@ function candidatesFor(word: string, mappings: readonly Mapping[], protectStart:
  * of the tool's lists needs is 7,424 characters; the budget is there for
  * the user's own sentences and for passwords read in the tester.
  */
-export const SPELLING_BUDGET = 2 ** 19;
 
 /**
  * The most twists, up to `max`, whose every placement on the word is within
- * SPELLING_BUDGET. Counted, not walked: `ways[p]` is the number of sets of
+ * the spelling budget. Counted, not walked: `ways[p]` is the number of sets of
  * the current size, none overlapping another, that start at position p or
  * after it.
  */
@@ -162,11 +108,12 @@ function depthWithin(length: number, candidates: readonly Candidate[], max: numb
   for (const c of candidates) endsAt[c.start]!.push(c.end);
   let ways = new Array<number>(length + 1).fill(1); // one set of no twists
   let written = 1;
+  const budget = limits().spellingBudget;
   for (let depth = 1; depth <= max && ways[0]! > 0; depth++) {
     const next = new Array<number>(length + 1).fill(0);
     for (let p = length - 1; p >= 0; p--) next[p] = endsAt[p]!.reduce((n, end) => n + ways[end]!, next[p + 1]!);
     written += next[0]!;
-    if (written * length > SPELLING_BUDGET) return depth - 1;
+    if (written * length > budget) return depth - 1;
     ways = next;
   }
   return max;

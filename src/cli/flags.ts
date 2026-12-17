@@ -7,9 +7,11 @@
 // few flags (tep config, tep uninstall).
 
 import { parseArgs } from 'node:util';
-import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
+import { catalog, derived } from '../lib/catalog';
+import { commas, plain } from '../lib/messages';
+import { defaultSitePreset } from '../lib/sitePresets';
 import { punctuated, usageError } from './errors';
-import { FIELDS, fieldNamed, lookup, meant, META_FLAGS, MODE_NAMES, parseValue, SHORT_SETTINGS as SHORT, SITE_NAMES, siteName, type Named } from './fields';
+import { cliFields, fieldNamed, lookup, meant, META_FLAGS, modeNames, parseValue, SHORT_SETTINGS as SHORT, siteNames, siteName, type Named, type NamedKind } from './fields';
 import { FORMATS, type Format } from './output';
 import { emptyLayer, type Layer, type Source } from './resolve';
 
@@ -37,7 +39,7 @@ function flagNamed(message: string): string | undefined {
 
 function options(): Options {
   const out: Record<string, { type: 'string' | 'boolean'; short?: string }> = {};
-  for (const f of FIELDS) {
+  for (const f of cliFields()) {
     const boolean = f.kind.type === 'bool';
     out[f.name] = { type: boolean ? 'boolean' : 'string', ...(SHORT[f.name] ? { short: SHORT[f.name] } : {}) };
     if (boolean) out[`no-${f.name}`] = { type: 'boolean' };
@@ -49,26 +51,30 @@ function options(): Options {
 }
 
 /** Every flag tep g takes, as typed, for "did you mean". */
-export const ALL_FLAGS = [...FIELDS.flatMap((f) => (f.kind.type === 'bool' ? [`--${f.name}`, `--no-${f.name}`] : [`--${f.name}`])), ...META_FLAGS.map((m) => `--${m.name}`)];
+export const allFlags = (): readonly string[] =>
+  derived('cli.allFlags', () => [...cliFields().flatMap((f) => (f.kind.type === 'bool' ? [`--${f.name}`, `--no-${f.name}`] : [`--${f.name}`])), ...META_FLAGS.map((m) => `--${m.name}`)]);
 
-/** The value in an example of a flag that is not a setting, by what the flag takes; anything else takes the rules' wording. */
-const META_EXAMPLES: Record<string, string> = { '<file>': 'bank.yml', '<mode>': 'two-finger', '<preset>': siteName(DEFAULT_SITE_PRESET), '<format>': 'json', '-': '-' };
-/** The value in an example of a setting whose kind has one to show whatever the setting. */
-const KIND_EXAMPLES: Record<string, string> = { symbols: "'!@#$%'", separator: 'space', strength: 'strong', 'target-length': '16' };
-
-/** An example of a flag with a value, for messages. */
+/**
+ * An example of a flag with a value, for messages, from presets.json's cli.examples: a count near `int`, a choice's
+ * first value, the example of a kind that has one to show whatever the setting, and for a flag that is not a
+ * setting the example of what it takes (the default site preset for a preset), else the rules' wording, `text`.
+ */
 function example(name: string): string {
   const k = fieldNamed(name)?.kind;
   const takes = META_FLAGS.find((m) => m.name === name)?.value;
+  const examples = catalog().shared.presets.cli.examples;
   let value: unknown;
-  if (k?.type === 'int') value = Math.min(k.max, Math.max(k.min, 12));
+  if (k?.type === 'int') value = Math.min(k.max, Math.max(k.min, examples.int));
   else if (k?.type === 'choice') value = k.choices[0]!.value;
-  else if (k) value = KIND_EXAMPLES[k.type];
-  else if (takes) value = META_EXAMPLES[takes] ?? '"8-20 characters"';
+  else if (k) value = examples.kinds[k.type];
+  else if (takes) value = takes === '<preset>' ? siteName(defaultSitePreset()) : (examples.meta[takes] ?? examples.text);
   return value === undefined ? `--${name}` : `--${name} ${value}`;
 }
 
-/** Node's parser errors, in tep's terms. */
+/** "For example: --count 3", the hint under a refused value. */
+const forExample = (name: string) => plain('cli.flags.forExample', { example: example(name) });
+
+/** Node's parser errors, in tep's terms. (Node's messages are matched for the flag they name, never shown, but for one it has no code for.) */
 function reword(e: unknown, args: string[]): never {
   const err = e as { code?: string; message: string };
   const message = err.message ?? String(e);
@@ -77,12 +83,12 @@ function reword(e: unknown, args: string[]): never {
     case 'ERR_PARSE_ARGS_UNKNOWN_OPTION': {
       const flag = named ?? '?';
       // Config version 2 renamed the typing mode: the old flag names the new one rather than a near miss.
-      if (flag === '--mode') throw usageError('--mode is now --typing-mode.', `For example: ${example('typing-mode')}`);
+      if (flag === '--mode') throw usageError(plain('cli.flags.modeRenamed'), forExample('typing-mode'));
       const positive = flag.slice(5);
       if (flag.startsWith('--no-') && META_FLAGS.some((m) => m.name === positive && !m.value)) {
-        throw usageError(`unknown flag ${flag}.`, `${positive} is off unless --${positive} is given; there is no ${flag}.`);
+        throw usageError(plain('cli.flags.unknown', { flag, meant: '' }), plain('cli.flags.noNegative', { name: positive, flag }));
       }
-      throw usageError(`unknown flag ${flag}.${meant(flag, ALL_FLAGS)}`, 'Run "tep help g" for every flag.');
+      throw usageError(plain('cli.flags.unknown', { flag, meant: meant(flag, allFlags()) }), plain('cli.flags.everyFlag'));
     }
     case 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE': {
       const flag = named ?? '?';
@@ -90,10 +96,7 @@ function reword(e: unknown, args: string[]): never {
       const long = name.length === 1 ? (Object.entries(SHORT).find(([, s]) => s === name)?.[0] ?? META_FLAGS.find((m) => 'short' in m && m.short === name)?.name ?? name) : name;
       if (/does not take an argument/.test(message)) {
         const f = fieldNamed(long);
-        throw usageError(
-          `${flag} takes no value.`,
-          f?.kind.type === 'bool' ? `It is on or off: write --${long} for on, --no-${long} for off.` : `Write ${flag} on its own.`,
-        );
+        throw usageError(plain('cli.flags.noValue', { flag }), f?.kind.type === 'bool' ? plain('cli.flags.onOff', { name: long }) : plain('cli.flags.alone', { flag }));
       }
       if (/ambiguous/.test(message)) {
         // The flag as typed may be the short form ("-n -5"); the message names the long one.
@@ -102,19 +105,20 @@ function reword(e: unknown, args: string[]): never {
         const i = args.findIndex((a) => a === flag || (short !== undefined && a === `-${short}`));
         const value = i >= 0 ? args[i + 1] : undefined;
         // The suggestion uses the long form: "-n=-5" would not parse, "--count=-5" does.
+        const shown = flag === `--${long}` ? flag : plain('cli.flags.shortForm', { flag, long });
         throw usageError(
-          `the value after ${flag === `--${long}` ? flag : `${flag} (--${long})`}${value ? `, "${value}",` : ''} starts with a dash, so it reads as another flag.`,
-          value ? `If it is the value, join them with "=": --${long}=${value}` : `Give --${long} a value, as in ${example(long)}.`,
+          value ? plain('cli.flags.dashValue', { flag: shown, value }) : plain('cli.flags.dashNext', { flag: shown }),
+          value ? plain('cli.flags.joinValue', { long, value }) : plain('cli.flags.giveValue', { long, example: example(long) }),
         );
       }
-      throw usageError(`${flag} needs a value, as in ${example(long)}.`);
+      throw usageError(plain('cli.flags.needsValueAsIn', { flag, example: example(long) }));
     }
     case 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL': {
       const arg = message.match(/Unexpected argument '([^']*)'/)?.[1] ?? '';
       const kv = arg.match(/^([a-z-]+)=(.*)$/);
       throw usageError(
-        `"${arg}" is not a flag: tep g takes only flags.`,
-        kv ? `Flags start with two dashes: --${kv[1] === 'mode' ? 'typing-mode' : kv[1]} ${kv[2]}` : 'Run "tep help g" for every flag.',
+        plain('cli.flags.notAFlag', { arg, command: 'tep g' }),
+        kv ? plain('cli.flags.twoDashes', { flag: `--${kv[1] === 'mode' ? 'typing-mode' : kv[1]} ${kv[2]}` }) : plain('cli.flags.everyFlag'),
       );
     }
     default:
@@ -149,60 +153,56 @@ export function parseGenerateArgs(argv: string[]): GenerateFlags {
     const bool = fieldNamed(name)?.kind.type === 'bool';
     const both = bool && new Set(forms.map((f) => f.startsWith('--no-'))).size === 2;
     throw usageError(
-      both ? `--${name} and --no-${name} are both given; they contradict each other.` : `--${name} is given ${forms.length} times (${forms.join(', ')}).`,
-      both ? `Keep one: --${name} for on, --no-${name} for off.` : 'Give it once, with the value you mean.',
+      both ? plain('cli.flags.onAndOff', { name }) : plain('cli.flags.twice', { name, n: forms.length, forms: commas(forms) }),
+      both ? plain('cli.flags.keepOneOf', { name }) : plain('cli.flags.giveOnce'),
     );
   }
   const noConfig = values['no-config'] === true;
   if (noConfig && values.config !== undefined) {
-    throw usageError('-c and --no-config contradict each other: one names a config file, the other says to read none.', 'Keep one.');
+    throw usageError(plain('cli.flags.configAndNoConfig'), plain('cli.flags.keepOne'));
   }
 
   const layer = emptyLayer();
   const flagSource = (name: string): Source => {
     const t = (parsed.tokens ?? []).find((x) => x.kind === 'option' && (x.name === name || x.name === `no-${name}`));
-    return { kind: 'flag', flag: t && t.kind === 'option' ? (t.rawName.startsWith('--') ? t.rawName : `${t.rawName} (--${name})`) : `--${name}` };
+    return { kind: 'flag', flag: t && t.kind === 'option' ? (t.rawName.startsWith('--') ? t.rawName : plain('cli.flags.shortForm', { flag: t.rawName, long: name })) : `--${name}` };
   };
 
-  for (const f of FIELDS) {
+  for (const f of cliFields()) {
     const raw = values[f.name];
     if (raw === undefined) continue;
     const r = parseValue(f, raw);
-    if (!r.ok) throw usageError(punctuated(`--${f.name} ${r.error}`), `For example: ${example(f.name)}`);
+    if (!r.ok) throw usageError(punctuated(plain('cli.flags.badValue', { flag: `--${f.name}`, problem: r.error })), forExample(f.name));
     layer.values[f.name] = { value: r.value, source: flagSource(f.name) };
   }
 
   /** What a flag that takes a name (a typing mode, a site preset) names, when it is given. */
-  const named = <T>(flag: string, what: string, names: readonly Named<T>[]) => {
+  const named = <T>(flag: string, what: NamedKind, names: readonly Named<T>[]) => {
     const typed = values[flag];
     if (typeof typed !== 'string') return undefined;
     const r = lookup(what, names, typed);
-    if (!r.ok) throw usageError(`--${flag} ${r.error}`, `For example: ${example(flag)}`);
+    if (!r.ok) throw usageError(plain('cli.flags.badValue', { flag: `--${flag}`, problem: r.error }), forExample(flag));
     return { value: r.value, source: flagSource(flag) };
   };
-  const mode = named('typing-mode', 'typing mode', MODE_NAMES);
+  const mode = named('typing-mode', 'typingMode', modeNames());
   if (mode) layer.mode = mode;
-  const site = named('site', 'site preset', SITE_NAMES);
+  const site = named('site', 'sitePreset', siteNames());
   if (site) layer.site = site;
   if (typeof values.rules === 'string') layer.rulesText = { value: values.rules, source: flagSource('rules') };
 
   const sentence = values.sentence !== undefined;
   if (sentence && values.sentence !== '-') {
-    throw usageError(
-      '--sentence takes "-", not the sentence itself.',
-      'A sentence typed as an argument is saved in your shell history and can be seen by other users in ps, and it is the secret your password is made from.',
-      'Write --sentence - and type the sentence when asked (it is not shown), or pipe it in: tep g --sentence - < sentence.txt',
-    );
+    throw usageError(plain('cli.flags.sentence.title'), plain('cli.flags.sentence.why'), plain('cli.flags.sentence.how'));
   }
 
   let format: Format | undefined;
   if (typeof values.format === 'string') {
     const typed = values.format.toLowerCase();
-    if (!FORMATS.includes(typed as Format)) throw usageError(`--format must be one of ${FORMATS.join(', ')}; found "${values.format}".${meant(typed, FORMATS)}`, `For example: ${example('format')}`);
+    if (!FORMATS.includes(typed as Format)) throw usageError(plain('cli.flags.format', { formats: commas(FORMATS), found: values.format, meant: meant(typed, FORMATS) }), forExample('format'));
     format = typed as Format;
   }
   if (values.explain && format === 'plain') {
-    throw usageError('--explain and --format plain contradict each other: plain output is the passwords alone.', 'Use --format table or --format json with --explain.');
+    throw usageError(plain('cli.flags.explainPlain'), plain('cli.flags.explainHow'));
   }
 
   return {
@@ -234,12 +234,12 @@ export function parseCommandArgs(args: string[], options: Options, command: stri
     const flag = flagNamed(err.message) ?? '?';
     switch (err.code) {
       case 'ERR_PARSE_ARGS_UNKNOWN_OPTION':
-        throw usageError(`unknown flag ${flag}.${meant(flag, Object.keys(all).map((name) => `--${name}`))}`, hint);
+        throw usageError(plain('cli.flags.unknown', { flag, meant: meant(flag, Object.keys(all).map((name) => `--${name}`)) }), hint);
       case 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE':
-        throw usageError(/does not take an argument/.test(err.message) ? `${flag} takes no value.` : `${flag} needs a value.`, hint);
+        throw usageError(plain(/does not take an argument/.test(err.message) ? 'cli.flags.noValue' : 'cli.flags.needsValue', { flag }), hint);
       case 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL': {
         const arg = err.message.match(/Unexpected argument '([^']*)'/)?.[1] ?? '';
-        throw usageError(`"${arg}" is not a flag: ${command} takes only flags.`, hint);
+        throw usageError(plain('cli.flags.notAFlag', { arg, command }), hint);
       }
       default:
         throw usageError(err.message, hint);

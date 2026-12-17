@@ -11,7 +11,7 @@ import { drawProblems } from '../lib/consistency';
 import { randomInt, type RandomSource } from '../lib/random';
 import { seeded } from '../lib/testRandom';
 import { configCommand, layerOf, loadConfig } from './config';
-import { QUESTION_BUDGET_MS, QUESTION_FAIL_MS } from './constraints';
+import { QUESTION_BUDGET_MS, questionFailMs } from './constraints';
 import { EXIT } from './errors';
 import type { Prompter, SelectOption } from './io';
 import { resolve } from './resolve';
@@ -192,14 +192,14 @@ describe('random walks through tep config', () => {
     const over = slowest.filter((g) => g.ms > QUESTION_BUDGET_MS);
     console.log(
       [
-        `${gaps.length} questions in 40 walks, wall time; the target is ${QUESTION_BUDGET_MS} ms a question, a failure over ${QUESTION_FAIL_MS} ms`,
+        `${gaps.length} questions in 40 walks, wall time; the target is ${QUESTION_BUDGET_MS} ms a question, a failure over ${questionFailMs()} ms`,
         `most work in one question: ${most(gaps, 'plannings')} plannings, ${most(gaps, 'models')} length models`,
         'the five slowest:',
         ...slowest.slice(0, 5).map(row),
-        over.length ? `over the ${QUESTION_BUDGET_MS} ms target (not a failure below ${QUESTION_FAIL_MS} ms):` : `none over the ${QUESTION_BUDGET_MS} ms target`,
+        over.length ? `over the ${QUESTION_BUDGET_MS} ms target (not a failure below ${questionFailMs()} ms):` : `none over the ${QUESTION_BUDGET_MS} ms target`,
         ...over.map(row),
       ].join('\n'),
     );
-    expect(slowest.filter((g) => g.ms > QUESTION_FAIL_MS).map(row), `questions over ${QUESTION_FAIL_MS} ms`).toEqual([]);
+    expect(slowest.filter((g) => g.ms > questionFailMs()).map(row), `questions over ${questionFailMs()} ms`).toEqual([]);
   }, 300_000);
 });

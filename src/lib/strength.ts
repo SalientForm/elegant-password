@@ -20,39 +20,55 @@
 // figure, for an attacker who knows it exactly, is the bits model in
 // score.ts and the plan; it needs the session and stays there.
 
+import { catalog, derived } from './catalog';
 import { commonRank } from './common';
+import { letterRows } from './keyboard';
 
-/** Bits per letter of English-like text. */
-export const BITS_PER_ENGLISH_LETTER = 2.3;
-/** A memorable digit run (a repeat, a consecutive run, a well-known skip) counts as one pick from this many. */
-export const MEMORABLE_DIGITS_CHOICES = 40;
-/** Choices per symbol: a distinct symbol is one pick from this many. */
-export const SYMBOL_CHOICES = 32;
+/**
+ * Strength's figures (scoring.json's strength): bitsPerLetter, the bits a
+ * letter of English-like text counts as; memorableDigitsChoices, the picks
+ * a memorable digit run (a repeat, a consecutive run, a well-known skip) is
+ * one of; symbolChoices, the picks a distinct symbol is one of;
+ * keyWalkChoices, the picks a walk along a keyboard row or the alphabet is
+ * one of (about 26 starts, two directions, a few lengths, rows or the
+ * alphabet); minKeyWalk, the shortest walk read as one (three adjacent
+ * letters are common in English, "rst", "nop", four almost never); and
+ * minConsonantWalk, the shortest in a run with no vowel, which is not
+ * English, so the reason to wait for four does not apply.
+ */
+export const strengthFigures = () => catalog().shared.scoring.strength;
 
-/** How many characters each class holds, for Raw's alphabet. Symbols are the printable ASCII marks and the space; "other" is about an alphabet. */
-export const CLASS_SIZES = { lower: 26, upper: 26, digit: 10, symbol: 33, other: 50 } as const;
-export type CharClass = keyof typeof CLASS_SIZES;
+/** A character's class, for Raw's alphabet. */
+export type CharClass = 'lower' | 'upper' | 'digit' | 'symbol' | 'other';
 
-/** A walk along a keyboard row or the alphabet, four letters or more, is one pick from this many: about 26 starts, two directions, a few lengths, rows or the alphabet. */
-export const KEY_WALK_CHOICES = 1000;
-/** The shortest walk read as one: three adjacent letters are common in English ("rst", "nop"), four almost never. */
-export const MIN_KEY_WALK = 4;
+/** How many characters each class holds (the layout's typing.json): symbols are the printable marks and the space; "other" is about an alphabet. */
+export const classSizes = (): Readonly<Record<CharClass, number>> => catalog().layout.typing.classSizes;
 
-/** The letters an English word all but always has one of ("rhythm" and "fly" count y). */
-export const VOWELS = 'aeiouy';
-/** The letters a run with no vowel is made of: each one pick from this many. */
-export const CONSONANT_CHOICES = 26 - VOWELS.length;
-/** In a run with no vowel, which is not English, a walk this long is already one pick: the reason to wait for four does not apply. */
-export const MIN_CONSONANT_WALK = 3;
-/** Symbols that often stand for a vowel (a → @, i → !, i → |); every digit can too (o → 0, e → 3, "ate" → 8). */
-export const VOWEL_STAND_INS = '@!|';
+/**
+ * What Strength takes from the language (language.json): the letters a word
+ * all but always has one of (strengthVowels: "rhythm" and "fly" count y);
+ * how many letters a run with no vowel is made of, each one pick from that
+ * many; the symbols that often stand for a vowel (a → @, i → !, i → |;
+ * every digit can too: o → 0, e → 3, "ate" → 8); the memorable digit sets;
+ * and the lines a walk can run along: the keyboard's rows of letters
+ * (keyboard.ts's letterRows) and the alphabet.
+ */
+const lexicon = () =>
+  derived('strength.lexicon', ({ language: { language: l } }) => ({
+    vowel: new RegExp(`[${l.strengthVowels}]`, 'i'),
+    consonants: l.alphabet.length - l.strengthVowels.length,
+    standIns: l.vowelStandIns,
+    memorable: new Set(l.memorableDigitSets),
+    walkLines: [...letterRows(), l.alphabet],
+  }));
 
-const MEMORABLE_SETS = new Set(['2468', '8642', '13579', '97531', '1357', '7531']);
+/** How many consonants a run with no vowel is made of: each letter of one is one pick from this many. */
+export const consonantChoices = (): number => lexicon().consonants;
 
 /** A run of digits anyone would remember: one digit repeated, consecutive digits up or down (123, 4321), or a well-known skip pattern. */
 export function isMemorableDigits(digits: string): boolean {
   if (digits.length < 2) return true;
-  if (/^(\d)\1*$/.test(digits) || MEMORABLE_SETS.has(digits)) return true;
+  if (/^(\d)\1*$/.test(digits) || lexicon().memorable.has(digits)) return true;
   const step = Number(digits[1]) - Number(digits[0]);
   if (Math.abs(step) !== 1) return false;
   for (let i = 1; i < digits.length; i++) if (Number(digits[i]) - Number(digits[i - 1]) !== step) return false;
@@ -72,7 +88,8 @@ export const classOf = (c: string): CharClass => (/[a-z]/.test(c) ? 'lower' : /[
 export function rawBits(password: string): number {
   const chars = [...collapseRuns(password)];
   if (chars.length === 0) return 0;
-  const alphabet = [...new Set(chars.map(classOf))].reduce((n, k) => n + CLASS_SIZES[k], 0);
+  const sizes = classSizes();
+  const alphabet = [...new Set(chars.map(classOf))].reduce((n, k) => n + sizes[k], 0);
   return chars.length * Math.log2(alphabet);
 }
 
@@ -84,24 +101,22 @@ export interface StrengthPart {
   bits: number;
 }
 
-/** The lines a walk can run along: the keyboard's three rows of letters, and the alphabet. */
-const WALK_LINES = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', 'abcdefghijklmnopqrstuvwxyz'];
-
 /** The step from one letter to the next along a line (+1 or -1), or 0 when they are not neighbours on it. */
 const stepAlong = (line: string, a: string, b: string) => {
   const d = line.indexOf(b) - line.indexOf(a);
   return line.includes(a) && line.includes(b) && Math.abs(d) === 1 ? d : 0;
 };
 
-/** How many letters of a run lie in keyboard or alphabet walks of `min` letters or more (MIN_KEY_WALK unless given), and how many such walks there are. */
-export function keyWalks(run: string, min = MIN_KEY_WALK): { letters: number; walks: number } {
+/** How many letters of a run lie in keyboard or alphabet walks of `min` letters or more (the minKeyWalk unless given), and how many such walks there are. */
+export function keyWalks(run: string, min = strengthFigures().minKeyWalk): { letters: number; walks: number } {
   const chars = [...run.toLowerCase()];
+  const lines = lexicon().walkLines;
   let letters = 0;
   let walks = 0;
   let i = 0;
   while (i < chars.length - 1) {
     let best = 1;
-    for (const line of WALK_LINES) {
+    for (const line of lines) {
       const dir = stepAlong(line, chars[i]!, chars[i + 1]!);
       if (!dir) continue;
       let j = i + 1;
@@ -189,28 +204,27 @@ function partsOf(password: string): { text: string; kind: StrengthPart['kind'] }
   return out;
 }
 
-/** A run of letters as English-like text: each keyboard or alphabet walk of MIN_KEY_WALK or more one pick, the other letters at the English rate, never less than one letter's pick. Case is the caller's. */
+/** A run of letters as English-like text: each keyboard or alphabet walk of minKeyWalk or more one pick, the other letters at the English rate, never less than one letter's pick. Case is the caller's. */
 function englishBits(run: string): number {
-  const { letters, walks } = keyWalks(run);
+  const f = strengthFigures();
+  const { letters, walks } = keyWalks(run, f.minKeyWalk);
   const rest = [...run].length - letters;
-  const textBits = rest > 0 || walks === 0 ? Math.max(Math.log2(26), rest * BITS_PER_ENGLISH_LETTER) : 0;
-  return textBits + walks * Math.log2(KEY_WALK_CHOICES);
+  const textBits = rest > 0 || walks === 0 ? Math.max(Math.log2(26), rest * f.bitsPerLetter) : 0;
+  return textBits + walks * Math.log2(f.keyWalkChoices);
 }
-
-const VOWEL_RE = new RegExp(`[${VOWELS}]`, 'i');
 
 /**
  * Whether a run of letters is not English: two or more Latin letters with no
  * vowel ("bvsd", "HJK", "ht"), unless it may be part of a longer word with a
  * letter swapped out (`inWord`, see strengthParts), as "dr" is in "dr1lls".
  */
-export const isNotEnglish = (run: string, inWord = false) => !inWord && /^[a-z]{2,}$/i.test(run) && !VOWEL_RE.test(run);
+export const isNotEnglish = (run: string, inWord = false) => !inWord && /^[a-z]{2,}$/i.test(run) && !lexicon().vowel.test(run);
 
 /**
  * Bits for a run of letters. English-like text as englishBits, one more bit
  * when it has a capital. A run that is not English (isNotEnglish) is the
  * fewer of two readings, and never less than the English one: consonants,
- * each one pick of CONSONANT_CHOICES, with each walk of MIN_CONSONANT_WALK
+ * each one pick of consonantChoices(), with each walk of minConsonantWalk
  * or more one pick; or an English word with one letter changed, its English
  * reading plus which letter and what it was.
  */
@@ -219,8 +233,9 @@ export function letterBits(run: string, inWord = false): number {
   let bits = english;
   if (isNotEnglish(run, inWord)) {
     const n = run.length;
-    const { letters, walks } = keyWalks(run, MIN_CONSONANT_WALK);
-    const consonants = (n - letters) * Math.log2(CONSONANT_CHOICES) + walks * Math.log2(KEY_WALK_CHOICES);
+    const f = strengthFigures();
+    const { letters, walks } = keyWalks(run, f.minConsonantWalk);
+    const consonants = (n - letters) * Math.log2(consonantChoices()) + walks * Math.log2(f.keyWalkChoices);
     const edited = english + Math.log2(n) + Math.log2(26);
     bits = Math.max(english, Math.min(consonants, edited));
   }
@@ -243,6 +258,7 @@ export function strengthParts(password: string): StrengthPart[] {
   if (rank !== undefined) return [{ text: password, kind: 'common', bits: Math.log2(rank) }];
   const { text: once, repeats } = collapseBlocks(collapseRuns(password));
   const parts = partsOf(collapseRuns(once));
+  const { standIns } = lexicon();
   const typed = new Map<string, number>();
   for (const { text, kind } of parts) if (kind === 'symbol') typed.set(text, (typed.get(text) ?? 0) + 1);
   // Whether the part at j, beside a run of letters, may be a letter of the run's word swapped out: a digit, a vowel
@@ -251,17 +267,18 @@ export function strengthParts(password: string): StrengthPart[] {
   const swappedIn = (j: number, k: number) => {
     const part = parts[j];
     if (!part || part.kind === 'letters') return false;
-    if (part.kind === 'digits' || VOWEL_STAND_INS.includes(part.text)) return true;
+    if (part.kind === 'digits' || standIns.includes(part.text)) return true;
     return part.text !== ' ' && typed.get(part.text) === 1 && parts[k]?.kind === 'letters';
   };
   const seenSymbols = new Set<string>();
+  const f = strengthFigures();
   const read: StrengthPart[] = parts.map(({ text, kind }, i) => {
     if (kind === 'letters') return { text, kind, bits: letterBits(text, swappedIn(i - 1, i - 2) || swappedIn(i + 1, i + 2)) };
     // A memorable run of two digits or more is one pick; any other run its digits, a single digit its own.
-    if (kind === 'digits') return { text, kind, bits: text.length > 1 && isMemorableDigits(text) ? Math.log2(MEMORABLE_DIGITS_CHOICES) : text.length * Math.log2(CLASS_SIZES.digit) };
+    if (kind === 'digits') return { text, kind, bits: text.length > 1 && isMemorableDigits(text) ? Math.log2(f.memorableDigitsChoices) : text.length * Math.log2(classSizes().digit) };
     const first = !seenSymbols.has(text);
     seenSymbols.add(text);
-    return { text, kind, bits: first ? Math.log2(SYMBOL_CHOICES) : 0 };
+    return { text, kind, bits: first ? Math.log2(f.symbolChoices) : 0 };
   });
   return [...read, ...repeats.map(({ block, times }) => ({ text: `${block} ×${times}`, kind: 'repeat' as const, bits: Math.log2(times) }))];
 }

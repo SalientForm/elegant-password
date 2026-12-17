@@ -4,27 +4,35 @@
 // the sentence; generate() puts the two together.
 
 import { memo } from './cache';
+import { catalog, derived, limits } from './catalog';
 import type { Difficulty } from './difficulty';
 import { easedText, plainOf } from './ease';
-import { formsOf, initialsOf, isListWord, isMadeUpNoun, MADE_UP_NOUNS, numberPlacements, pools, SHAPES, SLOT_LABELS, SMALL_SLOTS, templates, twoLetter, twoLettersOf, type Form, type Slot, type Template } from './grammar';
+import { formsOf, grammar, initialsOf, isListWord, isMadeUpNoun, madeUpNouns, numberPlacements, pools, shapes as allShapes, slotLabels, templates, twoLettersOf, type Form, type Slot, type Template } from './grammar';
+import { plain } from './messages';
+import { twoLetter } from './language';
 import { isFarShift, isPinkyStretch, type TypingProfile } from './keyboard';
 import { LengthModel } from './lengthModel';
 import { cryptoRandom, randomInt, weightedIndex, type RandomSource } from './random';
-import { VOWEL_STAND_INS } from './strength';
-import { letterCount, plural, wordList } from './text';
-import type { AppliedTwist, Mapping } from './twists';
-import { allowedSymbolSet, countUpper, isSymbol, MAX_DIGITS, MAX_LENGTH, MUST_CONTAIN, RequirementsError, separatorProblem, validate, type RequirementCheck, type Requirements } from './validation';
+import { letterCount } from './text';
+import { endPreference, type Mapping } from './swaps';
+import type { AppliedTwist } from './twists';
+import { allowedSymbolSet, countUpper, countWords, isSymbol, mustContain, RequirementsError, separatorProblem, validate, type RequirementCheck, type Requirements } from './validation';
 
 // The requirements, their rule checks and the checks every password must pass live in validation.ts; re-exported so callers keep one import for requirements.
 export * from './validation';
 
-export const STRENGTH_PRESETS: readonly { label: string; bits: number; hint: string }[] = [
-  { label: 'Minimal', bits: 4, hint: "Just the site's rules: for Minimal-quick typing or a throwaway account" },
-  { label: 'Everyday', bits: 40, hint: 'Accounts with login rate limits' },
-  { label: 'Strong', bits: 50, hint: 'Email, banking, most important accounts' },
-  { label: 'Very strong', bits: 60, hint: 'Accounts worth a dedicated offline attack' },
-  { label: 'Master password', bits: 72, hint: 'Password manager or disk encryption' },
-];
+/** A strength preset: a target in bits. `id` is its name in a configuration (`options.strength`), `aliases` its other names. */
+export interface StrengthPreset {
+  id: string;
+  aliases: readonly string[];
+  label: string;
+  bits: number;
+  hint: string;
+}
+
+/** The strength presets, weakest first (presets.json). */
+export const strengthPresets = (): readonly StrengthPreset[] =>
+  derived('generate.strengthPresets', (c) => c.shared.presets.strengthPresets.map((p) => ({ id: p.id, aliases: p.aliases, label: plain(p.label), bits: p.bits, hint: plain(p.hint) })));
 
 export interface Plan {
   /** The sentence shape, without the number. */
@@ -47,11 +55,12 @@ export interface Plan {
 /** A generated word's part of speech, 'yours' for a word from the user's own sentence, or 'fluff' for padding. */
 export type WordRole = Slot | 'yours' | 'fluff';
 
-export const ROLE_LABELS: Record<WordRole, string> = { ...SLOT_LABELS, yours: 'your word', fluff: 'padding' };
+/** Each role's name: the slots' (grammar.json), your own words' and padding's. */
+export const roleLabels = (): Readonly<Record<WordRole, string>> => derived('generate.roleLabels', () => ({ ...slotLabels(), yours: plain('core.role.yours'), fluff: plain('core.role.fluff') }));
 
 /** Label for a word chip: a made-up noun in a noun slot gets its own label; your own words and padding never do. */
 export function roleLabel(word: { original: string; slot: WordRole }): string {
-  return word.slot === 'noun' && isMadeUpNoun(word.original) ? 'made-up noun' : ROLE_LABELS[word.slot];
+  return word.slot === 'noun' && isMadeUpNoun(word.original) ? plain('core.role.madeUp') : roleLabels()[word.slot];
 }
 
 /**
@@ -119,18 +128,20 @@ export interface GeneratedSentence {
   words: string[];
 }
 
-export const END_PREFERENCE = ['.', '!', '?'] as const;
-/** The symbol the form and the config's messages offer as an example of a separator of your own. */
-export const SEPARATOR_EXAMPLE = ';';
+/** The symbol the form and the config's messages offer as an example of a separator of your own (presets.json). */
+export const separatorExample = () => catalog().shared.presets.choices.separatorExample;
 
-/** The typing rules that keep a symbol from being picked by the tool, and how each says why. */
+/** The typing rules that keep a symbol from being picked by the tool, and the message that says why. */
 export const COMFORT_RULES = [
-  { on: 'avoidPinkyStretch', test: isPinkyStretch, why: 'needs a pinky stretch' },
-  { on: 'shiftReach', test: isFarShift, why: "needs a Shift key out of one hand's reach" },
+  { on: 'avoidPinkyStretch', test: isPinkyStretch, why: 'core.comfortRule.pinky' },
+  { on: 'shiftReach', test: isFarShift, why: 'core.comfortRule.shiftReach' },
 ] as const;
 
 /** Why the tool never picks this symbol on its own under these rules, or undefined when it may. */
-export const uncomfortable = (c: string, req: Requirements) => COMFORT_RULES.find((rule) => req[rule.on] && rule.test(c))?.why;
+export const uncomfortable = (c: string, req: Requirements): string | undefined => {
+  const rule = COMFORT_RULES.find((r) => req[r.on] && r.test(c));
+  return rule && plain(rule.why);
+};
 
 /** Allowed symbols the tool may pick on its own, honouring the pinky rule and the Shift-reach rule. */
 export const comfortableSymbols = (req: Requirements): string[] => allowedSymbolSet(req).filter((c) => !uncomfortable(c, req));
@@ -139,10 +150,13 @@ export const comfortableSymbols = (req: Requirements): string[] => allowedSymbol
  * The symbols Auto draws a separator from: every allowed symbol that is
  * comfortable to type (no pinky stretch while that rule is on, no far Shift
  * while Keep Shift within reach is on) and that Strength does not read as a
- * vowel (`@ ! |`, VOWEL_STAND_INS: between words they make the words beside
+ * vowel (`@ ! |`, the language's vowelStandIns: between words they make the words beside
  * them read as English, and Strength low).
  */
-export const autoSymbols = (req: Requirements): string[] => comfortableSymbols(req).filter((c) => !VOWEL_STAND_INS.includes(c));
+export const autoSymbols = (req: Requirements): string[] => {
+  const standIns = catalog().language.language.vowelStandIns;
+  return comfortableSymbols(req).filter((c) => !standIns.includes(c));
+};
 
 /**
  * The separators a password's is drawn from under these rules. Auto: its
@@ -175,7 +189,7 @@ export const drawSeparator = (choices: readonly string[], rng: RandomSource = cr
  */
 export function closingSymbol(req: Requirements, allowed: string[], separator = ''): string | undefined {
   const other = closingChoices(req, allowed, separator);
-  return END_PREFERENCE.find((s) => other.includes(s)) ?? other[0];
+  return endPreference().find((s) => other.includes(s)) ?? other[0];
 }
 
 /**
@@ -191,9 +205,7 @@ export function closingChoices(req: Requirements, allowed: readonly string[], se
 
 /** Why closing marks are needed but none can be used, for the error message. */
 export function noClosingProblem(allowed: readonly string[], separator: string): string {
-  return allowed.length > 0 && allowed.every((s) => s === separator)
-    ? `Symbols are required, but the only allowed symbol is the separator "${separator}", which cannot end a password. Allow another symbol or require fewer.`
-    : 'Symbols are required, but no allowed symbols are listed.';
+  return allowed.length > 0 && allowed.every((s) => s === separator) ? plain('core.plan.onlySeparator', { separator }) : plain('core.plan.noSymbolsListed');
 }
 
 /**
@@ -237,9 +249,9 @@ const typedPool = memo((pool: readonly string[]): readonly string[] => pool.map(
 const FORMS: Record<Form, { pool: (pool: readonly string[], eased: boolean) => readonly string[]; typed?: (word: string) => string; label: (slot: string) => string }> = {
   num: { pool: (pool) => pool, label: (slot) => slot },
   word: { pool: (pool, eased) => (eased ? typedPool(pool) : pool), label: (slot) => slot },
-  initial: { pool: memo(initialsOf), typed: (word) => word[0]!.toUpperCase(), label: (slot) => `${slot} initial` },
-  shorthand: { pool: memo(twoLettersOf), typed: twoLetter, label: (slot) => `${slot} (two letters)` },
-  madeUp: { pool: () => MADE_UP_NOUNS, label: () => 'made-up noun' },
+  initial: { pool: memo(initialsOf), typed: (word) => word[0]!.toUpperCase(), label: (slot) => plain('core.plan.row.initial', { slot }) },
+  shorthand: { pool: memo(twoLettersOf), typed: twoLetter, label: (slot) => plain('core.plan.row.shorthand', { slot }) },
+  madeUp: { pool: madeUpNouns, label: () => plain('core.role.madeUp') },
 };
 
 /** What each slot of a shape chooses from, as typed. */
@@ -255,24 +267,26 @@ const bounds = memo((pool: readonly string[]) => ({
   letters: Math.min(...pool.map(letterCount)),
 }));
 
-const modelCache = new Map<string, LengthModel>();
 /**
  * Length models hold only their counts (the word groups are shared per
  * pool), about 12 KB; the one used longest ago is dropped when the cache is
- * full. 1,000 holds three plans at the widest lengths.
+ * full. 1,000 holds three plans at the widest lengths. They are kept for
+ * each catalogue, whose word lists the pools are cut from.
  */
+const modelCache = () => derived('generate.models', () => new Map<string, LengthModel>());
 export const MODEL_CACHE_LIMIT = 1000;
 
 /** How many length models planning holds, for the tests. */
-export const cachedModelCount = (): number => modelCache.size;
+export const cachedModelCount = (): number => modelCache().size;
 
 function modelFor(shape: Shape, slotPools: readonly (readonly string[])[], req: Requirements): LengthModel {
   const key = `${req.comfort}:${req.minDigits}:${req.easeSwaps}:${shape.slots.join(' ')}:${shape.forms.join(' ')}`;
-  const cached = modelCache.get(key);
+  const models = modelCache();
+  const cached = models.get(key);
   const model = cached ?? new LengthModel(slotPools);
-  if (cached) modelCache.delete(key); // to the end of the Map: the most recently used
-  else if (modelCache.size >= MODEL_CACHE_LIMIT) modelCache.delete(modelCache.keys().next().value!);
-  modelCache.set(key, model);
+  if (cached) models.delete(key); // to the end of the Map: the most recently used
+  else if (models.size >= MODEL_CACHE_LIMIT) models.delete(models.keys().next().value!);
+  models.set(key, model);
   return model;
 }
 
@@ -321,11 +335,12 @@ function planContext(req: Requirements): PlanContext {
 function candidateFor(template: Template, req: Requirements, ctx: PlanContext): Candidate | undefined {
   const { separator } = ctx;
   const shapes = (ctx.withNumber ? numberPlacements(template) : [template]).map(({ slots }): Shape => ({ slots, forms: formsOf(slots, req) }));
+  const small = grammar().slotPriorities.small;
   let variants: Variant[] = [];
   for (const shape of shapes) {
     const { slots, forms } = shape;
     // Gluing: a number, or a small word typed as its initial, takes no separator after it.
-    const glued = req.glue ? slots.slice(0, -1).filter((slot, i) => slot === 'num' || (forms[i] === 'initial' && SMALL_SLOTS.includes(slot))).length : 0;
+    const glued = req.glue ? slots.slice(0, -1).filter((slot, i) => slot === 'num' || (forms[i] === 'initial' && small.includes(slot))).length : 0;
     const separators = slots.length - 1 - glued;
     // Closing marks: whatever symbols the separators do not supply.
     const closing = Math.max(0, req.minSymbols - (isSymbol(separator) ? separators : 0));
@@ -365,10 +380,10 @@ function candidateFor(template: Template, req: Requirements, ctx: PlanContext): 
   const row = (slot: Plan['breakdown'][number]['slot'], label: string, poolSize: number) => ({ slot, label, poolSize, bits: Math.log2(poolSize) });
   const breakdown = slotPools(first, req).map((pool, i) => {
     const form = first.forms[i]!;
-    return row(form === 'word' ? first.slots[i]! : form, FORMS[form].label(SLOT_LABELS[first.slots[i]!]), pool.length);
+    return row(form === 'word' ? first.slots[i]! : form, FORMS[form].label(slotLabels()[first.slots[i]!]), pool.length);
   });
-  if (shapes.length > 1) breakdown.push(row('position', 'number position', shapes.length));
-  if (drawBits > 0) breakdown.push(row('separator', 'separator', ctx.separators.length));
+  if (shapes.length > 1) breakdown.push(row('position', plain('core.plan.row.position'), shapes.length));
+  if (drawBits > 0) breakdown.push(row('separator', plain('core.plan.row.separator'), ctx.separators.length));
   const expectedLength = sum(variants.map((v) => (v.model.meanLength(v.lo, v.hi) + req.minLength - v.lo) * v.count)) / count;
   const lengthPenaltyBits = Math.max(0, sum(breakdown.map((b) => b.bits)) - bits);
   return { variants, plan: { template, bits, meetsTarget: bits >= req.targetBits, expectedLength, breakdown, lengthPenaltyBits, easeSwaps: req.easeSwaps, shortest: req.shortest, maxLength } };
@@ -431,12 +446,12 @@ function planning(req: Requirements, firstFit = false): Candidate | PlanProblem 
   if (ctx.noClosing) return { code: 'no-closing', message: noClosingProblem(ctx.allowed, ctx.separator) };
   const { minLength, maxLength, minUppercase, minLowercase } = req;
   if (ctx.tooFewLetters) {
-    const letters = minLowercase > 0 ? `${minUppercase + minLowercase} letters for ${minUppercase} capitals and ${minLowercase} lowercase letters` : `${minUppercase} letters to capitalise`;
-    return { code: 'too-few-letters', message: `No sentence between ${minLength} and ${maxLength} characters has ${letters}. Raise the maximum length or use fewer initials, two-letter words and made-up nouns.` };
+    const params = { min: minLength, max: maxLength, upper: minUppercase, lower: minLowercase, letters: minUppercase + minLowercase };
+    return { code: 'too-few-letters', message: plain(minLowercase > 0 ? 'core.plan.tooFewLettersBoth' : 'core.plan.tooFewLetters', params) };
   }
   // "with 8 uppercase letters and a digit": the required characters that take room in the window.
-  const counts = MUST_CONTAIN.filter(({ key }) => req[key] > 0).map(({ key, one }) => (req[key] === 1 ? `${one === 'uppercase letter' ? 'an' : 'a'} ${one}` : plural(req[key], one)));
-  return { code: 'no-fit', message: `No sentence fits between ${minLength} and ${maxLength} characters${counts.length ? ` with ${wordList(counts, 'and')}` : ''}. Try widening the length range${counts.length ? ' or requiring fewer characters' : ''}.` };
+  const counts = mustContain().filter(({ key }) => req[key] > 0).map(({ key }) => countWords(key, 'a', req[key]));
+  return { code: 'no-fit', message: counts.length ? plain('core.plan.noFitWith', { min: minLength, max: maxLength, counts }) : plain('core.plan.noFit', { min: minLength, max: maxLength }) };
 }
 
 export function plan(req: Requirements): Candidate {
@@ -517,7 +532,7 @@ export function applyUppercase(
   return out;
 }
 
-/** What is left of an allowance of fitting work (FIT_BUDGET in fromSentence.ts), counted down as the work is done. */
+/** What is left of an allowance of fitting work (limits.json's fitBudget), counted down as the work is done. */
 export interface FitWork {
   left: number;
 }
@@ -550,8 +565,8 @@ export function mappingBlock(m: Pick<Mapping, 'to'>, req: Requirements, separato
   const allowed = allowedSymbolSet(req);
   for (const c of m.to) {
     if (/[a-z0-9]/.test(c)) continue;
-    const why = !allowed.includes(c) ? 'is not an allowed symbol' : c === separator ? 'is the separator, which never comes from a swap' : uncomfortable(c, req);
-    if (why) return `"${c}" ${why}`;
+    const why = !allowed.includes(c) ? plain('core.swapBlock.notAllowed') : c === separator ? plain('core.swapBlock.separator') : uncomfortable(c, req);
+    if (why) return plain('core.swapBlock.because', { symbol: c, why });
   }
   return undefined;
 }
@@ -559,18 +574,19 @@ export function mappingBlock(m: Pick<Mapping, 'to'>, req: Requirements, separato
 /**
  * Whether some settings draw this sentence: a template's shape, bare or with
  * its number placed; each word as written on its slot's full list, whatever
- * the comfort; a number in NUMBER_RANGE, or of up to MAX_DIGITS digits, without
- * a leading zero; made-up nouns only in the noun slots before the first real
- * noun. An empty word is on no list. It lives here rather than in grammar.ts
- * because it needs MAX_DIGITS, and takes the two arrays rather than a
- * GeneratedSentence, so grammar.ts never imports validation.ts.
+ * the comfort; a number in the grammar's number range, or of 2 to maxDigits
+ * digits, without a leading zero; made-up nouns only in the noun slots before
+ * the first real noun. An empty word is on no list. It takes the two arrays
+ * rather than a GeneratedSentence, so a stored record is checked before it
+ * is trusted as one.
  */
 export function couldBeDrawn(slots: readonly Slot[], words: readonly string[]): boolean {
-  if (words.length !== slots.length || !SHAPES.some((shape) => String(shape.slots) === String(slots))) return false;
+  if (words.length !== slots.length || !allShapes().some((shape) => String(shape.slots) === String(slots))) return false;
+  const { maxDigits, numberRange } = grammar();
   let realNoun = false;
   return slots.every((slot, i) => {
     const word = words[i]!;
-    if (slot === 'num') return /^[1-9]\d*$/.test(word) && word.length <= MAX_DIGITS && Number(word) >= 2;
+    if (slot === 'num') return /^[1-9]\d*$/.test(word) && word.length <= maxDigits && (word.length > 1 || (Number(word) >= numberRange.min && Number(word) <= numberRange.max));
     if (slot === 'noun' && !realNoun && isMadeUpNoun(word)) return true;
     if (slot === 'noun') realNoun = true;
     return isListWord(slot, word);
@@ -593,7 +609,7 @@ export interface Draw {
  */
 function nearestRules(req: Requirements): Requirements | undefined {
   const counts = { ...req, minUppercase: 0, minLowercase: 0, minSymbols: 0 };
-  return [counts, { ...counts, minLength: 1, maxLength: MAX_LENGTH, shortest: true, targetBits: 0 }].find((r) => !planProblem(r));
+  return [counts, { ...counts, minLength: 1, maxLength: limits().maxLength, shortest: true, targetBits: 0 }].find((r) => !planProblem(r));
 }
 
 /** A draw as it is reported. A plan made under the nearest rules is judged against the user's target: the shortest-sentence rule drops the target to draw at all. */
@@ -660,22 +676,7 @@ export function keptDraw(sentence: GeneratedSentence, req: Requirements): Draw {
 }
 
 /** The warning when no sentence the tool draws fits the rules. */
-export const NEAREST_WARNING = 'No sentence the tool draws fits these rules, so the nearest was drawn and fitted to them.';
-
-/**
- * The most sentences one batch draws, the first included, while fitting
- * each one fails: then the last one's error stands.
- */
-export const MAX_SENTENCE_DRAWS = 8;
-
-/**
- * The most sentences one batch draws, the first included, while the plan
- * reaches the target but fitting takes every card below it: a shortened
- * sentence can read as fewer bits than its plan counted on. At the defaults
- * about one draw in 600 does, so a third all but never; and no more, since
- * under fitting options that miss every time each draw is one more fitting.
- */
-export const MAX_TARGET_DRAWS = 3;
+export const nearestWarning = () => plain('core.warning.nearest');
 
 /** Bits short of the target as a warning says them: one decimal, or more where one would round up to the target ("39.97", never "40.0 bits, below the 40-bit target"). */
 const bitsBelow = (bits: number, target: number) => [1, 2, 3].map((d) => bits.toFixed(d)).find((text) => Number(text) < target) ?? (Math.floor(bits * 1000) / 1000).toFixed(3);
@@ -688,26 +689,17 @@ const bitsBelow = (bits: number, target: number) => [1, 2, 3].map((d) => bits.to
  * is too short or too plain for it.
  */
 export function fittedShortfallWarning(bits: number, req: Requirements, cause: 'fitting' | 'nearest' | 'own' = 'fitting'): string {
-  const advice = {
-    fitting: 'Shrink fewer words, compress toward a longer length, or use fewer initials and two-letter words.',
-    nearest: 'Raise the maximum length or require fewer characters.',
-    own: 'Use a longer sentence, shrink fewer words, or use fewer initials and two-letter words.',
-  }[cause];
-  return `Fitted to the rules and the fitting options, these passwords reach at most ${bitsBelow(bits, req.targetBits)} bits, below the ${req.targetBits}-bit target. ${advice}`;
+  return plain(`core.warning.fittedShortfall.${cause}`, { bits: bitsBelow(bits, req.targetBits), target: req.targetBits });
 }
 
 /** The warning for a plan short of the target, so a front end that says it its own way can tell it apart. */
 export function shortfallWarning(bits: number, req: Requirements): string {
-  return (
-    `The length limits allow at most ${bitsBelow(bits, req.targetBits)} bits, below the ${req.targetBits}-bit target. ` +
-    `Raise the maximum length${req.comfort === 'relaxed' ? '' : ', relax typing comfort'}` +
-    `${req.includeNumber || req.minDigits > 0 ? '' : ', or add a leading number'}.`
-  );
+  const relax = req.comfort !== 'relaxed';
+  const number = !(req.includeNumber || req.minDigits > 0);
+  const advice = relax && number ? 'comfortNumber' : relax ? 'comfort' : number ? 'number' : 'length';
+  return plain(`core.warning.shortfall.${advice}`, { bits: bitsBelow(bits, req.targetBits), target: req.targetBits });
 }
 
 export function fewerSwapsWarning(count: number, minimum: number): string {
-  return (
-    `${count === 1 ? 'One password has' : `${count} passwords have`} ${minimum === 1 ? 'no swaps' : `fewer than ${minimum} swaps`}: not enough swappable ` +
-    'letters left. Raise the maximum length, use fewer initials or two-letter words, or enable more mappings.'
-  );
+  return plain(minimum === 1 ? 'core.warning.noSwaps' : 'core.warning.fewerSwaps', { count, minimum });
 }

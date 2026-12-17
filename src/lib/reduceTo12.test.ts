@@ -5,15 +5,17 @@
 // minimum when the sentence has enough material.
 
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SENTENCE_OPTIONS, fromSentence, type SentenceOptions, type ShrinkStyle } from './fromSentence';
-import { DEFAULT_REQUIREMENTS, type Requirements, type Separator } from './generate';
+import { defaultSentenceOptions, fromSentence, type SentenceOptions, type ShrinkStyle } from './fromSentence';
+import { defaultRequirements, type Requirements, type Separator } from './generate';
 import { randomInt, type RandomSource } from './random';
 import { seeded } from './testRandom';
+import { catalog } from './catalog';
 
 /** How many random sentences each sweep tries: a tenth by default, so the suite stays quick; FULL_SWEEP=1 runs the lot (the audit found it took 58 of the suite's 60 seconds). */
 const sweep = (n: number) => (process.env.FULL_SWEEP ? n : Math.max(3, Math.ceil(n / 10)));
-import { ADJECTIVES, NOUNS, VERBS } from './words';
 
+/** The word lists the sentences are drawn from. */
+const W = catalog().language.words;
 const pick = <T,>(items: readonly T[], rng: RandomSource): T => items[randomInt(items.length, rng)]!;
 
 const LONG_WORDS = ['supercalifragilisticexpialidocious', 'antidisestablishmentarianism', 'pneumonoultramicroscopic', 'strengths', 'rhythms'];
@@ -25,13 +27,13 @@ function randomSentence(rng: RandomSource): string {
   const n = 1 + randomInt(30, rng);
   const pieces = Array.from({ length: n }, () => {
     const kind = randomInt(10, rng);
-    if (kind < 4) return pick([...ADJECTIVES, ...NOUNS, ...VERBS], rng);
+    if (kind < 4) return pick([...W.adjectives, ...W.nouns, ...W.verbs], rng);
     if (kind < 6) return pick(SMALL, rng);
     if (kind < 7) return pick(LONG_WORDS, rng);
     if (kind < 8) return String(randomInt(10 ** (1 + randomInt(9, rng)), rng));
     return pick(ODD, rng);
   });
-  if (!pieces.some((p) => /[a-z]/i.test(p))) pieces.push(pick(NOUNS, rng));
+  if (!pieces.some((p) => /[a-z]/i.test(p))) pieces.push(pick(W.nouns, rng));
   return pieces.join(pick([' ', '  ', ', ', ' - '], rng));
 }
 
@@ -41,7 +43,7 @@ const SHRINK: ShrinkStyle[] = ['none', 'vowels', 'ends'];
 function randomSettings(rng: RandomSource): { req: Requirements; opts: SentenceOptions } {
   return {
     req: {
-      ...DEFAULT_REQUIREMENTS,
+      ...defaultRequirements(),
       minLength: 1,
       maxLength: 12,
       minUppercase: randomInt(3, rng),
@@ -55,7 +57,7 @@ function randomSettings(rng: RandomSource): { req: Requirements; opts: SentenceO
       count: 3,
     },
     opts: {
-      ...DEFAULT_SENTENCE_OPTIONS,
+      ...defaultSentenceOptions(),
       shrink: pick(SHRINK, rng),
       shrinkFrom: 2 + randomInt(8, rng),
       smallWordInitials: randomInt(2, rng) === 1,
@@ -82,7 +84,7 @@ describe('any sentence reduces to 12 characters', { timeout: 60_000 }, () => {
   it('with the default settings', () => {
     const rng = seeded(1);
     for (let i = 0; i < sweep(300); i++) {
-      expectFits(randomSentence(rng), { ...DEFAULT_REQUIREMENTS, minLength: 1, maxLength: 12 }, DEFAULT_SENTENCE_OPTIONS, i);
+      expectFits(randomSentence(rng), { ...defaultRequirements(), minLength: 1, maxLength: 12 }, defaultSentenceOptions(), i);
     }
   });
 
@@ -120,7 +122,7 @@ describe('any sentence reduces to 12 characters', { timeout: 60_000 }, () => {
     ['one letter', 'x'],
   ])('%s', (_name, sentence) => {
     for (let seed = 0; seed < sweep(20); seed++) {
-      expectFits(sentence, { ...DEFAULT_REQUIREMENTS, minLength: 1, maxLength: 12, twists: seed % 4, initials: seed % 3 }, DEFAULT_SENTENCE_OPTIONS, seed);
+      expectFits(sentence, { ...defaultRequirements(), minLength: 1, maxLength: 12, twists: seed % 4, initials: seed % 3 }, defaultSentenceOptions(), seed);
     }
   });
 
@@ -145,7 +147,7 @@ describe('any sentence reduces to 12 characters', { timeout: 60_000 }, () => {
   });
 
   it('needs a letter or digit to work with, and says so for another script', () => {
-    expect(() => fromSentence('日本語 !!! ...', { ...DEFAULT_REQUIREMENTS, maxLength: 12 })).toThrow(/no words made of the letters a-z or digits/);
-    expect(() => fromSentence('   ', { ...DEFAULT_REQUIREMENTS, maxLength: 12 })).toThrow(/Type a sentence/);
+    expect(() => fromSentence('日本語 !!! ...', { ...defaultRequirements(), maxLength: 12 })).toThrow(/no words made of the letters a-z or digits/);
+    expect(() => fromSentence('   ', { ...defaultRequirements(), maxLength: 12 })).toThrow(/Type a sentence/);
   });
 });

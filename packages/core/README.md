@@ -142,6 +142,30 @@ The zxcvbn library's reading of a password: its word and its crack time for an o
 library (about 400 KB gzipped) loads on the first call, so a caller that never shows the reading never loads it. A
 password of more than 128 characters is refused, as `scorePassword` refuses it (Limits on text).
 
+### The catalogue
+
+The data the core reads (its word lists, grammar, swaps, keyboard layout, presets, scoring tables, limits, the
+rules-text reader's vocabulary and every sentence it says) is a catalogue: a shared part, a keyboard layout and a
+language, each a folder of JSON files checked by a schema. The package carries the bundled one, US QWERTY and English
+with the core's, a configuration's and `tep`'s messages, every file loaded at once, and reads it unless the caller
+installs another.
+
+- `loadCatalog({ shared, layout, language }, domains)` checks each part's files (the `CatalogParts` type), then the
+  parts against each other, and returns the `Catalog`, frozen. A part is `{ folder, files }` (`PartFiles`): the
+  base, read by every call. The domains (`CatalogDomains`, by `DomainName`) are the language's further files: its
+  common passwords (`commonPasswords`), its rules-text vocabulary (`ruleText`) and each message file but `core.json`
+  (`messages.config`, `messages.cli`); each is given as its file, checked and installed with the base, or as a
+  function that resolves to it, loaded and checked by `loadDomains(names)` before a call that reads it. A
+  generation or a score reads `commonPasswords`, `readRulesText` reads `ruleText`, and a configuration's problems
+  are `messages.config`'s. One that fails throws (or `loadDomains` rejects with) a `CatalogError` whose `problems`
+  (`CatalogProblem`) name each file and path: `languages/en/language.json at locale`.
+- `useCatalog(catalog)` installs it; everything called after reads it.
+- The constants (`APP_MODES`, `TYPING_MODES`, `SITE_PRESETS`, `STRENGTH_PRESETS`, `FIELDS`, `DEFAULT_CONFIG`) keep
+  their names and values: they describe the bundled catalogue, read when the package loads. The functions read the
+  installed one.
+
+What each file holds, and how to write a language or a layout, is in the repository's `src/catalog/README.md`.
+
 ## Versions
 
 `0.1.0` first; `1.0.0` once Dossier's password dialog runs on it; then semver, where a change to anything above is a

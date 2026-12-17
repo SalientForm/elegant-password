@@ -10,7 +10,7 @@ import type { TypingMode } from '../lib/difficulty';
 import type { ClipboardRunner } from './clipboard';
 import { Cancelled, type Io, type Prompter, type SelectOption } from './io';
 import { emptyLayer, type Layer, type Source } from './resolve';
-import { SITE_NAMES } from '../lib/config/fields';
+import { siteNames } from '../lib/config/fields';
 
 const scratchDirs: string[] = [];
 afterAll(() => {
@@ -31,7 +31,7 @@ export const fileAt = (line: number, key: string, file = 'tep.yml'): Source => (
 export function flagsLayer(values: Record<string, unknown>, extra: { site?: string; mode?: TypingMode; rules?: string } = {}): Layer {
   const layer = emptyLayer();
   for (const [name, value] of Object.entries(values)) layer.values[name] = { value, source: flag(name) };
-  if (extra.site) layer.site = { value: SITE_NAMES.find((s) => s.name === extra.site)!.value, source: flag('site') };
+  if (extra.site) layer.site = { value: siteNames().find((s) => s.name === extra.site)!.value, source: flag('site') };
   if (extra.mode) layer.mode = { value: extra.mode, source: flag('mode') };
   if (extra.rules) layer.rulesText = { value: extra.rules, source: flag('rules') };
   return layer;
@@ -44,7 +44,7 @@ export function fileLayer(values: Record<string, unknown>, extra: { site?: strin
   let line = 3;
   for (const [key, value] of Object.entries(values)) layer.values[key.split('.')[1]!] = { value, source: fileAt(line++, key, file) };
   if (extra.mode) layer.mode = { value: extra.mode, source: fileAt(1, 'mode', file) };
-  if (extra.site) layer.site = { value: SITE_NAMES.find((s) => s.name === extra.site)!.value, source: fileAt(2, 'site', file) };
+  if (extra.site) layer.site = { value: siteNames().find((s) => s.name === extra.site)!.value, source: fileAt(2, 'site', file) };
   return layer;
 }
 

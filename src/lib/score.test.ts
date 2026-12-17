@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
+import { defaultRequirements, type Requirements } from './generate';
 import { generate } from './engine';
 import { fromSentence } from './fromSentence';
 import { clearScoreCaches, difficultyAlone, editMatch, editsToTry, inferredHint, scoreCold, twistsToTry, wordBitsFromText } from './score';
-import { BUILT_IN_MAPPINGS, twistOutcomes, type Mapping } from './twists';
+import { twistOutcomes } from './twists';
+import { builtInMappings, type Mapping } from './swaps';
 import { initialsOf, pools } from './grammar';
 import { seeded } from './testRandom';
-import { lookupKey, OFF_MODEL_PRESS, pressFor } from './keyboard';
+import { lookupKey, offModelPress, pressFor } from './keyboard';
 
-const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, ...over });
+const req = (over: Partial<Requirements>): Requirements => ({ ...defaultRequirements(), ...over });
 
 describe('scoreCold', () => {
   it('is a pure function of the password and hint', () => {
@@ -108,7 +109,7 @@ describe('scoreCold', () => {
     const s = scoreCold('smoky;stagz;stuff;8;5cary;Appl3s', hint);
     const bases = s.words.map((w) => w.base);
     const count = (capitalAt: number) =>
-      twistOutcomes(bases, { count: 3, mappings: BUILT_IN_MAPPINGS, skip: (i) => i === 3, capitalAt, minDelta: -Infinity, maxDelta: Infinity }, 3);
+      twistOutcomes(bases, { count: 3, mappings: builtInMappings(), skip: (i) => i === 3, capitalAt, minDelta: -Infinity, maxDelta: Infinity }, 3);
     expect(s.twistCount).toBe(3);
     expect(count(5)).not.toBe(count(0));
     expect(s.twistOptions).toBe(count(5)); // "Apples" took the capital, so its "a" was never swapped; "smoky"'s "s" could have been
@@ -135,7 +136,7 @@ describe('scoreCold', () => {
   });
 
   it('counts which words became random initials for one of the tool\'s sentences too, since fitting draws them', () => {
-    const r = generate({ ...DEFAULT_REQUIREMENTS, initials: 1, twists: 0, count: 5, maxLength: 64 }, { rng: seeded(3) });
+    const r = generate({ ...defaultRequirements(), initials: 1, twists: 0, count: 5, maxLength: 64 }, { rng: seeded(3) });
     const withInitial = r.suggestions.map((s) => scoreCold(s.password, s.hint)).filter((c) => c.words.some((w) => w.form === 'initial'));
     expect(withInitial.length).toBeGreaterThan(0);
     for (const c of withInitial) {
@@ -249,7 +250,7 @@ describe('the hint read off the text (inferredHint), the ceiling for the bits', 
 });
 
 describe('a custom swap, and the session\'s swap list', () => {
-  const session: readonly Mapping[] = [...BUILT_IN_MAPPINGS, { from: 'e', to: 'q', kind: 'custom' }];
+  const session: readonly Mapping[] = [...builtInMappings(), { from: 'e', to: 'q', kind: 'custom' }];
 
   it('reads a word reached through a swap the built-in table does not know as the word, one step away, not as dropped', () => {
     const s = scoreCold('63;Rqmote;thiqves;chip;fqrns', '63 remote thieves chip ferns');
@@ -331,8 +332,8 @@ describe('characters off the US keyboard', () => {
   });
 
   it('charges such a character as a shifted press of the key furthest from home', () => {
-    expect(pressFor('é')).toEqual(OFF_MODEL_PRESS);
-    expect(OFF_MODEL_PRESS.shifted).toBe(true);
+    expect(pressFor('é')).toEqual(offModelPress());
+    expect(offModelPress().shifted).toBe(true);
     expect(pressFor('é').key).toBe(lookupKey('`')!.key);
     expect(difficultyAlone('cafe').score).toBeLessThan(difficultyAlone('café').score); // it costs more, never nothing
   });
@@ -378,7 +379,7 @@ describe('deliberate swaps in cold scoring', () => {
   const plain = '13;Wise;kids;openly;pet;twisty;toys';
   const eased = '13;Wyse;kyds;openly;pet;twysty;toys';
   const outcomes = (bases: string[], count: number) =>
-    twistOutcomes(bases, { count, mappings: BUILT_IN_MAPPINGS, skip: (i) => i === 0, capitalAt: 1, minDelta: -Infinity, maxDelta: Infinity }, count);
+    twistOutcomes(bases, { count, mappings: builtInMappings(), skip: (i) => i === 0, capitalAt: 1, minDelta: -Infinity, maxDelta: Infinity }, count);
 
   it('recognises a deliberate swap from the hint alone and counts it as zero bits', () => {
     const a = scoreCold(plain, hint);

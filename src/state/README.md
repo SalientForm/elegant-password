@@ -40,7 +40,7 @@ back as untrusted.
   - A session parses only when everything the page reads of it is there and of its kind: each figure the cards, the
     bits panel and the difficulty table format, every measurement another typing mode scores a card again from, and
     at least one password in a batch that made some.
-  - A stored password is at most 128 characters and its hint at most 768 (`MAX_MADE_HINT_LENGTH`: a sentence at its 512-character cap, plus
+  - A stored password is at most 128 characters and its hint at most 768 (`maxMadeHintLength()`: a sentence at its 512-character cap, plus
     the number, the padding and the length tag fitting adds, which the password's length bounds). A session or a My
     list entry with a longer one is dropped: every stored password is scored as the page is drawn, on every load.
 - **A batch that stopped the tab is not made again.** While the engine makes a batch, the key of its inputs is in
@@ -65,5 +65,7 @@ back as untrusted.
   swaps), read once with their repairs and moved into it
 - `storage.ts`, `sessionStore.ts`, `selectedStore.ts`: persistence with untrusted-input parsing; `storage.ts` also
   says whether the page is on the app's own origin, where secrets may be stored
-- `slow.ts`: work over 2 s reported as a failure, which `SlowNotice` shows until dismissed
+- `slow.ts`: work over 2 s reported as a failure, which `SlowNotice` shows until dismissed; what was slow is named by a
+  message (`web.slow.*`), as are the notices the provider and the settings store give (`web.batch.unfinished`,
+  `web.settings.reset`)
 - `zxcvbnCheck.ts`: the zxcvbn reading, loaded when first needed, and the hook that reads it for a password on screen

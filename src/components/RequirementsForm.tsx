@@ -1,13 +1,17 @@
 import { Fragment, memo, useEffect, useReducer, useRef, type ReactNode } from 'react';
-import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
-import { COMFORT_CHOICES, isSymbolSeparator, SEPARATOR_KINDS, separatorChoices, separatorNote } from '../lib/choices';
-import { MAX_INITIALS, MAX_MADE_UP, MAX_SHORTHAND, MUST_CONTAIN, SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../lib/generate';
-import { MADE_UP_NOUNS, pools } from '../lib/grammar';
-import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
-import { MINIMAL_BITS, modeLabel, optionValueText, PROFILE_LABELS, profileValues, unusedIn, type ProfileKey } from '../lib/modeProfiles';
-import { ignoredSymbols, MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT, MIN_LENGTH, ruleProblems, type RuleProblem } from '../lib/validation';
+import { defaultTypingMode, type TypingMode } from '../lib/difficulty';
+import { comfortChoices, isSymbolSeparator, separatorKinds, separatorChoices, separatorNote } from '../lib/choices';
+import { mustContain, separatorExample, strengthPresets, type Requirements } from '../lib/generate';
+import { madeUpNouns, pools } from '../lib/grammar';
+import { catalog, derived, limits } from '../lib/catalog';
+import { farShiftLetters, farShiftSymbols, pinkyStretchSymbols } from '../lib/keyboard';
+import { minimalBits, modeLabel, optionValueText, profileLabels, profileValues, unusedIn, type ProfileKey } from '../lib/modeProfiles';
+import { ignoredSymbols, ruleProblems, type RuleProblem } from '../lib/validation';
+import { plain } from '../lib/messages';
+import { lowerCase } from '../lib/text';
 import { Check, countOptions, NumberField, Segmented, titled } from './controls';
 import { listen } from './hooks';
+import { Message } from './Message';
 
 /** How long typing in a number field must pause before a new problem shows. */
 export const SETTLE_MS = 700;
@@ -82,11 +86,9 @@ export function ModeChanged({ option, req, typingMode, onChange }: ModeChangedPr
   const mode = modeLabel(typingMode);
   return (
     <p className="mode-changed">
-      <span>
-        {mode} sets this to {optionValueText(option, own)}.
-      </span>
-      <button type="button" className="ghost" aria-label={`Put back ${PROFILE_LABELS[option]} to ${mode}'s`} onClick={() => onChange({ ...req, [option]: own })}>
-        Put back
+      <span>{plain('web.mode.sets', { mode, value: optionValueText(option, own) })}</span>
+      <button type="button" className="ghost" aria-label={plain('web.mode.putBackLabel', { option: profileLabels()[option], mode })} onClick={() => onChange({ ...req, [option]: own })}>
+        {plain('web.mode.putBack')}
       </button>
     </p>
   );
@@ -100,56 +102,47 @@ interface Props {
 }
 
 /** Where in the form a problem shows: beside the first field it names, under these fields' part of the form; any other field's above them all. */
-const ANCHORS = {
+const anchors = () => ({
   length: ['minLength', 'maxLength'],
-  must: MUST_CONTAIN.map((c) => c.key),
+  must: mustContain().map((c) => c.key),
   allows: ['allowedSymbols', 'allowSpaces'],
   strength: ['targetBits'],
   separator: ['separator'],
   style: ['initials', 'shorthand', 'madeUp', 'count'],
-} satisfies Record<string, (keyof Requirements)[]>;
-type Anchor = keyof typeof ANCHORS | 'other';
-const anchorOf = (p: RuleProblem): Anchor => (Object.keys(ANCHORS) as (keyof typeof ANCHORS)[]).find((a) => (ANCHORS[a] as (keyof Requirements)[]).includes(p.fields[0]!)) ?? 'other';
+}) satisfies Record<string, (keyof Requirements)[]>;
+type Anchor = keyof ReturnType<typeof anchors> | 'other';
+const anchorOf = (p: RuleProblem): Anchor => {
+  const all = anchors();
+  return (Object.keys(all) as (keyof typeof all)[]).find((a) => (all[a] as (keyof Requirements)[]).includes(p.fields[0]!)) ?? 'other';
+};
 
 /** The strength preset that is just the site's rules. */
-const MINIMAL_LABEL = STRENGTH_PRESETS.find((p) => p.bits === MINIMAL_BITS)!.label;
-const STRENGTHS = STRENGTH_PRESETS.map((p) => ({ value: p.bits, hint: p.hint, label: titled(p.label, `${p.bits} bits`) }));
+const minimalLabel = () => strengthPresets().find((p) => p.bits === minimalBits())!.label;
+const strengthOptions = () => derived('requirementsForm.strengths', () => strengthPresets().map((p) => ({ value: p.bits, hint: p.hint, label: titled(p.label, plain('web.form.bits', { bits: p.bits })) })));
 
-/** The comfort options a typing mode may have no use for, each with what it does. */
-const COMFORT_OPTIONS: { key: 'avoidPinkyStretch' | 'shiftReach' | 'easeSwaps'; hint: ReactNode }[] = [
+type ComfortOption = 'avoidPinkyStretch' | 'shiftReach' | 'easeSwaps';
+
+/** The comfort options a typing mode may have no use for, each with what it does: its keys are the installed layout's. */
+const comfortOptions = (): { key: ComfortOption; hint: ReactNode }[] => [
   {
     key: 'avoidPinkyStretch',
-    hint: (
-      <>
-        Skips symbols more than one key from where your pinkies rest (<code>{PINKY_STRETCH_SYMBOLS.join(' ')}</code>) in twists
-        and closing marks.
-      </>
-    ),
+    hint: <Message id="web.form.avoidPinkyStretch" params={{ symbols: pinkyStretchSymbols().join(' ') }} />,
   },
   {
     key: 'shiftReach',
-    hint: (
-      <>
-        For one hand holding Shift: skips symbols more than {ONE_HAND_SHIFT_REACH} keys from both Shift keys
-        (<code>{FAR_SHIFT_SYMBOLS.join(' ')}</code>) in twists and closing marks, and puts the capital on a word that does not start
-        with <code>{FAR_SHIFT_LETTERS.join(' ')}</code> when the sentence has one.
-      </>
-    ),
+    hint: <Message id="web.form.shiftReach" params={{ reach: catalog().layout.layout.oneHandShiftReach, symbols: farShiftSymbols().join(' '), letters: farShiftLetters().join(' ') }} />,
   },
-  {
-    key: 'easeSwaps',
-    hint: 'A word with a same-finger jump or a long reach gets one fixed misspelling that removes it: “wise” → wyse, “cool” → cul. Comfort then ranks words as typed. A fixed rule that comes with the word, so it adds no strength and nothing to remember, and the hint keeps the word as written.',
-  },
+  { key: 'easeSwaps', hint: plain('web.form.easeSwaps') },
 ];
 
 /** How many words take each shape, each with what the shape is. A made-up noun is worth one pick from every made-up noun. */
-const SHAPES: { key: 'initials' | 'shorthand' | 'madeUp'; max: number; hint: string }[] = [
-  { key: 'initials', max: MAX_INITIALS, hint: 'Words typed as one capital letter: “brings” → B. Shorter, but each counts for less.' },
-  { key: 'shorthand', max: MAX_SHORTHAND, hint: 'First letter and last consonant: “gently” → gy, “jupiter” → jr.' },
-  { key: 'madeUp', max: MAX_MADE_UP, hint: `Nouns made of up to two key rolls, all lowercase or ALL CAPS: “ert” + “dfg” → ertdfg. Fast, and each is worth about ${Math.round(Math.log2(MADE_UP_NOUNS.length))} bits.` },
+const shapes = (): { key: 'initials' | 'shorthand' | 'madeUp'; max: number; hint: () => string }[] => [
+  { key: 'initials', max: limits().maxInitials, hint: () => plain('web.form.initials') },
+  { key: 'shorthand', max: limits().maxShorthand, hint: () => plain('web.form.shorthand') },
+  { key: 'madeUp', max: limits().maxMadeUp, hint: () => plain('web.form.madeUp', { bits: Math.round(Math.log2(madeUpNouns().length)) }) },
 ];
 
-export const RequirementsForm = memo(function RequirementsForm({ value, onChange, typingMode = DEFAULT_TYPING_MODE }: Props) {
+export const RequirementsForm = memo(function RequirementsForm({ value, onChange, typingMode = defaultTypingMode() }: Props) {
   const set = <K extends keyof Requirements>(key: K, v: Requirements[K]) => onChange({ ...value, [key]: v });
   /** Beside an option that differs from the typing mode's own: the mode's value and a button that puts it back. */
   const changed = (option: ProfileKey) => <ModeChanged option={option} req={value} typingMode={typingMode} onChange={onChange} />;
@@ -177,7 +170,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
       <NumberField value={value[key]} min={min} max={max} onCommit={(n) => n !== null && set(key, n)} {...mark(key)} />
     </label>
   );
-  const tick = (key: 'allowSpaces' | 'shortest' | 'glue' | (typeof COMFORT_OPTIONS)[number]['key'], label: ReactNode, disabled = false) => <Check label={label} checked={value[key]} disabled={disabled} onChange={(on) => set(key, on)} />;
+  const tick = (key: 'allowSpaces' | 'shortest' | 'glue' | ComfortOption, label: ReactNode, disabled = false) => <Check label={label} checked={value[key]} disabled={disabled} onChange={(on) => set(key, on)} />;
 
   const symbolSeparator = isSymbolSeparator(value.separator);
   const note = separatorNote(value);
@@ -189,30 +182,30 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
 
   return (
     <form className="panel form" onSubmit={(e) => e.preventDefault()}>
-      <h2>Requirement options</h2>
+      <h2>{plain('web.form.heading')}</h2>
       {problemsAt('other')}
 
       <fieldset>
-        <legend>Length</legend>
+        <legend>{plain('web.form.length')}</legend>
         <div className="row">
-          {number('Minimum', 'minLength', MIN_LENGTH, MAX_LENGTH)}
-          {number('Maximum', 'maxLength', MIN_LENGTH, MAX_LENGTH)}
+          {number(plain('web.form.minimum'), 'minLength', limits().minLength, limits().maxLength)}
+          {number(plain('web.form.maximum'), 'maxLength', limits().minLength, limits().maxLength)}
         </div>
         {problemsAt('length')}
       </fieldset>
 
       <fieldset>
-        <legend>Must contain</legend>
-        {MUST_CONTAIN.map(({ key, label, max }) => (
+        <legend>{plain('web.form.mustContain')}</legend>
+        {mustContain().map(({ key, label, max }) => (
           <div className="must" key={key}>
             <Check label={label} checked={value[key] > 0} onChange={(on) => set(key, on ? 1 : 0)} />
             <label className="at-least">
-              <span>at least</span>
+              <span>{plain('web.form.atLeast')}</span>
               <NumberField
                 min={1}
                 max={max}
                 disabled={value[key] === 0}
-                aria-label={`Minimum ${label.toLowerCase()}`}
+                aria-label={plain('web.form.minimumOf', { what: lowerCase(label) })}
                 value={value[key] > 0 ? value[key] : null}
                 onCommit={(n) => n !== null && set(key, n)}
                 {...mark(key)}
@@ -224,10 +217,10 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
       </fieldset>
 
       <fieldset>
-        <legend>Site allows</legend>
-        {tick('allowSpaces', 'Spaces')}
+        <legend>{plain('web.form.siteAllows')}</legend>
+        {tick('allowSpaces', plain('web.form.spaces'))}
         <label className="field">
-          <span>Symbols</span>
+          <span>{plain('web.form.symbols')}</span>
           <input
             type="text"
             spellCheck={false}
@@ -240,38 +233,35 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
         {problemsAt('allows')}
         {ignored.length > 0 && (
           <p className="hint">
-            Not used: {ignored.map((c) => (c === ' ' ? 'space' : `"${c}"`)).join(' ')}. Only keyboard symbols count here; letters
-            and digits are always allowed{ignored.includes(' ') ? ', and spaces go by the Spaces box' : ''}.
+            {plain(ignored.includes(' ') ? 'web.form.notUsedSpaces' : 'web.form.notUsed', {
+              chars: ignored.map((c) => (c === ' ' ? plain('web.form.notUsed.space') : plain('web.form.notUsed.symbol', { char: c }))).join(' '),
+            })}
           </p>
         )}
       </fieldset>
 
       <fieldset>
-        <legend>Strength</legend>
-        <Segmented className="presets" buttonClass="preset" options={STRENGTHS} value={value.targetBits} onPick={(bits) => set('targetBits', bits)} titles />
-        {number(`${PROFILE_LABELS.targetBits} in bits`, 'targetBits', 0, MAX_TARGET_BITS, 'field inline')}
+        <legend>{plain('web.form.strength')}</legend>
+        <Segmented className="presets" buttonClass="preset" options={strengthOptions()} value={value.targetBits} onPick={(bits) => set('targetBits', bits)} titles />
+        {number(plain('web.form.targetBits', { label: profileLabels().targetBits }), 'targetBits', 0, limits().maxTargetBits, 'field inline')}
         {changed('targetBits')}
-        {tick('shortest', PROFILE_LABELS.shortest)}
+        {tick('shortest', profileLabels().shortest)}
         {changed('shortest')}
-        <p className="hint">
-          Draws the shortest sentence that still reaches the target, then types any sentence, drawn or your own, as
-          short as it can while it still does, so the password is as short as the target allows. At {MINIMAL_LABEL} it is
-          the shortest password the site's rules allow.
-        </p>
+        <p className="hint">{plain('web.form.shortest', { minimal: minimalLabel() })}</p>
         {problemsAt('strength')}
       </fieldset>
 
       <fieldset>
-        <legend>{PROFILE_LABELS.comfort}</legend>
-        <Segmented options={COMFORT_CHOICES} value={value.comfort} onPick={(comfort) => set('comfort', comfort)} />
-        <p className="hint">{COMFORT_CHOICES.find((c) => c.value === value.comfort)?.hint}</p>
+        <legend>{profileLabels().comfort}</legend>
+        <Segmented options={comfortChoices()} value={value.comfort} onPick={(comfort) => set('comfort', comfort)} />
+        <p className="hint">{comfortChoices().find((c) => c.value === value.comfort)?.hint}</p>
         {changed('comfort')}
-        {COMFORT_OPTIONS.map(({ key, hint }) => {
+        {comfortOptions().map(({ key, hint }) => {
           // Why the option has no meaning in the typing mode, when it has none: its box is disabled and the hint says why.
           const unused = unusedIn(typingMode).find((u) => u.key === key)?.reason;
           return (
             <Fragment key={key}>
-              {tick(key, PROFILE_LABELS[key], !!unused)}
+              {tick(key, profileLabels()[key], !!unused)}
               <p className="hint">{unused ?? hint}</p>
               {changed(key)}
             </Fragment>
@@ -280,19 +270,19 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
       </fieldset>
 
       <fieldset>
-        <legend>Style</legend>
+        <legend>{plain('web.form.style')}</legend>
         <span className="field-label" id="separator-label">
-          Separator between words
+          {plain('web.form.separator')}
         </span>
         <div className="separator-row">
           {/* A space the site forbids cannot be picked; one picked before spaces were ruled out stays, with the error below. */}
           <Segmented
-            options={SEPARATOR_KINDS}
+            options={separatorKinds()}
             value={value.separator}
             onPick={(separator) => set('separator', separator)}
             labelledBy="separator-label"
             titles
-            buttonProps={(c, chosen) => ({ ...(c.value === ' ' && spaceRuledOut ? { disabled: !chosen, title: 'The site does not allow spaces' } : {}), ...(chosen ? mark('separator') : {}) })}
+            buttonProps={(c, chosen) => ({ ...(c.value === ' ' && spaceRuledOut ? { disabled: !chosen, title: plain('web.form.noSpaces') } : {}), ...(chosen ? mark('separator') : {}) })}
           />
           <input
             type="text"
@@ -300,8 +290,8 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
             maxLength={1}
             spellCheck={false}
             autoComplete="off"
-            placeholder={`or ${SEPARATOR_EXAMPLE}`}
-            aria-label="Separator symbol"
+            placeholder={plain('web.form.separatorPlaceholder', { example: separatorExample() })}
+            aria-label={plain('web.form.separatorSymbol')}
             value={symbolSeparator ? value.separator : ''}
             onChange={(e) => {
               const typed = [...e.target.value].slice(-1).join('');
@@ -313,30 +303,30 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
         {problemsAt('separator')}
         {!problems.some((p) => p.fields[0] === 'separator') && (
           <p className="hint">
-            {note.kind === 'symbol' ? `${note.text} Clear the box for Auto.` : note.text}
-            {spaceRuledOut && value.separator !== ' ' ? ' Space is not available: the site does not allow spaces.' : ''}
+            {note.kind === 'symbol' ? plain('web.form.separatorClear', { note: note.text }) : note.text}
+            {spaceRuledOut && value.separator !== ' ' ? ` ${plain('web.form.spaceUnavailable')}` : ''}
           </p>
         )}
         {changed('separator')}
         <Check
-          label={`${PROFILE_LABELS.includeNumber}: placed at random in a drawn sentence (about ${numberBits} bits for two keystrokes, plus its place), put in front of your own`}
+          label={plain('web.form.includeNumber', { label: profileLabels().includeNumber, bits: numberBits })}
           checked={value.includeNumber || value.minDigits > 0}
           disabled={value.minDigits > 0}
           onChange={(on) => set('includeNumber', on)}
         />
-        {value.minDigits > 0 && <p className="hint">Always on while digits are required under Must contain.</p>}
+        {value.minDigits > 0 && <p className="hint">{plain('web.form.numberRequired')}</p>}
         {changed('includeNumber')}
-        {SHAPES.map(({ key, max, hint }) => (
+        {shapes().map(({ key, max, hint }) => (
           <Fragment key={key}>
-            <span className="field-label">{PROFILE_LABELS[key]}</span>
+            <span className="field-label">{profileLabels()[key]}</span>
             <Segmented className="segmented four" options={countOptions(max)} value={value[key]} onPick={(n) => set(key, n)} />
-            <p className="hint">{hint}</p>
+            <p className="hint">{hint()}</p>
             {changed(key)}
           </Fragment>
         ))}
-        {tick('glue', 'Glue numbers and small words to the next word (5ls, Fp33z)')}
+        {tick('glue', plain('web.form.glue'))}
         {changed('glue')}
-        {number('Suggestions', 'count', MIN_COUNT, MAX_COUNT, 'field inline')}
+        {number(plain('web.form.count'), 'count', limits().minCount, limits().maxCount, 'field inline')}
         {problemsAt('style')}
       </fieldset>
     </form>

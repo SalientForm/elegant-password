@@ -1,24 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import type { TypingMode } from '../lib/difficulty';
-import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
-import { DEFAULT_REQUIREMENTS } from '../lib/generate';
+import { defaultSentenceOptions } from '../lib/fromSentence';
+import { defaultRequirements } from '../lib/generate';
 import { profileValues, withProfile } from '../lib/modeProfiles';
 import type { GenerationSettings } from '../lib/pipeline';
-import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
-import { applyPreset, SITE_PRESETS } from '../lib/sitePresets';
+
+import { applyPreset, sitePresets } from '../lib/sitePresets';
 import { CliError, EXIT } from './errors';
-import { MODE_NAMES, SITE_NAMES } from '../lib/config/fields';
+import { modeNames, siteNames } from '../lib/config/fields';
 import { configFromYaml, resolveConfig } from '../lib/index';
 import { layerOf, parseConfig } from './config';
 import { emptyLayer, resolve } from './resolve';
 import { fileAt, fileLayer, flag, flagsLayer } from './testing';
+import { limits } from '../lib/catalog';
 
 const tty = { tty: true };
 
 describe('resolve: the layers', () => {
   it('with nothing given is the defaults, ten-finger, difficulty order, 5 passwords at a terminal', () => {
     const r = resolve(undefined, emptyLayer(), tty);
-    expect(r.generation).toEqual({ req: { ...DEFAULT_REQUIREMENTS, count: 5 }, sentence: '', sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappingSettings: { disabled: [], custom: [] } });
+    expect(r.generation).toEqual({ req: { ...defaultRequirements(), count: 5 }, sentence: '', sentenceOptions: defaultSentenceOptions(), mappingSettings: { disabled: [], custom: [] } });
     expect(r.typingMode).toBe('ten-finger');
     expect(r.sort).toBe('difficulty');
     expect(r.sources['max-length']).toEqual({ kind: 'default' });
@@ -46,16 +47,16 @@ describe('resolve: the layers', () => {
 
   it('a site preset on the command line replaces the file\'s rules', () => {
     const r = resolve(fileLayer({ 'rules.min-length': 14 }), flagsLayer({}, { site: 'short-max-16' }), tty);
-    expect(r.generation.req).toMatchObject(SITE_PRESETS[3]!.rules);
+    expect(r.generation.req).toMatchObject(sitePresets()[3]!.rules);
     expect(r.sources['min-length']).toEqual({ kind: 'site', preset: 'short-max-16', via: flag('site') });
   });
 
   it('gives the same requirements as the web app for every site preset and mode (the web settles, but these need no fixing)', () => {
-    for (const preset of SITE_PRESETS) {
+    for (const preset of sitePresets()) {
       for (const mode of ['ten-finger', 'two-finger', 'one-handed', 'quick'] as const) {
         const name = preset.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         const r = resolve(undefined, flagsLayer({}, { site: name, mode }), tty);
-        const web = withProfile(applyPreset(DEFAULT_REQUIREMENTS, preset.rules).req, mode);
+        const web = withProfile(applyPreset(defaultRequirements(), preset.rules).req, mode);
         expect(web.notes, `${name} ${mode}`).toEqual([]);
         expect(r.generation.req, `${name} ${mode}`).toEqual({ ...web.req, count: 5 });
       }
@@ -88,7 +89,7 @@ describe('resolve: the layers', () => {
 
   it('a mode on the command line replaces the file\'s own options, as picking a mode does in the web app', () => {
     const r = resolve(fileLayer({ 'options.swaps': 3 }, { mode: 'two-finger' }), flagsLayer({}, { mode: 'two-finger' }), tty);
-    expect(r.generation.req.twists).toBe(profileValues('two-finger', DEFAULT_REQUIREMENTS).twists);
+    expect(r.generation.req.twists).toBe(profileValues('two-finger', defaultRequirements()).twists);
     expect(r.sources.swaps).toEqual({ kind: 'mode', mode: 'two-finger', via: flag('mode') });
   });
 
@@ -116,7 +117,7 @@ describe('resolve: rules in words', () => {
     const r = resolve(undefined, flagsLayer({}, { rules: 'Must be 8-20 characters and include at least one number' }), tty);
     expect(r.generation.req.minLength).toBe(8);
     expect(r.generation.req.maxLength).toBe(20);
-    expect(r.generation.req.allowedSymbols).toBe(DEFAULT_REQUIREMENTS.allowedSymbols);
+    expect(r.generation.req.allowedSymbols).toBe(defaultRequirements().allowedSymbols);
     expect(r.sources['max-length']).toEqual({ kind: 'rules-text', via: flag('rules') });
     expect(r.notes).toEqual([expect.stringMatching(/^Read the rules text \(--rules\) as: 8-20 characters/)]);
   });
@@ -143,15 +144,15 @@ describe('resolve: rules in words', () => {
 
   it("refuses a rules text past the core's cap whole, as a usage error with the core's message", () => {
     try {
-      resolve(undefined, flagsLayer({}, { rules: `8-20 characters. ${'x'.repeat(MAX_RULES_TEXT_LENGTH)}` }), tty);
+      resolve(undefined, flagsLayer({}, { rules: `8-20 characters. ${'x'.repeat(limits().maxRulesTextLength)}` }), tty);
       expect.unreachable();
     } catch (e) {
       expect((e as CliError).exitCode).toBe(EXIT.usage);
       expect((e as CliError).title).toBe('--rules: the rules text is too long to read.');
-      expect((e as CliError).details[0]).toBe(`The rules text is ${MAX_RULES_TEXT_LENGTH + 17} characters; ${MAX_RULES_TEXT_LENGTH} is the most this tool reads. Copy just the password rules.`);
+      expect((e as CliError).details[0]).toBe(`The rules text is ${limits().maxRulesTextLength + 17} characters; ${limits().maxRulesTextLength} is the most this tool reads. Copy just the password rules.`);
     }
     // At the cap it reads.
-    expect(resolve(undefined, flagsLayer({}, { rules: '8-20 characters.'.padEnd(MAX_RULES_TEXT_LENGTH) }), tty).generation.req.maxLength).toBe(20);
+    expect(resolve(undefined, flagsLayer({}, { rules: '8-20 characters.'.padEnd(limits().maxRulesTextLength) }), tty).generation.req.maxLength).toBe(20);
   });
 
   it('refuses text with no rules in it, as a usage error that says what rules text looks like', () => {
@@ -195,8 +196,8 @@ describe('the package resolves a configuration to the same settings as tep', () 
   };
 
   it('for every site preset and typing mode', () => {
-    for (const site of SITE_NAMES) {
-      for (const mode of MODE_NAMES) {
+    for (const site of siteNames()) {
+      for (const mode of modeNames()) {
         const r = resolve(undefined, flagsLayer({}, { site: site.name, mode: mode.value }), tty);
         const core = coreOf({ version: 2, site: site.name, 'typing-mode': mode.name });
         expect({ ...core.req, count: 5 }, `${site.name} ${mode.name}`).toEqual(r.generation.req);

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { catalog } from '../lib/catalog';
 import { drawProblems } from '../lib/consistency';
-import { DEFAULT_REQUIREMENTS } from '../lib/generate';
+import { defaultRequirements } from '../lib/generate';
 import { profileValues } from '../lib/modeProfiles';
-import { ALL_SYMBOLS } from '../lib/sitePresets';
-import { DRAWING_WARNING, drawingWith, fieldShape, LOOSEST, modeShape, noAnswers, optionsHowShape, problemsWith, whyNot, reqOf, rulesHowShape, withField, type Answers, type NumberShape, type SelectShape } from './constraints';
+import { drawingWarning, drawingWith, fieldShape, loosestValues, modeShape, noAnswers, optionsHowShape, problemsWith, whyNot, reqOf, rulesHowShape, withField, type Answers, type NumberShape, type SelectShape } from './constraints';
 import { fieldNamed } from './fields';
 
 const F = (name: string) => fieldNamed(name)!;
@@ -13,8 +13,8 @@ const answers = (over: Partial<Answers>): Answers => ({ ...noAnswers(), ...over 
 describe('reqOf', () => {
   it('fills what is unanswered with the loosest values', () => {
     const req = reqOf(noAnswers());
-    expect(req).toMatchObject({ minLength: 1, maxLength: 128, minUppercase: 0, minDigits: 0, minSymbols: 0, allowedSymbols: ALL_SYMBOLS, allowSpaces: true, comfort: 'relaxed', madeUp: 0, glue: false, separator: 'auto' });
-    expect(Object.keys(LOOSEST).sort()).toEqual(['avoid-pinky', 'comfort', 'ease-swaps', 'glue', 'initials', 'made-up', 'max-length', 'min-digits', 'min-length', 'min-lowercase', 'min-symbols', 'min-uppercase', 'number', 'separator', 'shift-reach', 'shortest', 'spaces', 'strength', 'swaps', 'symbols', 'two-letter'].sort());
+    expect(req).toMatchObject({ minLength: 1, maxLength: 128, minUppercase: 0, minDigits: 0, minSymbols: 0, allowedSymbols: catalog().layout.typing.allSymbols, allowSpaces: true, comfort: 'relaxed', madeUp: 0, glue: false, separator: 'auto' });
+    expect(Object.keys(loosestValues()).sort()).toEqual(['avoid-pinky', 'comfort', 'ease-swaps', 'glue', 'initials', 'made-up', 'max-length', 'min-digits', 'min-length', 'min-lowercase', 'min-symbols', 'min-uppercase', 'number', 'separator', 'shift-reach', 'shortest', 'spaces', 'strength', 'swaps', 'symbols', 'two-letter'].sort());
   });
 
   it('takes a site preset, then the values over it', () => {
@@ -89,7 +89,7 @@ describe('the questions', () => {
     const a = answers({ rules: { symbols: ';', 'max-length': 20 }, options: { separator: ';' } });
     const shape = fieldShape(F('min-symbols'), a, none) as SelectShape<number>;
     expect(shape.choices.filter((c) => c.blocked)).toEqual([]);
-    const warned = shape.choices.filter((c) => c.warning === DRAWING_WARNING).map((c) => c.value);
+    const warned = shape.choices.filter((c) => c.warning === drawingWarning()).map((c) => c.value);
     expect(warned.length).toBeGreaterThan(0);
     expect(shape.choices[0]!.warning).toBeUndefined();
     expect(warned).toEqual(shape.choices.map((c) => c.value).filter((v) => v >= warned[0]!)); // every count from the first that cannot be drawn for
@@ -143,7 +143,7 @@ describe('number ranges', () => {
   });
 
   it('starts from the answer given, the default, or the nearest value that fits', () => {
-    expect((fieldShape(F('max-length'), noAnswers(), none) as NumberShape).initial).toBe(DEFAULT_REQUIREMENTS.maxLength);
+    expect((fieldShape(F('max-length'), noAnswers(), none) as NumberShape).initial).toBe(defaultRequirements().maxLength);
     expect((fieldShape(F('max-length'), answers({ rules: { 'min-length': 40 } }), none) as NumberShape).initial).toBe(40);
   });
 });

@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { cachedModelCount, closingSymbol, couldBeDrawn, DEFAULT_REQUIREMENTS, fewerSwapsWarning, MODEL_CACHE_LIMIT, NEAREST_WARNING, plan, RequirementsError, trimSeparators, applyUppercase, checkRequirements, countUpper, type Requirements } from './generate';
+import { cachedModelCount, closingSymbol, couldBeDrawn, defaultRequirements, fewerSwapsWarning, MODEL_CACHE_LIMIT, nearestWarning, plan, RequirementsError, trimSeparators, applyUppercase, checkRequirements, countUpper, type Requirements } from './generate';
 import { generate as fitted, type DrawnSentenceOptions } from './engine';
 import { crackEstimates, formatDuration } from './readings';
 import { seeded } from './testRandom';
-import { BUILT_IN_MAPPINGS, type Mapping } from './twists';
-import { isMadeUpNoun, pools, twoLetter, type Slot } from './grammar';
+import { builtInMappings, type Mapping } from './swaps';
+import { isMadeUpNoun, pools, type Slot } from './grammar';
+import { twoLetter } from './language';
 import { runInputs } from './engine';
-import { DEFAULT_SENTENCE_OPTIONS } from './fromSentence';
+import { defaultSentenceOptions } from './fromSentence';
 import { easedText, easeOf, plainOf } from './ease';
 import { scoreCold } from './score';
 
-const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, ...over });
+const req = (over: Partial<Requirements>): Requirements => ({ ...defaultRequirements(), ...over });
 
 // These tests are about what is drawn, so the fitting options keep the drawn words whole: no shrinking and no small
 // words as capitals. The fitting options on a drawn sentence have their own tests (engine.test.ts, fromSentence.test.ts).
-const WHOLE = { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none' as const, smallWordInitials: false };
+const WHOLE = { ...defaultSentenceOptions(), shrink: 'none' as const, smallWordInitials: false };
 const generate = (r: Requirements, options: DrawnSentenceOptions = {}) => fitted(r, { sentenceOptions: WHOLE, ...options });
 
 describe('generate', () => {
@@ -82,9 +83,6 @@ describe('generate', () => {
       expect(short.length).toBeGreaterThanOrEqual(2);
       for (const w of short) expect(twoLetter(w.original)).toBe(w.text);
     }
-    expect(twoLetter('jupiter')).toBe('jr');
-    expect(twoLetter('piece')).toBe('pc');
-    expect(twoLetter('idea')).toBe('id');
   });
 
   it('rejects counts out of range', () => {
@@ -144,8 +142,8 @@ describe('generate', () => {
 
   it('defaults to Automatic, honours an explicitly chosen dash, and falls back to a stretch only when nothing else is allowed', () => {
     // Automatic draws from the comfortable symbols: none is a pinky stretch while the pinky rule is on, as it is by default.
-    expect(DEFAULT_REQUIREMENTS.separator).toBe('auto');
-    expect(DEFAULT_REQUIREMENTS.avoidPinkyStretch).toBe(true);
+    expect(defaultRequirements().separator).toBe('auto');
+    expect(defaultRequirements().avoidPinkyStretch).toBe(true);
     expect(generate(req({}), { rng: seeded() }).separators).not.toContain('-');
     const dash = generate(req({ separator: '-' }), { rng: seeded() });
     expect(dash.separators).toEqual(['-']);
@@ -172,7 +170,7 @@ describe('generate', () => {
     }
     // Rules no drawn sentence fits are no contradiction: the nearest is drawn and fitted, with a warning.
     const tiny = generate(req({ minLength: 1, maxLength: 4 }), { rng: seeded() });
-    expect(tiny.warnings).toContain(NEAREST_WARNING);
+    expect(tiny.warnings).toContain(nearestWarning());
     for (const s of tiny.suggestions) expect(s.checks.every((c) => c.met), s.password).toBe(true);
   });
 });
@@ -190,10 +188,11 @@ describe('crack estimates', () => {
 
 describe('made-up nouns', () => {
   it('are at most two key rolls, all lowercase or all caps, and counted exactly', async () => {
-    const { KEY_ROLLS, MADE_UP_NOUNS } = await import('./grammar');
+    const { keyRolls, madeUpNouns } = await import('./grammar');
+    const madeUp = madeUpNouns();
     const { isRoll, lookupKey } = await import('./keyboard');
-    expect(MADE_UP_NOUNS).toContain('ertdfg');
-    expect(MADE_UP_NOUNS).toContain('ERTDFG');
+    expect(madeUp).toContain('ertdfg');
+    expect(madeUp).toContain('ERTDFG');
     // Every made-up noun splits into at most two rolls.
     const rollRuns = (w: string) => {
       let runs = 1;
@@ -202,22 +201,22 @@ describe('made-up nouns', () => {
       }
       return runs;
     };
-    for (const w of MADE_UP_NOUNS) {
+    for (const w of madeUp) {
       expect(w === w.toLowerCase() || w === w.toUpperCase(), w).toBe(true);
       expect(rollRuns(w), w).toBeLessThanOrEqual(2);
     }
-    expect(KEY_ROLLS.every((r) => rollRuns(r) === 1)).toBe(true);
+    expect(keyRolls().every((r) => rollRuns(r) === 1)).toBe(true);
 
     const r = generate(req({ madeUp: 2, count: 20 }), { rng: seeded(41) });
     expect(r.plan!.breakdown.filter((b) => b.slot === 'madeUp')).toHaveLength(2);
     for (const s of r.suggestions) {
       for (const c of s.checks) expect(c.met, `${s.password}: ${c.rule}`).toBe(true);
-      const made = s.words.filter((w) => MADE_UP_NOUNS.includes(w.text));
+      const made = s.words.filter((w) => madeUp.includes(w.text));
       expect(made.length).toBeGreaterThanOrEqual(2);
       // Never mixed case, even when the sentence needs an opening capital.
       for (const w of made) expect(w.text === w.text.toLowerCase() || w.text === w.text.toUpperCase()).toBe(true);
       for (const piece of s.password.split(/[^A-Za-z]+/)) {
-        if (MADE_UP_NOUNS.includes(piece.toLowerCase())) {
+        if (madeUp.includes(piece.toLowerCase())) {
           expect(piece === piece.toLowerCase() || piece === piece.toUpperCase(), s.password).toBe(true);
         }
       }
@@ -349,7 +348,7 @@ describe('edges of a password', () => {
   });
 
   it('closing marks never use the separator character, so the rule costs nothing', () => {
-    const req = { ...DEFAULT_REQUIREMENTS, separator: '.', allowedSymbols: '.?;', minSymbols: 6 };
+    const req = { ...defaultRequirements(), separator: '.', allowedSymbols: '.?;', minSymbols: 6 };
     expect(closingSymbol(req, ['.', '?', ';'], '.')).toBe('?');
     const r = generate(req, { rng: seeded(3) });
     for (const s of r.suggestions) {
@@ -362,7 +361,7 @@ describe('edges of a password', () => {
 
   it('holds for every generated password', () => {
     for (const separator of [';', ' ', '.', '-']) {
-      const r = generate({ ...DEFAULT_REQUIREMENTS, separator, minSymbols: 3, count: 10, avoidPinkyStretch: false }, { rng: seeded(11) });
+      const r = generate({ ...defaultRequirements(), separator, minSymbols: 3, count: 10, avoidPinkyStretch: false }, { rng: seeded(11) });
       for (const s of r.suggestions) expect(s.password, separator).not.toMatch(new RegExp(`^[ ${separator.replace('-', '\\-')}]|[ ${separator.replace('-', '\\-')}]$`));
     }
   });
@@ -370,15 +369,15 @@ describe('edges of a password', () => {
 
 describe('generate: the separator is never a closing mark or a swap output', () => {
   it('refuses closing marks that would be the separator, naming it, instead of a password short on symbols', () => {
-    expect(() => generate({ ...DEFAULT_REQUIREMENTS, separator: '.', allowedSymbols: '.', allowSpaces: false, minSymbols: 8 })).toThrow(/only allowed symbol is the separator/);
+    expect(() => generate({ ...defaultRequirements(), separator: '.', allowedSymbols: '.', allowSpaces: false, minSymbols: 8 })).toThrow(/only allowed symbol is the separator/);
     // A short sentence that would need closing marks no longer stops the plan: a longer one has the separators (it used to throw at the first shape).
-    const long = generate({ ...DEFAULT_REQUIREMENTS, separator: '.', allowedSymbols: '.', allowSpaces: false, minSymbols: 6, count: 10 }, { rng: seeded(3) });
+    const long = generate({ ...defaultRequirements(), separator: '.', allowedSymbols: '.', allowSpaces: false, minSymbols: 6, count: 10 }, { rng: seeded(3) });
     for (const s of long.suggestions) {
       expect(s.checks.every((c) => c.met), s.password).toBe(true);
       expect([...s.password].filter((c) => c === '.').length).toBeGreaterThanOrEqual(6);
     }
     // Separators alone meeting the rule are fine, and no password ends with one.
-    const ok = generate({ ...DEFAULT_REQUIREMENTS, separator: '.', allowedSymbols: '.', allowSpaces: false, minSymbols: 2, count: 10 }, { rng: seeded(1) });
+    const ok = generate({ ...defaultRequirements(), separator: '.', allowedSymbols: '.', allowSpaces: false, minSymbols: 2, count: 10 }, { rng: seeded(1) });
     for (const s of ok.suggestions) {
       expect(s.checks.every((c) => c.met)).toBe(true);
       expect(s.password.endsWith('.')).toBe(false);
@@ -387,16 +386,16 @@ describe('generate: the separator is never a closing mark or a swap output', () 
 
   it('never draws a swap whose output is the separator, which the edge trim would remove and leave the password short', () => {
     for (let seed = 1; seed <= 5; seed++) {
-      const r = generate({ ...DEFAULT_REQUIREMENTS, separator: '$', allowedSymbols: '$', allowSpaces: false, minLength: 20, maxLength: 20, twists: 2, count: 20 }, { rng: seeded(seed) });
+      const r = generate({ ...defaultRequirements(), separator: '$', allowedSymbols: '$', allowSpaces: false, minLength: 20, maxLength: 20, twists: 2, count: 20 }, { rng: seeded(seed) });
       for (const s of r.suggestions) {
         expect([...s.password].length).toBe(20);
         expect(s.checks.every((c) => c.met)).toBe(true);
       }
     }
-    const custom: Mapping[] = [...BUILT_IN_MAPPINGS, { from: 's', to: ';', kind: 'symbol' }];
-    const r = generate({ ...DEFAULT_REQUIREMENTS, count: 20, twists: 2 }, { rng: seeded(2), mappings: custom });
+    const custom: Mapping[] = [...builtInMappings(), { from: 's', to: ';', kind: 'symbol' }];
+    const r = generate({ ...defaultRequirements(), count: 20, twists: 2 }, { rng: seeded(2), mappings: custom });
     for (const s of r.suggestions) {
-      expect([...s.password].length).toBeGreaterThanOrEqual(DEFAULT_REQUIREMENTS.minLength);
+      expect([...s.password].length).toBeGreaterThanOrEqual(defaultRequirements().minLength);
       expect(s.password.includes(';;')).toBe(false);
     }
   });
@@ -405,7 +404,7 @@ describe('generate: the separator is never a closing mark or a swap output', () 
 describe('variety across a batch', () => {
   it('builds every card from one sentence, varying only swaps and closing marks, with no repeated password', () => {
     for (const seed of [1, 2, 3]) {
-      const r = generate({ ...DEFAULT_REQUIREMENTS, count: 10 }, { rng: seeded(seed) });
+      const r = generate({ ...defaultRequirements(), count: 10 }, { rng: seeded(seed) });
       expect(r.suggestions).toHaveLength(10);
       expect(new Set(r.suggestions.map((s) => s.hint)).size).toBe(1);
       expect(new Set(r.suggestions.map((s) => s.words.map((w) => w.original).join(' '))).size).toBe(1);
@@ -415,13 +414,13 @@ describe('variety across a batch', () => {
 
   it('gives fewer cards, with a warning, when the sentence has too little to vary', () => {
     // No swaps, and a separator chosen by hand supplies the symbol: every draw is the same password.
-    const r = generate({ ...DEFAULT_REQUIREMENTS, separator: ';', twists: 0, count: 5 }, { rng: seeded(4) });
+    const r = generate({ ...defaultRequirements(), separator: ';', twists: 0, count: 5 }, { rng: seeded(4) });
     expect(r.suggestions).toHaveLength(1);
     expect(r.warnings.some((w) => w.startsWith('Only 1 different version fits'))).toBe(true);
   });
 
   it('draws the closing symbol per password, so a batch ends in different marks, all allowed and never the separator', () => {
-    const r = generate({ ...DEFAULT_REQUIREMENTS, allowSpaces: true, separator: ' ', allowedSymbols: '!?.$#', minSymbols: 2, count: 20 }, { rng: seeded(5) });
+    const r = generate({ ...defaultRequirements(), allowSpaces: true, separator: ' ', allowedSymbols: '!?.$#', minSymbols: 2, count: 20 }, { rng: seeded(5) });
     // The symbol rule is met by swaps or closing marks, drawn per password: the marks a batch ends in differ.
     const endings = new Set(r.suggestions.flatMap((s) => s.password.match(/[!?.$#]$/) ?? []));
     expect(endings.size).toBeGreaterThanOrEqual(3);
@@ -429,7 +428,7 @@ describe('variety across a batch', () => {
   });
 
   it('keeps the opening capital on the first word, and the sentence-like start types fastest', () => {
-    const r = generate({ ...DEFAULT_REQUIREMENTS, initials: 0, madeUp: 0, count: 20 }, { rng: seeded(6) });
+    const r = generate({ ...defaultRequirements(), initials: 0, madeUp: 0, count: 20 }, { rng: seeded(6) });
     for (const s of r.suggestions) {
       expect(s.password.split(s.separator).find((w) => /[a-zA-Z]/.test(w))).toMatch(/^[0-9]*[A-Z]/); // the first word with letters, after any glued number
       expect(s.typing.caseChanges).toBeLessThanOrEqual(1);
@@ -437,7 +436,7 @@ describe('variety across a batch', () => {
   });
 
   it('applies the minimum number of swaps or one more, at random', () => {
-    const r = generate({ ...DEFAULT_REQUIREMENTS, twists: 1, count: 20 }, { rng: seeded(7) });
+    const r = generate({ ...defaultRequirements(), twists: 1, count: 20 }, { rng: seeded(7) });
     const counts = new Set(r.suggestions.map((s) => s.twists.length));
     expect(counts.has(1) && counts.has(2)).toBe(true);
     for (const s of r.suggestions) expect(s.twists.length).toBeGreaterThanOrEqual(1);
@@ -487,7 +486,7 @@ describe('a kept sentence', () => {
     const r = req({ initials: 1 });
     expect(() => generate(r, { rng: seeded(15), sentence })).toThrow(RequirementsError);
     expect(() => generate(r, { rng: seeded(15), sentence })).toThrow(/not one this tool makes.*Generate a new sentence/);
-    const outcome = runInputs({ req: r, sentence, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const outcome = runInputs({ req: r, sentence, sentenceOptions: defaultSentenceOptions(), mappings: builtInMappings() });
     expect(outcome.ok).toBe(false);
     expect(!outcome.ok && outcome.error).toMatch(/not one this tool makes/);
     expect(!outcome.ok && outcome.unexpected).toBeFalsy();
@@ -608,7 +607,7 @@ describe('made-up nouns and real words', () => {
   it('never reads a real word as a made-up noun, so a kept sentence with "pods" still builds', () => {
     expect(isMadeUpNoun('pods')).toBe(false);
     const sentence = { slots: ['adj', 'noun', 'verb', 'num', 'noun'] as const, words: ['scarlet', 'pods', 'bite', '67', 'toys'] };
-    const r = generate({ ...DEFAULT_REQUIREMENTS, comfort: 'strict' }, { rng: seeded(3), sentence: { slots: [...sentence.slots], words: sentence.words } });
+    const r = generate({ ...defaultRequirements(), comfort: 'strict' }, { rng: seeded(3), sentence: { slots: [...sentence.slots], words: sentence.words } });
     expect(r.suggestions.length).toBeGreaterThan(0);
   });
 
@@ -637,7 +636,7 @@ describe('made-up nouns and real words', () => {
       ['noun verb noun', ['otters', 'seise', 'boats']], // a deliberate swap's spelling
       ['num noun verb noun', ['07', 'otters', 'paint', 'boats']], // a leading zero
       ['num noun verb noun', ['1', 'otters', 'paint', 'boats']], // below 2
-      ['num noun verb noun', ['12345', 'otters', 'paint', 'boats']], // more than MAX_DIGITS digits
+      ['num noun verb noun', ['12345', 'otters', 'paint', 'boats']], // more than maxDigits() digits
       ['noun verb noun', ['otters', 'paint', 'dfg']], // a made-up noun after a real noun
       ['noun verb noun', ['dfg', 'dfg', 'boats']], // a made-up noun in a verb slot
       ['noun verb noun', ['and', 'paint', 'boats']], // "and" anywhere but the joiner

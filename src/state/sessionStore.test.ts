@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { inputsKey, runInputs, type GenerateInputs } from '../lib/engine';
-import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
-import { DEFAULT_REQUIREMENTS } from '../lib/generate';
+import { defaultSentenceOptions } from '../lib/fromSentence';
+import { defaultRequirements } from '../lib/generate';
 import { clearRunning, clearSession, isOutcome, isSuggestion, loadRunning, loadSession, markRunning, parseSession, RUNNING_KEY, saveSession, SESSION_KEY } from './sessionStore';
-import { MAX_STORED_HINT, memoryStore } from './storage';
-import { MAX_HINT_LENGTH } from '../lib/text';
-import { MAX_LENGTH } from '../lib/validation';
-import { BUILT_IN_MAPPINGS } from '../lib/twists';
+import { maxStoredHint, memoryStore } from './storage';
 
-const inputs: GenerateInputs = { req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS };
+
+import { builtInMappings } from '../lib/swaps';
+import { limits } from '../lib/catalog';
+
+const inputs: GenerateInputs = { req: defaultRequirements(), sentence: null, sentenceOptions: defaultSentenceOptions(), mappings: builtInMappings() };
 
 describe('session store', () => {
   it('round-trips a real outcome so the current passwords survive a reload', () => {
@@ -25,7 +26,7 @@ describe('session store', () => {
   });
 
   it('keeps a stored error outcome and an empty outcome', () => {
-    const bad = runInputs({ ...inputs, req: { ...DEFAULT_REQUIREMENTS, minLength: 30, maxLength: 20 } });
+    const bad = runInputs({ ...inputs, req: { ...defaultRequirements(), minLength: 30, maxLength: 20 } });
     expect(bad.ok).toBe(false);
     expect(parseSession({ key: 'k', round: 0, outcome: bad })).toEqual({ key: 'k', round: 0, outcome: bad });
     expect(parseSession({ key: 'k', round: 0, sentence: '', outcome: null })?.outcome).toBeNull();
@@ -99,7 +100,7 @@ describe('the mark on a batch being made', () => {
 
 describe('session records the cards cannot read', () => {
   it('rejects a suggestion whose typing profile or plan breakdown lacks the fields a card reads, instead of crashing a render', () => {
-    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...defaultRequirements(), count: 1 }, sentence: null, sentenceOptions: defaultSentenceOptions(), mappings: builtInMappings() });
     expect(isOutcome(good)).toBe(true);
     if (!good.ok) throw new Error('unexpected');
     const s = good.suggestions[0]!;
@@ -111,7 +112,7 @@ describe('session records the cards cannot read', () => {
   });
 
   it('rejects swaps, criteria and words the "Why?" panel cannot read (a stored twists: [null] crashed it)', () => {
-    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1, twists: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...defaultRequirements(), count: 1, twists: 1 }, sentence: null, sentenceOptions: defaultSentenceOptions(), mappings: builtInMappings() });
     if (!good.ok) throw new Error('unexpected');
     const s = good.suggestions[0]!;
     expect(isSuggestion(s)).toBe(true);
@@ -130,7 +131,7 @@ describe('session records the cards cannot read', () => {
   });
 
   it('rejects a plan whose figures the bits panel cannot format (text for the length penalty crashed it)', () => {
-    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...defaultRequirements(), count: 1 }, sentence: null, sentenceOptions: defaultSentenceOptions(), mappings: builtInMappings() });
     if (!good.ok || !good.plan) throw new Error('unexpected');
     const { plan } = good;
     expect(isOutcome({ ...good, plan: { ...plan, shortest: true, easeSwaps: true } })).toBe(true);
@@ -149,7 +150,7 @@ describe('session records the cards cannot read', () => {
   });
 
   it('rejects difficulty measurements short of a criterion: another typing mode scores the card again from them (a stored measurements: {} crashed "Why?")', () => {
-    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...defaultRequirements(), count: 1 }, sentence: null, sentenceOptions: defaultSentenceOptions(), mappings: builtInMappings() });
     if (!good.ok) throw new Error('unexpected');
     const s = good.suggestions[0]!;
     expect(Object.keys(s.difficulty.measurements)).toHaveLength(11);
@@ -162,35 +163,35 @@ describe('session records the cards cannot read', () => {
   });
 
   it('rejects a batch with no passwords in it, which the engine never makes and the page would draw as nothing at all', () => {
-    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...defaultRequirements(), count: 1 }, sentence: null, sentenceOptions: defaultSentenceOptions(), mappings: builtInMappings() });
     expect(isOutcome({ ...good, suggestions: [] })).toBe(false);
     expect(parseSession({ key: 'k', round: 0, outcome: { ...good, suggestions: [] } })).toBeUndefined();
   });
 
   it('rejects a password or a hint longer than the app ever makes: every card is scored again on load, and such text could hold the tab for good', () => {
-    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...defaultRequirements(), count: 1 }, sentence: null, sentenceOptions: defaultSentenceOptions(), mappings: builtInMappings() });
     if (!good.ok) throw new Error('unexpected');
     const s = good.suggestions[0]!;
-    expect(isSuggestion({ ...s, password: 'a'.repeat(MAX_LENGTH), hint: 'x'.repeat(MAX_STORED_HINT) })).toBe(true);
-    expect(isSuggestion({ ...s, password: 'a'.repeat(MAX_LENGTH + 1) })).toBe(false);
+    expect(isSuggestion({ ...s, password: 'a'.repeat(limits().maxLength), hint: 'x'.repeat(maxStoredHint()) })).toBe(true);
+    expect(isSuggestion({ ...s, password: 'a'.repeat(limits().maxLength + 1) })).toBe(false);
     expect(isSuggestion({ ...s, password: '' })).toBe(false);
-    expect(isSuggestion({ ...s, hint: 'x'.repeat(MAX_STORED_HINT + 1) })).toBe(false);
+    expect(isSuggestion({ ...s, hint: 'x'.repeat(maxStoredHint() + 1) })).toBe(false);
   });
 
   it('keeps every card made from a sentence at its cap, whose hint is longer than the sentence by the number, the padding and its tag', () => {
     const words = 'Sally eats sweets on Sundays and then some more words to fill the line up ';
-    const sentence = words.repeat(Math.ceil(MAX_HINT_LENGTH / words.length)).slice(0, MAX_HINT_LENGTH);
+    const sentence = words.repeat(Math.ceil(limits().maxHintLength / words.length)).slice(0, limits().maxHintLength);
     let longest = 0;
-    for (const rules of [{}, { minDigits: 4 }, { minLength: MAX_LENGTH, maxLength: MAX_LENGTH, minDigits: 4, madeUp: 3 }]) {
+    for (const rules of [{}, { minDigits: 4 }, { minLength: limits().maxLength, maxLength: limits().maxLength, minDigits: 4, madeUp: 3 }]) {
       for (const own of [sentence, 'my cat naps']) {
-        const made = runInputs({ req: { ...DEFAULT_REQUIREMENTS, ...rules }, sentence: own, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+        const made = runInputs({ req: { ...defaultRequirements(), ...rules }, sentence: own, sentenceOptions: defaultSentenceOptions(), mappings: builtInMappings() });
         if (!made.ok) throw new Error(made.error);
         expect(isOutcome(JSON.parse(JSON.stringify(made)))).toBe(true);
         longest = Math.max(longest, ...made.suggestions.map((s) => s.hint.length));
       }
     }
-    expect(longest).toBeGreaterThan(MAX_HINT_LENGTH); // the reason the stored limit is not the sentence's own
-    expect(longest).toBeLessThanOrEqual(MAX_STORED_HINT);
+    expect(longest).toBeGreaterThan(limits().maxHintLength); // the reason the stored limit is not the sentence's own
+    expect(longest).toBeLessThanOrEqual(maxStoredHint());
   });
 
   it('rejects a round that is not a count Refresh can add one to', () => {

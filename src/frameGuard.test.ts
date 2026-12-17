@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { FRAMED_HEADING, FRAMED_LINK, FRAMED_TEXT, isFramed, refusesFrame, showFramedNotice } from './frameGuard';
+import { isFramed, refusesFrame, showFramedNotice } from './frameGuard';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -41,14 +41,15 @@ describe('the frame guard', () => {
     const href = 'https://example.test/elegant-password/#scoring';
     showFramedNotice(root, href);
     expect(root.querySelector('span')).toBeNull();
-    expect(root.querySelector('h1')?.textContent).toBe(FRAMED_HEADING);
-    expect(root.textContent).toContain(FRAMED_TEXT);
+    expect(root.querySelector('h1')?.textContent).toBe('Elegant Passwords opens in its own tab');
+    expect(root.textContent).toContain("This page has put it inside another site's page, where what you type and copy could be watched or covered. It runs only on its own.");
     const link = root.querySelector('a')!;
-    expect(link.textContent).toBe(FRAMED_LINK);
+    expect(link.textContent).toBe('Open Elegant Passwords in a new tab');
     expect(link.href).toBe(href);
     expect(link.target).toBe('_blank');
     expect(link.rel.split(' ')).toEqual(expect.arrayContaining(['noopener', 'noreferrer']));
     expect(root.querySelector('code')?.textContent).toBe(href);
+    expect(root.querySelector('code')?.parentElement?.textContent).toBe(`Or go to ${href}`);
     expect(root.querySelector('[style]')).toBeNull(); // no inline style: the CSP's style-src forbids it
   });
 });

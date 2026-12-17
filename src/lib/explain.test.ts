@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { changedWordsOf, easedIn, easedLine, separatorPhrase, shiftReasons, twistLine, twistOptionsLine, typingLines } from './explain';
-import { DEFAULT_REQUIREMENTS } from './generate';
+import { defaultRequirements } from './generate';
 import { generate } from './engine';
 import { fromSentence } from './fromSentence';
 import { scoreCold } from './score';
@@ -30,7 +30,7 @@ describe('the "Why?" sentences', () => {
   });
 
   it('give five "Fast to type" lines for any suggestion, the separator\'s last', () => {
-    const r = generate({ ...DEFAULT_REQUIREMENTS, count: 3 }, { rng: seeded(3) });
+    const r = generate({ ...defaultRequirements(), count: 3 }, { rng: seeded(3) });
     for (const s of r.suggestions) {
       const lines = typingLines(s);
       expect(lines).toHaveLength(5);
@@ -38,7 +38,7 @@ describe('the "Why?" sentences', () => {
       expect(lines[4]).toBe(separatorPhrase(s.separator, s.separatorOptions));
     }
     // "b2b" typed with its capital: the Shift line names it, never "1 Shift press ()" (item 12).
-    const b2b = fromSentence('b2b sales grow fast', { ...DEFAULT_REQUIREMENTS, twists: 0, allowedSymbols: ';', count: 3 }, undefined, { rng: seeded(1) });
+    const b2b = fromSentence('b2b sales grow fast', { ...defaultRequirements(), twists: 0, allowedSymbols: ';', count: 3 }, undefined, { rng: seeded(1) });
     for (const s of b2b.suggestions) expect(typingLines(s)[0], s.password).toMatch(/^\d+ Shift press(es)? \([^)]+\)\./);
   });
 

@@ -3,8 +3,8 @@ title: Passwords
 status: live
 summary: The app's main page, in three columns (Options, Suggestions, Testing), where a draft of settings becomes a batch of suggested passwords.
 routes: [/]
-tests: [src/App.renders.test.tsx]
-sources: [src/App.tsx, src/main.tsx, src/frameGuard.ts, src/styles.css, 'src/assets/**', 'src/state/{PasswordsProvider,sessionStore,configStore,storage,slow}.*', 'src/components/{ApplyBar,controls,hooks,icons,SuggestionCard,SelectedList.SessionControls,columnScroll,scrollbars}.*', 'src/App.ErrorBoundary.*', 'src/lib/{pipeline,cache,sort}.*', src/lib/choices.ts, src/components/README.md, src/state/README.md]
+tests: [src/App.renders.test.tsx, src/App.domains.test.tsx]
+sources: [src/App.tsx, src/main.tsx, src/frameGuard.ts, src/styles.css, 'src/assets/**', 'src/state/{PasswordsProvider,sessionStore,configStore,storage,slow}.*', 'src/components/{ApplyBar,controls,hooks,icons,Message,Needs,SuggestionCard,SelectedList.SessionControls,columnScroll,scrollbars}.*', 'src/catalog/languages/*/messages/web.json', src/catalog/web.ts, 'src/App.ErrorBoundary.*', 'src/lib/{pipeline,cache,sort}.*', src/lib/choices.ts, src/components/README.md, src/state/README.md]
 ---
 
 The page a person lands on, and where the whole job is done: tell it about the site, pick a password, try it, keep it.

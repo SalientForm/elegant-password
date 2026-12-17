@@ -3,7 +3,8 @@
 // store has a parse function that turns unknown JSON into a known shape or
 // a default, so nothing read from the browser is trusted.
 
-import { MAX_LENGTH, MAX_MADE_HINT_LENGTH } from '../lib/validation';
+import { maxMadeHintLength } from '../lib/validation';
+import { limits } from '../lib/catalog';
 
 export interface KeyValueStore {
   getItem(key: string): string | null;
@@ -94,11 +95,11 @@ export const keyOf =
     isString(x) && Object.hasOwn(o, x);
 
 /** The longest hint a stored password carries: the longest the engine makes (its sentence at the cap, and what fitting adds). */
-export const MAX_STORED_HINT = MAX_MADE_HINT_LENGTH;
+export const maxStoredHint = () => maxMadeHintLength();
 // A stored password and its hint, no longer than the app ever makes them. Every stored password is scored as the
 // page is drawn, on every load, and text far past these lengths could hold the tab for good.
-export const isStoredPassword = (x: unknown): x is string => isString(x) && x !== '' && x.length <= MAX_LENGTH;
-export const isStoredHint = (x: unknown): x is string => isString(x) && x.length <= MAX_STORED_HINT;
+export const isStoredPassword = (x: unknown): x is string => isString(x) && x !== '' && x.length <= limits().maxLength;
+export const isStoredHint = (x: unknown): x is string => isString(x) && x.length <= maxStoredHint();
 
 // Where secrets may be kept in the browser's storage. On GitHub Pages the
 // app shares its origin (salientform.github.io) with every other site the

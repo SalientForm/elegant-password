@@ -3,29 +3,24 @@
 // schema, the package's API, tep's flags, help, messages and wizard, and the
 // Fun page's CLI prompt all read this table, so none of them can disagree
 // with another. tep adds its own output settings (src/cli/fields.ts). And the
-// names it takes for app modes, typing modes and site presets: derived from
-// the labels in the shared core, never a second list kept by hand, so a
-// preset added to the app is a name tep knows; with "did you mean" for a
-// name that is not one.
+// names it takes for app modes, typing modes, site presets, strength presets
+// and choices: each one's stable id (and its aliases), never made from its
+// label, so a translated label renames nothing and a preset added to the app
+// is a name tep knows; with "did you mean" for a name that is not one.
 
-import { APP_MODES, COMFORT_CHOICES, LENGTH_TAG_CHOICES, SEPARATOR_KINDS, SHRINK_CHOICES, SORT_CHOICES, type AppMode, type Choice } from '../choices';
-import { TYPING_MODES, type TypingMode } from '../difficulty';
-import { SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE, type SentenceOptions } from '../fromSentence';
-import { SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../generate';
+import { derived, limits } from '../catalog';
+import { appModes, comfortChoices, lengthTagChoices, separatorKinds, shrinkChoices, sortChoices, type AppMode, type NamedChoice } from '../choices';
+import { typingModes, type TypingMode } from '../difficulty';
+import type { SentenceOptions } from '../fromSentence';
+import { separatorExample, strengthPresets, type Requirements } from '../generate';
 import { lookupKey } from '../keyboard';
-import { PROFILE_LABELS } from '../modeProfiles';
-import { SITE_PRESETS, type SitePreset } from '../sitePresets';
-import { lowerFirst } from '../text';
-import { FIELD_LABELS, isSymbol, MIN_LENGTH, MAX_COUNT, MAX_DIGITS, MAX_INITIALS, MAX_LENGTH, MAX_MADE_UP, MAX_SHORTHAND, MAX_SYMBOLS, MAX_TARGET_BITS, MAX_TWISTS, MAX_LOWERCASE, MAX_UPPERCASE, MIN_COUNT } from '../validation';
+import { profileLabels } from '../modeProfiles';
+import { sitePresets, type SitePreset } from '../sitePresets';
+import { commas, plain } from '../messages';
+import { asClause, lowerFirst } from '../text';
+import { fieldLabels, isSymbol, maxDigits } from '../validation';
 
 // ---------------------------------------------------------------- names
-
-/** A label as a name to type: "Short max (16)" -> "short-max-16", "8-20, few symbols" -> "8-20-few-symbols". */
-export const slugOf = (label: string) =>
-  label
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 
 /** Edit distance counting a swap of two neighbouring letters as one edit ("spcae" is one from "space"), for "did you mean". */
 export function distance(a: string, b: string): number {
@@ -62,10 +57,14 @@ export function closest(input: string, candidates: readonly string[]): string | 
   return best !== undefined && bestD <= Math.max(1, Math.floor(Math.max(typed.length, best.length) / 3)) ? best : undefined;
 }
 
-/** " Did you mean x?" for the candidate `input` is most likely a slip for, after `lead`; nothing when none is close. */
-export const meant = (input: string, candidates: readonly string[], lead = ' ') => {
+/**
+ * " Did you mean x?" for the candidate `input` is most likely a slip for, to
+ * follow a sentence, or ". Did you mean x?" to end a clause and follow it;
+ * nothing when none is close.
+ */
+export const meant = (input: string, candidates: readonly string[], after: 'sentence' | 'clause' = 'sentence') => {
   const near = closest(input, candidates);
-  return near ? `${lead}Did you mean ${near}?` : '';
+  return near ? plain(after === 'sentence' ? 'config.meant.afterSentence' : 'config.meant.afterClause', { name: near }) : '';
 };
 
 export interface Named<T> {
@@ -77,38 +76,36 @@ export interface Named<T> {
 }
 
 /** The app modes by id. */
-export const APP_MODE_NAMES: readonly Named<AppMode>[] = APP_MODES.map((m) => ({ name: m.id, aliases: [], label: m.label, value: m.id }));
+export const appModeNames = (): readonly Named<AppMode>[] => derived('config.appModeNames', () => appModes().map((m) => ({ name: m.id, aliases: [...m.aliases], label: m.label, value: m.id })));
 
-/** The typing modes: their ids, and their labels where those differ ("minimal-quick" for quick). */
-export const MODE_NAMES: readonly Named<TypingMode>[] = TYPING_MODES.map((m) => ({
-  name: m.id,
-  aliases: slugOf(m.label) === m.id ? [] : [slugOf(m.label)],
-  label: m.label,
-  value: m.id,
-}));
+/** The typing modes by id, with their aliases ("minimal-quick" for quick). */
+export const modeNames = (): readonly Named<TypingMode>[] => derived('config.modeNames', () => typingModes().map((m) => ({ name: m.id, aliases: [...m.aliases], label: m.label, value: m.id })));
 
-/** The site presets by name. */
-export const SITE_NAMES: readonly Named<SitePreset>[] = SITE_PRESETS.map((p) => ({ name: slugOf(p.label), aliases: [], label: p.label, value: p }));
+/** The site presets by id. */
+export const siteNames = (): readonly Named<SitePreset>[] => derived('config.siteNames', () => sitePresets().map((p) => ({ name: p.id, aliases: [...p.aliases], label: p.label, value: p })));
 
 export type Lookup<T> = { ok: true; value: T; name: string } | { ok: false; error: string };
 
+/** What a lookup names: its messages are config.lookup.<what>.*. */
+export type NamedKind = 'typingMode' | 'appMode' | 'sitePreset';
+
+/** The names there are, as a message lists them: "quick (or minimal-quick), ten-finger". */
+export const namesListed = (names: readonly Named<unknown>[]) => commas(names.map((n) => (n.aliases.length ? plain('config.lookup.withAliases', { name: n.name, aliases: commas(n.aliases) }) : n.name)));
+
 /** The entry `input` names, or a message listing the names there are and the likeliest one meant. */
-export function lookup<T>(what: string, names: readonly Named<T>[], input: string): Lookup<T> {
+export function lookup<T>(what: NamedKind, names: readonly Named<T>[], input: string): Lookup<T> {
   const typed = input.trim().toLowerCase();
   const hit = names.find((n) => n.name === typed || n.aliases.includes(typed));
   if (hit) return { ok: true, value: hit.value, name: hit.name };
-  return {
-    ok: false,
-    error: `"${input}" is not ${/^[aeiou]/.test(what) ? 'an' : 'a'} ${what}. The ${what}s are: ${names.map((n) => (n.aliases.length ? `${n.name} (or ${n.aliases.join(', ')})` : n.name)).join(', ')}.${meant(typed, names.flatMap((n) => [n.name, ...n.aliases]))}`,
-  };
+  return { ok: false, error: plain(`config.lookup.${what}.unknown`, { input, names: namesListed(names), meant: meant(typed, names.flatMap((n) => [n.name, ...n.aliases])) }) };
 }
 
 /** An app mode's name as a configuration writes it. */
-export const appModeName = (mode: AppMode) => APP_MODE_NAMES.find((m) => m.value === mode)!.name;
+export const appModeName = (mode: AppMode) => appModeNames().find((m) => m.value === mode)!.name;
 /** A typing mode's name as a configuration writes it. */
-export const modeName = (mode: TypingMode) => MODE_NAMES.find((m) => m.value === mode)!.name;
+export const modeName = (mode: TypingMode) => modeNames().find((m) => m.value === mode)!.name;
 /** A site preset's name as tep writes it. */
-export const siteName = (preset: SitePreset) => SITE_NAMES.find((s) => s.value === preset)!.name;
+export const siteName = (preset: SitePreset) => siteNames().find((s) => s.value === preset)!.name;
 
 // ---------------------------------------------------------------- settings
 
@@ -121,7 +118,7 @@ export type FieldTarget = { kind: 'req'; key: Exclude<keyof Requirements, 'count
 export type FieldKind =
   | { type: 'int'; min: number; max: number }
   | { type: 'bool' }
-  | { type: 'choice'; choices: readonly Choice<string>[] }
+  | { type: 'choice'; choices: readonly NamedChoice<string>[] }
   /** Allowed symbols: printable keyboard symbols, each once; '' for none. */
   | { type: 'symbols' }
   /** auto, space, none, or one keyboard symbol. */
@@ -152,47 +149,56 @@ const bool: FieldKind = { type: 'bool' };
 const req = (key: Exclude<keyof Requirements, 'count'>): FieldTarget => ({ kind: 'req', key });
 const sentence = (key: keyof SentenceOptions): FieldTarget => ({ kind: 'sentence', key });
 
-/** The separators that are not one symbol, by the names tep takes: the core's labels as names (auto, space, none). */
-export const SEPARATOR_NAMES: readonly { name: string; value: string }[] = SEPARATOR_KINDS.map((c) => ({ name: slugOf(c.label), value: c.value }));
-const separatorNames = SEPARATOR_NAMES.map((s) => s.name);
+/** The separators that are not one symbol, by the names tep takes: their ids (auto, space, none). */
+export const separatorNames = (): readonly { name: string; value: string }[] => derived('config.separatorNames', () => separatorKinds().map((c) => ({ name: c.id, value: c.value })));
 
-/** The shrink style that keeps words whole, also taken by its label's name ("keep"), the web form's word for it. */
-const KEEP = SHRINK_CHOICES.find((c) => c.value === 'none')!;
-const KEEP_NAME = slugOf(KEEP.label);
+/** A choice by its id or one of its aliases (the shrink style that keeps words whole is also "keep", the web form's word for it). */
+const choiceNamed = (choices: readonly NamedChoice<string>[], name: string) => choices.find((c) => c.id === name) ?? choices.find((c) => c.aliases.includes(name));
 
-export const FIELDS: readonly ConfigField[] = [
-  // The site's rules.
-  { name: 'min-length', group: 'rules', target: req('minLength'), label: FIELD_LABELS.minLength, description: 'Shortest password the site accepts', kind: int(MIN_LENGTH, MAX_LENGTH) },
-  { name: 'max-length', group: 'rules', target: req('maxLength'), label: FIELD_LABELS.maxLength, description: 'Longest password the site accepts', kind: int(MIN_LENGTH, MAX_LENGTH) },
-  { name: 'min-uppercase', group: 'rules', target: req('minUppercase'), label: `required ${FIELD_LABELS.minUppercase}`, description: 'Uppercase letters the site requires', kind: int(0, MAX_UPPERCASE) },
-  { name: 'min-lowercase', group: 'rules', target: req('minLowercase'), label: `required ${FIELD_LABELS.minLowercase}`, description: 'Lowercase letters the site requires', kind: int(0, MAX_LOWERCASE) },
-  { name: 'min-digits', group: 'rules', target: req('minDigits'), label: `required ${FIELD_LABELS.minDigits}`, description: 'Digits the site requires', kind: int(0, MAX_DIGITS) },
-  { name: 'min-symbols', group: 'rules', target: req('minSymbols'), label: `required ${FIELD_LABELS.minSymbols}`, description: 'Symbols the site requires', kind: int(0, MAX_SYMBOLS) },
-  { name: 'symbols', group: 'rules', target: req('allowedSymbols'), label: FIELD_LABELS.allowedSymbols, description: 'Symbols the site accepts, as one string; empty for none', kind: { type: 'symbols' } },
-  { name: 'spaces', group: 'rules', target: req('allowSpaces'), label: FIELD_LABELS.allowSpaces, description: 'Whether the site accepts spaces', kind: bool },
-  // How the user likes passwords made: what a typing mode fills in.
-  { name: 'strength', group: 'options', target: req('targetBits'), label: lowerFirst(PROFILE_LABELS.targetBits), description: `Target strength: ${STRENGTH_PRESETS.map((p) => slugOf(p.label)).join(', ')}, or bits (0-${MAX_TARGET_BITS})`, kind: { type: 'strength' } },
-  { name: 'shortest', group: 'options', target: req('shortest'), label: lowerFirst(PROFILE_LABELS.shortest), description: PROFILE_LABELS.shortest, kind: bool },
-  { name: 'comfort', group: 'options', target: req('comfort'), label: lowerFirst(PROFILE_LABELS.comfort), description: 'Typing comfort: which share of words to use', kind: { type: 'choice', choices: COMFORT_CHOICES } },
-  { name: 'avoid-pinky', group: 'options', target: req('avoidPinkyStretch'), label: lowerFirst(PROFILE_LABELS.avoidPinkyStretch), description: PROFILE_LABELS.avoidPinkyStretch, kind: bool },
-  { name: 'shift-reach', group: 'options', target: req('shiftReach'), label: PROFILE_LABELS.shiftReach.replace(/^Keep/, 'keep'), description: PROFILE_LABELS.shiftReach, kind: bool },
-  { name: 'ease-swaps', group: 'options', target: req('easeSwaps'), label: lowerFirst(PROFILE_LABELS.easeSwaps), description: PROFILE_LABELS.easeSwaps, kind: bool },
-  { name: 'separator', group: 'options', target: req('separator'), label: lowerFirst(PROFILE_LABELS.separator), description: `Between words: ${separatorNames.join(', ')}, or one allowed symbol`, kind: { type: 'separator' } },
-  { name: 'number', group: 'options', target: req('includeNumber'), label: lowerFirst(PROFILE_LABELS.includeNumber), description: `${PROFILE_LABELS.includeNumber} even when digits are not required`, kind: bool },
-  { name: 'swaps', group: 'options', target: req('twists'), label: lowerFirst(PROFILE_LABELS.twists), description: `${PROFILE_LABELS.twists} per password`, kind: int(0, MAX_TWISTS) },
-  { name: 'initials', group: 'options', target: req('initials'), label: lowerFirst(PROFILE_LABELS.initials), description: 'Words typed as one capital letter', kind: int(0, MAX_INITIALS) },
-  { name: 'two-letter', group: 'options', target: req('shorthand'), label: lowerFirst(PROFILE_LABELS.shorthand), description: 'Words typed as two letters', kind: int(0, MAX_SHORTHAND) },
-  { name: 'made-up', group: 'options', target: req('madeUp'), label: lowerFirst(PROFILE_LABELS.madeUp), description: 'Nouns replaced by made-up key rolls', kind: int(0, MAX_MADE_UP) },
-  { name: 'glue', group: 'options', target: req('glue'), label: lowerFirst(PROFILE_LABELS.glue), description: 'Attach numbers and small-word initials to the next word', kind: bool },
-  // How every sentence is fitted to the rules: one drawn, or the user's own (typed or edited in the app, or --sentence).
-  { name: 'shrink', group: 'sentence', target: sentence('shrink'), label: 'shrink style', description: `How long words are shrunk: ${SHRINK_CHOICES.map((c) => (c === KEEP ? `${c.value} (or ${KEEP_NAME}: ${lowerFirst(c.hint).replace(/\.$/, '')})` : c.value)).join(', ')}`, kind: { type: 'choice', choices: SHRINK_CHOICES } },
-  { name: 'shrink-from', group: 'sentence', target: sentence('shrinkFrom'), label: 'shrink words from', description: 'Shrink words of this many letters or more', kind: int(SHRINK_FROM_RANGE.min, SHRINK_FROM_RANGE.max) },
-  { name: 'target-length', group: 'sentence', target: sentence('targetLength'), label: 'target length', description: 'Compress toward this many characters, or none (or max): toward the maximum length', kind: { type: 'target-length' } },
-  { name: 'drop', group: 'sentence', target: sentence('allowDropping'), label: 'dropping words', description: 'Words may be dropped to fit', kind: bool },
-  { name: 'small-initials', group: 'sentence', target: sentence('smallWordInitials'), label: 'small-word initials', description: 'Small words ("for", "the") become one capital letter', kind: bool },
-  { name: 'padding', group: 'sentence', target: sentence('padding'), label: 'padding', description: 'Pad a sentence under the minimum length', kind: bool },
-  { name: 'length-tag', group: 'sentence', target: sentence('lengthTag'), label: 'length tag', description: 'The tag that ends padding', kind: { type: 'choice', choices: LENGTH_TAG_CHOICES } },
-];
+/** Every setting a configuration can hold, in its order, built from the catalogue's labels and limits. */
+export const configFields = (): readonly ConfigField[] =>
+  derived('config.fields', (): readonly ConfigField[] => {
+    const labels = fieldLabels();
+    const headings = profileLabels();
+    const L = limits();
+    const separators = separatorNames().map((s) => s.name);
+    const required = (label: string) => plain('config.field.required', { label });
+    const said = (name: string, params?: Record<string, string | number>) => plain(`config.field.${name}.description`, params);
+    const labelled = (name: string) => plain(`config.field.${name}.label`);
+    return [
+      // The site's rules.
+      { name: 'min-length', group: 'rules', target: req('minLength'), label: labels.minLength, description: said('min-length'), kind: int(L.minLength, L.maxLength) },
+      { name: 'max-length', group: 'rules', target: req('maxLength'), label: labels.maxLength, description: said('max-length'), kind: int(L.minLength, L.maxLength) },
+      { name: 'min-uppercase', group: 'rules', target: req('minUppercase'), label: required(labels.minUppercase), description: said('min-uppercase'), kind: int(0, L.maxUppercase) },
+      { name: 'min-lowercase', group: 'rules', target: req('minLowercase'), label: required(labels.minLowercase), description: said('min-lowercase'), kind: int(0, L.maxLowercase) },
+      { name: 'min-digits', group: 'rules', target: req('minDigits'), label: required(labels.minDigits), description: said('min-digits'), kind: int(0, maxDigits()) },
+      { name: 'min-symbols', group: 'rules', target: req('minSymbols'), label: required(labels.minSymbols), description: said('min-symbols'), kind: int(0, L.maxSymbols) },
+      { name: 'symbols', group: 'rules', target: req('allowedSymbols'), label: labels.allowedSymbols, description: said('symbols'), kind: { type: 'symbols' } },
+      { name: 'spaces', group: 'rules', target: req('allowSpaces'), label: labels.allowSpaces, description: said('spaces'), kind: bool },
+      // How the user likes passwords made: what a typing mode fills in.
+      { name: 'strength', group: 'options', target: req('targetBits'), label: lowerFirst(headings.targetBits), description: said('strength', { presets: commas(strengthPresets().map((p) => p.id)), max: L.maxTargetBits }), kind: { type: 'strength' } },
+      { name: 'shortest', group: 'options', target: req('shortest'), label: lowerFirst(headings.shortest), description: headings.shortest, kind: bool },
+      { name: 'comfort', group: 'options', target: req('comfort'), label: lowerFirst(headings.comfort), description: said('comfort'), kind: { type: 'choice', choices: comfortChoices() } },
+      { name: 'avoid-pinky', group: 'options', target: req('avoidPinkyStretch'), label: lowerFirst(headings.avoidPinkyStretch), description: headings.avoidPinkyStretch, kind: bool },
+      { name: 'shift-reach', group: 'options', target: req('shiftReach'), label: lowerFirst(headings.shiftReach), description: headings.shiftReach, kind: bool },
+      { name: 'ease-swaps', group: 'options', target: req('easeSwaps'), label: lowerFirst(headings.easeSwaps), description: headings.easeSwaps, kind: bool },
+      { name: 'separator', group: 'options', target: req('separator'), label: lowerFirst(headings.separator), description: said('separator', { separators: commas(separators) }), kind: { type: 'separator' } },
+      { name: 'number', group: 'options', target: req('includeNumber'), label: lowerFirst(headings.includeNumber), description: said('number', { heading: headings.includeNumber }), kind: bool },
+      { name: 'swaps', group: 'options', target: req('twists'), label: lowerFirst(headings.twists), description: said('swaps', { heading: headings.twists }), kind: int(0, L.maxTwists) },
+      { name: 'initials', group: 'options', target: req('initials'), label: lowerFirst(headings.initials), description: said('initials'), kind: int(0, L.maxInitials) },
+      { name: 'two-letter', group: 'options', target: req('shorthand'), label: lowerFirst(headings.shorthand), description: said('two-letter'), kind: int(0, L.maxShorthand) },
+      { name: 'made-up', group: 'options', target: req('madeUp'), label: lowerFirst(headings.madeUp), description: said('made-up'), kind: int(0, L.maxMadeUp) },
+      { name: 'glue', group: 'options', target: req('glue'), label: lowerFirst(headings.glue), description: said('glue'), kind: bool },
+      // How every sentence is fitted to the rules: one drawn, or the user's own (typed or edited in the app, or --sentence).
+      { name: 'shrink', group: 'sentence', target: sentence('shrink'), label: labelled('shrink'), description: said('shrink', { choices: commas(shrinkChoices().map((c) => (c.aliases.length ? plain('config.field.shrink.aliased', { id: c.id, aliases: commas(c.aliases), hint: asClause(c.hint) }) : c.id))) }), kind: { type: 'choice', choices: shrinkChoices() } },
+      { name: 'shrink-from', group: 'sentence', target: sentence('shrinkFrom'), label: labelled('shrink-from'), description: said('shrink-from'), kind: int(L.shrinkFrom.min, L.shrinkFrom.max) },
+      { name: 'target-length', group: 'sentence', target: sentence('targetLength'), label: labelled('target-length'), description: said('target-length'), kind: { type: 'target-length' } },
+      { name: 'drop', group: 'sentence', target: sentence('allowDropping'), label: labelled('drop'), description: said('drop'), kind: bool },
+      { name: 'small-initials', group: 'sentence', target: sentence('smallWordInitials'), label: labelled('small-initials'), description: said('small-initials'), kind: bool },
+      { name: 'padding', group: 'sentence', target: sentence('padding'), label: labelled('padding'), description: said('padding'), kind: bool },
+      { name: 'length-tag', group: 'sentence', target: sentence('lengthTag'), label: labelled('length-tag'), description: said('length-tag'), kind: { type: 'choice', choices: lengthTagChoices() } },
+    ];
+  });
 
 /**
  * What the keys of a tep.yml's `output` section accept. The section is tep's
@@ -201,33 +207,36 @@ export const FIELDS: readonly ConfigField[] = [
  * (src/cli/fields.ts), and the package, which reads the file and leaves the
  * section out, check it the same way.
  */
-export const OUTPUT_KINDS = { count: int(MIN_COUNT, MAX_COUNT), sort: { type: 'choice', choices: SORT_CHOICES } } satisfies Record<string, FieldKind>;
+export const outputKinds = () => derived('config.outputKinds', () => ({ count: int(limits().minCount, limits().maxCount), sort: { type: 'choice', choices: sortChoices() } }) satisfies Record<string, FieldKind>);
 
-export const fieldNamed = (name: string) => FIELDS.find((f) => f.name === name);
-export const reqField = (key: keyof Requirements) => FIELDS.find((f) => f.target.kind === 'req' && f.target.key === key);
-export const fieldsIn = (group: FieldGroup) => FIELDS.filter((f) => f.group === group);
+export const fieldNamed = (name: string) => configFields().find((f) => f.name === name);
+export const reqField = (key: keyof Requirements) => configFields().find((f) => f.target.kind === 'req' && f.target.key === key);
+export const fieldsIn = (group: FieldGroup) => configFields().filter((f) => f.group === group);
 
 /** The config key path of a field: "rules.max-length". */
 export const keyPath = (f: Pick<ConfigField<string, unknown>, 'group' | 'name'>) => `${f.group}.${f.name}`;
 
-export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+/** A value read, or why it cannot be: `asked` when the reason ends by asking which name was meant ("Did you mean x?"). */
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string; asked?: boolean };
 
-/** The strength presets by name, with the bits each stands for. */
-export const STRENGTH_NAMES = STRENGTH_PRESETS.map((p) => ({ name: slugOf(p.label), bits: p.bits, label: p.label }));
-/** The strongest preset is also taken by its name's first word ("master"): short enough to type, and it cannot be mistaken. */
-const STRONGEST = STRENGTH_NAMES.reduce((a, b) => (b.bits > a.bits ? b : a));
-const STRONGEST_SHORT = STRONGEST.name.split('-')[0]!;
-const STRENGTH_ALIASES = new Map<string, number>(STRONGEST_SHORT !== STRONGEST.name && !STRENGTH_NAMES.some((s) => s.name === STRONGEST_SHORT) ? [[STRONGEST_SHORT, STRONGEST.bits]] : []);
+/** The strength presets by id, with the bits each stands for. */
+export const strengthNames = (): readonly { name: string; bits: number; label: string }[] => derived('config.strengthNames', () => strengthPresets().map((p) => ({ name: p.id, bits: p.bits, label: p.label })));
+/** The presets' other names, with their bits: "master" for the strongest, short enough to type. */
+const strengthAliases = () => derived('config.strengthAliases', () => new Map<string, number>(strengthPresets().flatMap((p) => p.aliases.map((a) => [a, p.bits] as const))));
 /** Every name a strength preset is taken by, the aliases last. */
-export const STRENGTH_INPUTS: readonly string[] = [...STRENGTH_NAMES.map((s) => s.name), ...STRENGTH_ALIASES.keys()];
+export const strengthInputs = (): readonly string[] => derived('config.strengthInputs', () => [...strengthNames().map((s) => s.name), ...strengthAliases().keys()]);
 
-const describeChar = (c: string) => (c === ' ' ? 'a space' : /[A-Za-z]/.test(c) ? `the letter "${c}"` : /\d/.test(c) ? `the digit "${c}"` : `"${c}"`);
+const describeChar = (c: string) => plain(c === ' ' ? 'config.char.space' : /[A-Za-z]/.test(c) ? 'config.char.letter' : /\d/.test(c) ? 'config.char.digit' : 'config.char.other', { c });
 
-/** Why `c` cannot be an allowed symbol or a separator symbol, or undefined when it can. */
-export function symbolProblem(c: string): string | undefined {
-  if (c === ' ') return 'a space is not a symbol; spaces are allowed with --spaces (spaces: true)';
-  if (!isSymbol(c)) return `${describeChar(c)} is not a symbol; letters and digits are always allowed, so list only symbols`;
-  if (!lookupKey(c)) return `"${c}" is not on a standard keyboard`;
+/**
+ * Why `c` cannot be an allowed symbol or a separator symbol, or undefined
+ * when it can. `spacesHow` says how spaces are allowed instead: by the key
+ * and flag (config.symbol.spacesHow), or a front end's own words for it.
+ */
+export function symbolProblem(c: string, spacesHow?: string): string | undefined {
+  if (c === ' ') return plain('config.symbol.space', { how: spacesHow ?? plain('config.symbol.spacesHow') });
+  if (!isSymbol(c)) return plain('config.symbol.notSymbol', { char: describeChar(c) });
+  if (!lookupKey(c)) return plain('config.symbol.offKeyboard', { c });
   return undefined;
 }
 
@@ -263,62 +272,67 @@ export function shownValue(raw: unknown): string {
  * A value as written (a flag's text, or a YAML scalar) in the engine's
  * terms, or why it cannot be one. Messages say what was found and what is
  * expected, without the flag or key: the caller adds where it came from.
+ * `spacesHow` is passed on to symbolProblem.
  */
-export function parseValue(f: FieldOf, raw: unknown): Parsed<unknown> {
+export function parseValue(f: FieldOf, raw: unknown, spacesHow?: string): Parsed<unknown> {
   const shown = shownValue(raw);
   const fail = (error: string): Parsed<unknown> => ({ ok: false, error });
+  /** A reason that ends with "Did you mean x?" when `near` is one. */
+  const failAsking = (id: string, params: Record<string, string | number>, near: string): Parsed<unknown> => ({ ok: false, error: plain(id, { ...params, meant: near }), ...(near ? { asked: true } : {}) });
   /** The number written: a number as it is, or text that is all `digits`. */
   const numberAs = (digits: RegExp) => (typeof raw === 'number' ? raw : typeof raw === 'string' && digits.test(raw.trim()) ? Number(raw.trim()) : Number.NaN);
   const k = f.kind;
   switch (k.type) {
     case 'int': {
       const n = numberAs(/^-?\d+$/);
-      if (!Number.isInteger(n)) return fail(`must be a whole number from ${k.min} to ${k.max}; found ${shown}`);
-      if (n < k.min || n > k.max) return fail(`must be from ${k.min} to ${k.max}; found ${n}`);
+      if (!Number.isInteger(n)) return fail(plain('config.value.int.notWhole', { min: k.min, max: k.max, shown }));
+      if (n < k.min || n > k.max) return fail(plain('config.value.int.range', { min: k.min, max: k.max, n }));
       return { ok: true, value: n };
     }
     case 'bool':
-      return typeof raw === 'boolean' ? { ok: true, value: raw } : fail(`must be true or false; found ${shown}`);
+      return typeof raw === 'boolean' ? { ok: true, value: raw } : fail(plain('config.value.bool', { shown }));
     case 'choice': {
-      const values = k.choices.map((c) => c.value);
+      const values = k.choices.map((c) => c.id);
       const typed = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-      if (values.includes(typed)) return { ok: true, value: typed };
-      if (f.name === 'shrink' && typed === KEEP_NAME) return { ok: true, value: KEEP.value }; // the app's word for it
-      return fail(`must be one of ${values.join(', ')}; found ${shown}${meant(typed, values, '. ')}`);
+      const named = choiceNamed(k.choices, typed);
+      if (named) return { ok: true, value: named.value };
+      return failAsking('config.value.choice', { values: commas(values), shown }, meant(typed, values, 'clause'));
     }
     case 'symbols': {
-      if (typeof raw !== 'string') return fail(`must be a string of symbols, such as "!@#$%"; found ${shown}`);
+      if (typeof raw !== 'string') return fail(plain('config.value.symbols.notText', { shown }));
       const seen = new Set<string>();
       for (const c of raw) {
-        const problem = symbolProblem(c);
-        if (problem) return fail(`cannot include ${describeChar(c)}: ${problem}`);
-        if (seen.has(c)) return fail(`lists "${c}" twice`);
+        const problem = symbolProblem(c, spacesHow);
+        if (problem) return fail(plain('config.value.symbols.cannotInclude', { char: describeChar(c), problem }));
+        if (seen.has(c)) return fail(plain('config.value.symbols.twice', { c }));
         seen.add(c);
       }
       return { ok: true, value: raw };
     }
     case 'separator': {
-      const named = SEPARATOR_NAMES.find((s) => s.name === raw);
+      const named = separatorNames().find((s) => s.name === raw);
       if (named) return { ok: true, value: named.value };
-      if (typeof raw !== 'string' || [...raw].length !== 1) return fail(`must be ${separatorNames.join(', ')}, or one symbol such as "${SEPARATOR_EXAMPLE}"; found ${shown}${meant(typeof raw === 'string' ? raw : '', separatorNames, '. ')}`);
-      const problem = symbolProblem(raw);
-      return problem ? fail(`must be ${separatorNames.join(', ')}, or one symbol; ${problem}`) : { ok: true, value: raw };
+      const names = separatorNames().map((s) => s.name);
+      if (typeof raw !== 'string' || [...raw].length !== 1) return failAsking('config.value.separator.notOne', { names: commas(names), example: separatorExample(), shown }, meant(typeof raw === 'string' ? raw : '', names, 'clause'));
+      const problem = symbolProblem(raw, spacesHow);
+      return problem ? fail(plain('config.value.separator.notSymbol', { names: commas(names), problem })) : { ok: true, value: raw };
     }
     case 'strength': {
-      const expected = `must be ${STRENGTH_NAMES.map((s) => s.name).join(', ')}, or a number of bits from 0 to ${MAX_TARGET_BITS}; found ${shown}`;
-      const named = typeof raw === 'string' ? (STRENGTH_NAMES.find((s) => s.name === raw)?.bits ?? STRENGTH_ALIASES.get(raw)) : undefined;
+      const most = limits().maxTargetBits;
+      const expected = (near = '') => failAsking('config.value.strength.expected', { names: commas(strengthNames().map((s) => s.name)), max: most, shown }, near);
+      const named = typeof raw === 'string' ? (strengthNames().find((s) => s.name === raw)?.bits ?? strengthAliases().get(raw)) : undefined;
       if (named !== undefined) return { ok: true, value: named };
       const n = numberAs(/^\d+(\.\d+)?$/);
-      if (typeof raw === 'string' && Number.isNaN(n)) return fail(`${expected}${meant(raw, STRENGTH_INPUTS, '. ')}`);
-      if (!Number.isFinite(n)) return fail(expected);
-      if (n < 0 || n > MAX_TARGET_BITS) return fail(`must be from 0 to ${MAX_TARGET_BITS} bits; found ${n}`);
+      if (typeof raw === 'string' && Number.isNaN(n)) return expected(meant(raw, strengthInputs(), 'clause'));
+      if (!Number.isFinite(n)) return expected();
+      if (n < 0 || n > most) return fail(plain('config.value.strength.range', { max: most, n }));
       return { ok: true, value: n };
     }
     case 'target-length': {
       if (raw === 'none' || raw === 'max' || raw === null) return { ok: true, value: null }; // none: toward the maximum length, as the app's "max" says
-      const { min, max } = TARGET_LENGTH_RANGE;
+      const { min, max } = limits().targetLength;
       const n = numberAs(/^\d+$/);
-      if (!Number.isInteger(n) || n < min || n > max) return fail(`must be none or a whole number from ${min} to ${max}; found ${shown}`);
+      if (!Number.isInteger(n) || n < min || n > max) return fail(plain('config.value.targetLength', { min, max, shown }));
       return { ok: true, value: n };
     }
   }
@@ -328,9 +342,11 @@ export function parseValue(f: FieldOf, raw: unknown): Parsed<unknown> {
 export function formatValue(f: FieldOf, value: unknown): string | number | boolean {
   switch (f.kind.type) {
     case 'separator':
-      return SEPARATOR_NAMES.find((s) => s.value === value)?.name ?? String(value);
+      return separatorNames().find((s) => s.value === value)?.name ?? String(value);
+    case 'choice':
+      return f.kind.choices.find((c) => c.value === value)?.id ?? (value as string);
     case 'strength':
-      return STRENGTH_NAMES.find((s) => s.bits === value)?.name ?? (value as number);
+      return strengthNames().find((s) => s.bits === value)?.name ?? (value as number);
     case 'target-length':
       return value === null ? 'none' : (value as number);
     default:
@@ -342,18 +358,18 @@ export function formatValue(f: FieldOf, value: unknown): string | number | boole
 export function describeValue(f: FieldOf, value: unknown): string {
   switch (f.kind.type) {
     case 'bool':
-      if (f.name === 'spaces') return value ? 'allowed' : 'not allowed';
-      return value ? 'on' : 'off';
+      if (f.name === 'spaces') return plain(value ? 'config.describe.allowed' : 'config.describe.notAllowed');
+      return plain(value ? 'config.describe.on' : 'config.describe.off');
     case 'separator':
-      return value === 'auto' ? 'Auto' : value === ' ' ? 'a space' : value === '' ? 'none' : `"${value}"`;
+      return value === 'auto' ? plain('config.describe.auto') : value === ' ' ? plain('config.char.space') : value === '' ? plain('config.describe.none') : plain('config.describe.quoted', { value: String(value) });
     case 'symbols':
-      return value === '' ? 'none' : `"${value}"`;
+      return value === '' ? plain('config.describe.none') : plain('config.describe.quoted', { value: String(value) });
     case 'strength': {
-      const preset = STRENGTH_NAMES.find((s) => s.bits === value);
-      return preset ? `${preset.label} (${value} bits)` : `${value} bits`;
+      const preset = strengthNames().find((s) => s.bits === value);
+      return plain(preset ? 'config.describe.strengthPreset' : 'config.describe.bits', { label: preset?.label ?? '', bits: value as number });
     }
     case 'target-length':
-      return value === null ? 'none' : String(value);
+      return value === null ? plain('config.describe.none') : String(value);
     case 'choice':
       return f.kind.choices.find((c) => c.value === value)?.label ?? String(value);
     default:

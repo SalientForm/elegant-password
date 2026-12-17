@@ -1,6 +1,7 @@
 // The tep executable: the real terminal, environment and clipboard, handed
 // to main. The bundle (pnpm build:cli) starts here.
 
+import { bundled } from '../catalog/bundled';
 import { systemClipboard } from './clipboard';
 import type { Io } from './io';
 import { main } from './main';
@@ -24,6 +25,7 @@ const io: Io = {
   clipboard: systemClipboard,
 };
 
-void main(process.argv.slice(2), io).then((code) => {
+// main installs the bundled catalogue first, before anything reads it, and exits with code 4 if it fails its check.
+void main(process.argv.slice(2), io, bundled).then((code) => {
   process.exitCode = code;
 });

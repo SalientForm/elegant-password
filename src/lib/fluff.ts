@@ -7,7 +7,8 @@
 // Pieces, in the order they are used:
 //   word      a short word from the pools, only when more than 3 characters short
 //   repeat    a digit or symbol a swap put inside a word, repeated ("$t33l" -> "$t33333l")
-//   sequence  a memorable run of digits ("123", "4321")
+//   sequence  a memorable run of digits ("123", "4321"): the language's
+//             paddingSequences (language.json), by length
 //   marks     a closing mark repeated ("!!")
 //   tag       a self-describing length tag, last: "%50" says the whole password is
 //             50 characters long (the tag included); "@3" says 3 divides the length
@@ -15,9 +16,10 @@
 //             total tag N = length + 1 + digits(N), so 47 characters get "%50" and
 //             48 get "%51", never 53.
 
+import { catalog } from './catalog';
 import { wordsByLength } from './lengthModel';
 import { randomInt, type RandomSource } from './random';
-import { plural } from './text';
+import { commas, plain } from './messages';
 
 export type LengthTag = 'total' | 'factor' | 'none';
 
@@ -58,16 +60,8 @@ export interface FluffInputs {
   rng: RandomSource;
 }
 
-const SEQUENCES: Record<number, readonly string[]> = {
-  1: ['1', '7', '9'],
-  2: ['12', '21', '77', '99'],
-  3: ['123', '321', '789', '987'],
-  4: ['1234', '4321', '2468', '7890'],
-  5: ['12345', '54321', '13579'],
-};
 
 export const MAX_REPEATS = 3;
-const MAX_SEQUENCE = 5;
 /** Words shorter than this are short words, for the padding's choice. */
 export const MIN_WORD = 3;
 const MAX_WORD = 8;
@@ -98,6 +92,8 @@ const pick = <T,>(items: readonly T[], rng: RandomSource): T => items[randomInt(
 /** Fill exactly `R` characters with words, repeats, sequences and marks, in that order of preference. */
 function fill(R: number, short: number, inputs: FluffInputs): { pieces: FluffPiece[]; filled: number } {
   const { separator, words, rng, repeatable, mark } = inputs;
+  // The memorable runs of digits: the first holds runs of one digit, the next of two, and so on.
+  const sequences = catalog().language.language.paddingSequences;
   const sep = separator.length;
   const byLength = wordsByLength(words);
   const pieces: FluffPiece[] = [];
@@ -115,11 +111,11 @@ function fill(R: number, short: number, inputs: FluffInputs): { pieces: FluffPie
       return [{ kind: 'repeat', text: repeatable.char.repeat(k), tokenIndex: repeatable.tokenIndex, char: repeatable.char }, k];
     }
     // A run of digits; a single digit only when there is no mark to use instead.
-    const seqLen = Math.min(MAX_SEQUENCE, left - sep);
-    if (seqLen >= (mark ? 2 : 1)) return [{ kind: 'sequence', text: pick(SEQUENCES[seqLen]!, rng) }, seqLen + sep];
+    const seqLen = Math.min(sequences.length, left - sep);
+    if (seqLen >= (mark ? 2 : 1)) return [{ kind: 'sequence', text: pick(sequences[seqLen - 1]!, rng) }, seqLen + sep];
     if (mark) return [{ kind: 'marks', text: mark.repeat(left) }, left];
     // Nothing exact is possible (a one-character gap with a one-character separator and no mark): overshoot by one sequence.
-    return [{ kind: 'sequence', text: pick(SEQUENCES[1]!, rng) }, 1 + sep];
+    return [{ kind: 'sequence', text: pick(sequences[0]!, rng) }, 1 + sep];
   };
   while (left > 0) {
     const [piece, takes] = next();
@@ -170,12 +166,12 @@ export function applyRepeat(text: string, char: string, extra: string): string {
 }
 
 const SAID: Record<FluffPiece['kind'], (p: FluffPiece) => string> = {
-  word: (p) => `the word “${p.text}”`,
-  repeat: (p) => `“${p.char}” repeated ${plural(p.text.length, 'more time')}`,
-  sequence: (p) => `the digits ${p.text}`,
-  marks: (p) => `“${p.text}” at the end`,
-  tag: (p) => (p.text.startsWith('@') ? `“${p.text}” (${p.number} divides the length before it)` : `“${p.text}” (the whole password is ${p.number} characters)`),
+  word: (p) => plain('core.fluff.word', { text: p.text }),
+  repeat: (p) => plain('core.fluff.repeat', { char: p.char!, n: p.text.length }),
+  sequence: (p) => plain('core.fluff.sequence', { text: p.text }),
+  marks: (p) => plain('core.fluff.marks', { text: p.text }),
+  tag: (p) => plain(p.text.startsWith('@') ? 'core.fluff.factor' : 'core.fluff.total', { text: p.text, n: p.number! }),
 };
 
 /** Plain-language description of a plan, for the card's steps. */
-export const describeFluff = (plan: FluffPlan, min: number): string => `padded to the ${min}-character minimum with ${plan.pieces.map((p) => SAID[p.kind](p)).join(', ')}`;
+export const describeFluff = (plan: FluffPlan, min: number): string => plain('core.fluff.padded', { min, pieces: commas(plan.pieces.map((p) => SAID[p.kind](p))) });

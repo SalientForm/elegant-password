@@ -13,11 +13,12 @@
 // loaded machine as on an idle one.
 
 import { inputsKey, runInputs, type GenerateInputs } from './engine';
-import { FIT_BUDGET, type SentenceOptions } from './fromSentence';
+import { derived, limits } from './catalog';
+import type { SentenceOptions } from './fromSentence';
 import type { FitWork, Requirements } from './generate';
 import { repeatableRandom, type RandomSource } from './random';
-import { plural } from './text';
-import { FIELD_LABELS, MAX_INITIALS, MAX_LENGTH, MAX_SHORTHAND, MIN_LENGTH, MUST_CONTAIN } from './validation';
+import { plain } from './messages';
+import { countWords, fieldLabels, mustContain } from './validation';
 
 /** One change that makes passwords: a requirement or a fitting option set to a value. */
 export type FitFix =
@@ -54,15 +55,6 @@ export const FIT_FIX_TRIALS = 2;
  */
 export const FIT_FIXES_MAX_TRIALS = 64;
 
-/**
- * The fitting work one search may spend over all its tries: what one batch
- * may (FIT_BUDGET in fromSentence.ts). A try of an ordinary sentence spends
- * a few thousand units; a long sentence under rules nothing meets could
- * spend a batch's whole budget on every try. When it is spent the tries
- * left make nothing, so the search ends with the fixes found so far.
- */
-export const FIT_FIXES_WORK = FIT_BUDGET;
-
 const COUNT_KEYS = ['minUppercase', 'minDigits', 'minSymbols', 'minLowercase'] as const;
 /** How far a length is moved one step at a time before the rest of the range is searched by halves. */
 const LINEAR_STEPS = 8;
@@ -78,7 +70,8 @@ export function fitFixes(inputs: GenerateInputs, opts: FitFixOptions = {}): FitF
   const { sentenceOptions = true, optionLimit = 3, ruleLimit = 2, engine = runInputs, maxTrials = FIT_FIXES_MAX_TRIALS } = opts;
   const { req } = inputs;
   let trials = 0;
-  const work: FitWork = { left: FIT_FIXES_WORK };
+  const L = limits();
+  const work: FitWork = { left: L.fitFixesWork };
   // Once the tries are spent every further one fails, so the search ends with what it has found. A change is
   // confirmed by a second trial: drawing and fitting are random, so a value that works only now and then (a sentence
   // that just fits) could fail when applied. Each trial draws from a source seeded with what it tries and which
@@ -113,7 +106,7 @@ export function fitFixes(inputs: GenerateInputs, opts: FitFixOptions = {}): FitF
   tryReq('glue', true);
   tryReq('includeNumber', false);
   tryReq('madeUp', 0);
-  for (const [key, most] of [['initials', MAX_INITIALS], ['shorthand', MAX_SHORTHAND]] as const) {
+  for (const [key, most] of [['initials', L.maxInitials], ['shorthand', L.maxShorthand]] as const) {
     for (let n = req[key] + 1; n <= most; n++) if (tryReq(key, n)) break;
   }
   if (sentenceOptions) {
@@ -126,8 +119,8 @@ export function fitFixes(inputs: GenerateInputs, opts: FitFixOptions = {}): FitF
   // The rules: the nearest value that works, a length first, then a count.
   limit = fixes.length + ruleLimit;
   const rules = [
-    { key: 'maxLength', from: req.maxLength + 1, to: MAX_LENGTH, movable: req.maxLength < MAX_LENGTH },
-    { key: 'minLength', from: req.minLength - 1, to: MIN_LENGTH, movable: req.minLength > MIN_LENGTH },
+    { key: 'maxLength', from: req.maxLength + 1, to: L.maxLength, movable: req.maxLength < L.maxLength },
+    { key: 'minLength', from: req.minLength - 1, to: L.minLength, movable: req.minLength > L.minLength },
     ...COUNT_KEYS.map((key) => ({ key, from: req[key] - 1, to: 0, movable: req[key] !== 0 })),
   ] as const;
   for (const { key, from, to, movable } of rules) {
@@ -162,31 +155,25 @@ function nearest(from: number, to: number, works: (n: number) => boolean): numbe
   return good;
 }
 
-const SENTENCE_LABELS: Record<keyof SentenceOptions, string> = {
-  shrink: 'shrinking',
-  shrinkFrom: 'shrink words from',
-  allowDropping: 'dropping words',
-  smallWordInitials: 'small-word initials',
-  targetLength: 'compress toward',
-  padding: 'padding',
-  lengthTag: 'length tag',
-};
+/** A switch's fix: "turn padding on". */
+const turn = (label: string, on: unknown) => plain(on ? 'core.fix.turnOn' : 'core.fix.turnOff', { label });
 
 /** How each requirement's fix reads, given the value it is set to. */
-const REQ_FIXES: Partial<Record<keyof Requirements, (v: never) => string>> = {
-  maxLength: (v: number) => `raise the maximum length to ${v}`,
-  minLength: (v: number) => `lower the minimum length to ${v}`,
-  ...Object.fromEntries(MUST_CONTAIN.map(({ key, one }) => [key, (v: number) => (v === 0 ? `require no ${one}s` : `require at most ${plural(v, one)}`)])),
-  separator: (v: string) => (v === '' ? 'set the separator to none' : `set the separator to "${v}"`),
-  glue: (v: boolean) => `turn ${FIELD_LABELS.glue} ${v ? 'on' : 'off'}`,
-  includeNumber: (v: boolean) => `turn ${FIELD_LABELS.includeNumber} ${v ? 'on' : 'off'}`,
-  madeUp: (v: number) => (v === 0 ? 'use no made-up nouns' : `use ${plural(v, 'made-up noun')}`),
-  initials: (v: number) => `use ${plural(v, 'capital initial')}`,
-  shorthand: (v: number) => `use ${plural(v, 'two-letter word')}`,
-};
+const reqFixes = (): Partial<Record<keyof Requirements, (v: never) => string>> =>
+  derived('fitFixes.reqFixes', () => ({
+    maxLength: (v: number) => plain('core.fix.maxLength', { n: v }),
+    minLength: (v: number) => plain('core.fix.minLength', { n: v }),
+    ...Object.fromEntries(mustContain().map(({ key }) => [key, (v: number) => countWords(key, 'atMost', v)])),
+    separator: (v: string) => (v === '' ? plain('core.fix.separatorNone') : plain('core.fix.separator', { separator: v })),
+    glue: (v: boolean) => turn(fieldLabels().glue, v),
+    includeNumber: (v: boolean) => turn(fieldLabels().includeNumber, v),
+    madeUp: (v: number) => plain('core.fix.madeUp', { n: v }),
+    initials: (v: number) => plain('core.fix.initials', { n: v }),
+    shorthand: (v: number) => plain('core.fix.shorthand', { n: v }),
+  }));
 
 /** A fix as a phrase that follows "To make passwords, …": "raise the maximum length to 11". Front ends add where to change it. */
 export function describeFix(fix: FitFix): string {
-  if (fix.kind === 'req') return REQ_FIXES[fix.key]?.(fix.value as never) ?? `set ${fix.key} to ${String(fix.value)}`;
-  return fix.key === 'shrink' ? 'shrink long words to their first and last letters' : `turn ${SENTENCE_LABELS[fix.key]} ${fix.value ? 'on' : 'off'}`;
+  if (fix.kind === 'req') return reqFixes()[fix.key]?.(fix.value as never) ?? plain('core.fix.set', { key: fix.key, value: String(fix.value) });
+  return fix.key === 'shrink' ? plain('core.fix.shrinkEnds') : turn(plain(`core.fix.sentence.${fix.key}`), fix.value);
 }

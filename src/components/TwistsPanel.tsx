@@ -1,15 +1,17 @@
 import { memo, useState } from 'react';
-import { mappingBlock, MAX_TWISTS, type Requirements, separatorsFor } from '../lib/generate';
+import { mappingBlock, type Requirements, separatorsFor } from '../lib/generate';
 import { easedText } from '../lib/ease';
 import { isListWord } from '../lib/grammar';
 import { normalizeSentence } from '../lib/text';
-import { PROFILE_LABELS } from '../lib/modeProfiles';
-import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
-import { BUILT_IN_KINDS, BUILT_IN_MAPPINGS, MAPPING_KIND_LABELS, mappingKey, type Mapping } from '../lib/twists';
-import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
+import { profileLabels } from '../lib/modeProfiles';
+import { builtInMappings, builtInSets, customMappingProblem, DEFAULT_MAPPING_SETTINGS, kindLabel, type Mapping, mappingKey, mappingsOf, type MappingSettings } from '../lib/swaps';
+import { defaultTypingMode, type TypingMode } from '../lib/difficulty';
 import { attempt } from '../state/storage';
 import { countOptions, Segmented } from './controls';
 import { ModeChanged } from './RequirementsForm';
+import { limits } from '../lib/catalog';
+import { plain } from '../lib/messages';
+import { Message } from './Message';
 
 interface Props {
   req: Requirements;
@@ -78,7 +80,7 @@ function separatorInUse(req: Requirements): string {
   return choices.length === 1 ? choices[0]! : '';
 }
 
-export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, settings, onSettingsChange, relevant, typingMode = DEFAULT_TYPING_MODE }: Props) {
+export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, settings, onSettingsChange, relevant, typingMode = defaultTypingMode() }: Props) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [error, setError] = useState<string>();
@@ -93,7 +95,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
   const standing = (m: Pick<Mapping, 'from' | 'to'>) => {
     const why = mappingBlock(m, req, separator);
     const applies = relevant ? relevant(m) : true;
-    return { usable: !why && applies, applies, marks: `${why ? ' blocked' : ''}${applies ? '' : ' irrelevant'}`, title: !applies ? `“${m.from}” is not in the sentence` : why && `Skipped: ${why}` };
+    return { usable: !why && applies, applies, marks: `${why ? ' blocked' : ''}${applies ? '' : ' irrelevant'}`, title: !applies ? plain('web.swaps.notInSentence', { from: m.from }) : why && plain('web.swaps.skipped', { why }) };
   };
 
   const toggle = (key: string) =>
@@ -117,32 +119,31 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
   };
 
   // On: switched on, usable under these rules, and able to apply to what is being made.
-  const enabledCount = [...BUILT_IN_MAPPINGS.filter((m) => !disabled.has(mappingKey(m))), ...settings.custom].filter((m) => standing(m).usable).length;
+  const enabledCount = [...builtInMappings().filter((m) => !disabled.has(mappingKey(m))), ...settings.custom].filter((m) => standing(m).usable).length;
 
   return (
     <section className="panel twists">
-      <h2>Swaps</h2>
+      <h2>{plain('web.swaps.heading')}</h2>
       <p className="hint">
-        Symbol swaps and misspellings dropped onto random letters, like <code>amber → @mber</code>. Where they land is
-        random, so each one adds strength.
+        <Message id="web.swaps.intro" />
       </p>
 
       <fieldset>
-        <legend>{PROFILE_LABELS.twists}</legend>
-        <Segmented className="segmented four" options={countOptions(MAX_TWISTS)} value={req.twists} onPick={(twists) => onReqChange({ ...req, twists })} />
+        <legend>{profileLabels().twists}</legend>
+        <Segmented className="segmented four" options={countOptions(limits().maxTwists)} value={req.twists} onPick={(twists) => onReqChange({ ...req, twists })} />
         <ModeChanged option="twists" req={req} typingMode={typingMode} onChange={onReqChange} />
       </fieldset>
 
       <fieldset>
         <legend>
-          Mappings <span className="count">{enabledCount} on</span>
+          {plain('web.swaps.mappings')} <span className="count">{plain('web.swaps.on', { n: enabledCount })}</span>
         </legend>
-        {relevant && <p className="hint">A greyed swap's letters are not in the sentence, so it cannot apply.</p>}
-        {BUILT_IN_KINDS.map((kind) => (
-          <div className="mapping-group" key={kind}>
-            <h3>{MAPPING_KIND_LABELS[kind]}</h3>
+        {relevant && <p className="hint">{plain('web.swaps.greyed')}</p>}
+        {builtInSets().map((set) => (
+          <div className="mapping-group" key={set.id}>
+            <h3>{set.label}</h3>
             <div className="mappings">
-              {BUILT_IN_MAPPINGS.filter((m) => m.kind === kind).map((m) => {
+              {mappingsOf(set.id).map((m) => {
                 const key = mappingKey(m);
                 const on = !disabled.has(key);
                 const { applies, marks, title } = standing(m);
@@ -153,7 +154,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
                     className={`mapping${on ? ' on' : ''}${marks}`}
                     aria-pressed={on}
                     disabled={!applies}
-                    title={title || (on ? 'On: click to skip' : 'Off: click to use')}
+                    title={title || plain(on ? 'web.swaps.onTitle' : 'web.swaps.offTitle')}
                     onClick={() => toggle(key)}
                   >
                     {m.from}→{show(m.to)}
@@ -165,7 +166,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
         ))}
 
         <div className="mapping-group">
-          <h3>{MAPPING_KIND_LABELS.custom}</h3>
+          <h3>{kindLabel('custom')}</h3>
           {settings.custom.length > 0 && (
             <div className="mappings">
               {settings.custom.map((m) => {
@@ -175,7 +176,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
                     {m.from}→{show(m.to)}
                     <button
                       type="button"
-                      aria-label={`Remove ${m.from} to ${show(m.to)}`}
+                      aria-label={plain('web.swaps.remove', { from: m.from, to: show(m.to) })}
                       onClick={() =>
                         onSettingsChange({ ...settings, custom: settings.custom.filter((c) => mappingKey(c) !== mappingKey(m)) })
                       }
@@ -194,13 +195,13 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
               if (e.key === 'Enter') e.stopPropagation(); // Enter here adds the mapping, never submits the draft
             }}
           >
-            <input aria-label="Replace" placeholder="replace" value={from} onChange={(e) => setFrom(e.target.value)} spellCheck={false} />
+            <input aria-label={plain('web.swaps.replace')} placeholder={plain('web.swaps.replacePlaceholder')} value={from} onChange={(e) => setFrom(e.target.value)} spellCheck={false} />
             <span>→</span>
-            <input aria-label="With" placeholder="with" value={to} onChange={(e) => setTo(e.target.value)} spellCheck={false} />
-            <button type="submit">Add</button>
+            <input aria-label={plain('web.swaps.with')} placeholder={plain('web.swaps.withPlaceholder')} value={to} onChange={(e) => setTo(e.target.value)} spellCheck={false} />
+            <button type="submit">{plain('web.swaps.add')}</button>
           </form>
           {error && <p className="field-error">{error}</p>}
-          <p className="hint">Leave “with” empty to drop the letters. Saved in this browser.</p>
+          <p className="hint">{plain('web.swaps.customHint')}</p>
         </div>
       </fieldset>
 
@@ -210,7 +211,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
         onClick={() => onSettingsChange(DEFAULT_MAPPING_SETTINGS)}
         disabled={settings.disabled.length === 0 && settings.custom.length === 0}
       >
-        Reset mappings to defaults
+        {plain('web.swaps.reset')}
       </button>
     </section>
   );

@@ -1023,6 +1023,10 @@
       },
       {
         "kind": "test",
+        "title": "each page loads its own part of the configuration library: the Passwords page none of the Scoring or Fun page's words, each of those its own on the first visit"
+      },
+      {
+        "kind": "test",
         "title": "the Passwords page stays as it was left behind the other pages: a draft, an open Why, a half-typed sentence and the typing test"
       },
       {
@@ -1739,6 +1743,59 @@
       {
         "kind": "test",
         "title": "renders children when nothing throws"
+      },
+      {
+        "kind": "test",
+        "title": "shows the error page in place of the app when the catalogue failed its check at startup"
+      }
+    ]
+  },
+  {
+    "file": "src/App.domains.test.tsx",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "each page's needs"
+      },
+      {
+        "kind": "test",
+        "title": "suffice for the Scoring page"
+      },
+      {
+        "kind": "test",
+        "title": "suffice for the Fun page's two prompts"
+      },
+      {
+        "kind": "test",
+        "title": "suffice for the Passwords page to make its first suggestions"
+      },
+      {
+        "kind": "test",
+        "title": "leave out the domains only another page reads"
+      },
+      {
+        "kind": "group",
+        "title": "<Needs>"
+      },
+      {
+        "kind": "test",
+        "title": "shows the fallback until its domains load, then its children, rendered once"
+      },
+      {
+        "kind": "test",
+        "title": "renders its children at once when its domains are loaded"
+      },
+      {
+        "kind": "test",
+        "title": "shows the error page, naming the file and the path, when a domain fails its check"
+      },
+      {
+        "kind": "group",
+        "title": "a page shown first"
+      },
+      {
+        "kind": "test",
+        "title": "loads its domains on the way: the Scoring page, straight from #/scoring"
       }
     ]
   },
@@ -1961,7 +2018,7 @@
       },
       {
         "kind": "test",
-        "title": "imports only from src/lib, yaml and zod in src/lib/config only, and zxcvbn in the package's zxcvbn entry only"
+        "title": "imports only from src/lib and the catalogue, yaml and zod in src/lib/config only, and zxcvbn in the package's zxcvbn entry only"
       },
       {
         "kind": "test",
@@ -1970,6 +2027,26 @@
       {
         "kind": "test",
         "title": "has tests that reach into neither front end"
+      },
+      {
+        "kind": "group",
+        "title": "src/catalog, the configuration library"
+      },
+      {
+        "kind": "test",
+        "title": "is a leaf: it imports only itself, its JSON files and zod"
+      },
+      {
+        "kind": "test",
+        "title": "uses no browser or Node global, so it loads in both"
+      },
+      {
+        "kind": "test",
+        "title": "has its swap data read by the swap manager alone, src/lib/swaps.ts"
+      },
+      {
+        "kind": "test",
+        "title": "is reached by the front ends only through the core's accessor, src/lib/catalog.ts, but for the source each installs at startup"
       },
       {
         "kind": "group",
@@ -1989,7 +2066,23 @@
       },
       {
         "kind": "test",
+        "title": "the CLI prompt lists none of those inner steps as the shared core the CLI uses"
+      },
+      {
+        "kind": "test",
         "title": "the web builds its inputs, orders its suggestions and reads its badges through the same shared calls"
+      },
+      {
+        "kind": "group",
+        "title": "the catalogue's files each front end carries"
+      },
+      {
+        "kind": "test",
+        "title": "for the web app, the base and its own messages at first load, and each other domain in a chunk of its own"
+      },
+      {
+        "kind": "test",
+        "title": "for tep and the package, the base and their domains, never the web app's messages"
       },
       {
         "kind": "group",
@@ -1997,7 +2090,7 @@
       },
       {
         "kind": "test",
-        "title": "loads nothing that needs Node or the CLI's packages, though the Fun page shows the CLI's prompt; zod only to check a configuration, never yaml"
+        "title": "loads nothing that needs Node or the CLI's packages, though the Fun page shows the CLI's prompt; zod only to check a configuration or the catalogue, never yaml"
       },
       {
         "kind": "group",
@@ -2018,6 +2111,205 @@
       {
         "kind": "test",
         "title": "finds each import cycle as the chain that closes it, counting type-only imports"
+      }
+    ]
+  },
+  {
+    "file": "src/catalog/coverage.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the prose scan"
+      },
+      {
+        "kind": "test",
+        "title": "finds no English prose in the code outside the catalogue"
+      },
+      {
+        "kind": "test",
+        "title": "allows nothing that is not there"
+      },
+      {
+        "kind": "test",
+        "title": "catches a sentence in a string, a template, JSX text and an attribute, and passes the places that stay English"
+      }
+    ]
+  },
+  {
+    "file": "src/catalog/load.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the bundled catalogue"
+      },
+      {
+        "kind": "test",
+        "title": "passes its check: us-qwerty and English"
+      },
+      {
+        "kind": "test",
+        "title": "is built once, and frozen all the way down"
+      },
+      {
+        "kind": "test",
+        "title": "leaves the files it was loaded from as they were"
+      },
+      {
+        "kind": "group",
+        "title": "each front end's catalogue"
+      },
+      {
+        "kind": "test",
+        "title": "is the base, the same in each, with the domains that front end reads"
+      },
+      {
+        "kind": "test",
+        "title": "for tep and the package, has the common passwords, the rules-text vocabulary, a configuration's and tep's messages, all loaded: never the web app's"
+      },
+      {
+        "kind": "test",
+        "title": "for the web app, offers every domain, its own messages loaded with the base and the rest loaded when a page needs them"
+      },
+      {
+        "kind": "test",
+        "title": "for the tests, has every domain loaded"
+      },
+      {
+        "kind": "group",
+        "title": "a catalogue that fails its check"
+      },
+      {
+        "kind": "test",
+        "title": "names the file and the path of a wrong value"
+      },
+      {
+        "kind": "test",
+        "title": "names every problem, in every part"
+      },
+      {
+        "kind": "test",
+        "title": "names a file that is missing, and a file it does not know"
+      },
+      {
+        "kind": "test",
+        "title": "names a file by its name on disk: commonPasswords is common-passwords.json"
+      },
+      {
+        "kind": "test",
+        "title": "names a domain given as a file of the base, and a domain it does not know"
+      },
+      {
+        "kind": "test",
+        "title": "names a language whose files disagree with its alphabet, or with themselves"
+      },
+      {
+        "kind": "test",
+        "title": "names a common password listed twice"
+      },
+      {
+        "kind": "test",
+        "title": "names a swap set whose rules are not in the notation, or break the rules of their kind"
+      },
+      {
+        "kind": "test",
+        "title": "names a language without one set of the user's own and one of the swaps for typing ease, and a kind it does not know"
+      },
+      {
+        "kind": "test",
+        "title": "names a layout whose keys disagree with each other"
+      },
+      {
+        "kind": "test",
+        "title": "names typing.json's symbols that are not the layout's, and row names that do not match the rows"
+      },
+      {
+        "kind": "test",
+        "title": "names a swap to a character the layout has no key for"
+      },
+      {
+        "kind": "test",
+        "title": "names a grammar whose parts disagree: a clause twice, a joiner outside the alphabet, a priority on the number or twice, a number range out of order"
+      },
+      {
+        "kind": "test",
+        "title": "names a grammar with a slot it does not know, a pool of a word list words.json lacks, or a slot without a label"
+      },
+      {
+        "kind": "test",
+        "title": "names comfort shares that do not rise from the strictest comfort"
+      },
+      {
+        "kind": "test",
+        "title": "names presets that name one entry twice, leave out an id the code knows, or name what is not there"
+      },
+      {
+        "kind": "test",
+        "title": "names limits out of order, and defaults or presets past them"
+      },
+      {
+        "kind": "test",
+        "title": "names a rubric whose weights do not add up to 100, cut-points out of order, and bands or weights that disagree"
+      },
+      {
+        "kind": "test",
+        "title": "names preset symbols the layout has no key for"
+      },
+      {
+        "kind": "test",
+        "title": "names a rules-text pattern that does not compile, or names a piece that is not there or names itself"
+      },
+      {
+        "kind": "test",
+        "title": "names a rules-text pattern that captures other groups than the reader takes, and orders of kinds that leave one out or name one twice"
+      },
+      {
+        "kind": "test",
+        "title": "names rules-text vocabulary the schema does not know: a length reading, a kind of mention, a key"
+      },
+      {
+        "kind": "test",
+        "title": "names a message that is not written in the message format, a message file it does not know, and a missing one"
+      },
+      {
+        "kind": "test",
+        "title": "checks a domain's messages as it checks the base's"
+      },
+      {
+        "kind": "test",
+        "title": "names a message id the data names that is not a message, or a message that takes values the code does not fill in"
+      },
+      {
+        "kind": "test",
+        "title": "names a part that is missing"
+      }
+    ]
+  },
+  {
+    "file": "src/catalog/words.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the %s"
+      },
+      {
+        "kind": "test",
+        "title": "holds only lowercase words of 3-8 letters"
+      },
+      {
+        "kind": "test",
+        "title": "has no duplicates"
+      },
+      {
+        "kind": "group",
+        "title": "a word list the loader refuses"
+      },
+      {
+        "kind": "test",
+        "title": "names a word outside the alphabet, out of the length range, or on its list twice"
+      },
+      {
+        "kind": "test",
+        "title": "names a length range that runs backwards, and an empty list"
       }
     ]
   },
@@ -2754,6 +3046,31 @@
     ]
   },
   {
+    "file": "src/cli/main.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "tep and its catalogue"
+      },
+      {
+        "kind": "test",
+        "title": "runs on the bundled catalogue, installed first"
+      },
+      {
+        "kind": "test",
+        "title": "exits with code 4, naming the file and the path, when the catalogue fails its check; nothing runs"
+      },
+      {
+        "kind": "test",
+        "title": "says so in its own words, reading no message: there may be no catalogue to read them from"
+      },
+      {
+        "kind": "test",
+        "title": "is the same for every command, help included"
+      }
+    ]
+  },
+  {
     "file": "src/cli/messages.test.ts",
     "titles": [
       {
@@ -3355,6 +3672,47 @@
       {
         "kind": "test",
         "title": "shows tokens, models, lines of code, time in development and commits"
+      }
+    ]
+  },
+  {
+    "file": "src/components/Message.test.tsx",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "a message read into runs and tags"
+      },
+      {
+        "kind": "test",
+        "title": "holds each tag with what it encloses, and joins text next to text into one run"
+      },
+      {
+        "kind": "test",
+        "title": "keeps a value and an escaped tag as text, never a tag"
+      },
+      {
+        "kind": "test",
+        "title": "walks the plural case chosen, tags and all"
+      },
+      {
+        "kind": "test",
+        "title": "throws for a value it needs and was not given, as msg() does"
+      },
+      {
+        "kind": "group",
+        "title": "<Message>"
+      },
+      {
+        "kind": "test",
+        "title": "draws the tags as elements, the same markup as the JSX it stands in for"
+      },
+      {
+        "kind": "test",
+        "title": "opens a link in a new tab with no referrer, as every link to another site in the app does"
+      },
+      {
+        "kind": "test",
+        "title": "shows a value and an escaped tag as text"
       }
     ]
   },
@@ -4070,6 +4428,71 @@
     ]
   },
   {
+    "file": "src/lib/catalog.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the installed catalogue"
+      },
+      {
+        "kind": "test",
+        "title": "is the complete one in the tests, every domain installed (src/test.setup.ts)"
+      },
+      {
+        "kind": "test",
+        "title": "is the one installed last"
+      },
+      {
+        "kind": "test",
+        "title": "is none until one is installed: reading it then throws, unless a default was named (the package names the bundled one)"
+      },
+      {
+        "kind": "group",
+        "title": "a derived table"
+      },
+      {
+        "kind": "test",
+        "title": "is built once for each catalogue, follows another catalogue when installed, and comes back with the bundled one"
+      },
+      {
+        "kind": "test",
+        "title": "is kept apart from another key on the same catalogue"
+      },
+      {
+        "kind": "group",
+        "title": "the core's tables from the catalogue"
+      },
+      {
+        "kind": "test",
+        "title": "follow another catalogue: its word lists, small words and common passwords, and come back with the bundled one"
+      },
+      {
+        "kind": "test",
+        "title": "keep a made-up noun and an eased spelling to the installed lists"
+      },
+      {
+        "kind": "test",
+        "title": "follow another layout: its keys, its rows of letters, its reaches and its typing figures"
+      },
+      {
+        "kind": "test",
+        "title": "follow another grammar: its clauses, joiner, number range, shares and vowels, and come back with the bundled one"
+      },
+      {
+        "kind": "test",
+        "title": "split a sentence into words of the installed alphabet"
+      },
+      {
+        "kind": "test",
+        "title": "follow other presets and limits: the defaults, the field table, the labels and the typing modes, and come back with the bundled ones"
+      },
+      {
+        "kind": "test",
+        "title": "read rules text with the installed vocabulary: its cues, abbreviations, list joiners and kinds, and come back with the bundled one"
+      }
+    ]
+  },
+  {
     "file": "src/lib/choices.test.ts",
     "titles": [
       {
@@ -4192,11 +4615,31 @@
     "titles": [
       {
         "kind": "group",
+        "title": "stable ids"
+      },
+      {
+        "kind": "test",
+        "title": "name every strength preset and site preset by the slug of its label, as before"
+      },
+      {
+        "kind": "test",
+        "title": "keep \"master\" for the strongest preset, its name's first word, and take nothing else"
+      },
+      {
+        "kind": "test",
+        "title": "name the typing modes and app modes by their ids, with the label's slug where it differs (minimal-quick)"
+      },
+      {
+        "kind": "test",
+        "title": "name the separators by their labels' slugs, and every other choice by its value, with keep for the shrink style that keeps words"
+      },
+      {
+        "kind": "group",
         "title": "names"
       },
       {
         "kind": "test",
-        "title": "derives the site preset names from their labels, as the spec lists them"
+        "title": "names the site presets by their ids, as the spec lists them"
       },
       {
         "kind": "test",
@@ -4205,10 +4648,6 @@
       {
         "kind": "test",
         "title": "never gives two things one name"
-      },
-      {
-        "kind": "test",
-        "title": "slugs labels to lowercase words joined by hyphens"
       },
       {
         "kind": "test",
@@ -4474,6 +4913,47 @@
       {
         "kind": "test",
         "title": "with two fingers, charges length and travel, not rolls or same-finger moves"
+      }
+    ]
+  },
+  {
+    "file": "src/lib/domains.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "loading domains"
+      },
+      {
+        "kind": "test",
+        "title": "loads each domain once, whoever asks: the same promise for the same names, in any order, and none for those loaded"
+      },
+      {
+        "kind": "test",
+        "title": "resolves at once for domains given as files, without calling a loader"
+      },
+      {
+        "kind": "test",
+        "title": "throws a clear error when the code reads a domain before it is loaded, and reads it once it is"
+      },
+      {
+        "kind": "test",
+        "title": "finds a message file loaded after the first message was read"
+      },
+      {
+        "kind": "test",
+        "title": "refuses a domain the catalogue does not offer, as tep's offers no web messages"
+      },
+      {
+        "kind": "test",
+        "title": "rejects with the CatalogError of a domain that fails its check, naming its file and path, and installs nothing"
+      },
+      {
+        "kind": "test",
+        "title": "freezes what it installs"
+      },
+      {
+        "kind": "test",
+        "title": "keeps each catalogue's domains its own: loading one's leaves another's alone, and installing another back finds them loaded"
       }
     ]
   },
@@ -4759,7 +5239,7 @@
       },
       {
         "kind": "test",
-        "title": "makes no hint longer than MAX_MADE_HINT_LENGTH: the sentence at its cap, and what fitting adds to it"
+        "title": "makes no hint longer than maxMadeHintLength(): the sentence at its cap, and what fitting adds to it"
       },
       {
         "kind": "test",
@@ -5492,6 +5972,39 @@
       {
         "kind": "test",
         "title": "knows which shifted keys one hand can reach while holding Shift"
+      },
+      {
+        "kind": "test",
+        "title": "builds its keys from the layout: rows, stagger, fingers and the space bar as they always were"
+      },
+      {
+        "kind": "test",
+        "title": "derives the rows a walk and a key roll run along from the layout, the same as the rows once written out"
+      },
+      {
+        "kind": "test",
+        "title": "names the stretch and far Shift keys in keyboard order"
+      }
+    ]
+  },
+  {
+    "file": "src/lib/language.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "English's hooks"
+      },
+      {
+        "kind": "test",
+        "title": "type a word as two letters: its first letter and its last consonant"
+      },
+      {
+        "kind": "test",
+        "title": "keep the last letter of a word with no consonant after its first, and a word of two letters or fewer whole"
+      },
+      {
+        "kind": "test",
+        "title": "are the ones the installed language names, and read its vowels"
       }
     ]
   },
@@ -5529,39 +6042,55 @@
     ]
   },
   {
-    "file": "src/lib/mappingSettings.test.ts",
+    "file": "src/lib/messages.test.ts",
     "titles": [
       {
         "kind": "group",
-        "title": "mapping settings"
+        "title": "a message filled in"
       },
       {
         "kind": "test",
-        "title": "turns the defaults into every built-in mapping"
+        "title": "puts each value in where it is named, as it is"
       },
       {
         "kind": "test",
-        "title": "knows the built-in keys"
+        "title": "picks the plural case by the language's rule, an exact number first, # the number as it is"
       },
       {
         "kind": "test",
-        "title": "finds every unusable entry, with where it is"
+        "title": "writes {n, number} in the locale, as toLocaleString does"
       },
       {
         "kind": "test",
-        "title": "reads a list of any length in one pass: 30,000 custom swaps once took 11 s on a page load"
+        "title": "joins a list with the language's words, without the Oxford comma"
+      },
+      {
+        "kind": "test",
+        "title": "keeps tags for the web with msg, and takes them out with plain"
+      },
+      {
+        "kind": "test",
+        "title": "reads a backslash as making the next character itself, and leaves values unread"
+      },
+      {
+        "kind": "test",
+        "title": "throws for a message that is not there, and for a value it needs and was not given or was given as the wrong kind"
+      },
+      {
+        "kind": "test",
+        "title": "follows the installed catalogue"
       },
       {
         "kind": "group",
-        "title": "customMappingProblem"
+        "title": "a message as it is written"
       },
       {
         "kind": "test",
-        "title": "is the one rule for a custom swap: valid, not a built-in, not listed already"
+        "title": "reads every message of the complete catalogue, the base's and every domain's"
       },
       {
         "kind": "test",
-        "title": "checks each of a list of any length against those kept before it in one pass, as the stored settings are read on load"
+        "title": "refuses %s"
       }
     ]
   },
@@ -6314,6 +6843,115 @@
     ]
   },
   {
+    "file": "src/lib/swaps.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the swap notation"
+      },
+      {
+        "kind": "test",
+        "title": "reads from>to, and a position after from: ^ for the word end only, !letters for not before them"
+      },
+      {
+        "kind": "test",
+        "title": "takes any character but white space after the first >, so a swap to a position mark or > reads one way"
+      },
+      {
+        "kind": "test",
+        "title": "refuses what is not a rule"
+      },
+      {
+        "kind": "group",
+        "title": "the swap sets"
+      },
+      {
+        "kind": "test",
+        "title": "are the catalogue's, in its order: the three built-in sets, the user's own and the swaps for typing ease"
+      },
+      {
+        "kind": "test",
+        "title": "keep the ease rules as they were written in code, in order, with their positions"
+      },
+      {
+        "kind": "test",
+        "title": "hold the length tags' symbols and the closing marks, in order of preference"
+      },
+      {
+        "kind": "group",
+        "title": "built-in mappings"
+      },
+      {
+        "kind": "test",
+        "title": "has 64 distinct, valid mappings"
+      },
+      {
+        "kind": "test",
+        "title": "lists its sets in the order they are shown, each mapping with its set's kind"
+      },
+      {
+        "kind": "test",
+        "title": "is the same array for a catalogue, so what is kept per list of swaps is kept once"
+      },
+      {
+        "kind": "group",
+        "title": "validateMapping"
+      },
+      {
+        "kind": "test",
+        "title": "rejects unusable mappings"
+      },
+      {
+        "kind": "group",
+        "title": "mapping settings"
+      },
+      {
+        "kind": "test",
+        "title": "turns the defaults into every built-in mapping"
+      },
+      {
+        "kind": "test",
+        "title": "merges the settings over the sets: the built-in ones left on, in order, then the user's own"
+      },
+      {
+        "kind": "test",
+        "title": "knows the built-in keys"
+      },
+      {
+        "kind": "test",
+        "title": "finds every unusable entry, with where it is"
+      },
+      {
+        "kind": "test",
+        "title": "reads a list of any length in one pass: 30,000 custom swaps once took 11 s on a page load"
+      },
+      {
+        "kind": "group",
+        "title": "customMappingProblem"
+      },
+      {
+        "kind": "test",
+        "title": "is the one rule for a custom swap: valid, not a built-in, not listed already"
+      },
+      {
+        "kind": "test",
+        "title": "checks each of a list of any length against those kept before it in one pass, as the stored settings are read on load"
+      },
+      {
+        "kind": "group",
+        "title": "a catalogue with a swap set of its own"
+      },
+      {
+        "kind": "test",
+        "title": "flows through the manager: listed, built in, switchable, refused as a custom swap, and drawn from"
+      },
+      {
+        "kind": "test",
+        "title": "is gone when the bundled catalogue is installed again"
+      }
+    ]
+  },
+  {
     "file": "src/lib/testTitles.test.ts",
     "titles": [
       {
@@ -6332,10 +6970,6 @@
       {
         "kind": "group",
         "title": "the wording helpers"
-      },
-      {
-        "kind": "test",
-        "title": "pairs a count with the noun that agrees with it, the plural given when it is not an s"
       },
       {
         "kind": "test",
@@ -6366,26 +7000,6 @@
   {
     "file": "src/lib/twists.test.ts",
     "titles": [
-      {
-        "kind": "group",
-        "title": "built-in mappings"
-      },
-      {
-        "kind": "test",
-        "title": "has 64 distinct, valid mappings"
-      },
-      {
-        "kind": "test",
-        "title": "lists its kinds once each, in the order they are shown, and every built-in mapping is one of them"
-      },
-      {
-        "kind": "group",
-        "title": "validateMapping"
-      },
-      {
-        "kind": "test",
-        "title": "rejects unusable mappings"
-      },
       {
         "kind": "group",
         "title": "applyTwists"
@@ -6452,7 +7066,7 @@
       },
       {
         "kind": "test",
-        "title": "gives a word every spelling of up to three swaps while writing them out is within SPELLING_BUDGET"
+        "title": "gives a word every spelling of up to three swaps while writing them out is within the spelling budget (limits.json)"
       },
       {
         "kind": "test",
@@ -6599,19 +7213,6 @@
     ]
   },
   {
-    "file": "src/lib/words.test.ts",
-    "titles": [
-      {
-        "kind": "test",
-        "title": "contains only lowercase words of 3-8 letters"
-      },
-      {
-        "kind": "test",
-        "title": "has no duplicates"
-      }
-    ]
-  },
-  {
     "file": "src/lib/zxcvbnReading.test.ts",
     "titles": [
       {
@@ -6641,6 +7242,23 @@
       {
         "kind": "test",
         "title": "reads a password of up to 128 characters and refuses a longer one at once, in the words scorePassword uses"
+      }
+    ]
+  },
+  {
+    "file": "src/prompts/cited.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the prompt documents cite only what exists"
+      },
+      {
+        "kind": "test",
+        "title": "${name}: every file, constant and function it names in code"
+      },
+      {
+        "kind": "test",
+        "title": "reads a cited file, constant or function that is gone as a problem"
       }
     ]
   },
@@ -6699,6 +7317,14 @@
       {
         "kind": "test",
         "title": "states Strength's reading of a run with no vowel from the core"
+      },
+      {
+        "kind": "test",
+        "title": "names every module of the core and of the web app's state, and only those"
+      },
+      {
+        "kind": "test",
+        "title": "describes the catalogue: where it is, what it holds, how it is loaded and how a rebuild recreates it"
       }
     ]
   },

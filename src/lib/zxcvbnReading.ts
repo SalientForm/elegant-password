@@ -3,9 +3,12 @@
 // file turns zxcvbn's crack time for an offline attack on a slow hash (10^4
 // guesses a second, `crack_times_display.offline_slow_hashing_1e4_per_second`)
 // into one of four words, the usual reading of that figure. It is pure, so it
-// is tested on its own; the password never leaves the browser.
+// is tested on its own; the password never leaves the browser. It loads no
+// data either: the package's zxcvbn entry (zxcvbnEntry.ts) is built from it
+// and loads nothing but zxcvbn. The words' colour bands and crack times are
+// the catalogue's (readings.ts).
 
-import type { Band } from './readings';
+import type { ZXCVBN_LABELS } from '../catalog/schema';
 
 export const ZXCVBN_URL = 'https://github.com/dropbox/zxcvbn';
 export const ZXCVBN_VERSION = '4.4.2';
@@ -14,19 +17,7 @@ export const ZXCVBN_GUESSES_PER_SECOND = 10_000;
 /** The estimator and its settings, saved with each reading so an old one can be told from a new one. Its text must not change while the estimator does not. */
 export const ZXCVBN_ESTIMATOR = `zxcvbn ${ZXCVBN_VERSION}, offline slow hashing (10^4 guesses/s)`;
 
-export const ZXCVBN_LABELS = ['very weak', 'weak', 'good', 'strong'] as const;
 export type ZxcvbnLabel = (typeof ZXCVBN_LABELS)[number];
-
-/** zxcvbn's four words in the app's colour bands: strong and good green, weak yellow, very weak red. */
-export const ZXCVBN_BAND: Record<ZxcvbnLabel, Band> = { strong: 'high', good: 'high', weak: 'mid', 'very weak': 'low' };
-
-/** The crack times each word covers. */
-export const ZXCVBN_LEVELS: Record<ZxcvbnLabel, string> = {
-  'very weak': 'seconds to minutes',
-  weak: 'hours to weeks',
-  good: 'months to years',
-  strong: 'centuries',
-};
 
 export interface ZxcvbnReading {
   label: ZxcvbnLabel;
@@ -80,8 +71,3 @@ export function readingOf(result: ZxcvbnResult, password: string): ZxcvbnReading
     checkedAt: new Date().toISOString(),
   };
 }
-
-/** One line for a reading: "zxcvbn: strong (centuries to crack)". */
-export const zxcvbnLine = (r: Pick<ZxcvbnReading, 'label' | 'crackTime'>) => `zxcvbn: ${r.label} (${r.crackTime} to crack)`;
-
-export const isZxcvbnLabel = (x: unknown): x is ZxcvbnLabel => (ZXCVBN_LABELS as readonly unknown[]).includes(x);

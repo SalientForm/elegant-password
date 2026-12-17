@@ -1,18 +1,21 @@
 import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { criterionOf, LEVELS, typingModeLabel, type Difficulty, type TypingMode } from '../lib/difficulty';
+import { criterionOf, levels, typingModeLabel, type Difficulty, type TypingMode } from '../lib/difficulty';
 import { describeRemoved } from '../lib/ease';
 import type { SentenceKind } from '../lib/engine';
 import { capitalInitials, changedWordsOf, easedOf, twistKind, twistOptionsLine, typingLines } from '../lib/explain';
 import { roleLabel, type Suggestion } from '../lib/generate';
-import { KEYBOARD_ROWS, lookupKey } from '../lib/keyboard';
-import { difficultyBand, largeNumber, passwordScores, READING_ORDER, scoreReadings } from '../lib/readings';
-import { MEMORABILITY, scoreCold } from '../lib/score';
-import { ZXCVBN_BAND, ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LEVELS, ZXCVBN_VERSION, zxcvbnLine } from '../lib/zxcvbnReading';
+import { keyboardRows, lookupKey } from '../lib/keyboard';
+import { commas, plain } from '../lib/messages';
+import { difficultyBand, largeNumber, passwordScores, READING_ORDER, scoreReadings, zxcvbnBands, zxcvbnLevels, zxcvbnLine, zxcvbnWord } from '../lib/readings';
+import { memorabilityWeights, scoreCold } from '../lib/score';
+import { lowerCase } from '../lib/text';
+import { ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_VERSION } from '../lib/zxcvbnReading';
 import type { SelectedEntry } from '../state/selectedStore';
 import { useZxcvbn, type ZxcvbnState } from '../state/zxcvbnCheck';
 import { CopyButton, IconButton, InstantTip, StackTable, TipGroup } from './controls';
 import { observeResize, TOUCH, useMediaQuery } from './hooks';
 import { CheckIcon, ChevronUpIcon, InfoIcon, KeyboardIcon, PlusIcon, TrashIcon } from './icons';
+import { Message } from './Message';
 
 interface BadgeProps {
   /** Strength: for an attacker who knows English and the usual habits, not this tool. */
@@ -41,22 +44,24 @@ interface Badge {
 
 /** The fourth badge: zxcvbn's word for the password, "zxcvbn strong", or a placeholder while it is worked out. */
 function zxcvbnBadge(state: ZxcvbnState): Badge {
-  if (state === 'pending') return { className: 'badge zxcvbn pending', shown: 'zxcvbn…', text: 'zxcvbn: checking…', tip: false };
-  if (state === 'failed') return { className: 'badge zxcvbn pending', shown: 'zxcvbn n/a', text: 'zxcvbn: not available (the library did not load)', tip: false };
+  if (state === 'pending') return { className: 'badge zxcvbn pending', shown: plain('web.badge.zxcvbn.pending'), text: plain('web.badge.zxcvbn.checking'), tip: false };
+  if (state === 'failed') return { className: 'badge zxcvbn pending', shown: plain('web.badge.zxcvbn.unavailable'), text: plain('web.badge.zxcvbn.failed'), tip: false };
+  const word = zxcvbnWord(state.label);
   return {
-    className: `badge zxcvbn band-${ZXCVBN_BAND[state.label]}`,
-    shown: <>zxcvbn {state.label}</>,
-    text: `${zxcvbnLine(state)}: a second opinion from the zxcvbn library (${ZXCVBN_VERSION}), its crack time for an offline attack on a slow hash, ${largeNumber(ZXCVBN_GUESSES_PER_SECOND)} guesses a second (${state.label}: ${ZXCVBN_LEVELS[state.label]}). Worked out here in this browser; not one of this app's scores`,
+    className: `badge zxcvbn band-${zxcvbnBands()[state.label]}`,
+    shown: plain('web.badge.zxcvbn.shown', { word }),
+    text: plain('web.badge.zxcvbn.text', { line: zxcvbnLine(state), version: ZXCVBN_VERSION, speed: largeNumber(ZXCVBN_GUESSES_PER_SECOND), word, level: zxcvbnLevels()[state.label] }),
   };
 }
 
 /** This session's figure for an attacker who knows the tool and the swaps in force; shown dim beside the badges, marked when below the strength target, and never saved. */
 function bitsFigure(bits: number, target?: number): Badge {
   const below = target !== undefined && bits < target;
+  const params = { bits: bits.toFixed(1), target: target ?? '' };
   return {
     className: below ? 'bits below' : 'bits',
-    shown: <>{bits.toFixed(1)} bits if the tool is known{below ? `, below the ${target}-bit target` : ''}</>,
-    text: `${bits.toFixed(1)} bits for an attacker who knows this tool and this session's swaps: the words drawn, the separator when Auto draws one, and where the swaps landed. This session only; not saved with the password. Unlike the plan's figure, it counts this one password, not every length the rules allow${below ? `. Below the ${target}-bit target` : ''}`,
+    shown: plain(below ? 'web.badge.bits.shownBelow' : 'web.badge.bits.shown', params),
+    text: plain(below ? 'web.badge.bits.textBelow' : 'web.badge.bits.text', params),
   };
 }
 
@@ -69,12 +74,12 @@ function bitsFigure(bits: number, target?: number): Badge {
 export function ScoreBadges({ strength, raw, difficulty, memorability, zxcvbn, bits, target }: BadgeProps) {
   const r = scoreReadings({ strength, raw, difficulty, memorability });
   // Every badge's colour is its reading's band (src/lib/readings.ts); Raw has none.
-  const badges: Badge[] = READING_ORDER.map((key) => ({ className: `badge ${key} band-${r[key].band ?? 'none'}`, shown: <>{r[key].label} {r[key].value}</>, text: r[key].text }));
+  const badges: Badge[] = READING_ORDER.map((key) => ({ className: `badge ${key} band-${r[key].band ?? 'none'}`, shown: plain('web.badge.reading', { label: r[key].label, value: r[key].value }), text: r[key].text }));
   if (zxcvbn) badges.splice(READING_ORDER.indexOf('memorability'), 0, zxcvbnBadge(zxcvbn));
   if (bits !== undefined) badges.push(bitsFigure(bits, target));
   // Each badge opens the app's instant tip with its full reading; no browser tooltip. The badge is an image to a screen reader: its name is the whole reading.
   return (
-    <TipGroup label="Scores">
+    <TipGroup label={plain('web.badge.scores')}>
       {badges.map(({ className, shown, text, tip }, i) => {
         const badge = (
           <span key={i} className={className} role="img" aria-label={text}>
@@ -134,7 +139,7 @@ export function PasswordText({ password, className = 'password', ref }: Password
             role: 'button',
             tabIndex: 0,
             'aria-expanded': revealed,
-            title: revealed ? 'Show less' : 'Show the whole password',
+            title: plain(revealed ? 'web.password.showLess' : 'web.password.showAll'),
             onClick: toggle,
             onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -169,7 +174,7 @@ function KeyboardMap({ text }: { text: string }) {
 
   return (
     <div className="keyboard" aria-hidden>
-      {KEYBOARD_ROWS.map((row, y) => (
+      {keyboardRows().map((row, y) => (
         <div className="krow" key={y} style={{ paddingLeft: `${row.offset * 1.9}em` }}>
           {row.keys.map((k) => (
             <span key={k} className={cls(uses.get(k) ?? 0)} style={heat(uses.get(k))}>
@@ -180,10 +185,10 @@ function KeyboardMap({ text }: { text: string }) {
       ))}
       <div className="krow">
         <span className={cls(shift, ' wide')} style={heat(shift)}>
-          shift
+          {plain('web.keyboard.shift')}
         </span>
         <span className={cls(space, ' space')} style={heat(space)}>
-          space
+          {plain('web.keyboard.space')}
         </span>
       </div>
     </div>
@@ -194,10 +199,10 @@ function KeyboardMap({ text }: { text: string }) {
 function DifficultyTable({ difficulty }: { difficulty: Difficulty }) {
   const rows = difficulty.criteria.map(({ id, value, level, points }) => {
     const criterion = criterionOf(id, difficulty.mode);
-    const pip = <span className={`pip band-${difficultyBand(level)}`}>{LEVELS[level]}</span>;
+    const pip = <span className={`pip band-${difficultyBand(level)}`}>{levels()[level]}</span>;
     return { title: criterion.measures, cells: [criterion.name, criterion.format(value), pip, <>{points % 1 ? points.toFixed(1) : points} / {criterion.weight}</>] };
   });
-  return <StackTable head={['Criterion', 'Measured', 'Level', 'Points']} rows={rows} />;
+  return <StackTable head={['criterion', 'measured', 'level', 'points'].map((key) => plain(`web.card.table.${key}`))} rows={rows} />;
 }
 
 export interface CardContext {
@@ -271,18 +276,21 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
   // Deliberate swaps are read from the password and hint, like everything else the card says.
   const eased = easedOf(cold.words);
   const initials = capitalInitials(words);
+  const weights = memorabilityWeights();
+  /** The memorability breakdown's first line, before what changed. */
+  const kept = { same: memo.sameSize, total: cold.words.length, fidelity: Math.round(memo.fidelity * 100), weight: weights.fidelityWeight * 100 };
 
   return (
-    <article className="card" aria-label={`Suggestion ${index + 1}`}>
+    <article className="card" aria-label={plain('web.card.label', { n: index + 1 })}>
       <div className={stacked ? 'card-head stacked' : 'card-head'} ref={head}>
         <div className="card-row">
           <PasswordText password={password} ref={code} />
           <div className="actions card-buttons">
-            <IconButton icon={open ? <ChevronUpIcon /> : <InfoIcon />} label={open ? 'Hide why' : 'Why?'} aria-expanded={open} aria-controls={whyId} onClick={() => setOpen(!open)} />
+            <IconButton icon={open ? <ChevronUpIcon /> : <InfoIcon />} label={plain(open ? 'web.card.hideWhy' : 'web.card.why')} aria-expanded={open} aria-controls={whyId} onClick={() => setOpen(!open)} />
             {touch && <CopyButton text={password} fallback={code} icon />}
-            {onPractise && <IconButton icon={<KeyboardIcon />} label="Practise" title="Practise typing it in the typing test" onClick={() => onPractise(suggestion)} />}
+            {onPractise && <IconButton icon={<KeyboardIcon />} label={plain('web.card.practise')} title={plain('web.card.practiseTitle')} onClick={() => onPractise(suggestion)} />}
             {onAdd && (
-              <IconButton icon={selected ? <CheckIcon /> : <PlusIcon />} look="" label={selected ? 'Added' : 'Add'} title={selected ? 'Already in my list' : 'Add to my list'} disabled={selected} aria-pressed={selected} onClick={() => onAdd(suggestion)} />
+              <IconButton icon={selected ? <CheckIcon /> : <PlusIcon />} look="" label={plain(selected ? 'web.card.added' : 'web.card.add')} title={plain(selected ? 'web.card.inList' : 'web.card.addTitle')} disabled={selected} aria-pressed={selected} onClick={() => onAdd(suggestion)} />
             )}
           </div>
         </div>
@@ -296,18 +304,18 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
       {open && (
         <div className="why" id={whyId}>
           <section>
-            <h3>Easy to remember</h3>
+            <h3>{plain('web.card.remember')}</h3>
             <p className="hint-line">
-              <span className="field-label">Hint:</span> {hint}
+              <span className="field-label">{plain('web.hint.label')}</span> {hint}
             </p>
             <div className="chips">
               {words.map((w, i) => {
                 const changed = w.text !== w.original;
                 // Your own words need no part-of-speech label; only show what they were when they changed.
                 const role = w.slot === 'yours' ? '' : roleLabel(w);
-                const label = changed ? (role ? `${role}: ${w.original}` : w.original) : role;
+                const label = changed ? (role ? plain('web.card.chip.changed', { role, original: w.original }) : w.original) : role;
                 return (
-                  <span className={`chip ${w.slot}${initials.includes(w) ? ' initial' : changed ? ' twisted' : ''}`} key={i} title={changed ? `changed from "${w.original}"` : undefined}>
+                  <span className={`chip ${w.slot}${initials.includes(w) ? ' initial' : changed ? ' twisted' : ''}`} key={i} title={changed ? plain('web.card.chip.title', { original: w.original }) : undefined}>
                     <span>{w.text}</span>
                     {label && <small>{label}</small>}
                   </span>
@@ -315,24 +323,16 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
               })}
             </div>
             {mine ? (
-              <p>It is your own sentence, so you already know it. Remember how it was changed:</p>
+              <p>{plain('web.card.own')}</p>
             ) : (
-              <p>
-                It is a complete sentence, so you remember one picture instead of a string of characters. Imagine the
-                scene once: who is doing what, to what
-                {words.some((w) => w.slot === 'end' || w.slot === 'prep') ? ', and where or when' : ''}. Grammar keeps
-                the words in order for you.
-              </p>
+              <p>{plain(words.some((w) => w.slot === 'end' || w.slot === 'prep') ? 'web.card.pictureWhere' : 'web.card.picture')}</p>
             )}
             {/* Fitting draws the initials for every sentence, the user's own as well as the tool's. */}
             {initials.some((w) => w.original !== w.text) && (
               <p>
-                Capital letters stand for whole words: picture{' '}
-                {initials
-                  .filter((w) => w.original !== w.text)
-                  .map((w) => `“${w.original}” for ${w.text}`)
-                  .join(', ')}
-                . Any word with that letter works.
+                {plain('web.card.initials', {
+                  initials: commas(initials.filter((w) => w.original !== w.text).map((w) => plain('web.card.initial', { word: w.original, initial: w.text }))),
+                })}
               </p>
             )}
             {suggestion.steps.length > 0 && (
@@ -344,15 +344,12 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
             )}
             {eased.length > 0 && (
               <>
-                <p>
-                  Deliberate swaps make awkward words easier to type. They follow a fixed rule, so they add no
-                  strength and nothing to remember: each comes with its word:
-                </p>
+                <p>{plain('web.card.eased')}</p>
                 <ul className="twist-list eased-list">
                   {eased.map((e) => (
                     <li key={e.word}>
-                      <code>{e.rule.from}</code> → <code>{e.rule.to}</code> in “{e.word}” ({e.text}) removes {describeRemoved(e)}
-                      <small> (deliberate swap)</small>
+                      <Message id="web.card.eased.swap" params={{ from: e.rule.from, to: e.rule.to, word: e.word, typed: e.text, removed: describeRemoved(e) }} />
+                      <small> {plain('web.card.eased.tag')}</small>
                     </li>
                   ))}
                 </ul>
@@ -362,8 +359,8 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
               <ul className="twist-list">
                 {twists.map((t, i) => (
                   <li key={i}>
-                    <code>{t.mapping.from}</code> → <code>{t.mapping.to || '–'}</code> in “{t.before}”
-                    <small> ({twistKind(t)})</small>
+                    <Message id="web.card.twist" params={{ from: t.mapping.from, to: t.mapping.to || '–', word: t.before }} />
+                    <small> {plain('web.card.twist.kind', { kind: twistKind(t) })}</small>
                   </li>
                 ))}
               </ul>
@@ -372,7 +369,7 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
           </section>
 
           <section>
-            <h3>Fast to type</h3>
+            <h3>{plain('web.card.fast')}</h3>
             <ul>
               {typingLines(suggestion).map((line) => (
                 <li key={line}>{line}</li>
@@ -382,48 +379,38 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
           </section>
 
           <section>
-            <h3>
-              Difficulty score: {difficulty.score} / 100 ({difficulty.label.toLowerCase()}), {typingModeLabel(difficulty.mode).toLowerCase()}
-            </h3>
+            <h3>{plain('web.card.difficulty', { score: difficulty.score, level: lowerCase(difficulty.label), mode: lowerCase(typingModeLabel(difficulty.mode)) })}</h3>
             <DifficultyTable difficulty={difficulty} />
           </section>
 
           <section>
-            <h3>Memorability: {memo.score} / 100</h3>
-            <p>
-              How closely it still looks like its hint, and how short it is. Words that keep their full length count in
-              full, shortened words count the fraction kept, dropped words nothing; shorter is better; a random swap
-              costs a little, a deliberate swap nothing.
-            </p>
+            <h3>{plain('web.card.memo.heading', { score: memo.score })}</h3>
+            <p>{plain('web.card.memo.text')}</p>
             <ul>
               <li>
-                {memo.sameSize} of {cold.words.length} hint words keep their full length
                 {changedWords.length
-                  ? `: ${changedWords
-                      .map((w) => (w.form === 'dropped' ? `“${w.word}” was dropped` : `“${w.word}” became “${w.text}” (${[...w.text].length} of ${[...w.word].length} letters)`))
-                      .join(', ')}`
-                  : ''}
-                . Fidelity {Math.round(memo.fidelity * 100)}%, worth {MEMORABILITY.fidelityWeight * 100}% of the score.
+                  ? plain('web.card.memo.keptChanged', {
+                      ...kept,
+                      changed: commas(changedWords.map((w) => (w.form === 'dropped' ? plain('web.card.memo.dropped', { word: w.word }) : plain('web.card.memo.shortened', { word: w.word, typed: w.text, kept: [...w.text].length, letters: [...w.word].length })))),
+                    })
+                  : plain('web.card.memo.kept', kept)}
               </li>
               <li>
-                {[...password].length} characters: brevity {Math.round(memo.brevity * 100)}% (full marks at {MEMORABILITY.shortAt} or fewer, none at{' '}
-                {MEMORABILITY.longAt} or more), worth {MEMORABILITY.brevityWeight * 100}%.
+                {plain('web.card.memo.brevity', { length: [...password].length, brevity: Math.round(memo.brevity * 100), shortAt: weights.shortAt, longAt: weights.longAt, weight: weights.brevityWeight * 100 })}
               </li>
               <li>
-                {memo.swappedWords === 0
-                  ? 'No random swaps, so no penalty.'
-                  : `${memo.swappedWords} word${memo.swappedWords === 1 ? ' has' : 's have'} random swaps: −${memo.swapPenalty} points.`}
-                {eased.length > 0 && ` ${eased.length === 1 ? 'The deliberate swap costs' : `The ${eased.length} deliberate swaps cost`} nothing: ${eased.length === 1 ? 'it comes' : 'each comes'} with its word.`}
+                {memo.swappedWords === 0 ? plain('web.card.memo.noSwaps') : plain('web.card.memo.swaps', { n: memo.swappedWords, penalty: memo.swapPenalty })}
+                {eased.length > 0 && ` ${plain('web.card.memo.eased', { n: eased.length })}`}
               </li>
             </ul>
           </section>
 
           <section>
-            <h3>Meets the requirements</h3>
+            <h3>{plain('web.card.requirements')}</h3>
             <ul className="checks">
               {checks.map((c) => (
                 <li key={c.rule} className={c.met ? 'met' : 'unmet'}>
-                  <strong>{c.rule}</strong>: {c.how}
+                  <Message id="web.card.check" params={{ rule: c.rule, how: c.how }} />
                 </li>
               ))}
             </ul>
@@ -457,15 +444,15 @@ export const ListEntry = memo(function ListEntry({ entry, onRemove, typingMode, 
       <div className="entry-main">
         <PasswordText password={entry.password} className="password entry-password" ref={code} />
         <p className="entry-hint">
-          <span className="field-label">Hint:</span> {entry.hint || <em>none</em>}
+          <span className="field-label">{plain('web.hint.label')}</span> {entry.hint || <em>{plain('web.hint.none')}</em>}
         </p>
         {entry.zxcvbn && <p className="entry-hint zxcvbn-line">{zxcvbnLine(entry.zxcvbn)}</p>}
       </div>
       <div className="actions">
         <ScoreBadges {...scores} zxcvbn={entry.zxcvbn ?? (failed ? 'failed' : 'pending')} />
         {touch && <CopyButton text={entry.password} fallback={code} icon />}
-        <IconButton icon={<KeyboardIcon />} label={`Practise ${entry.password}`} title="Practise typing it in the typing test" onClick={() => practise(entry)} />
-        <IconButton icon={<TrashIcon />} label={`Remove ${entry.password} from my list`} title="Remove from my list" onClick={() => onRemove(entry.password)} />
+        <IconButton icon={<KeyboardIcon />} label={plain('web.list.practise', { password: entry.password })} title={plain('web.card.practiseTitle')} onClick={() => practise(entry)} />
+        <IconButton icon={<TrashIcon />} label={plain('web.list.remove', { password: entry.password })} title={plain('web.list.removeTitle')} onClick={() => onRemove(entry.password)} />
       </div>
     </li>
   );

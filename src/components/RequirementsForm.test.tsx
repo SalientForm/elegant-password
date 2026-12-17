@@ -3,15 +3,16 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import type { TypingMode } from '../lib/difficulty';
-import { DEFAULT_REQUIREMENTS, SEPARATOR_EXAMPLE, type Requirements } from '../lib/generate';
-import { MADE_UP_NOUNS, pools } from '../lib/grammar';
-import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
+import { defaultRequirements, separatorExample, type Requirements } from '../lib/generate';
+import { madeUpNouns, pools } from '../lib/grammar';
+import { catalog } from '../lib/catalog';
+import { farShiftLetters, farShiftSymbols, pinkyStretchSymbols } from '../lib/keyboard';
 import { RequirementsForm, SETTLE_MS } from './RequirementsForm';
 import { SiteRules } from './SiteRules';
 
 afterEach(cleanup);
 
-function Harness({ initial = DEFAULT_REQUIREMENTS, typingMode }: { initial?: Requirements; typingMode?: TypingMode }) {
+function Harness({ initial = defaultRequirements(), typingMode }: { initial?: Requirements; typingMode?: TypingMode }) {
   const [value, setValue] = useState(initial);
   return (
     <>
@@ -104,7 +105,7 @@ describe('RequirementsForm', () => {
   });
 
   it('sets the site rules from a preset, leaving strength, comfort, style and swaps alone, and marks the preset that matches', () => {
-    const mine = { ...DEFAULT_REQUIREMENTS, targetBits: 60, comfort: 'strict' as const, separator: 'auto', twists: 3, initials: 1, glue: true };
+    const mine = { ...defaultRequirements(), targetBits: 60, comfort: 'strict' as const, separator: 'auto', twists: 3, initials: 1, glue: true };
     render(<Harness initial={mine} />);
     const pressed = () => screen.getAllByRole('button', { pressed: true }).map((b) => b.querySelector('strong')?.textContent ?? b.textContent);
     expect(pressed()).toContain('Typical site');
@@ -122,7 +123,7 @@ describe('RequirementsForm', () => {
   });
 
   it('sets a separator a preset rules out to Automatic, says so beside the presets, and shows no error', () => {
-    render(<Harness initial={{ ...DEFAULT_REQUIREMENTS, separator: ';' }} />);
+    render(<Harness initial={{ ...defaultRequirements(), separator: ';' }} />);
     fireEvent.click(screen.getByRole('button', { name: /No symbols/ }));
     expect(req()).toMatchObject({ separator: 'auto', allowedSymbols: '', minSymbols: 0, allowSpaces: false });
     expect(screen.getByText('No symbols: separator set to Auto (none), as ";" is not allowed.').getAttribute('role')).toBe('status');
@@ -181,7 +182,7 @@ describe('RequirementsForm', () => {
   });
 
   it('fills in the rules from pasted text, says what it understood, and leaves the rest alone', () => {
-    const mine = { ...DEFAULT_REQUIREMENTS, targetBits: 50, separator: 'auto' };
+    const mine = { ...defaultRequirements(), targetBits: 50, separator: 'auto' };
     render(<Harness initial={mine} />);
     expect(screen.getByRole('heading', { name: "Paste the site's rules" })).toBeTruthy(); // always open, no disclosure
     const box = screen.getByRole('textbox', { name: "The site's password rules" });
@@ -202,12 +203,12 @@ describe('RequirementsForm', () => {
     expect(pasteStatus().textContent).toBe('Nothing this tool can keep yet.');
     expect(notKept()).toBe('Not kept: exactly 300 characters: this tool makes at most 128.');
     fireEvent.click(screen.getByRole('button', { name: 'Fill in' }));
-    expect(req()).toEqual(DEFAULT_REQUIREMENTS);
+    expect(req()).toEqual(defaultRequirements());
     expect(pasteStatus().textContent).toBe('Nothing this tool can keep; nothing changed.');
     // Partly understood: what it keeps is filled in, and what it cannot is said beside it.
     fireEvent.paste(box);
     fireEvent.change(box, { target: { value: '8-20 characters, no digits, at least 2 lowercase letters' } });
-    expect(req()).toMatchObject({ minLength: 8, maxLength: 20, minLowercase: 2, minDigits: DEFAULT_REQUIREMENTS.minDigits });
+    expect(req()).toMatchObject({ minLength: 8, maxLength: 20, minLowercase: 2, minDigits: defaultRequirements().minDigits });
     expect(pasteStatus().textContent).toBe('Filled in: 8-20 characters, 2 lowercase letters.');
     expect(notKept()).toBe('Not kept: no digits: this tool cannot leave digits out.');
   });
@@ -221,7 +222,7 @@ describe('RequirementsForm', () => {
   });
 
   it('fills in "3 of the following 4" as three named kinds, says which, and leaves the symbol count as it was', () => {
-    const noSymbols = { ...DEFAULT_REQUIREMENTS, minUppercase: 0, minDigits: 0, minSymbols: 0 };
+    const noSymbols = { ...defaultRequirements(), minUppercase: 0, minDigits: 0, minSymbols: 0 };
     render(<Harness initial={noSymbols} />);
     const box = screen.getByRole('textbox', { name: "The site's password rules" });
     fireEvent.paste(box);
@@ -243,7 +244,7 @@ describe('RequirementsForm', () => {
   });
 
   it('never leaves pasted rules contradicting the separator: it becomes Automatic and the message says so', () => {
-    render(<Harness initial={{ ...DEFAULT_REQUIREMENTS, separator: ';' }} />);
+    render(<Harness initial={{ ...defaultRequirements(), separator: ';' }} />);
     const box = screen.getByRole('textbox', { name: "The site's password rules" });
     fireEvent.paste(box);
     fireEvent.change(box, { target: { value: 'Use letters and numbers only. No spaces.' } });
@@ -259,11 +260,11 @@ describe('RequirementsForm', () => {
     expect(pasteStatus().textContent).toBe('No password rules recognised yet.');
     fireEvent.click(screen.getByRole('button', { name: 'Fill in' }));
     expect(pasteStatus().textContent).toBe('No password rules found in that text; nothing changed.');
-    expect(req()).toEqual(DEFAULT_REQUIREMENTS);
+    expect(req()).toEqual(defaultRequirements());
   });
 
   it('offers Automatic, Space, None or a symbol of your own as the separator, and explains each choice or its problem', () => {
-    render(<Harness initial={{ ...DEFAULT_REQUIREMENTS, allowedSymbols: ';-' }} />);
+    render(<Harness initial={{ ...defaultRequirements(), allowedSymbols: ';-' }} />);
     const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
     const field = screen.getByLabelText('Separator symbol') as HTMLInputElement;
     expect(pressed('Auto')).toBe('true'); // the default
@@ -297,16 +298,16 @@ describe('RequirementsForm', () => {
     render(<Harness />);
     const codes = [...document.querySelectorAll('.hint code')].map((c) => c.textContent!);
     const pinky = codes.find((c) => c.includes('!'))!.split(' ');
-    expect([...pinky].sort()).toEqual([...PINKY_STRETCH_SYMBOLS].sort());
-    expect(codes).toContain('$ % ^ & * ('); // FAR_SHIFT_SYMBOLS, left to right on the number row
-    expect(codes.find((c) => c.includes('$'))!.split(' ').sort()).toEqual([...FAR_SHIFT_SYMBOLS].sort());
+    expect([...pinky].sort()).toEqual([...pinkyStretchSymbols()].sort());
+    expect(codes).toContain('$ % ^ & * ('); // farShiftSymbols(), left to right on the number row
+    expect(codes.find((c) => c.includes('$'))!.split(' ').sort()).toEqual([...farShiftSymbols()].sort());
     expect(codes).toContain('T G B Y H N U J I');
-    expect(codes.find((c) => c.includes('T G'))!.split(' ').sort()).toEqual([...FAR_SHIFT_LETTERS].sort());
-    expect(screen.getByText(new RegExp(`more than ${ONE_HAND_SHIFT_REACH} keys from both Shift keys`))).toBeTruthy();
-    const numberBits = Math.round(Math.log2(pools(DEFAULT_REQUIREMENTS.comfort).num.length));
+    expect(codes.find((c) => c.includes('T G'))!.split(' ').sort()).toEqual([...farShiftLetters()].sort());
+    expect(screen.getByText(new RegExp(`more than ${catalog().layout.layout.oneHandShiftReach} keys from both Shift keys`))).toBeTruthy();
+    const numberBits = Math.round(Math.log2(pools(defaultRequirements().comfort).num.length));
     expect(screen.getByRole('checkbox', { name: new RegExp(`about ${numberBits} bits for two keystrokes`) })).toBeTruthy();
-    expect(screen.getByText(new RegExp(`each is worth\\s+about ${Math.round(Math.log2(MADE_UP_NOUNS.length))} bits`))).toBeTruthy();
-    expect((screen.getByLabelText('Separator symbol') as HTMLInputElement).placeholder).toBe(`or ${SEPARATOR_EXAMPLE}`);
+    expect(screen.getByText(new RegExp(`each is worth\\s+about ${Math.round(Math.log2(madeUpNouns().length))} bits`))).toBeTruthy();
+    expect((screen.getByLabelText('Separator symbol') as HTMLInputElement).placeholder).toBe(`or ${separatorExample()}`);
   });
 
   it('cannot pick Space while spaces are not allowed, and flags a Space picked before they were ruled out', () => {

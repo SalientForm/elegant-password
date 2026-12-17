@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REQUIREMENTS } from './generate';
+import { defaultRequirements } from './generate';
 import { generate } from './engine';
-import { DEFAULT_SORT, sortSuggestions } from './pipeline';
+import { defaultSort, sortSuggestions } from './pipeline';
 import { seeded } from './testRandom';
 
 const s = (strength: number, score: number, memorability: number, id: string) => ({ strength, difficulty: { score } as never, memorability, id });
@@ -13,11 +13,11 @@ describe('sortSuggestions', () => {
     expect(sortSuggestions(list, 'difficulty').map((x) => x.id)).toEqual(['b', 'c', 'a', 'd']); // ties on difficulty: more strength first
     expect(sortSuggestions(list, 'strength').map((x) => x.id)).toEqual(['d', 'b', 'c', 'a']);
     expect(list.map((x) => x.id)).toEqual(['a', 'b', 'c', 'd']); // the input is untouched
-    expect(DEFAULT_SORT).toBe('difficulty'); // easiest first by default
+    expect(defaultSort()).toBe('difficulty'); // easiest first by default
   });
 
   it('works on real suggestions', () => {
-    const r = generate({ ...DEFAULT_REQUIREMENTS, count: 10 }, { rng: seeded(5) });
+    const r = generate({ ...defaultRequirements(), count: 10 }, { rng: seeded(5) });
     const memo = sortSuggestions(r.suggestions, 'memorability').map((x) => x.memorability);
     expect([...memo].sort((a, b) => b - a)).toEqual(memo);
     const easy = sortSuggestions(r.suggestions, 'difficulty').map((x) => x.difficulty.score);

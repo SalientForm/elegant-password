@@ -2,10 +2,11 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
-import { MAX_RULES_TEXT_LENGTH, parseRuleText } from '../lib/ruleText';
+import { defaultRequirements, type Requirements } from '../lib/generate';
+import { parseRuleText } from '../lib/ruleText';
 import { currentSlow, dismissSlow } from '../state/slow';
 import { SiteRules } from './SiteRules';
+import { limits } from '../lib/catalog';
 
 vi.mock('../lib/ruleText', { spy: true });
 
@@ -15,7 +16,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function Harness({ initial = DEFAULT_REQUIREMENTS }: { initial?: Requirements }) {
+function Harness({ initial = defaultRequirements() }: { initial?: Requirements }) {
   const [value, setValue] = useState(initial);
   return (
     <>
@@ -55,14 +56,14 @@ describe('SiteRules', () => {
     render(<Harness />);
     fireEvent.change(box(), { target: { value: 'Rules: ' } });
     box().setSelectionRange(7, 7);
-    const long = 'x'.repeat(MAX_RULES_TEXT_LENGTH - 6);
+    const long = 'x'.repeat(limits().maxRulesTextLength - 6);
     expect(paste(long)).toBe(false); // the browser's paste is stopped
     expect(box().value).toBe('Rules: ');
     expect(status().textContent).toBe(
-      `Not pasted. The rules text is ${MAX_RULES_TEXT_LENGTH + 1} characters; ${MAX_RULES_TEXT_LENGTH} is the most this tool reads. Copy just the password rules.`,
+      `Not pasted. The rules text is ${limits().maxRulesTextLength + 1} characters; ${limits().maxRulesTextLength} is the most this tool reads. Copy just the password rules.`,
     );
     expect(status().className).toBe('field-error');
-    expect(req()).toEqual(DEFAULT_REQUIREMENTS);
+    expect(req()).toEqual(defaultRequirements());
     // Typing goes back to the preview.
     fireEvent.change(box(), { target: { value: 'Rules: 9-21 characters' } });
     expect(status().textContent).toBe('Understood: 9-21 characters.');
@@ -72,7 +73,7 @@ describe('SiteRules', () => {
     render(<Harness />);
     fireEvent.change(box(), { target: { value: 'Must be 9-21 characters. ' } });
     box().setSelectionRange(box().value.length, box().value.length);
-    expect(paste('x'.repeat(MAX_RULES_TEXT_LENGTH))).toBe(false);
+    expect(paste('x'.repeat(limits().maxRulesTextLength))).toBe(false);
     expect(status().textContent).toMatch(/^Not pasted\. /);
     fireEvent.click(screen.getByRole('button', { name: 'Fill in' })); // the text is as it was before the paste
     expect(req()).toMatchObject({ minLength: 9, maxLength: 21 });
@@ -84,7 +85,7 @@ describe('SiteRules', () => {
     render(<Harness />);
     fireEvent.change(box(), { target: { value: 'something long to replace' } });
     box().setSelectionRange(0, box().value.length);
-    const fits = 'Must be 11-23 characters.'.padEnd(MAX_RULES_TEXT_LENGTH, ' ');
+    const fits = 'Must be 11-23 characters.'.padEnd(limits().maxRulesTextLength, ' ');
     expect(paste(fits)).toBe(true);
     fireEvent.change(box(), { target: { value: fits } });
     expect(req()).toMatchObject({ minLength: 11, maxLength: 23 });
@@ -92,13 +93,13 @@ describe('SiteRules', () => {
 
   it('holds at most the cap and says when it is full; any other way past it is refused', () => {
     render(<Harness />);
-    expect(box().maxLength).toBe(MAX_RULES_TEXT_LENGTH);
-    fireEvent.change(box(), { target: { value: 'a'.repeat(MAX_RULES_TEXT_LENGTH) } });
-    expect(screen.getByText(`The box is full: it holds at most ${MAX_RULES_TEXT_LENGTH} characters.`)).toBeTruthy();
+    expect(box().maxLength).toBe(limits().maxRulesTextLength);
+    fireEvent.change(box(), { target: { value: 'a'.repeat(limits().maxRulesTextLength) } });
+    expect(screen.getByText(`The box is full: it holds at most ${limits().maxRulesTextLength} characters.`)).toBeTruthy();
     // A drop, or anything else past maxLength, is refused as a paste is.
-    fireEvent.change(box(), { target: { value: 'a'.repeat(MAX_RULES_TEXT_LENGTH + 5) } });
-    expect(box().value).toHaveLength(MAX_RULES_TEXT_LENGTH);
-    expect(status().textContent).toMatch(new RegExp(`^Not pasted\\. The rules text is ${MAX_RULES_TEXT_LENGTH + 5} characters`));
+    fireEvent.change(box(), { target: { value: 'a'.repeat(limits().maxRulesTextLength + 5) } });
+    expect(box().value).toHaveLength(limits().maxRulesTextLength);
+    expect(status().textContent).toMatch(new RegExp(`^Not pasted\\. The rules text is ${limits().maxRulesTextLength + 5} characters`));
   });
 
   it('reports a reading over 2 s as slow work', async () => {

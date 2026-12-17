@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { awkwardMoves, describeRemoved, EASE_EXCLUDED, EASE_RULES, easedText, easeOf, LONG_REACH, plainOf, typingSeconds } from './ease';
+import { awkwardMoves, describeRemoved, easedText, easeOf, LONG_REACH, plainOf, typingSeconds } from './ease';
 import { pools } from './grammar';
-import { BUILT_IN_MAPPINGS, mappingKey } from './twists';
-import { ADJECTIVES, ADVERBS, ENDINGS, NOUNS, PREPOSITIONS, VERBS } from './words';
+import { builtInMappings, easeRules, mappingKey } from './swaps';
+import { catalog } from './catalog';
 
-const LIST_WORDS = [...new Set([...ADJECTIVES, ...NOUNS, ...VERBS, ...ADVERBS, ...ENDINGS, ...PREPOSITIONS])];
+const { words: W, language: L } = catalog().language;
+const LIST_WORDS = [...new Set([...W.adjectives, ...W.nouns, ...W.verbs, ...W.adverbs, ...W.endings, ...W.prepositions])];
 
 describe('awkward moves', () => {
   it('are same-finger jumps and reaches of six key widths or more, never rolls, repeats or the thumb', () => {
@@ -83,8 +84,8 @@ describe('the deliberate swap rule', () => {
   });
 
   it('draws only on sound-alike misspellings that are also built-in swaps', () => {
-    const builtIn = new Set(BUILT_IN_MAPPINGS.filter((m) => m.kind === 'spelling').map(mappingKey));
-    for (const rule of EASE_RULES) {
+    const builtIn = new Set(builtInMappings().filter((m) => m.kind === 'spelling').map(mappingKey));
+    for (const rule of easeRules()) {
       // "ers>as" and "ies>ys" are "er>a" and "ie>y" before a plural s.
       const base = rule.from === 'ers' ? 'er>a' : rule.from === 'ies' ? 'ie>y' : `${rule.from}>${rule.to}`;
       expect(builtIn.has(base), base).toBe(true);
@@ -99,7 +100,7 @@ describe('the deliberate swap rule', () => {
       const e = easeOf(word);
       if (!e) continue;
       expect(listed.has(e.text), `${word} -> ${e.text}`).toBe(false);
-      expect(EASE_EXCLUDED.has(e.text), `${word} -> ${e.text}`).toBe(false);
+      expect(L.easeExcluded.includes(e.text), `${word} -> ${e.text}`).toBe(false);
       expect(spellings.get(e.text), `${word} and ${spellings.get(e.text)} -> ${e.text}`).toBeUndefined();
       spellings.set(e.text, word);
       expect(plainOf(e.text)).toBe(word);

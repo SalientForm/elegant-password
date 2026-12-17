@@ -1,13 +1,11 @@
 // Work the page does on its own thread cannot be stopped part-way, so a
 // stall cannot be cut short; it can be made visible. Any one piece of work
-// over SLOW_MS is a failure (the user's line, 2026-10-21): it is reported
-// here, and SlowNotice shows it as a floating error until it is dismissed.
-// The clock lives in the web app; the line itself is the core's
-// (src/lib/pipeline.ts), shared with the CLI.
+// over the catalogue's slowMs is a failure (the user's line, 2026-10-21): it
+// is reported here, and SlowNotice shows it as a floating error until it is dismissed.
+// The clock lives in the web app; the line itself is the catalogue's
+// (src/catalog/shared/limits.json), shared with the CLI.
 
-import { SLOW_MS } from '../lib/pipeline';
-
-export { SLOW_MS };
+import { limits } from '../lib/catalog';
 
 export interface SlowWork {
   /** What was slow, as the notice names it: "Making passwords". */
@@ -42,13 +40,13 @@ export function subscribeSlow(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Runs `work` and reports it when it took longer than SLOW_MS. */
+/** Runs `work` and reports it when it took longer than limits.json's slowMs. */
 export function timed<T>(what: string, work: () => T, now: () => number = () => performance.now()): T {
   const started = now();
   try {
     return work();
   } finally {
     const ms = now() - started;
-    if (ms > SLOW_MS) reportSlow(what, ms);
+    if (ms > limits().slowMs) reportSlow(what, ms);
   }
 }

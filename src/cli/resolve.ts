@@ -12,9 +12,10 @@
 
 import { emptyLayer as coreEmptyLayer, layerSettings, unusedNote, type Layer as CoreLayer, type Origin, type RulesTextRefusal } from '../lib/config/resolve';
 import type { TypingMode } from '../lib/difficulty';
-import { DEFAULT_SORT, type GenerationSettings, type SortOrder } from '../lib/pipeline';
+import { plain } from '../lib/messages';
+import { defaultSort, type GenerationSettings, type SortOrder } from '../lib/pipeline';
 import { usageError } from './errors';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, keyPath, modeName, type CliField } from './fields';
+import { countAtTerminal, countPiped, keyPath, modeName, type CliField } from './fields';
 
 /** Where tep was told a value: the core's layering (src/lib/config/resolve.ts) adds the defaults and presets. */
 export type Given =
@@ -30,21 +31,21 @@ export type Source = Origin<Given>;
 export function describeSource(s: Source): string {
   switch (s.kind) {
     case 'default':
-      return 'the default';
+      return plain('cli.source.default');
     case 'terminal':
-      return s.tty ? 'the default at a terminal' : 'the default when output is piped';
+      return plain(s.tty ? 'cli.source.terminal' : 'cli.source.piped');
     case 'flag':
       return s.flag;
     case 'file':
-      return `${s.file} line ${s.line} (${s.key})`;
+      return plain('cli.source.file', { file: s.file, line: s.line, key: s.key });
     case 'site':
-      return `the ${s.preset} site preset${s.via.kind === 'default' ? '' : `, chosen by ${describeSource(s.via)}`}`;
+      return s.via.kind === 'default' ? plain('cli.source.site', { preset: s.preset }) : plain('cli.source.siteChosen', { preset: s.preset, by: describeSource(s.via) });
     case 'mode':
-      return `the ${modeName(s.mode)} typing mode's preset${s.via.kind === 'default' ? ', the default typing mode' : `, chosen by ${describeSource(s.via)}`}`;
+      return s.via.kind === 'default' ? plain('cli.source.modeDefault', { mode: modeName(s.mode) }) : plain('cli.source.modeChosen', { mode: modeName(s.mode), by: describeSource(s.via) });
     case 'rules-text':
-      return `the rules text given to ${describeSource(s.via)}`;
+      return plain('cli.source.rulesText', { by: describeSource(s.via) });
     case 'wizard':
-      return `line ${s.line} (${s.label})`;
+      return plain('cli.source.wizard', { line: s.line, label: s.label });
   }
 }
 
@@ -64,11 +65,11 @@ function fileOf(s: Source): string | undefined {
  * value is overridden where the preset was chosen.
  */
 export function howToChange(f: CliField, s: Source): string {
-  if (s.kind === 'wizard') return `line ${s.line}`;
-  if (s.kind === 'file') return `${keyPath(f)} in ${s.file} (line ${s.line})`;
+  if (s.kind === 'wizard') return plain('cli.change.line', { line: s.line });
+  if (s.kind === 'file') return plain('cli.change.file', { key: keyPath(f), file: s.file, line: s.line });
   if (s.kind === 'flag') return `--${f.name}`;
   const file = fileOf(s);
-  return file ? `--${f.name}, or ${keyPath(f)} in ${file}` : `--${f.name}`;
+  return file ? plain('cli.change.flagOrFile', { flag: `--${f.name}`, key: keyPath(f), file }) : `--${f.name}`;
 }
 
 /** What one layer (a config file, or the flags) says. Only what it states. */
@@ -101,11 +102,11 @@ export function resolve(file: Layer | undefined, flags: Layer, env: ResolveEnv):
   const { req, typingMode } = layered;
   // Output: what the flags state, else what the file does, else the default.
   const stated = (name: 'count' | 'sort') => flags.values[name] ?? file?.values[name];
-  req.count = (stated('count')?.value as number | undefined) ?? (env.tty ? COUNT_AT_TERMINAL : COUNT_PIPED);
-  const sort = (stated('sort')?.value as SortOrder | undefined) ?? DEFAULT_SORT;
+  req.count = (stated('count')?.value as number | undefined) ?? (env.tty ? countAtTerminal() : countPiped());
+  const sort = (stated('sort')?.value as SortOrder | undefined) ?? defaultSort();
   const sources: Record<string, Source> = { ...layered.sources, count: stated('count')?.source ?? { kind: 'terminal', tty: env.tty }, sort: stated('sort')?.source ?? { kind: 'default' } };
 
-  const notes = layered.rulesRead.map((r) => `Read the rules text (${describeSource(r.source)}) as: ${r.understood.join('; ')}.`);
+  const notes = layered.rulesRead.map((r) => plain('cli.rulesText.readAs', { source: describeSource(r.source), rules: r.understood.join('; ') }));
   const warnings = layered.unused.filter((u) => isExplicit(u.source)).map((u) => unusedNote(describeSource(u.source), u, typingMode));
 
   return {
@@ -128,22 +129,14 @@ export function rulesTextRefused(r: RulesTextRefusal<Source>) {
   const where = describeSource(r.source);
   switch (r.kind) {
     case 'too-long':
-      return usageError(
-        `${where}: the rules text is too long to read.`,
-        r.message,
-        'Or leave the rules text out and set the rules with --site or --min-length, --max-length, --symbols and the like instead.',
-      );
+      return usageError(plain('cli.rulesText.tooLong', { where }), r.message, plain('cli.rulesText.tooLongHow'));
     case 'unsupported':
       return usageError(
-        `${where}: ${r.unsupported.length === 1 ? 'a rule' : `${r.unsupported.length} rules`} in "${r.text}" cannot be kept.`,
-        ...r.unsupported.map((u) => `Not kept: ${u}.`),
-        'Change the rules text to what the site allows that this tool can make, or set the rules with --min-length, --max-length, --symbols and the like instead.',
+        plain('cli.rulesText.unsupported', { where, n: r.unsupported.length, text: r.text }),
+        ...r.unsupported.map((rule) => plain('cli.rulesText.notKept', { rule })),
+        plain('cli.rulesText.unsupportedHow'),
       );
     case 'none-understood':
-      return usageError(
-        `${where}: no password rules found in "${r.text}".`,
-        'The text should read like a sign-up form\'s rules, such as "8-20 characters, at least one number and one of !@#$%".',
-        'Leave the rules text out and set the rules with --site or --min-length, --max-length, --symbols and the like instead.',
-      );
+      return usageError(plain('cli.rulesText.none', { where, text: r.text }), plain('cli.rulesText.noneExample'), plain('cli.rulesText.noneHow'));
   }
 }

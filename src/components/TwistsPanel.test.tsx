@@ -2,16 +2,15 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useState } from 'react';
-import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
-import { DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
-import { BUILT_IN_MAPPINGS } from '../lib/twists';
-import { MADE_UP_NOUNS } from '../lib/grammar';
+import { defaultRequirements, type Requirements } from '../lib/generate';
+import { builtInMappings, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/swaps';
+import { madeUpNouns } from '../lib/grammar';
 import { easedText } from '../lib/ease';
 import { relevantTo, swapWords, TwistsPanel } from './TwistsPanel';
 
 afterEach(cleanup);
 
-function Harness({ req: initialReq = DEFAULT_REQUIREMENTS, relevant }: { req?: Requirements; relevant?: (m: { from: string }) => boolean }) {
+function Harness({ req: initialReq = defaultRequirements(), relevant }: { req?: Requirements; relevant?: (m: { from: string }) => boolean }) {
   const [req, setReq] = useState(initialReq);
   const [settings, setSettings] = useState<MappingSettings>(DEFAULT_MAPPING_SETTINGS);
   return (
@@ -30,13 +29,13 @@ describe('TwistsPanel', () => {
     expect(chip.getAttribute('aria-pressed')).toBe('true');
     // "On" counts the mappings that can apply: switched on and not skipped under these rules (a skipped one says so in its tip).
     const usable = () => document.querySelectorAll('button.mapping[aria-pressed="true"]:not(.blocked)').length;
-    const skipped = BUILT_IN_MAPPINGS.length - usable();
+    const skipped = builtInMappings().length - usable();
     expect(skipped).toBeGreaterThan(0); // the defaults avoid pinky stretches, so "l→!" and friends are skipped
     expect(screen.getByText(`${usable()} on`)).toBeTruthy();
     fireEvent.click(chip);
     expect(state().disabled).toEqual(['a>@']);
     expect(chip.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByText(`${BUILT_IN_MAPPINGS.length - skipped - 1} on`)).toBeTruthy();
+    expect(screen.getByText(`${builtInMappings().length - skipped - 1} on`)).toBeTruthy();
     fireEvent.click(chip);
     expect(state().disabled).toEqual([]);
   });
@@ -76,11 +75,11 @@ describe('TwistsPanel', () => {
   });
 
   it('explains mappings the site rules block, and sets the minimum swaps', () => {
-    render(<Harness req={{ ...DEFAULT_REQUIREMENTS, allowedSymbols: '@', avoidPinkyStretch: true }} />);
+    render(<Harness req={{ ...defaultRequirements(), allowedSymbols: '@', avoidPinkyStretch: true }} />);
     expect(screen.getByRole('button', { name: 'a→@' }).title).toMatch(/On: click to skip/);
     expect(screen.getByRole('button', { name: 's→$' }).title).toMatch(/not an allowed symbol/);
     cleanup();
-    render(<Harness req={{ ...DEFAULT_REQUIREMENTS, allowedSymbols: '!$', avoidPinkyStretch: true }} />);
+    render(<Harness req={{ ...defaultRequirements(), allowedSymbols: '!$', avoidPinkyStretch: true }} />);
     expect(screen.getByRole('button', { name: 'l→!' }).title).toMatch(/pinky stretch/);
     const swaps = within(screen.getByText('Minimum swaps').closest('fieldset')!);
     fireEvent.click(swaps.getByRole('button', { name: '3' }));
@@ -90,11 +89,11 @@ describe('TwistsPanel', () => {
   });
 
   it('explains that a mapping whose output is the separator is skipped: a swap never produces it', () => {
-    render(<Harness req={{ ...DEFAULT_REQUIREMENTS, separator: '$', allowedSymbols: '!@#$' }} />);
+    render(<Harness req={{ ...defaultRequirements(), separator: '$', allowedSymbols: '!@#$' }} />);
     expect(screen.getByRole('button', { name: 's→$' }).title).toMatch(/is the separator/);
     expect(screen.getByRole('button', { name: 'a→@' }).title).toMatch(/On: click to skip/);
     cleanup();
-    render(<Harness req={{ ...DEFAULT_REQUIREMENTS, separator: 'auto', allowedSymbols: '!@#$;' }} />); // auto resolves to a space here, which no swap makes anyway
+    render(<Harness req={{ ...defaultRequirements(), separator: 'auto', allowedSymbols: '!@#$;' }} />); // auto resolves to a space here, which no swap makes anyway
     expect(screen.getByRole('button', { name: 's→$' }).title).toMatch(/On: click to skip/);
   });
 
@@ -119,7 +118,7 @@ describe('TwistsPanel', () => {
   });
 
   it('finds the words a swap could land in for any sentence in the box, drawn or custom', () => {
-    const noun = MADE_UP_NOUNS.find((w) => w === w.toLowerCase())!;
+    const noun = madeUpNouns().find((w) => w === w.toLowerCase())!;
     expect(swapWords('3 red foxes nap', 0, undefined)).toEqual(['3', 'red', 'foxes', 'nap']); // no batch yet: the box's own words
     expect(swapWords('3 red foxes nap', 0, ['7', 'red', noun, 'nap'])).toEqual(['7', 'red', noun, 'nap']); // the batch's sentence, made-up noun and all, when made from this box
     expect(swapWords('3 red foxes nap', 1, undefined)).toBeUndefined(); // a made-up noun still to come may bring letters in: grey nothing

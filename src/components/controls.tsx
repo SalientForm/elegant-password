@@ -4,6 +4,7 @@
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { plain } from '../lib/messages';
 import { listen } from './hooks';
 import { CheckIcon, CopyIcon } from './icons';
 
@@ -129,7 +130,7 @@ export const titled = (title: ReactNode, detail: string) => (
 );
 
 /** The options for a small count: None, then 1 to `max`. */
-export const countOptions = (max: number): Option<number>[] => Array.from({ length: max + 1 }, (_, n) => ({ value: n, label: n === 0 ? 'None' : n }));
+export const countOptions = (max: number): Option<number>[] => Array.from({ length: max + 1 }, (_, n) => ({ value: n, label: n === 0 ? plain('web.count.none') : n }));
 
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> {
   icon: ReactNode;
@@ -304,7 +305,7 @@ function selectText(el: Element): void {
  * `fallback` is selected instead, so one keystroke finishes the job, and the
  * button says so.
  */
-export function CopyButton({ text, fallback, label = 'Copy', icon = false }: CopyProps) {
+export function CopyButton({ text, fallback, label = plain('web.copy.label'), icon = false }: CopyProps) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -322,14 +323,14 @@ export function CopyButton({ text, fallback, label = 'Copy', icon = false }: Cop
     timer.current = window.setTimeout(() => setState('idle'), ok ? 1500 : 4000);
   };
 
-  const name = state === 'copied' ? 'Copied' : label;
+  const name = state === 'copied' ? plain('web.copy.copied') : label;
   return (
     <>
       <button type="button" className={icon ? 'icon-button' : undefined} onClick={copy} aria-label={icon ? name : undefined} title={icon ? name : undefined}>
         {icon ? state === 'copied' ? <CheckIcon /> : <CopyIcon /> : name}
       </button>
       <span role="status" className={state === 'failed' ? 'copy-status failed' : state === 'copied' ? 'copy-status sr-only' : 'copy-status'}>
-        {state === 'idle' ? '' : state === 'copied' ? 'Copied' : 'Could not copy. The text is selected: copy it from the selection.'}
+        {state === 'idle' ? '' : plain(state === 'copied' ? 'web.copy.copied' : 'web.copy.failed')}
       </span>
     </>
   );

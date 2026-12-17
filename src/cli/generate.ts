@@ -8,22 +8,24 @@ import { resolve as resolvePath } from 'node:path';
 import { configProblems, drawProblems, warningsOf } from '../lib/consistency';
 import { runInputs } from '../lib/engine';
 import { fitFixes } from '../lib/fitFixes';
-import { NEAREST_WARNING, shortfallWarning } from '../lib/generate';
+import { nearestWarning, shortfallWarning } from '../lib/generate';
+import { plain } from '../lib/messages';
 import { inputsFor, presentSuggestions } from '../lib/pipeline';
-import { MAX_HINT_LENGTH, sentenceProblem } from '../lib/text';
+import { sentenceProblem } from '../lib/text';
 import { copyToClipboard } from './clipboard';
 import { DEFAULT_CONFIG_FILE, layerOf, loadConfig } from './config';
 import { CliError, EXIT, ISSUES, usageError } from './errors';
 import { parseGenerateArgs } from './flags';
 import { generateHelp } from './help';
 import type { Io } from './io';
-import { contradictionError, drawingWarning, explainWarning, FIT_FIXES_INTRO, fitFixLines, renderExplained, type Refer } from './messages';
+import { contradictionError, drawingWarning, explainWarning, fitFixesIntro, fitFixLines, renderExplained, type Refer } from './messages';
 import { COLOR, configLine, PLAIN, render, renderNotice, useColor, type Config } from './output';
 import { resolve, type Layer } from './resolve';
+import { limits } from '../lib/catalog';
 
 async function readSentence(io: Io): Promise<string> {
   if (io.stdin.isTTY) {
-    return (await io.prompter().secret({ message: 'Your sentence (not shown as you type)', validate: sentenceProblem })).trim();
+    return (await io.prompter().secret({ message: plain('cli.sentence.prompt'), validate: sentenceProblem })).trim();
   }
   let sentence = '';
   let whitespace = '';
@@ -34,20 +36,20 @@ async function readSentence(io: Io): Promise<string> {
         ended ||= !!sentence;
         whitespace = '';
       } else if (char.trim() === '') {
-        if (sentence && !ended && whitespace.length <= MAX_HINT_LENGTH) whitespace += char;
+        if (sentence && !ended && whitespace.length <= limits().maxHintLength) whitespace += char;
       } else {
-        if (ended) throw usageError('--sentence - found 2 lines on stdin; it takes one sentence, on one line.');
-        if (sentence.length + whitespace.length + char.length > MAX_HINT_LENGTH) {
-          throw usageError(`--sentence -: the sentence on stdin exceeds ${MAX_HINT_LENGTH} characters. Use a shorter sentence.`);
+        if (ended) throw usageError(plain('cli.sentence.twoLines'));
+        if (sentence.length + whitespace.length + char.length > limits().maxHintLength) {
+          throw usageError(plain('cli.sentence.tooLong', { max: limits().maxHintLength }));
         }
         sentence += whitespace + char;
         whitespace = '';
       }
     }
   }
-  if (!sentence) throw usageError('--sentence - found nothing on stdin.', 'Pipe a sentence in (tep g --sentence - < sentence.txt), or run at a terminal to type it.');
+  if (!sentence) throw usageError(plain('cli.sentence.none'), plain('cli.sentence.noneHow'));
   const problem = sentenceProblem(sentence);
-  if (problem) throw usageError(`--sentence -: the sentence on stdin cannot be used. ${problem}`);
+  if (problem) throw usageError(plain('cli.sentence.unusable', { problem }));
   return sentence;
 }
 
@@ -67,7 +69,7 @@ export async function generateCommand(argv: string[], io: Io): Promise<number> {
     if (flags.config !== undefined || existsSync(abs)) {
       file = layerOf(loadConfig(abs, path));
       config = { file: path, path: abs, why: null };
-    } else config = { file: null, path: null, why: `no ${DEFAULT_CONFIG_FILE} in ${io.cwd}` };
+    } else config = { file: null, path: null, why: plain('cli.output.noConfigFile', { file: DEFAULT_CONFIG_FILE, directory: io.cwd }) };
   }
 
   const sentence = flags.sentence ? await readSentence(io) : undefined;
@@ -94,25 +96,20 @@ export async function generateCommand(argv: string[], io: Io): Promise<number> {
   const outcome = runInputs(inputsFor(r.generation));
   if (!outcome.ok) {
     if (outcome.unexpected) {
-      throw new CliError(EXIT.unexpected, 'something went wrong inside tep: this is a bug, not your settings.', [
-        outcome.error,
-        `Please report it at ${ISSUES} with the command you ran${own ? ' (but not your sentence)' : ''}.`,
-      ]);
+      throw new CliError(EXIT.unexpected, plain('cli.generate.bug'), [outcome.error, plain(own ? 'cli.generate.reportOwn' : 'cli.generate.report', { issues: ISSUES })]);
     }
     // Each way out is tried with the engine first, so a fix named makes passwords.
     const fixes = fitFixLines(fitFixes(inputsFor(r.generation)), refer);
-    throw new CliError(EXIT.contradiction, own ? 'your sentence cannot be made to fit these rules, so no passwords were made:' : 'no passwords can be made from these settings:', [
+    throw new CliError(EXIT.contradiction, plain(own ? 'cli.generate.ownNoFit' : 'cli.generate.noFit'), [
       outcome.error,
-      ...(fixes.length
-        ? [FIT_FIXES_INTRO, ...fixes.map((l) => `  ${l}`)]
-        : [own ? 'Try a longer or shorter sentence, or widen the length range (--min-length, --max-length).' : 'Widen the length range (--min-length, --max-length) or require fewer characters.']),
+      ...(fixes.length ? [fitFixesIntro(), ...fixes.map((l) => `  ${l}`)] : [plain(own ? 'cli.generate.ownNoFitHow' : 'cli.generate.noFitHow')]),
     ]);
   }
 
   // The engine's own shortfall warning says less than tep's, which names the sources and the length that would reach the target.
   const shortfall = outcome.plan && !outcome.plan.meetsTarget ? shortfallWarning(outcome.plan.bits, req) : undefined;
   // The engine's note that the nearest sentence was drawn says less than tep's, which names the rules and the fixes.
-  const engineWarnings = outcome.warnings.filter((w) => w !== shortfall && !(drawn && w === NEAREST_WARNING));
+  const engineWarnings = outcome.warnings.filter((w) => w !== shortfall && !(drawn && w === nearestWarning()));
   const shown = {
     outcome,
     suggestions: presentSuggestions(outcome.suggestions, r.typingMode, r.sort),
@@ -135,7 +132,7 @@ export async function generateCommand(argv: string[], io: Io): Promise<number> {
 
   if (flags.copy) {
     const tool = copyToClipboard(shown.suggestions[0]!.password, io.platform, io.env, io.clipboard);
-    if (!flags.quiet) io.stderr.write(`${err.dim('tep g:')} copied password 1 to the clipboard (${tool}).\n`);
+    if (!flags.quiet) io.stderr.write(`${err.dim(plain('cli.generate.copiedBy', { name: 'tep g' }))} ${plain('cli.generate.copied', { tool })}\n`);
   }
   return EXIT.ok;
 }

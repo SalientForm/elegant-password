@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_REQUIREMENTS } from '../lib/generate';
+import { defaultRequirements } from '../lib/generate';
 import { generate } from '../lib/engine';
-import { MEMORABILITY_BANDS } from '../lib/score';
-import { BUILT_IN_MAPPINGS } from '../lib/twists';
+import { bands } from '../lib/score';
+import { builtInMappings } from '../lib/swaps';
 import { ZXCVBN_VERSION } from '../lib/zxcvbnReading';
 import { ScoringPage } from './ScoringPage';
 import { StrengthPanel } from './StrengthPanel';
@@ -24,19 +24,19 @@ describe('the figures the Scoring page names', () => {
     expect(text).toContain('beside @ ! |, or beside a symbol typed once between letters');
     expect(text).toContain(`estimator, ${ZXCVBN_VERSION})`);
     expect(text).toContain('(10,000 guesses a second) reads as one of four words:');
-    expect(text).toContain(`run over ${BUILT_IN_MAPPINGS.length + 1} mappings, not ${BUILT_IN_MAPPINGS.length}`);
+    expect(text).toContain(`run over ${builtInMappings().length + 1} mappings, not ${builtInMappings().length}`);
     expect(text).toContain('a long reach (six key widths or more');
     expect(text).toContain('at three attacker speeds');
     expect(text).toContain('from Effortless (0) to Hard (4) by fixed cut-points. A criterion earns weight × level ÷ 4 points');
     expect(text).toContain('Totals: 0–20 effortless, 21–40 easy, 41–60 moderate, 61–80 demanding, 81–100 hard.');
     expect(text).toContain('"Shortest that meets the target" gives Minimal-quick the shortest sentence');
     expect(text).toContain('"Keep Shift within reach" keeps every One-handed Shift stroke');
-    expect(text).toContain(`green above ${MEMORABILITY_BANDS.green}, yellow above ${MEMORABILITY_BANDS.yellow}, and red at ${MEMORABILITY_BANDS.yellow} or below`);
+    expect(text).toContain(`green above ${bands().memorability.green}, yellow above ${bands().memorability.yellow}, and red at ${bands().memorability.yellow} or below`);
   });
 
   it("names the attackers' speeds under the bits panel", () => {
-    const plan = generate({ ...DEFAULT_REQUIREMENTS, count: 1 }).plan!;
-    const text = textOf(render(<StrengthPanel plan={plan} target={DEFAULT_REQUIREMENTS.targetBits} />).container);
+    const plan = generate({ ...defaultRequirements(), count: 1 }).plan!;
+    const text = textOf(render(<StrengthPanel plan={plan} target={defaultRequirements().targetBits} />).container);
     expect(text).toContain('at 10, 100,000 and 100 billion guesses per second.');
   });
 });

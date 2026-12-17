@@ -331,7 +331,7 @@ the user to decide:
   (`cviu`, `OIFD`) still read as English letters: 16.5 % of ten-finger
   cards with two made-up nouns read below their bits. A table of the letter
   pairs English words do not contain, built from an English word list as
-  `commonPasswords.ts` is from SecLists, flags 25 to 48 % of those nouns,
+  `common-passwords.json` is from SecLists, flags 25 to 48 % of those nouns,
   but also 0.1 to 0.2 % of English words (`halfway`, `briefcase`,
   `pyjamas`), which would then read too high.
 
@@ -484,6 +484,13 @@ on Spanish QWERTY, German on QWERTZ). The grammar, comfort model and padding
 all assume English today, so this is real work, but it would show the design
 generalises.
 
+The catalogue (`src/catalog/`, EP-M2.1, shipped 2026-12-17) is the groundwork:
+the word lists, grammar, swaps, keyboard layout, rules-text vocabulary and every
+message are data there, so a language is a new folder of the same files
+(`languages/<code>/`, and `layouts/<id>/` for its keyboard), plus language hooks
+where its algorithms differ from English (`src/catalog/README.md`). What is left
+is the language's data and a way to pick it (a picker, a `--language` flag).
+
 ## EP-30 Master password mode
 
 - **Area:** app
@@ -582,7 +589,7 @@ The description lists difficulty first, while the value list `<memorability|diff
 - **Source:** audit
 - **Added:** 2026-12-17
 
-`inferredHint` still reads `E$S$S` as "esssss", so its bits come out lower (16.3, against 19.4 with `;`). Strength already treats a symbol typed twice as a separator. Using that rule here changed 4,045 of 15,956 golden-master pairs, in both directions, so decide this as a scoring change and record it in `docs/decisions.md`.
+`inferredHint` still reads `E$S$S` as "esssss", so its bits come out lower (16.3, against 19.4 with `;`). Strength already treats a symbol typed twice as a separator. Using that rule here changed 4,045 of 15,956 password and hint pairs (EP-M2.1's golden master, since retired), in both directions, so decide this as a scoring change and record it in `docs/decisions.md`.
 
 ## EP-41 Name the re-exports of `generate.ts`
 

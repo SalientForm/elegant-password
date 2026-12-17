@@ -38,6 +38,7 @@ lives beside the code it describes:
 | Sentences, site rules, typing comfort and modes, scoring | [`src/lib/`](src/lib/README.md) |
 | The pages, the typing test, My list, narrow screens | [`src/components/`](src/components/README.md) |
 | What is stored, where, and the session | [`src/state/`](src/state/README.md) |
+| The word lists, swaps, presets and messages, and adding a language | [`src/catalog/`](src/catalog/README.md) |
 | How to use each page and command | [`docs/platform/`](docs/platform/), [`docs/cli/`](docs/cli/) |
 
 ## Command line
@@ -82,7 +83,8 @@ The API, the configuration and installing are in [`packages/core/`](packages/cor
 ## How it works
 
 Both front ends call one engine, [`src/lib/`](src/lib/README.md): it draws a sentence, fits it to the rules and scores
-the result. [The algorithm flow](docs/algorithm-flow.md) maps every rule to the step that enforces it, with
+the result. Its data (words, swaps, keyboard, presets and every sentence it says) is a catalogue of JSON files,
+[`src/catalog/`](src/catalog/README.md), that each front end loads at startup. [The algorithm flow](docs/algorithm-flow.md) maps every rule to the step that enforces it, with
 flowcharts, and [the design decisions](docs/decisions.md) say why each choice was made.
 
 ## Use
@@ -110,7 +112,8 @@ own. Both are in [`docs/SETUP.md`](docs/SETUP.md#deploy).
 
 | Path | What it holds |
 | --- | --- |
-| [`src/lib/`](src/lib/README.md) | the shared core: every algorithm, rule, preset and score, with no browser, Node or React |
+| [`src/lib/`](src/lib/README.md) | the shared core: every algorithm, with no browser, Node or React |
+| [`src/catalog/`](src/catalog/README.md) | the data the core reads: word lists, swaps, the keyboard layout, presets, scoring tables, limits and every message, as JSON |
 | [`src/components/`](src/components/README.md), `src/App.tsx` | the web app's React UI |
 | [`src/state/`](src/state/README.md) | the web app's state, storage and generation |
 | [`src/cli/`](src/cli/README.md) | the `tep` command line |

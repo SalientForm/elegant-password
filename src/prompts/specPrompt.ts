@@ -1,90 +1,74 @@
 // Builds the "Fun" page prompt: a complete spec of this app that another
-// developer or model could rebuild it from. It is assembled from the live
-// constants, so it always matches the code.
+// developer or model could rebuild it from. Its words are the catalogue's
+// messages (prompts.spec.* in languages/en/messages/prompts.json); its shape
+// is here, and every figure, list and table comes from the live code and
+// catalogue, so it always matches them.
 
-import { ONE_HAND_SECONDS, RUBRICS, SECONDS, LEVELS, LEVEL_WIDTH, TWO_FINGER_SECONDS, TYPING_MODES, type TypingMode } from '../lib/difficulty';
-import { COST, FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, isPinkyStretch, ONE_HAND_SHIFT_REACH, PINKY_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
-import { EASE_EXCLUDED, EASE_RULES, LONG_REACH } from '../lib/ease';
-import { DEFAULT_SENTENCE_OPTIONS, FIT_BUDGET, MAX_ATTEMPTS_PER_SUGGESTION, MAX_RULE_TWISTS, SHRINK_FROM_RANGE, TAG_SYMBOLS, TARGET_LENGTH_RANGE } from '../lib/fromSentence';
-import { MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT, MIN_LENGTH, MUST_CONTAIN } from '../lib/validation';
-import { lowerFirst, MAX_HINT_LENGTH, SMALL_WORDS, wordList } from '../lib/text';
+import { rubrics, levels, levelWidth, typingModes, type TypingMode } from '../lib/difficulty';
+import { farShiftLetters, farShiftSymbols, isPinkyStretch, pinkyStretchSymbols } from '../lib/keyboard';
+import { LONG_REACH } from '../lib/ease';
+import { defaultSentenceOptions, MAX_ATTEMPTS_PER_SUGGESTION, MAX_RULE_TWISTS } from '../lib/fromSentence';
+import { mustContain } from '../lib/validation';
+import { lowerFirst } from '../lib/text';
 import { FIT_FIX_TRIALS, FIT_FIXES_MAX_TRIALS } from '../lib/fitFixes';
-import { DEFAULT_SORT, SLOW_MS } from '../lib/pipeline';
-import { SORT_CHOICES } from '../lib/choices';
+import { defaultSort } from '../lib/pipeline';
+import { sortChoices } from '../lib/choices';
 import { MAX_REPEATS, MIN_WORD } from '../lib/fluff';
 import { ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_VERSION } from '../lib/zxcvbnReading';
 import {
-  DEFAULT_REQUIREMENTS,
-  END_PREFERENCE,
-  MAX_DIGITS,
-  MAX_INITIALS,
-  MAX_LOWERCASE,
-  MAX_SHORTHAND,
-  MAX_MADE_UP,
-  MAX_SENTENCE_DRAWS,
-  MAX_TARGET_DRAWS,
-  MAX_SYMBOLS,
-  MAX_TWISTS,
-  MAX_UPPERCASE,
-  SEPARATOR_EXAMPLE,
+  defaultRequirements,
+  maxDigits,
+  separatorExample,
   separatorBits,
   separatorsFor,
-  STRENGTH_PRESETS,
+  strengthPresets,
 } from '../lib/generate';
-import { COMMON_PASSWORD_COUNT } from '../lib/common';
+import { catalog, limits } from '../lib/catalog';
+import { commonPasswordCount } from '../lib/common';
+import { comfortShares, keyRolls, madeUpNouns, slotLabels } from '../lib/grammar';
+import { formatProfileValue, modeMeasures, modeProfiles, PROFILE_KEYS, profileLabels, unusedIn } from '../lib/modeProfiles';
+import { memorabilityWeights, bands, twistsToTry } from '../lib/score';
+import { attackScenarios, strengthWords } from '../lib/readings';
 import {
-  CLAUSES,
-  COMFORT_SHARE,
-  INITIAL_PRIORITY,
-  KEY_ROLLS,
-  MADE_UP_NOUNS,
-  MIN_POOL,
-  NUMBER_RANGE,
-  SHORTHAND_PRIORITY,
-  SLOT_LABELS,
-  SMALL_SLOTS,
-} from '../lib/grammar';
-import { formatProfileValue, MODE_MEASURES, MODE_PROFILES, PROFILE_KEYS, PROFILE_LABELS, unusedIn } from '../lib/modeProfiles';
-import { MEMORABILITY, MEMORABILITY_BANDS, STRENGTH_BANDS, twistsToTry } from '../lib/score';
-import { andList, ATTACK_SCENARIOS, STRENGTH_WORDS } from '../lib/readings';
-import {
-  BITS_PER_ENGLISH_LETTER,
-  CLASS_SIZES,
-  CONSONANT_CHOICES,
-  KEY_WALK_CHOICES,
-  MEMORABLE_DIGITS_CHOICES,
-  MIN_CONSONANT_WALK,
-  MIN_KEY_WALK,
-  SYMBOL_CHOICES,
-  VOWEL_STAND_INS,
-  VOWELS,
+  strengthFigures,
+  consonantChoices,
 } from '../lib/strength';
 import { SELECTED_KEY } from '../state/selectedStore';
 import { SESSION_KEY } from '../state/sessionStore';
 import { CONFIG_KEY, COUNT_KEY, SORT_KEY } from '../state/configStore';
-import { RULE_KEYS, SITE_PRESETS } from '../lib/sitePresets';
-import { BUILT_IN_KINDS, BUILT_IN_MAPPINGS, MAPPING_KIND_LABELS, MAX_MAPPING_LENGTH, SPELLING_BUDGET, VARIANT_CACHE_LIMIT } from '../lib/twists';
-import { ADJECTIVES, ADVERBS, ENDINGS, NOUNS, PREPOSITIONS, VERBS, WORD_LENGTH_RANGE } from '../lib/words';
+import { RULE_KEYS, sitePresets } from '../lib/sitePresets';
+import { VARIANT_CACHE_LIMIT } from '../lib/twists';
+import { builtInMappings, builtInSets, easeRules, endPreference, mappingsOf, tagSymbols } from '../lib/swaps';
 import algorithmFlow from '../../docs/algorithm-flow.md?raw';
-import { code, table, testList } from './markdown';
-import { MAX_RULES_TEXT_LENGTH, parseRuleText, rulesTextLengthProblem } from '../lib/ruleText';
+import { code, say, table, testList } from './markdown';
+import { commas, formatNumber, type MessageParams } from '../lib/messages';
+import { parseRuleText, rulesTextLengthProblem } from '../lib/ruleText';
+
+/**
+ * The core's modules (src/lib), by name: every one but the package's entries (index.ts, zxcvbnEntry.ts) and the tests'
+ * seeded randomness (testRandom.ts). specPrompt.test.ts checks the list against the files.
+ */
+export const CORE_MODULES = ['random', 'keyboard', 'language', 'ease', 'grammar', 'lengthModel', 'twists', 'swaps', 'generate', 'fromSentence', 'fluff', 'text', 'cache', 'score', 'strength', 'common', 'difficulty', 'typingTest', 'engine', 'validation', 'consistency', 'fitFixes', 'pipeline', 'readings', 'choices', 'explain', 'sitePresets', 'ruleText', 'modeProfiles', 'zxcvbnReading', 'devStats', 'catalog', 'messages'] as const;
+
+/** The web app's state and persistence (src/state), by name; specPrompt.test.ts checks the list against the files. */
+export const STATE_MODULES = ['PasswordsProvider', 'storage', 'configStore', 'sessionStore', 'selectedStore', 'slow', 'zxcvbnCheck'] as const;
 
 /** How the paste box says a choice of kinds it keeps, and one it cannot: the parser's own words. */
-const CHOICE_EXAMPLE = parseRuleText('At least 3 of the following 4: uppercase, lowercase, numbers, symbols').understood[0]!;
-const CHOICE_UNKNOWN = parseRuleText('Use at least 3 of the following: uppercase letters, emoji, numbers').unsupported[0]!;
+const choiceExample = () => parseRuleText(say('spec.requirements.choiceKept')).understood[0]!;
+const choiceUnknown = () => parseRuleText(say('spec.requirements.choiceUnknown')).unsupported[0]!;
 
 /** A code span that may hold a backtick: fenced with two, padded so a backtick at either end reads. */
 const codeAny = (s: string) => (s.includes('`') ? `\`\` ${s} \`\`` : code(s));
 const list = (items: readonly string[]) => items.map((i) => `- ${i}`).join('\n');
 /** A count chosen with buttons: "None / 1 / 2 / 3". */
-const buttons = (max: number) => ['None', ...Array.from({ length: max }, (_, i) => String(i + 1))].join(' / ');
+const buttons = (max: number) => [say('spec.buttons.none'), ...Array.from({ length: max }, (_, i) => String(i + 1))].join(' / ');
 /** "10^4" for 10 000. */
-const powerOfTen = (n: number) => (Number.isInteger(Math.log10(n)) ? `10^${Math.log10(n)}` : n.toLocaleString('en'));
+const powerOfTen = (n: number) => (Number.isInteger(Math.log10(n)) ? `10^${Math.log10(n)}` : formatNumber(n));
 
 /** How many swaps scoring tries on a word, as runs of word lengths: "3 swaps for a word of up to 10 letters, 2 up to 16, 1 beyond". */
 function twistsTried(): string {
   const runs: { swaps: number; upTo: number }[] = [];
-  for (let n = 1; n <= MAX_LENGTH; n++) {
+  for (let n = 1; n <= limits().maxLength; n++) {
     const swaps = twistsToTry(n);
     const last = runs.at(-1);
     if (last?.swaps === swaps) last.upTo = n;
@@ -92,344 +76,386 @@ function twistsTried(): string {
   }
   const [first, ...rest] = runs;
   const beyond = rest.pop();
-  if (!beyond) return `up to ${first!.swaps} swaps`;
-  return [`up to ${first!.swaps} swaps for a word of up to ${first!.upTo} letters`, ...rest.map((r) => `${r.swaps} up to ${r.upTo}`), `${beyond.swaps} beyond`].join(', ');
+  if (!beyond) return say('spec.scores.twistsTried.all', { swaps: first!.swaps });
+  return commas([say('spec.scores.twistsTried.first', first!), ...rest.map((r) => say('spec.scores.twistsTried.next', r)), say('spec.scores.twistsTried.beyond', beyond)]);
 }
 
 /** The order toggle's three buttons, as the page shows them. */
 const sortButtons = () =>
-  SORT_CHOICES.map((c) => `"${c.label}", ${lowerFirst(c.hint)}${c.value === DEFAULT_SORT ? ', the default' : ''}`).join('; ');
+  sortChoices()
+    .map((c) => say(c.value === defaultSort() ? 'spec.pages.sortButton.default' : 'spec.pages.sortButton', { label: c.label, hint: lowerFirst(c.hint) }))
+    .join('; ');
 
 function mappingSection(): string {
-  return BUILT_IN_KINDS
-    .map((kind) => {
-      const items = BUILT_IN_MAPPINGS.filter((m) => m.kind === kind).map((m) => code(`${m.from}→${m.to}`));
-      return `**${MAPPING_KIND_LABELS[kind]} (${items.length})**: ${items.join(' ')}`;
+  return builtInSets()
+    .map((set) => {
+      const items = mappingsOf(set.id).map((m) => code(`${m.from}→${m.to}`));
+      return say('spec.swaps.set', { label: set.label, n: items.length, swaps: items.join(' ') });
     })
     .join('\n\n');
 }
 
-function easeRules(): string {
-  const shown = (end: boolean) => EASE_RULES.filter((r) => !!r.end === end).map((r) => code(`${r.from}→${r.to}`) + (r.notBefore ? ` (not before ${[...r.notBefore].join(' ')})` : ''));
-  return `anywhere after the first letter ${shown(false).join(' ')}; at the end of the word only ${shown(true).join(' ')}`;
+function easeRulesText(): string {
+  const shown = (end: boolean) =>
+    easeRules()
+      .filter((r) => !!r.end === end)
+      .map((r) => {
+        const rule = code(`${r.from}→${r.to}`);
+        return r.notBefore ? say('spec.swaps.ease.notBefore', { rule, letters: [...r.notBefore].join(' ') }) : rule;
+      });
+  return say('spec.swaps.ease.rules', { anywhere: shown(false).join(' '), atEnd: shown(true).join(' ') });
 }
 
 const rubricTable = (mode: TypingMode) =>
   table(
-    ['Criterion', 'Measures', 'Weight', ...LEVELS.slice(1).map((l) => `${l} from`)],
-    RUBRICS[mode].map((c) => [c.name, c.measures, c.weight, ...c.cutPoints.map((v) => c.format(v))]),
+    [say('spec.rubric.table.criterion'), say('spec.rubric.table.measures'), say('spec.rubric.table.weight'), ...levels().slice(1).map((level) => say('spec.rubric.table.from', { level }))],
+    rubrics()[mode].map((c) => [c.name, c.measures, c.weight, ...c.cutPoints.map((v) => c.format(v))]),
   );
 
 function requirementsTable(): string {
-  const d = DEFAULT_REQUIREMENTS;
+  const d = defaultRequirements();
+  const l = limits();
+  const meaning = (key: string, params?: MessageParams) => say(`spec.requirements.table.${key}`, params);
   const rows: [string, string, string][] = [
-    ['minLength / maxLength', `${d.minLength} / ${d.maxLength}`, `Whole numbers, min ≥ ${MIN_LENGTH}, max ≥ min (fields ${MIN_LENGTH}-${MAX_LENGTH})`],
-    ['minUppercase', String(d.minUppercase), `0-${MAX_UPPERCASE}, "at least N"`],
-    ['minLowercase', String(d.minLowercase), `0-${MAX_LOWERCASE}, "at least N"; words are lower case, so it only bites when capitals take most of the letters`],
-    ['minDigits', String(d.minDigits), `0-${MAX_DIGITS}, "at least N"`],
-    ['minSymbols', String(d.minSymbols), `0-${MAX_SYMBOLS}, "at least N"`],
-    ['allowedSymbols', code(d.allowedSymbols), 'Symbols the site accepts'],
-    ['allowSpaces', String(d.allowSpaces), 'Whether the site accepts spaces'],
-    ['separator', `${code(d.separator)} (Automatic)`, 'Automatic, a space, none, or any one symbol the site allows; Automatic resolves to whatever the rules allow (Rendering, section 6)'],
-    ['includeNumber', String(d.includeNumber), 'Include a number even when digits are not required (ticked and disabled while digits are)'],
-    ['targetBits', String(d.targetBits), `Presets: ${STRENGTH_PRESETS.map((p) => `${p.label} ${p.bits}`).join(', ')}; or custom (0-${MAX_TARGET_BITS}). Minimal is a target, not a strength: the badge reads ${STRENGTH_WORDS.low} (red) below ${STRENGTH_BANDS.yellow}`],
-    ['shortest', String(d.shortest), 'Toggle "Shortest that meets the target": each shape\'s length window is cut to the fewest characters at which its count reaches 2^targetBits (section 6), and fitting types any sentence, drawn or the user\'s own, as short as it can while its bits still reach the target (section 8, step 7a)'],
-    ['comfort', d.comfort, `strict / balanced / relaxed (keeps ${Object.values(COMFORT_SHARE).map((s) => `${s * 100}%`).join(' / ')} of each word pool)`],
-    ['twists ("Minimum swaps")', String(d.twists), `0-${MAX_TWISTS} random swaps or misspellings per password, applied whenever the letters allow`],
-    ['initials', String(d.initials), `0-${MAX_INITIALS} words typed as one capital letter`],
-    ['shorthand', String(d.shorthand), `0-${MAX_SHORTHAND} words typed as first letter + last consonant`],
-    ['madeUp', String(d.madeUp), `0-${MAX_MADE_UP} nouns replaced by made-up words of at most two key rolls`],
-    ['glue', String(d.glue), 'Attach numbers and small-word initials to the next word'],
-    ['avoidPinkyStretch', String(d.avoidPinkyStretch), 'Toggle; on by default'],
-    ['shiftReach', String(d.shiftReach), `Toggle "Keep Shift within reach": no shifted symbol more than ${ONE_HAND_SHIFT_REACH} keys from both Shift keys is picked, and the opening capital prefers a word whose first letter is in reach (section 6)`],
-    ['easeSwaps', String(d.easeSwaps), 'Toggle "Ease awkward words with deliberate swaps" (section 7); on by default'],
-    ['count', String(d.count), `${MIN_COUNT}-${MAX_COUNT} suggestions`],
+    ['minLength / maxLength', `${d.minLength} / ${d.maxLength}`, meaning('lengths', { min: l.minLength, max: l.maxLength })],
+    ['minUppercase', String(d.minUppercase), meaning('atLeast', { max: l.maxUppercase })],
+    ['minLowercase', String(d.minLowercase), meaning('minLowercase', { max: l.maxLowercase })],
+    ['minDigits', String(d.minDigits), meaning('atLeast', { max: maxDigits() })],
+    ['minSymbols', String(d.minSymbols), meaning('atLeast', { max: l.maxSymbols })],
+    ['allowedSymbols', code(d.allowedSymbols), meaning('allowedSymbols')],
+    ['allowSpaces', String(d.allowSpaces), meaning('allowSpaces')],
+    ['separator', meaning('separator.default', { separator: d.separator }), meaning('separator')],
+    ['includeNumber', String(d.includeNumber), meaning('includeNumber')],
+    ['targetBits', String(d.targetBits), meaning('targetBits', { presets: commas(strengthPresets().map((p) => `${p.label} ${p.bits}`)), max: l.maxTargetBits, low: strengthWords().low, yellow: bands().strength.yellow })],
+    ['shortest', String(d.shortest), meaning('shortest')],
+    ['comfort', d.comfort, meaning('comfort', { shares: Object.values(comfortShares()).map((s) => `${s * 100}%`).join(' / ') })],
+    [say('spec.requirements.table.twists.option'), String(d.twists), meaning('twists', { max: l.maxTwists })],
+    ['initials', String(d.initials), meaning('initials', { max: l.maxInitials })],
+    ['shorthand', String(d.shorthand), meaning('shorthand', { max: l.maxShorthand })],
+    ['madeUp', String(d.madeUp), meaning('madeUp', { max: l.maxMadeUp })],
+    ['glue', String(d.glue), meaning('glue')],
+    ['avoidPinkyStretch', String(d.avoidPinkyStretch), meaning('avoidPinkyStretch')],
+    ['shiftReach', String(d.shiftReach), meaning('shiftReach', { reach: catalog().layout.layout.oneHandShiftReach })],
+    ['easeSwaps', String(d.easeSwaps), meaning('easeSwaps')],
+    ['count', String(d.count), meaning('count', { min: l.minCount, max: l.maxCount })],
   ];
-  return table(['Option', 'Default', 'Range / meaning'], rows);
+  return table([say('spec.requirements.table.option'), say('spec.requirements.table.default'), say('spec.requirements.table.meaning')], rows);
 }
+
+/** The site presets as the Presets card's sentence lists them. */
+const sitePresetList = () =>
+  sitePresets()
+    .map((p) =>
+      say(p.rules.allowSpaces ? 'spec.requirements.sitePreset.spaces' : 'spec.requirements.sitePreset.noSpaces', {
+        label: p.label,
+        min: p.rules.minLength,
+        max: p.rules.maxLength,
+        uppercase: p.rules.minUppercase,
+        digits: p.rules.minDigits,
+        symbols: p.rules.minSymbols,
+        allowed: p.rules.allowedSymbols ? code(p.rules.allowedSymbols) : say('spec.requirements.sitePreset.none'),
+      }),
+    )
+    .join('; ');
+
+/** The Style fieldset's three counts: one sentence when their buttons are alike, each its own when not. */
+const styleCounts = () => {
+  const l = limits();
+  return l.maxInitials === l.maxShorthand && l.maxShorthand === l.maxMadeUp
+    ? say('spec.requirements.styleCounts.same', { buttons: buttons(l.maxInitials) })
+    : say('spec.requirements.styleCounts.each', { initials: buttons(l.maxInitials), shorthand: buttons(l.maxShorthand), madeUp: buttons(l.maxMadeUp) });
+};
+
+/** The ranges of the counts a contradiction names: one range when they are alike, each its own when not. */
+const styleRanges = () => {
+  const l = limits();
+  return new Set([l.maxInitials, l.maxShorthand, l.maxMadeUp, l.maxTwists]).size === 1
+    ? say('spec.requirements.styleRanges.same', { max: l.maxTwists })
+    : say('spec.requirements.styleRanges.each', { initials: l.maxInitials, shorthand: l.maxShorthand, madeUp: l.maxMadeUp, twists: l.maxTwists });
+};
 
 /** The options each typing mode fills in, one column per mode; an unused option is "—" with its reason in a footnote. */
 function profileTable(): string {
   const reasons: string[] = [];
-  for (const m of TYPING_MODES) for (const u of unusedIn(m.id)) if (!reasons.includes(u.reason)) reasons.push(u.reason);
+  for (const m of typingModes()) for (const u of unusedIn(m.id)) if (!reasons.includes(u.reason)) reasons.push(u.reason);
   const rows = PROFILE_KEYS.map((key) => {
-    const cells = TYPING_MODES.map((m) => {
-      const unused = MODE_PROFILES[m.id].unused.find((u) => u.key === key);
+    const cells = typingModes().map((m) => {
+      const unused = modeProfiles()[m.id].unused.find((u) => u.key === key);
       return `${formatProfileValue(key, m.id)}${unused ? ` (${reasons.indexOf(unused.reason) + 1})` : ''}`;
     });
-    return [PROFILE_LABELS[key], ...cells];
+    return [profileLabels()[key], ...cells];
   });
   const notes = reasons.map((r, i) => `(${i + 1}) ${r}`);
-  return [table(['Option', ...TYPING_MODES.map((m) => m.label)], rows), '', ...notes].join('\n');
+  return [table([say('spec.requirements.table.option'), ...typingModes().map((m) => m.label)], rows), '', ...notes].join('\n');
 }
 
 /** What each mode's options measure at the Typical site rules. */
 function measuresTable(): string {
-  const { byMode, defaults } = MODE_MEASURES;
-  const rows = TYPING_MODES.map((m) => {
+  const { byMode, defaults } = modeMeasures();
+  const rows = typingModes().map((m) => {
     const r = byMode[m.id];
     return [m.label, ...[r.difficulty, defaults[m.id], r.bits, r.memorability, r.length].map((n) => n.toFixed(1))];
   });
-  return table(['Mode', 'Difficulty (own rubric)', 'Defaults scored in this mode', 'Bits', 'Memorability', 'Length'], rows);
+  return table((['mode', 'difficulty', 'defaults', 'bits', 'memorability', 'length'] as const).map((h) => say(`spec.rubric.measuresTable.${h}`)), rows);
 }
 
 export function buildSpecPrompt(): string {
-  const pools = [
-    ['adjectives', ADJECTIVES.length],
-    ['plural nouns', NOUNS.length],
-    ['transitive verbs (plural present)', VERBS.length],
-    ['adverbs (before the verb)', ADVERBS.length],
-    ['endings (time/place)', ENDINGS.length],
-    ['prepositions', PREPOSITIONS.length],
-  ] as const;
+  const { language, words, grammar } = catalog().language;
+  const { layout, typing } = catalog().layout;
+  const cost = typing.cost;
+  const seconds = typing.seconds;
+  const pools = (['adjectives', 'nouns', 'verbs', 'adverbs', 'endings', 'prepositions'] as const).map((pool) => [say(`spec.drawing.wordPools.pool.${pool}`), words[pool].length] as const);
+  const madeUp = madeUpNouns().length;
 
-  return `# Build "Elegant Passwords"
+  return `# ${say('spec.title')}
 
-Build a client-only web app, **Elegant Passwords**, that makes passwords that are hard to guess, easy to remember and fast to type. Implement everything below exactly; where a number is given, use it. This is the first of two prompts: the second adds a command-line tool, tep, built on this app's shared core (section 2), which it reuses instead of redefining.
+${say('spec.intro')}
 
-## 1. Principles
+## 1. ${say('spec.principles.heading')}
 
-- **Memorable**: every password reads as a grammatical sentence, or comes from a sentence the user typed.
-- **Fast to type**: prefer nearby keys, finger rolls along one row (${code('asdf')}) and close-together digits (${code('357')} over ${code('129')}); avoid long reaches, row jumps, one finger changing rows, Shift and pinky stretches. Case never alternates inside a word; made-up words are all lowercase or ALL CAPS.
-- **Honest strength**: entropy assumes the attacker knows the app, its word lists and every rule; only random choices count, fixed rules count as zero.
-- **Private**: no network. Randomness comes only from ${code('crypto.getRandomValues')}, with rejection sampling for uniform integers.
-- **Explained**: every password says why it is memorable, fast and strong, and how it meets each rule.
+- ${say('spec.principles.memorable')}
+- ${say('spec.principles.fastToType')}
+- ${say('spec.principles.honestStrength')}
+- ${say('spec.principles.private')}
+- ${say('spec.principles.explained')}
 
-## 2. Stack
+## 2. ${say('spec.stack.heading')}
 
-TypeScript, React + Vite, Vitest, Playwright; Node 24, pnpm. Dev server 127.0.0.1:4270 (a worktree is tried on the same port, no preview server); Playwright serves the build on 14272 and the dev server on 14273. **One shared core**: every algorithm, rule, preset, choice list, label and reading lives once in ${code('src/lib/')}, plain TypeScript with no browser, Node or React, so a second front end (the command line of the next prompt) uses it unchanged and the two cannot drift apart. Core modules: ${['random', 'keyboard', 'words', 'ease', 'grammar', 'lengthModel', 'twists', 'mappingSettings', 'generate', 'fromSentence', 'fluff', 'text', 'cache', 'score', 'difficulty', 'typingTest', 'engine', 'validation', 'consistency', 'pipeline', 'readings', 'choices', 'explain', 'sitePresets', 'ruleText', 'modeProfiles', 'devStats'].map(code).join(', ')}. The UI reaches the engine only through the core's calls: ${code('inputsFor')} (settings to engine inputs, ${code('pipeline.ts')}), ${code('runInputs')}, ${code('presentSuggestions')} (difficulty rescored for the typing mode, then ordered), ${code('scoreReadings')} (each badge's label, figure, band and sentence), the lists and words of ${code('choices.ts')} (comfort, separators and the separator note, sort orders, shrink styles, length tags) and the card's sentences in ${code('explain.ts')}. ${code('validation.ts')} gives each contradiction a code; ${code('consistency.ts')} keeps the contradictions, which refuse a configuration whatever the sentence (${code('configProblems')}: the rules alone), apart from what only planning finds (${code('drawProblems')}, through ${code('planProblem')}, an early-exit ${code('plan')} with the same messages), which stops only a drawn sentence, and adds the unreachable-target warning. The web app: one provider and the browser's persistence in ${code('src/state/')} (${['PasswordsProvider', 'storage', 'settingsStore', 'sessionStore', 'selectedStore', 'mappingStore'].map(code).join(', ')}), UI in ${code('src/components/')}, the Fun page's prompts in ${code('src/prompts/')}, build-time CSP plugin ${code('build/csp.ts')}. ${code('src/boundaries.test.ts')} holds the line: the core imports only the core and names no browser or Node global, and the UI goes through the shared calls.
+${say('spec.stack.body', { modules: CORE_MODULES.map(code).join(', '), stateModules: STATE_MODULES.map(code).join(', ') })}
 
-## 3. Pages and layout
+${say('spec.stack.catalog')}
 
-Hash routing; tabs **Passwords** (${code('#/')}), **Scoring** (${code('#/scoring')}), **Fun** (${code('#/fun')}); the Passwords page stays mounted, hidden, while another page shows, so its settings, sentence and typing runs survive. The header spans the full width, opaque and lighter than the top of the page gradient it sits on: that colour mixed with 20 % white (the "bar colour"), then taken 75 % of the way to the panel colour; it has a subtle drop shadow; it holds the title area and the three page tabs, whose light bottom border is underlined by the header's own bottom line, a shade darker. Above the tabs, left-justified: the title "7he Eleg@nt Pa$$word!" with the one-line description beneath it (13 pt, the same on every page: "Passwords that read like a sentence, sit comfortably under your fingers, and are still hard to guess."); "brought to you by SalientForm" at the right end of that row, small, italic, 30 % opacity, only "SalientForm" bold, scrolling with the page; beneath it, right-justified under it in the same style, an underlined "MIT License" link to the repository's LICENSE file, opening in a new tab. At 1100 px and below the credit stays at the right of the title row (the title wraps instead), the title is 16 px, the description 13 px, and the credit and licence link 12 px.
+## 3. ${say('spec.pages.heading')}
 
-**Passwords page.** Content at most 1380 px wide, centred, 0.75 rem above the title row, no padding below. The page background is a top-to-bottom gradient over the whole document: the page colour mixed with 20 % black at the top (20 % of brightness darker), the page colour at the bottom; light and dark themes alike.
-- Grid: 300 px | ${code('minmax(0, 1fr)')} | 340 px, gap 0.5 rem (with the columns' 0.35 rem right and 0.15 rem left padding, 1 rem between cards; where scroll bars take up room, the gap is 0.15 rem, columns have no right padding and keep a stable gutter for their 11 px bar, so still about 1 rem), items aligned to start. Left: the Presets card, requirements form, the "Fitting the sentence" card, swaps panel. Middle: a sentence card headed "Source text" holding one sentence box (no tabs): a "Sentence" label with a pill beside it saying where the sentence comes from (Generated in the accent colours, Custom in the warning colours, none while the box is empty; the box is described by it), and under it the sentence every card is built from, whatever the order, in an editable box that grows to fit it, always enabled, with a copy-icon button labelled "Copy sentence" and a die-icon button labelled "Generate sentence" beside it (its own icon, never Refresh's); a Suggestions card holding the "Suggestions" heading, an "Order by" label over a row with the order toggle on the left (three buttons, remembered in localStorage: ${sortButtons()}) and Refresh on the right (a refresh icon on an accent button, labelled "Refresh": new versions of the same sentence), Refresh at the toggle's right at every width, the three buttons shrinking (smaller labels, then cut short) rather than wrapping, any message, and a card per password (on the page background); then the strength panel as a card of its own. Right: Test a password, then My list, then This session.
-- The order toggle is a pill on the page colour with a darker border (10 px corners, 0.3 rem padding and gap), each choice a near-white button (the panel colour with 30 % of the page colour) with the same darker border and 7 px corners, the active one filled with the soft accent, with an accent border and text. On a phone the order labels are smaller (0.75 rem) and share one row at equal widths, wrapping only when one no longer fits.
-- Scrolling: each column is ${code('position: sticky; top: 0; max-height: 100vh; overflow-y: auto')}. Where the browser's scroll bars take up room (a hidden 100 px ${code('overflow: scroll')} probe has offsetWidth > clientWidth, as on Windows) the root gets ${code('classic-scrollbars')} and every scroll bar looks like macOS with scroll bars shown automatically: 11 px, no arrow buttons, no track, a rounded handle (3 px transparent border; 2 px and darker under the pointer) shown only on an area marked ${code('scrollbar-shown')}. Script sets that class, not CSS ${code(':hover')}, because Chromium repaints a styled bar only when its area scrolls: on ${code('pointerover')} (mouse or pen) every scrollable ancestor of the target (overflow auto or scroll with more content than room; not the page) is marked and the ones left are unmarked, leaving the window unmarks all, and a capture-phase scroll listener marks the scrolling element (the root for the page; Chromium draws the page's bar from the body's styles) for 900 ms after its last scroll. A change made outside a scroll redraws that bar by scrolling it 1 px and straight back in the same task (never by toggling overflow: that re-lays out the page and interrupts a column's scroll in progress); the scroll event that redraw causes, finding the area where it was left, is ignored. ${code('::-webkit-scrollbar')} rules, with Firefox's thin ${code('scrollbar-color')} only under ${code('@supports not selector(::-webkit-scrollbar)')} since those properties switch the WebKit rules off in Chromium. Overlay scroll bars (macOS, phones) are left alone. The page scrolls first, carrying header, tabs and all three columns up together, and can scroll exactly until the columns reach the top of the viewport (page height = header + tallest column box). From there each column scrolls alone and only within its own content; wheel-up at a column's top chains to the page and brings the header back. Because browsers scroll the element under the pointer before the page, a non-passive wheel listener on the columns' container routes wheel-down to the page (prevent the default, ${code('scrollBy')} the smaller of the delta and the distance left, the delta in pixels: lines × 40 px and screens × the viewport height, since a Windows wheel set to scroll one screen at a time, as a Mac trackpad over Remote Desktop arrives, reports screens) until the page reaches its stop: the columns' top less their sticky top, capped at the page's maximum scroll, counted as reached within 1 px. Wheel-up is never intercepted, nor is Ctrl+wheel or ⌘+wheel (pinch zoom). While changes are pending the middle column's bottom spacer grows to 7 rem, so the snackbar never covers its end.
-- Each column's first panel sits 1 rem under the header (the header's bottom margin; the column's top padding only matches its reach above) and 1 rem below its last panel: a ${code('::after')} spacer of 1 rem with a negative top margin cancelling the grid gap, not padding (some browsers leave bottom padding unreachable).
-- Discard / Submit changes sit in a snackbar: a card (panel colour, the usual border and radius, a wide, strong shadow) fixed at the bottom centre, 1.5 rem above the bottom plus the safe-area inset, at most 48 rem wide and 1 rem in from each edge on a phone; its text at the left ("Unapplied changes", or the first problem in red with a Show text button) and the actions at the right, Discard as an accent text button and Submit changes filled.
-- **Slow work is a failure**: any one piece of work on the page's thread over ${SLOW_MS / 1000} s (a batch, a zxcvbn reading, scoring the password under test) shows a second snackbar in the error colour, on every page and above the unapplied-changes one when both show, with an alert naming what was slow and how long it took ("Making passwords took 3.4 s, over the ${(SLOW_MS / 1000).toFixed(1)} s this app allows. Looser settings, shorter text or a faster device make it quicker.") and Dismiss (Escape inside it too); a newer failure replaces it. The work cannot be stopped part-way, so it shows once the work ends. Nothing goes to the console.
-- From 801 to 1100 px two columns stay open, Suggestions and one outer column, and the third shrinks to a button in a strip at its side; Options is the open one whenever the page loads or the width enters this range (the choice is not kept), and the strip's button trades the outer columns. The open columns stick and scroll as on the desktop.
-- From 601 to 800 px one column stays open and the other two shrink to a button each, "Options", "Suggestions" and "Testing", keeping column order; Suggestions is open at first; a button opens its column and shrinks the open one, and focus moves into the opened column. Each button is centred vertically and horizontally in a thin strip as tall as the viewport and stuck to its top, so it is always in reach; its label runs vertically, bottom to top in a strip left of the open column and top to bottom in one right of it, at 65 % opacity (full on hover or focus). The open column sits in normal flow and the page scrolls normally, keeping room (plus the safe-area inset) clear at its foot for the snackbar; shrunken columns stay mounted but hidden, so an open Why? or a typing run is not lost. This holds down to a flagship phone's width (360 px).
-- At 600 px and below (phones) the open column takes the whole width and there are no strips. The header keeps the title area but loses the page tabs and its bottom margin. Directly under it a phone bar runs the full viewport width and sticks to the top: no gap, drawn over the header's shadow, opaque, half way from the bar colour to the panel colour, with no shadow of its own, its bottom edge a 1 px accent line, its content lined up with the page's. The three page links fold into a menu behind a hamburger at its left, the bare symbol with no border, face or shadow (accessible name "Pages"; Escape, a tap outside or choosing a page closes it, Escape there does not discard changes, and focus that was inside the menu returns to the hamburger). The three column tabs, Options / Suggestions / Testing, sit centred (WAI-ARIA tabs whose panels are the columns), drawn as index tabs side by side standing on the bar's bottom line, 0.45 rem apart with 0.75 rem side padding: the active one outlined in the accent with 8 px top corners and no bottom edge, accent text, filled with the panel colour (the card directly below, white or near black) and drawn over the line, so the line opens under it and the card reads as its page; its sides curve out into the line at its feet (7 px radius). The other two are bare labels in muted text, no fill or border. At 400 px and below their text is 0.7 rem, their side padding 0.55 rem and the gap 0.35 rem; below 360 px the empty track mirroring the hamburger gives its room to the tabs, whose side padding drops to 0.45 rem and gap to 0.25 rem. On the Scoring and Fun pages the page's name stands where the tabs would be. The title row above scrolls away as usual.
-- On a phone every panel (Passwords and Scoring pages) runs edge to edge with square corners and no gaps, closed by one darker line below it, so a single line separates two cards; the first meets the bar's own bottom line.
-- Nothing scrolls sideways at any width: the page is clipped horizontally; passwords sit on one line, cut with an ellipsis; the title scales with the viewport and the credit wraps under it; card and badge rows wrap; the keyboard map is sized in em; at 800 px and below app tables stack into labelled lines, prose tables use a fixed layout with wrapping cells and code blocks wrap; touch targets grow on coarse pointers.
+${say('spec.pages.routing')}
 
-**Scoring page**: how bits are counted (the exact plan, cold scoring, words off the lists, choosing a favourite, time to guess per preset at the three attacker speeds), the full difficulty rubric, then "Options by mode" (the table of section 11, as an app table that stacks on a phone, with the footnotes under it) and "Measured" (the figures of section 11 with their date and count), memorability. **Fun page**: headed "Rebuild this app from two prompts"; two tabs, "1. The web app" (this prompt) and "2. The command line" (the tep prompt, which builds on this one), each generated from the live constants, rendered from markdown with ${code('marked')} (app-generated content only), with its word count, "Copy prompt" and "Download .md" (${code('elegant-passwords-spec.md')}, ${code('tep-cli-spec.md')}) of the raw markdown; between the heading and the prompt, "How this app was made": tiles for estimated tokens used (output, cache reads, cache writes and fresh input, over N calls), LLM models used (each model's share of tokens and calls), estimated cost over the API (each model's tokens at its list prices, 1-hour cache writes at their own rate, split by model and kind of token, with the date of the prices; a model without a known price is named and left out), lines of code (non-blank, app and tests), time in development (first prompt to last commit, and the time the AI was at work: gaps under 5 minutes), commits, tests and prompts typed (with tool calls, sessions and subagents), snapshotted by ${code('pnpm stats')} from the project's Claude Code transcripts and git, with the date of the snapshot. Both end with a 1 rem bottom margin.
+${say('spec.pages.passwordsPage')}
+- ${say('spec.pages.grid', { sortButtons: sortButtons() })}
+- ${say('spec.pages.orderToggle')}
+- ${say('spec.pages.scrolling')}
+- ${say('spec.pages.columnEnds')}
+- ${say('spec.pages.snackbar')}
+- ${say('spec.pages.slowWork', { slowSeconds: limits().slowMs / 1000, slowSecondsFixed: (limits().slowMs / 1000).toFixed(1) })}
+- ${say('spec.pages.twoColumns')}
+- ${say('spec.pages.oneColumn')}
+- ${say('spec.pages.phones')}
+- ${say('spec.pages.phonePanels')}
+- ${say('spec.pages.noSideways')}
 
-## 4. Requirements form (left column)
+${say('spec.pages.otherPages')}
 
-Headed "Requirement options". Fieldsets in order: Length (minimum, maximum); Must contain; Site allows (Spaces, Symbols); Strength (the five presets as buttons, then "Strength target in bits" for a figure of your own, then the "Shortest that meets the target" checkbox); Typing comfort (three buttons with a hint for the one chosen, then Avoid pinky stretches, Keep Shift within reach and Ease awkward words with deliberate swaps, each with a hint); Style (separator, include a number, ${MAX_INITIALS === MAX_SHORTHAND && MAX_SHORTHAND === MAX_MADE_UP ? `capital initials, two-letter words and made-up nouns as ${buttons(MAX_INITIALS)} buttons` : `capital initials (${buttons(MAX_INITIALS)}), two-letter words (${buttons(MAX_SHORTHAND)}) and made-up nouns (${buttons(MAX_MADE_UP)}) as buttons`}, glue, number of suggestions). An option the draft's typing mode has no use for (section 11) is disabled, and its hint is the reason ("Two index fingers have no pinky to stretch.").
+## 4. ${say('spec.requirements.heading')}
+
+${say('spec.requirements.fieldsets', { styleCounts: styleCounts() })}
 
 ${requirementsTable()}
 
-- **Presets**: a card of its own, first in the options column at every width, above the Requirement options, headed "Presets": first Mode (section 11), then, under the sub-heading "Site rules", one-tap presets in the strength presets' two-column style, each a full set of the site-rule fields (${RULE_KEYS.map(code).join(', ')}) and nothing else, so strength, comfort, style and swaps are untouched: ${SITE_PRESETS.map((p) => `"${p.label}" (${p.rules.minLength}-${p.rules.maxLength}, uppercase ${p.rules.minUppercase}, digits ${p.rules.minDigits}, symbols ${p.rules.minSymbols} from ${p.rules.allowedSymbols ? code(p.rules.allowedSymbols) : 'none'}, spaces ${p.rules.allowSpaces ? 'allowed' : 'not allowed'})`).join('; ')}. The preset the rules match exactly (allowed symbols compared as a set) is shown pressed. A preset or pasted rules never leave the form contradicting itself: a separator they rule out becomes Automatic, said in a line under the presets ("No symbols: separator set to Auto (none), as \";\" is not allowed.", shown while the form still holds what that tap made) or in the paste message.
-- **Paste the site's rules**: always open in the same card, under the presets: a sub-heading and a text box. A pure, deterministic parser (no network, no model) reads lengths ("8-20", "between 8 and 20", "at least 8", "8 or more", "no more than 20", "up to 20", "fewer than 17", "exactly 8"), uppercase, lowercase, digit and symbol requirements with "at least N" counts, explicit symbol lists (as the allowed set; "such as" lists are only examples; "except" or "must not contain" lists are removed from the allowed set), "no spaces" / "spaces allowed", and "letters and numbers only" (no symbols, and no spaces unless the text allows them) / "no special characters" (no symbols; spaces as they were). It returns only what it found plus a line for each; typing shows "Understood: …" live, a paste or "Fill in" applies at once and says "Filled in: …"; anything not mentioned stays as it was. Fixes go to what the text did not say, and each is named: a new minimum above the maximum raises the maximum (and the reverse); counts are capped at the form's maximum; a required symbol with none allowed brings back the default symbols; required characters past a stated maximum lower the unstated counts, largest first ("symbols lowered to 1 to fit"); a separator ruled out becomes Automatic. A rule the text states that the tool cannot keep is never applied cut down: a length past ${MAX_LENGTH} ("exactly 300 characters", "at least 400"; a maximum past ${MAX_LENGTH} is kept, since every password is shorter, and said: "8-300 characters (this tool makes at most ${MAX_LENGTH})"), "no digits", "no uppercase letters" or "no lowercase letters" (unless the text also requires them: "4-digit PIN not allowed" beside "including a number" is not about digits), "no letters", and "at most N" of a class. Each is listed in red under the status, "Not kept: exactly 300 characters: this tool makes at most ${MAX_LENGTH}.", while the text stays; text with nothing else says "Nothing this tool can keep; nothing changed." Text with no rules says "No password rules found in that text; nothing changed." A choice of kinds, which the per-kind counts cannot hold ("at least 3 of the following 4: uppercase, lowercase, numbers, symbols", "three of these categories:" over a bulleted or numbered list, which ends at the first line naming no kind, "3 of 4 character types" with no list, meaning the usual four, "any 3 of: A-Z, a-z, 0-9, !@#$%", "one number or symbol", "numbers and/or symbols"), is kept by requiring that many of the kinds listed and said as asked and as kept, "${CHOICE_EXAMPLE}": letters first (every password has them), then kinds the text requires anyway or an earlier choice kept, then a lowercase letter, an uppercase letter, a digit, a symbol, the cheapest to type first; never a kind the text rules out, and never all of them when fewer are asked. A kind it does not keep stays as the form had it; a count of its own inside the list is kept ("2 digits"). "One of each" is all of them; "one of !@#$%" is a symbol, "2 of the following special characters: ! @ # $" two. A choice it cannot keep is listed under "Not kept" and nothing of it applied: fewer kinds recognised than asked ("${CHOICE_UNKNOWN}"), too few left once the text's own exclusions are out, an unnamed count other than four. The box holds at most ${MAX_RULES_TEXT_LENGTH} characters (UTF-16 units; ${code('MAX_RULES_TEXT_LENGTH')}, the CLI's cap too): typing stops there and "The box is full: it holds at most ${MAX_RULES_TEXT_LENGTH} characters." shows; a paste that would pass it is refused whole, never cut, the text unchanged and the status in the error colour until the text changes, "Not pasted. ${rulesTextLengthProblem('x'.repeat(MAX_RULES_TEXT_LENGTH + 1))}". The text is read once per change (memoised, the paste's fill and its preview sharing one reading) and timed, so a reading over ${SLOW_MS / 1000} s shows the slow-work notice. Both presets and pasted rules are drafts like any other edit.
-- Each "must contain" row (${MUST_CONTAIN.map((m) => m.label).join(', ')}) is a checkbox plus an "at least N" field; checking sets 1, unchecking 0; ${andList(MUST_CONTAIN.filter((m) => DEFAULT_REQUIREMENTS[m.key] > 0).map((m) => m.label))} on by default.
-- **Drafts and Submit**: every edit to the rules, swaps, sentence or sentence options is a draft. While a draft differs from what is applied, the snackbar shows (section 3; no backdrop). Enter anywhere submits (not on a button, link or select, nor in the add-mapping form, where Enter adds the mapping; Ctrl+Enter and ⌘+Enter always do). Escape means back: in a text field it leaves the field and discards nothing, so the next Escape discards; outside one it discards; a key that is part of an IME composition is left alone. In a number field Enter first commits the clamped value, so what is submitted is what the field shows. Submitting saves and regenerates; Refresh submits any draft, then rolls. Switching mode is immediate. A draft whose rules contradict themselves cannot be submitted (next item).
-- **Contradictions** (${code('ruleProblems')} in ${code('src/lib/validation.ts')}, one pure function the form, the provider, stored settings and the engine share): each length a whole number ${MIN_LENGTH}-${MAX_LENGTH} and the minimum not above the maximum; each count in its range; the required uppercase and lowercase letters, digits and symbols together within the maximum ("8 uppercase letters + 4 digits + 1 symbol need at least 13 characters, more than the maximum of 10."); a required symbol with no keyboard symbol allowed; a chosen separator the rules forbid (with "Choose Auto to use one the site allows."), a letter or digit, more than one character, or off the keyboard; target 0-${MAX_TARGET_BITS} bits; comfort one of three; ${new Set([MAX_INITIALS, MAX_SHORTHAND, MAX_MADE_UP, MAX_TWISTS]).size === 1 ? `initials, two-letter words, made-up nouns and swaps 0-${MAX_TWISTS}` : `initials 0-${MAX_INITIALS}, two-letter words 0-${MAX_SHORTHAND}, made-up nouns 0-${MAX_MADE_UP} and swaps 0-${MAX_TWISTS}`}; ${MIN_COUNT}-${MAX_COUNT} suggestions. Each problem names its fields: the message shows in red under the fieldset of the first, every field named gets a red border, ${code('aria-invalid')} and ${code('aria-describedby')} pointing at the message. While there is any, Submit changes is disabled and the snackbar's text turns to the problem ("Fix this to submit:" or "Fix N problems to submit:" and the first message, plus "Show", which opens Options and focuses that field), Enter and Ctrl+Enter do nothing, and Refresh is disabled; the last batch stays on screen. What only planning can find (no made-up sentence fits 4-8 characters) is no contradiction: the nearest sentence is drawn and fitted, with a warning above the suggestions; nothing is ever generated from a contradiction. Characters in the symbols field the tool never uses (letters, digits, spaces, symbols off the keyboard) are named in a hint ("Not used: …"), without blocking.
-- Number fields keep the text as typed; only whole numbers in range commit while typing ("1" on the way to "10" is not snapped); blur clamps into range or restores the last value. Clearing an "at least" field never unticks its box.
-- Separator ("Separator between words"): three buttons that never overflow their row, Auto (Automatic, the default), Space and None, then a one-character box (placeholder "or ${SEPARATOR_EXAMPLE}", pressed-looking while it holds the separator) for any symbol of your own; emptying the box goes back to Automatic. Space is disabled while spaces are not allowed, unless it is already the choice (then the error says so). A line under it explains the choice (Automatic, what it draws from under the current rules and the bits that adds, e.g. 'Auto: one of ${separatorsFor(DEFAULT_REQUIREMENTS).length} symbols under these rules, which adds ${separatorBits(separatorsFor(DEFAULT_REQUIREMENTS)).toFixed(1)} bits.', then the rule with the comfortable allowed symbols listed; a space on the thumb; none; the character; a pinky stretch kept because chosen) or shows the problem instead.
-- Requirement errors show as a message in place of the suggestions. Any other render error is caught by an error boundary with the message and a reload button.
+- ${say('spec.requirements.presets', { ruleKeys: RULE_KEYS.map(code).join(', '), sitePresets: sitePresetList() })}
+- ${say('spec.requirements.pasteRules', { maxLength: limits().maxLength, choiceExample: choiceExample(), choiceUnknown: choiceUnknown(), maxRulesTextLength: limits().maxRulesTextLength, tooLong: rulesTextLengthProblem('x'.repeat(limits().maxRulesTextLength + 1))!, slowSeconds: limits().slowMs / 1000 })}
+- ${say('spec.requirements.mustContain', { rows: mustContain().map((m) => m.label).join(', '), onByDefault: mustContain().filter((m) => defaultRequirements()[m.key] > 0).map((m) => m.label) })}
+- ${say('spec.requirements.draftsAndSubmit')}
+- ${say('spec.requirements.contradictions', { minLength: limits().minLength, maxLength: limits().maxLength, maxTargetBits: limits().maxTargetBits, styleRanges: styleRanges(), minCount: limits().minCount, maxCount: limits().maxCount })}
+- ${say('spec.requirements.numberFields')}
+- ${say('spec.requirements.separator', { example: separatorExample(), separatorCount: separatorsFor(defaultRequirements()).length, separatorBits: separatorBits(separatorsFor(defaultRequirements())).toFixed(1) })}
+- ${say('spec.requirements.errors')}
 
-## 5. Keyboard model and typing cost
+## 5. ${say('spec.keyboard.heading')}
 
-- US QWERTY with staggered rows: number row offset 0, top 1.5, home 1.75, bottom 2.25 key widths; space on the thumb; standard touch-typing fingers.
-- **Roll**: the neighbouring key on the same row under the same hand (${code('asdf')}, ${code('ert')}, the index finger's ${code('fg')}).
-- Transition cost: roll ${COST.roll}; repeat ${COST.repeat}; otherwise distance × ${COST.distance} + rows crossed × ${COST.rowChange} + ${COST.sameFinger} if one finger changes rows (${code('e→d')}); any move to or from space ${COST.thumb}; each shifted character +${COST.shift}.
-- Characters the model has no key for (é, £, a tab) are charged as a shifted press of the key furthest from home (a dead key, AltGr or compose sequence); scoring never throws on pasted text.
-- **Pinky stretch**: a pinky-column key more than ${PINKY_REACH} key widths from that pinky's home (${code('a')} or ${code(';')}): ${codeAny(PINKY_STRETCH_SYMBOLS.join(' '))}, the digits ${andList([...'0123456789'].filter(isPinkyStretch))}. Not ${code("p [ ' / ? : \"")}.
+- ${say('spec.keyboard.layout', { numberRow: layout.rows[0]!.offset, top: layout.rows[1]!.offset, home: layout.rows[2]!.offset, bottom: layout.rows[3]!.offset })}
+- ${say('spec.keyboard.roll')}
+- ${say('spec.keyboard.cost', { roll: cost.roll, repeat: cost.repeat, distance: cost.distance, rowChange: cost.rowChange, sameFinger: cost.sameFinger, thumb: cost.thumb, shift: cost.shift })}
+- ${say('spec.keyboard.offModel')}
+- ${say('spec.keyboard.pinkyStretch', { pinkyReach: layout.pinkyReach, leftPinky: layout.pinkyHome.left, rightPinky: layout.pinkyHome.right, stretchSymbols: codeAny(pinkyStretchSymbols().join(' ')), stretchDigits: [...'0123456789'].filter(isPinkyStretch) })}
 
-## 6. Drawing a sentence (Generated)
+## 6. ${say('spec.drawing.heading')}
 
-### Word pools
+### ${say('spec.drawing.wordPools.heading')}
 ${list(pools.map(([name, n]) => `${n} ${name}`))}
-- Lowercase a-z, ${WORD_LENGTH_RANGE.min}-${WORD_LENGTH_RANGE.max} letters, common, no duplicates; a joiner pool of only ${code('and')}.
-- **Typing comfort** ranks each pool (words and numbers) by mean transition cost (of each word as typed with its deliberate swap when easeSwaps is on, section 7; the pools keep the words as written and the same sizes) and keeps the easiest share (${Object.entries(COMFORT_SHARE).map(([k, v]) => `${k} ${v * 100}%`).join(', ')}), never fewer than ${MIN_POOL}.
-- **Made-up nouns**: ${KEY_ROLLS.length} key rolls (2-4 contiguous letters along one row under one hand, either direction: ${code('ert')}, ${code('dfg')}, ${code('lkj')}); a made-up noun is one roll or two joined (${code('ertdfg')}), ${WORD_LENGTH_RANGE.min}-${WORD_LENGTH_RANGE.max} letters, all lowercase or ALL CAPS: ${MADE_UP_NOUNS.length.toLocaleString('en')} words, about ${Math.log2(MADE_UP_NOUNS.length).toFixed(1)} bits each, filling the first N noun slots.
+- ${say('spec.drawing.wordPools.words', { joiner: grammar.joiner, wordLengthMin: words.wordLength.min, wordLengthMax: words.wordLength.max })}
+- ${say('spec.drawing.wordPools.typingComfort', { shares: Object.entries(comfortShares()).map(([k, v]) => `${k} ${v * 100}%`).join(', '), minPool: grammar.minPool })}
+- ${say('spec.drawing.wordPools.madeUpNouns', { keyRolls: keyRolls().length, wordLengthMin: words.wordLength.min, wordLengthMax: words.wordLength.max, madeUp, madeUpBits: Math.log2(madeUp).toFixed(1) })}
 
-### Sentence templates
-Clauses, shortest first:
-${list(CLAUSES.map((c) => c.map((s) => SLOT_LABELS[s]).join(' ')))}
+### ${say('spec.drawing.sentenceTemplates.heading')}
+${say('spec.drawing.sentenceTemplates.clauses')}
+${list(grammar.clauses.map((c) => c.map((s) => slotLabels()[s]).join(' ')))}
 
-Plus every "clause + ${code('and')} + clause" whose first clause has at least 4 words.
+${say('spec.drawing.sentenceTemplates.joined', { joiner: grammar.joiner, firstClauseWords: grammar.joinedFirstClauseWords })}
 
-### Number
-- ${NUMBER_RANGE.min}-${NUMBER_RANGE.max} (plural nouns stay grammatical); for N required digits, every N-digit number; comfort-filtered like words.
-- Placed before a randomly chosen noun phrase (sentence start, after the verb, after a preposition, after "and"); each placement is a variant and the position is counted as bits.
+### ${say('spec.drawing.number.heading')}
+- ${say('spec.drawing.number.range', { numberRangeMin: grammar.numberRange.min, numberRangeMax: grammar.numberRange.max })}
+- ${say('spec.drawing.number.placement', { joiner: grammar.joiner })}
 
-### Exact entropy and sampling
-- Per variant, count by dynamic programming the word sequences whose letters fit minLength/maxLength less separators and closing marks. Entropy = log2 of the sum over variants.
-- Sample uniformly from exactly that set: variant ∝ count, total length ∝ count, each word's length ∝ remaining completions, then a uniform word of that length. Initials and two-letter words are planned where the shape puts them, so the count covers typing some words short and the sentence is long enough for it, but the sentence holds a whole word for each, drawn among those that type the same: fitting (§8) chooses which words to type short. One sentence is drawn and every card is fitted from it (§8), the one engine every sentence goes through, so the cards differ in how it is typed, its swaps and its closing mark; a repeated password is dropped (up to ${MAX_ATTEMPTS_PER_SUGGESTION} attempts per card), with a warning when fewer than the requested count are different. The sentence (its slots with the number placed, and its words as written) is kept and sent with every later request: Refresh and applied rule changes fit it again under the new rules, whatever they are: a kept sentence never fails for rules it was not drawn for. Only "Generate sentence" (or having none yet, submitting the box empty, or applying a new typing mode while the box holds the generated sentence) draws another. When no shape fits the rules (a window too short, too few letters for the capitals, no closing symbol for the symbol rule), the nearest is drawn (first without the letter and symbol counts, then the shortest sentence at any length) and fitted, with a warning; only fitting's own failure is an error, which keeps the sentence. The strength panel shows the plan for the kept sentence's own template while its shape still fits the rules. The box can be typed in or edited, as a draft like any other edit (Enter submits; a newline is never typed): the moment its text differs from the drawn words (ignoring spacing at the ends and between words) its pill says Custom, and once submitted it is no longer a random draw, so its bits are counted from the text and the strength panel is §8's. Edited back to the drawn words it says Generated again; "Generate sentence" replaces a custom sentence, edit and all (its title says so); a new typing mode keeps a custom sentence and draws a new generated one behind it. The custom text is kept in sessionStorage with the generated sentence.
-- **Plan choice**: among templates that meet the target bits, the shortest expected length; otherwise the strongest, with a warning saying what to relax. With **Shortest that meets the target** on, every template's windows are first cut, together, to the fewest characters at which the summed count over its number placements reaches 2^targetBits (one length when the first that fits already does; untouched when no cut reaches the target), so bits stay exact over the cut set, the plan's maximum length is the cut, no swap may lengthen a password, and the strength panel's penalty row reads "Shortest sentence". Fitting then compresses each password toward the shortest whose figure still reaches the target (§8), a kept sentence's too.
-- **Uppercase guarantee**: never plan a shape whose fewest possible letters (initials 1, two-letter words 2, whole words the pool's shortest; numbers and made-up nouns 0) is below minUppercase plus minLowercase (one letter cannot be both). If none is left, the error says to raise the maximum or use fewer initials, two-letter words and made-up nouns.
-- **Every rule checked on every card**: each password is checked against every rule before it is shown (length, allowed symbols, each "at least N" count, and that it is not exactly one of the ${COMMON_PASSWORD_COUNT.toLocaleString('en')} most common passwords from SecLists' ${code('10k-most-common.txt')}, an exact match only); a card that misses one is dropped. A newly drawn sentence fitting cannot fit (whole-word capitals leaving too few lowercase letters, say) is drawn again, up to ${MAX_SENTENCE_DRAWS} sentences in all, before the error. A sentence that comes out as a common password is refused, naming its place on the list.
+### ${say('spec.drawing.entropy.heading')}
+- ${say('spec.drawing.entropy.count')}
+- ${say('spec.drawing.entropy.sample', { maxAttemptsPerSuggestion: MAX_ATTEMPTS_PER_SUGGESTION })}
+- ${say('spec.drawing.entropy.planChoice')}
+- ${say('spec.drawing.entropy.uppercaseGuarantee')}
+- ${say('spec.drawing.entropy.everyRule', { commonPasswords: commonPasswordCount(), maxSentenceDraws: limits().maxSentenceDraws })}
 
-### Rendering
-- **Separator**: as chosen; Automatic is a symbol drawn at random (${code('crypto.getRandomValues')}), once for each password and the same in every gap, from the allowed symbols that are comfortable to type (the default rules give ${separatorsFor(DEFAULT_REQUIREMENTS).map(code).join(' ')}, adding ${separatorBits(separatorsFor(DEFAULT_REQUIREMENTS)).toFixed(1)} bits), else a space if allowed, else none. The draw adds log2 of the number of choices to the plan's bits and to each card's, once per password (a single choice adds 0); one per gap would add a thing to remember at every gap. Automatic is never a problem, whatever the rules. Saved requirements carry ${code('version: 2')}. In an older record ${code(';')} was the default rather than a choice and loads as Automatic (which since EP-M1.2 draws its separator rather than always using ${code(';')}), and "auto" (which meant a space first) with spaces allowed loads as a space, so no passwords change. An older "Ease awkward words" off was likewise the default then (off) and loads as the default now (on).
-- **Comfortable symbols**: the allowed symbols less the pinky stretches while that rule is on, less the far Shift symbols (more than ${ONE_HAND_SHIFT_REACH} keys from both Shift keys: ${code(FAR_SHIFT_SYMBOLS.join(' '))}) while Keep Shift within reach is on; everything the tool picks on its own (automatic separator, closing marks, swap outputs, padding tags) is drawn from these.
-- **Symbols**: symbol separators count toward minSymbols; the shortfall is a closing symbol drawn at random for each password from the comfortable allowed symbols other than the separator (all allowed ones if every one is a stretch or out of reach), so a batch does not all end in the same mark, repeated as many times as needed; it adds no counted bits. The plan's own closing mark, used for overhead and warnings, prefers ${END_PREFERENCE.map(code).join(' ')}. Shapes whose separators fall short with no other symbol for closing marks are skipped, so a longer sentence can meet the rule with separators alone; only when no shape can does the error name the separator.
-- **Edges**: the last step of making any password strips leading and trailing spaces and separator characters: ${code(';test;')} with ${code(';')} becomes ${code('test')}.
-- **Uppercase**: capital initials and ALL-CAPS made-up nouns count first; then for 1, capitalise the first letter of the first ordinary word, like a sentence (the start types fastest), for every sentence, chosen before the swaps, which keep its first character a letter, so the capital is always a word's first character; for more, whole ordinary words in capitals from the start until met. With Keep Shift within reach on, words whose first lowercase letter capitalises within reach (not ${FAR_SHIFT_LETTERS.join(' ')}) come first, so the capital lands on one of them whenever the sentence has one, and a warning says when it has none. The choice of word is not counted as bits. Made-up nouns are never recased.
-- **Capital initials**: fitting turns N random words into one capital letter (§8 step 2). The plan counts them by fixed priority ${INITIAL_PRIORITY.map((s) => SLOT_LABELS[s]).join(' > ')}, skipping made-up nouns, each slot's pool becoming its distinct initials, so the sentence is drawn long enough for them.
-- **Two-letter words**: fitting types N random words of four or more letters, never small words or initials, as first letter + last consonant (${code('gently → gy')}; §8 step 2), the hint keeping the word. The plan counts them by priority ${SHORTHAND_PRIORITY.map((s) => SLOT_LABELS[s]).join(' > ')}, each slot's pool becoming its distinct pairs.
-- **Glue**: the number and small-word initials (${SMALL_SLOTS.map((s) => SLOT_LABELS[s]).join(', ')}) attach to the next word without a separator.
-- **Warnings** (above the cards): the target is out of reach within the length limits (what to relax); swaps are on but every enabled mapping is unusable (naming the pinky rule or Shift reach when they are why); every allowed symbol is a pinky stretch, or out of one hand's reach, (the closing mark used); Automatic found no separator and there is no glue, so words run together (never when the user chose None); no drawn sentence fits the rules, so the nearest was drawn and fitted (said again while that sentence is kept, with the same plan, which never claims a target it misses); no password in the batch reaches the target though the plan does (after ${MAX_TARGET_DRAWS} sentences drawn in all, the first included, for a new draw), or from the user's own sentence (the figure to one decimal, or more where one would round up to the target: "39.97"; what to change: the fitting options, the rules when the nearest was drawn, a longer sentence for the user's own; a card below the target is marked on its own bits figure); no word starts with a letter one hand can capitalise while holding Shift; some passwords got fewer swaps than the minimum.
+### ${say('spec.drawing.rendering.heading')}
+- ${say('spec.drawing.rendering.separator', { separators: separatorsFor(defaultRequirements()).map(code).join(' '), separatorBits: separatorBits(separatorsFor(defaultRequirements())).toFixed(1) })}
+- ${say('spec.drawing.rendering.comfortableSymbols', { oneHandShiftReach: layout.oneHandShiftReach, farShiftSymbols: farShiftSymbols().join(' ') })}
+- ${say('spec.drawing.rendering.symbols', { endPreference: endPreference().map(code).join(' ') })}
+- ${say('spec.drawing.rendering.edges')}
+- ${say('spec.drawing.rendering.uppercase', { farShiftLetters: farShiftLetters().join(' ') })}
+- ${say('spec.drawing.rendering.capitalInitials', { priority: grammar.slotPriorities.initial.map((s) => slotLabels()[s]).join(' > ') })}
+- ${say('spec.drawing.rendering.twoLetterWords', { priority: grammar.slotPriorities.shorthand.map((s) => slotLabels()[s]).join(' > ') })}
+- ${say('spec.drawing.rendering.glue', { smallSlots: grammar.slotPriorities.small.map((s) => slotLabels()[s]).join(', ') })}
+- ${say('spec.drawing.rendering.warnings', { maxTargetDraws: limits().maxTargetDraws })}
 
-## 7. Swaps (twists)
+## 7. ${say('spec.swaps.heading')}
 
-Random swaps and misspellings applied after the sentence is chosen. "Minimum swaps" (0-${MAX_TWISTS}, default ${DEFAULT_REQUIREMENTS.twists}) are applied whenever the letters allow, and half the time one more (never above ${MAX_TWISTS}), for variety; fewer than the minimum gets a warning saying what to change.
+${say('spec.swaps.intro', { maxTwists: limits().maxTwists, twists: defaultRequirements().twists })}
 
 ${mappingSection()}
 
-- The panel, headed "Swaps": "Minimum swaps" as ${buttons(MAX_TWISTS)} buttons; the mappings in groups with a count of those on; each a toggle whose tip says why it is skipped, if it is. Any built-in mapping can be switched off; custom ones: replace = 1-${MAX_MAPPING_LENGTH} lowercase letters, with = up to ${MAX_MAPPING_LENGTH} lowercase letters, digits or keyboard symbols (empty deletes; capitals rejected). Saved with the other settings as the configuration's ${code('swaps')} (${code('{ off: ["a>@"], custom: [{ from, to }] }')}); malformed entries dropped, blocked storage tolerated; "Reset mappings to defaults" (disabled while they are) restores them.
-- Mappings whose output uses a disallowed symbol, the separator character (a swap could put it at a word's edge, where the edge trim would remove it), a pinky stretch while that rule is on, or a far Shift symbol while Keep Shift within reach is on, are skipped (struck through, with the reason). For any sentence in the box, generated or custom, mappings whose "replace" letters cannot come together in any word fitting types are disabled ("A greyed swap's letters are not in the sentence, so it cannot apply."): the words are the batch's sentence after its leading number and made-up nouns (the outcome's ${code('typedWords')}) when the batch was made from the box, else the box's own words; while made-up nouns are still to be swapped into a sentence with a noun on the list, nothing is disabled. Shrinking, initials and two-letter words only take letters away (which can bring a mapping's letters together: ${code('totems')} typed ${code('ttms')} takes ${code('tt → t')}) and padding comes after the swaps, so a mapping is disabled only when its letters are in no word in that order, nor side by side in a word's eased spelling while deliberate swaps are on: a disabled mapping could never apply.
-- Swaps never touch the number, initials, made-up nouns or two-letter words; match lowercase letters only; never overlap; keep the first character of the word chosen for the capital a letter (cold scoring counts that word's start as kept, wherever it is); never make a word vanish.
-- **Counting**: per word, every distinct spelling reachable with up to N non-overlapping swaps, at the fewest swaps that make it; combine words with a DP over (swaps used, length change, letter change) so results stay within the length limits and keep enough letters for the uppercase rule; pick uniformly; bits = log2(count); fall back to fewer swaps if none fit. The same table counts outcomes when a password is scored cold.
-- **Bounded**: one word's spellings are written out only while spellings × the word's letters stay within ${SPELLING_BUDGET.toLocaleString('en')} characters (${code('SPELLING_BUDGET')}), worked out by counting the placements, not by walking them. A word past that takes one swap fewer until it fits (three on any word up to some 20 letters, two to some 40, one beyond, none on several hundred swap letters), in the draw and in the count alike: the count is exact for what can be drawn and never above what no limit would give, never a part of the spellings of some number of swaps, and the work for a password of ${MAX_LENGTH} characters or a sentence of ${MAX_HINT_LENGTH} is bounded whatever it holds. Spellings to draw from are kept by word and the swaps the list has for it (the lists for two separators share every word the differing swaps are not in), at most ${VARIANT_CACHE_LIMIT.toLocaleString('en')} spellings in all, the least recently asked for dropped first; a count keeps only how many spellings a word has of each (swaps, length change, letter change), never the spellings.
+- ${say('spec.swaps.panel', { buttons: buttons(limits().maxTwists), maxMappingLength: limits().maxMappingLength })}
+- ${say('spec.swaps.skipped')}
+- ${say('spec.swaps.never')}
+- ${say('spec.swaps.counting')}
+- ${say('spec.swaps.bounded', { spellingBudget: limits().spellingBudget, maxLength: limits().maxLength, maxHintLength: limits().maxHintLength, variantCacheLimit: VARIANT_CACHE_LIMIT })}
 
-### Deliberate swaps for typing ease (easeSwaps, on by default)
+### ${say('spec.swaps.ease.heading')}
 
-Instead of filtering awkward words out, a word that is awkward to type is typed with one fixed misspelling that removes the awkward move (${code('wise → wyse')}, ${code('kids → kyds')}, ${code('cool → cul')}, ${code('lazy → lasy')}, ${code('bricks → brix')}). The rule, a fixed function of the word alone (not its neighbours, the separator, the settings or the mapping switches), so it adds zero bits and the cold scorer can recompute it from the hint:
-1. **Awkward moves** in a word of lowercase letters: a same-finger jump (two different keys, one finger, not a roll: ${code('ed')}, ${code('un')}, ${code('ki')}) or a long reach (${LONG_REACH} key widths or more between consecutive keys: ${code('w-i')}, ${code('a-i')}). A word with none is left alone.
-2. **Candidates**: every place one of these sound-alike misspellings applies: ${easeRules()}. Never the first letter, never half of a double letter (${code('jazzy')} keeps its ${code('zz')}).
-3. A candidate counts only if it leaves fewer awkward moves, takes less time on the rubric's typing-time model (section 11, without Shift), keeps at least 3 letters, and is not a word on any list nor one of ${[...EASE_EXCLUDED].map(code).join(' ')} (it would read as another word).
-4. The winner leaves the fewest awkward moves, then is quickest; ties go to the rule listed first, then the leftmost place. One swap per word at most.
-5. A spelling two list words would share is given to neither, so no two words merge and plan counts stay exact; a word of the user's own never takes a spelling a list word has.
-- Applies to whole words only: never the number, initials, two-letter words, made-up nouns, shortened words or padding. Outputs are letters only, so they never meet the separator or the symbol rules. Drawing counts each word at its typed length, so pool sizes (and bits) are unchanged, and the sentence keeps the words as written. Fitting, for every sentence, swaps the words still whole when finishing a state, before capitals, unless that would leave too few letters for the uppercase rule (then none are swapped). Random swaps then land on the swapped spelling and are counted from it.
-- Scored as part of the word: zero bits, no memory load, no memorability penalty, and a swapped word counts as kept whole (the cold scorer still recognises them from the hint, or they would read as random swaps and be charged). Only the easier typing shows, in the difficulty score.
-- The card's "Why?" lists them apart from random swaps ("i → y in “wise” (wyse) removes the long reach w-i", "deliberate swap"); the strength panel names them among the fixed rules.
+${say('spec.swaps.ease.intro')}
+1. ${say('spec.swaps.ease.awkwardMoves', { longReach: LONG_REACH })}
+2. ${say('spec.swaps.ease.candidates', { rules: easeRulesText() })}
+3. ${say('spec.swaps.ease.counts', { excluded: language.easeExcluded.map(code).join(' ') })}
+4. ${say('spec.swaps.ease.winner')}
+5. ${say('spec.swaps.ease.shared')}
+- ${say('spec.swaps.ease.wholeWords')}
+- ${say('spec.swaps.ease.scored')}
+- ${say('spec.swaps.ease.why')}
 
-## 8. Fitting (every sentence, Generated or Custom)
+## 8. ${say('spec.fitting.heading')}
 
-The sentence box (one line, Enter submits; never in the URL; kept in sessionStorage once applied; at most ${MAX_HINT_LENGTH} characters, as every sentence and hint field, the engine and the CLI; a password field holds at most ${MAX_LENGTH}). Every password is made here, from the sentence in the box: one the tool drew (§6) or the user's own (Custom). The options, in the Options column's "Fitting the sentence" card, apply to every sentence: shrink words of ${DEFAULT_SENTENCE_OPTIONS.shrinkFrom}+ letters (${SHRINK_FROM_RANGE.min}-${SHRINK_FROM_RANGE.max}; keep; drop vowels, default; first + last consonant, ${code('jupiter → jr')}); small words become capital initials (default on); short targets may drop words (default on); compress toward N characters (${TARGET_LENGTH_RANGE.min}-${TARGET_LENGTH_RANGE.max}; empty, the default, means the site maximum); pad a sentence under the minimum (default on) with a length tag last (${code('%total')} default, ${code('@factor')}, or none; the choice is disabled while padding is off). The total tag starts with the first comfortable allowed of ${TAG_SYMBOLS.total.map(code).join(' ')}, the factor tag with ${wordList(TAG_SYMBOLS.factor.map(code), 'or')}; when the site allows none, padding goes untagged and a hint under the choice says so. A symbol between words is optional (separator None).
+${say('spec.fitting.box', { maxHintLength: limits().maxHintLength, maxLength: limits().maxLength, shrinkFrom: defaultSentenceOptions().shrinkFrom, shrinkFromMin: limits().shrinkFrom.min, shrinkFromMax: limits().shrinkFrom.max, targetLengthMin: limits().targetLength.min, targetLengthMax: limits().targetLength.max, totalTags: tagSymbols().total.map(code).join(' '), factorTags: tagSymbols().factor.map(code) })}
 
-1. Normalise a typed sentence: strip accents, lowercase, remove apostrophes, split on anything not a-z0-9. A drawn sentence is already its words, with their parts of speech for the cards.
-1a. Once per batch, so every card shares what there is to remember: with a leading number asked for, or a digit required, and none in the sentence, a comfortable number of the digits required goes first; with made-up nouns asked for, that many words on the noun list (fewer than asked: a warning) become made-up nouns, until the sentence has as many (a drawn one already does). Both show in the hint, the made-up noun in the place of the very word it replaced (found by position, so the second of a repeated word, or a word written with an apostrophe or an accent, is the one changed). A made-up noun is typed as it is: never shrunk, swapped or recased.
-2. Small words (${[...SMALL_WORDS].slice(0, 12).join(', ')}, …) become one capital letter, except that the longest stay whole while their initials would leave fewer letters than the uppercase rule needs; then "initials" turns that many other words into initials, a set drawn uniformly among those that keep enough letters for the uppercase rule (drawn, never enumerated, so a pasted paragraph costs nothing); then "two-letter words" types that many random words of four or more letters (never small words) as first letter + last consonant, the hint keeping the word, fewer if the rest would leave too few letters for the uppercase rule.
-3. Shrink long words in the chosen style (${code('sweets → swts')}, ${code('jupiter → jr')}).
-4. **Compression ladder**, one small change per step: drop vowels from the longest word; trim its second-to-last letter down to two (${code('jptr → jpr → jr')}); shorten long numbers to leading digits; drop small words (if allowed); reduce the longest word to an initial; drop the shortest piece (if allowed, spare numbers first), keeping at least two pieces. No step leaves fewer letters than the uppercase rule needs.
-5. **Fitting by binary search**: the ladder is ordered, so binary-search it for the least-compressed state whose finished password fits [min, target or max]; finish each state at most once and reuse the result; skip states whose bare length is clearly too long; cache the ladder per sentence; memoise spellings by the swaps the mapping list has for the word (section 7). If the starting state is under the minimum, back off: keep the longest words whole one at a time, then use fewer two-letter words, then fewer random initials. Shrinking never removes the letters the uppercase rule needs: long words stay whole until enough remain. When the least-compressed state that is short enough is under the minimum and the state before it is over the maximum, the short state is the one padding completes. A state that breaks another rule (with the separator the only allowed symbol, fewer separators than the symbol rule needs once words are dropped) is steered past by its length: take the least-compressed state that fits and keeps every rule, else the most compressed over the target within the maximum that does; refuse only when no state keeps every rule (${code('ducks')} with 5 capitals gives ${code('DUCKS')}, not a refusal).
-6. Finishing a state: deliberate swaps on the words still whole when easeSwaps is on (section 7); capitalise next, on the first word that can take it, among those in reach when Keep Shift within reach is on (swaps cannot remove needed capitals); required digits half the time from digit swaps (at most ${MAX_RULE_TWISTS} for the rule), the rest from a comfortable number of the needed length put in front or at the end at random and added to the hint in the same place; required symbols from separators, then a random number of symbol swaps (0 up to the shortfall, at most ${MAX_RULE_TWISTS}), then a closing symbol drawn for the password, repeated; then the random swaps, the minimum or half the time one more (never above ${MAX_TWISTS}), within the limits and target; then glue, separator, closing marks, edge trim.
-7. **Padding**, only when still under the minimum after the back-off: arithmetic, no retry. The tag goes last and states a number about the finished password, so its length is known first; the gap before it is filled exactly, in order: a whole word from the comfortable adjective and noun pools (only when more than ${MIN_WORD} short and one fits exactly); a digit or symbol a swap put inside a word repeated up to ${MAX_REPEATS} times (${code('$t33l → $t33333l')}); a memorable digit run (${code('123')}, ${code('4321')}; a single digit only when no mark is available); closing marks (${code('!')} if allowed and comfortable, else the closing symbol). ${code(`${TAG_SYMBOLS.total[0]}N`)} (or ${TAG_SYMBOLS.total.slice(1).map((t) => code(`${t}N`)).join(', ')}, whichever is allowed) states the whole length, N the smallest number at or above the minimum with N = length + 1 + digits(N): 47 characters get ${code('%50')}, 48 get ${code('%51')}, and a 7-character body under a minimum of 10 gets ${code('%10')}, never ${code('%9')}. ${code(`${TAG_SYMBOLS.factor[0]}N`)} states the smallest divisor (≥ 2) of the length to its left, one-digit then two-digit. A gap smaller than the tag gets the tag alone with the true total unless that passes the maximum, then marks. Padding words and digit runs are tokens (chips labelled "padding"), never glued onto by the number before them; words, runs and the tag are appended to the hint.
+1. ${say('spec.fitting.normalise')}
+1a. ${say('spec.fitting.oncePerBatch')}
+2. ${say('spec.fitting.smallWords', { smallWords: language.smallWords.slice(0, 12).join(', ') })}
+3. ${say('spec.fitting.shrink')}
+4. ${say('spec.fitting.compressionLadder')}
+5. ${say('spec.fitting.binarySearch')}
+6. ${say('spec.fitting.finishing', { maxRuleTwists: MAX_RULE_TWISTS, maxTwists: limits().maxTwists })}
+7. ${say('spec.fitting.padding', { minWord: MIN_WORD, maxRepeats: MAX_REPEATS, totalTag: tagSymbols().total[0]!, otherTotalTags: tagSymbols().total.slice(1).map((t) => code(`${t}N`)).join(', '), factorTag: tagSymbols().factor[0]! })}
 
-**Shortest that meets the target**, with no compress-toward length (which wins): from the state that fits, binary-search further down the ladder for the most compressed whose cold-scored figure still reaches the target; each state is scored once. Never while padding: a sentence under the minimum is not shortened only to be padded back up.
+${say('spec.fitting.shortest')}
 
-Messages say "your sentence" for the user's own and "the sentence" for a drawn one, with a way out to match (add words, or raise the maximum).
+${say('spec.fitting.wording')}
 
-**Guarantee**: any sentence with a letter reduces to 12 characters passing every rule (up to 2 uppercase, 2 digits, 2 symbols required) with dropping allowed; property tests check hundreds of random messy sentences across all settings. Example: "jupiter brings 5 leds for piece", ${code(';')}, glue on, 1 initial, target 12 → ${code('jr;B;5ls;Fpc')}.
+${say('spec.fitting.guarantee')}
 
-Suggestions are distinct passwords: up to ${MAX_ATTEMPTS_PER_SUGGESTION} × count attempts, repeats dropped. **Bounded**: the compression step from a state depends on the state alone, so keep every state of a batch's ladders by what its tokens are and work out what follows it once (one more word kept whole joins the ladder before it within a few steps); and count the batch's fitting work, never time it: two units per token of the state for a compression step, one for a rung walked, and 64 + 3 per character + 24 per token for a state finished, ${FIT_BUDGET.toLocaleString('en')} units in all (${code('FIT_BUDGET')}; about a second on a desktop, a hundred times an ordinary batch). When they are spent the attempt in hand goes straight to the last step of backing off (no initials, no two-letter words, every word whole; padded if still short) and no other attempt is made: the batch ends with the passwords it has or with that attempt's problem. Only a long sentence under rules no state of it meets gets there (fifty words into 16 characters that need a lowercase letter the initials leave no room for took a minute). Warnings: a sentence under four words is easier to guess; some versions could not reach the compress-toward length; only N different versions fit; some passwords got fewer swaps than the minimum; fewer made-up nouns were used than asked for, counted over the whole sentence. The box is never left empty: submitted empty, it generates a new sentence (§6).
+${say('spec.fitting.distinct', { maxAttemptsPerSuggestion: MAX_ATTEMPTS_PER_SUGGESTION, fitBudget: limits().fitBudget })}
 
-Bits panel for the user's own sentence: headed "Bits for your sentence", the sentence printed beneath, the bits the batch counted (a range when they differ) and how (section 12), noting that the Strength and Raw badges assume an attacker who does not know the tool. It says this estimates the text, not how guessable the sentence is to someone who knows the user, and that quotes, lyrics and personal facts are weak. A drawn sentence the rules no longer draw (kept through a rule change that its shape no longer fits, so it has no plan) gets the same panel headed "Bits for this sentence", saying that the tool drew it under earlier rules, that these rules would not draw its shape so there is no plan to count it against, and that "Generate sentence" draws one they do.
+${say('spec.fitting.ownBits')}
 
-## 9. Suggestion cards
+## 9. ${say('spec.cards.heading')}
 
-Ordered by the toggle: Memorability (descending, then lower difficulty, then higher Strength), Difficulty (ascending, then higher Strength, then higher memorability; default) or Strength (the Strength score descending, then lower difficulty, then higher memorability); stable for ties. Two rows:
-- Top: the password on one line, cut with an ellipsis when wider than the space, and then a button (Enter or Space from the keyboard; a password that fits is plain text): a click or tap shows the whole of it, wrapped onto as many lines as it needs, and the next click folds it back. Nothing copies the password on a click: on a desktop it is selected like any text; on a touch screen (a coarse pointer) a Copy icon button sits with the others. Right-justified icon buttons (every small icon button in the app shares one border colour, a white face and a subtle drop shadow; 2 rem square, and at phone width, 600 px and below, square at the height of a text field: its 0.9 rem line at 1.5 line height, 0.4 rem padding top and bottom and a 1 px border, about 36 px) with accessible names and tips: "Why?" (info icon; chevron and "Hide why" when open), Copy (touch screens only; check and "Copied" briefly after, or "Could not copy. The text is selected: copy it from the selection."), "Add" (plus; check and "Added", disabled, once listed).
-- When a card is too narrow for the password at its full width and the buttons on one row (measured per card, again on resize), the password, the badges and the buttons each take a row, centred.
-- Second: four badges (section 12), "Strength 63" (green from ${STRENGTH_BANDS.green} bits, yellow from ${STRENGTH_BANDS.yellow}, red below, judged on the rounded figure), "Raw 184" (no colour), "Difficulty 44", "Memorability 71", each with a 1 px border in its colour and a role of image whose name is the whole reading; then, dim, this session's bits figure, "42.7 bits" (in the warning colour, with ", below the 50-bit target", when below the strength target the batch was made for: the batch warning speaks only when no card reaches it). Hover or focus opens the instant tip with the full reading: "Strength 63 bits, ${STRENGTH_WORDS.high}: for an attacker who knows English and the usual habits but not this tool; from the password alone" (the band's word: ${STRENGTH_WORDS.high} from ${STRENGTH_BANDS.green}, ${STRENGTH_WORDS.mid} from ${STRENGTH_BANDS.yellow}, ${STRENGTH_WORDS.low} below; never a preset, which are targets for the bits), "Raw 184 bits: brute force over the characters used, a repeated character counted once; what a naive meter reads", "Difficulty 44, moderate" (the rubric's label), "Memorability 71 of 100: how closely it still looks like its hint", and for the bits figure what it is and that it is this session's and never saved.
-- **Instant tips** (badges and the bits figure): rendered at the document level with fixed positioning so nothing clips them; kept inside the viewport (shifted left at the right edge, flipped above when there is no room below); open at once on hover or focus; stay while the pointer is over them; selectable; close on leave, scroll or Escape. A row of badges (with the bits figure on a card) is one tab stop, like the mode tabs: Tab lands on the last badge focused, else the first; the arrow keys move along the row, wrapping, and Home and End go to the ends; a focused badge shows a visible focus ring and its tip (its tip is how a keyboard user reads it).
-- Every "Why?" starts closed. It expands to: **Easy to remember** (the hint; word chips by part of speech or "made-up noun", none for the user's own words, "padding" for padding; changed words show the original; for a drawn sentence a line on picturing the scene, for the user's own that they already know it; for either, "Capital letters stand for whole words: picture “brings” for B" when it has random initials; the change steps, listed once; deliberate swaps, listed apart as a fixed rule that adds no strength and nothing to remember; the random swaps; how many ways the random swaps could land); **Fast to type** (Shift presses and why, case flips, same-row share, average reach, same-finger pairs, rows used, separator note, keyboard heat map); **Difficulty score** table; **Memorability** (the score with its parts: words keeping full length and what each shortened or dropped word became, fidelity %, character count and brevity %, words with random swaps and their penalty, deliberate swaps said to cost nothing); **Meets the requirements** (each rule ✓/✗ and how).
+${say('spec.cards.order')}
+- ${say('spec.cards.top')}
+- ${say('spec.cards.narrow')}
+- ${say('spec.cards.badges', { strengthGreen: bands().strength.green, strengthYellow: bands().strength.yellow, strengthWordsHigh: strengthWords().high, strengthWordsMid: strengthWords().mid, strengthWordsLow: strengthWords().low })}
+- ${say('spec.cards.instantTips')}
+- ${say('spec.cards.why')}
 
-## 10. Bits panel
+## 10. ${say('spec.bitsPanel.heading')}
 
-Headed "Bits: for an attacker who knows this tool": total bits against the target; a table of each slot's pool size and bits, the number position, and any loss from the length limits. It is the exact entropy of drawing the sentence, this session's figure, never saved; it says that fitting types the sentence to the rules and the fitting options, so a card's figure, counted from its password, can be lower, and that the Strength and Raw badges assume an attacker who does not know the tool. A card's bits figure may also sit above it (it ignores length limits, by more with Shortest on). One static sentence on choice bias (seeing several suggestions, or pressing Refresh until one pleases, leans the choice; no count-based discount). Average time to guess (half the space) at: ${ATTACK_SCENARIOS.map((a) => `${a.scenario} (${a.guessesPerSecond.toExponential(0)}/s)`).join('; ')}.
+${say('spec.bitsPanel.body', { scenarios: attackScenarios().map((a) => `${a.scenario} (${a.guessesPerSecond.toExponential(0)}/s)`).join('; ') })}
 
-## 11. Difficulty rubric (0-100)
+## 11. ${say('spec.rubric.heading')}
 
-Each criterion lands on a level ${LEVELS.map((l, i) => `${i} ${l}`).join(', ')} by fixed cut-points and earns weight × level ÷ 4; weights sum to 100. For ${RUBRICS['ten-finger'].filter((c) => c.higherIsEasier).map((c) => c.name).join(', ')}, more is easier, so a level starts at or below its cut-point. Totals: ${LEVELS.map((l, i) => `${i === 0 ? 0 : i * LEVEL_WIDTH + 1}-${(i + 1) * LEVEL_WIDTH} ${l}`).join(', ')}.
+${say('spec.rubric.levels', { levels: levels().map((l, i) => `${i} ${l}`).join(', '), higherIsEasier: rubrics()['ten-finger'].filter((c) => c.higherIsEasier).map((c) => c.name).join(', '), totals: levels().map((l, i) => `${i === 0 ? 0 : i * levelWidth() + 1}-${(i + 1) * levelWidth()} ${l}`).join(', ') })}
 
-The rubric depends on the typing mode, chosen under the sub-heading "Typing mode" at the top of the Presets card, first in the options column (four toggle buttons two by two in the segmented style, the chosen mode's description beneath, remembered in localStorage, ten-finger by default): ${TYPING_MODES.map((m) => `**${m.label}** (${m.hint})`).join('; ')}. The mode is part of the draft settings. Picking one previews at once: every difficulty on screen (cards, their "Why?" table and heading, My list, the typing test and its expected time) is rescored for the mode from the password and its memory load, and "Difficulty" order follows it. It also fills in the mode's options (the table below) in the Requirement options, over whatever the draft held, so the floating bar appears: Submit applies the mode and its options together and draws a new generated sentence (the options reshape it: its made-up nouns, its number; a custom sentence in the box stays); Discard reverts both; the mode is persisted from the applied settings. The generator never reads the mode, only the options. The options may then be changed freely, even against the mode: it stays picked (Difficulty is still scored for it) but its button reads, for example, "One-handed (changed)" while any option differs from the mode's own (pressing it again fills them all in), and each option that differs, the minimum swaps included, says so beside it in the warning colour with the mode's own value ("One-handed sets this to Strict.") and a ghost button "Put back" (accessible name "Put back Typing comfort to One-handed's") that sets that one option to it. A saved configuration whose options differ from its mode's reopens marked the same way. A badge's tip names the mode: "Difficulty 44, moderate (ten-finger)". The Scoring page shows one mode's rubric at a time behind the same four buttons.
+${say('spec.rubric.modes', { modes: typingModes().map((m) => `**${m.label}** (${m.hint})`).join('; ') })}
 
-**Options by mode.** Ten-finger is exactly the defaults. A profile sets only these options; the site's rules (length, must-contain, allowed symbols, spaces), the number of suggestions and the swap mappings are never touched, and the result is settled like a site preset (a space the site forbids becomes Automatic). "—" marks an option the mode has no use for: the profile sets it to its neutral value and the form disables it with the reason.
+${say('spec.rubric.optionsByMode')}
 
 ${profileTable()}
 
-Each value was kept only if it lowered the mode's mean difficulty in its own rubric at the Typical site rules with bits at or above the target and memorability holding up, measured on ${MODE_MEASURES.n} suggestions per mode (seeded, ${MODE_MEASURES.asOf}; a committed test reruns it with ${code('pnpm measure:modes')}). "Defaults" is the ten-finger options scored in that mode, the figure a profile has to beat. Bits is the mean of the cards' own figure (each fitted password with its hint), not the draw's plan. Strength and memorability never depend on the mode.
+${say('spec.rubric.measured', { n: modeMeasures().n, asOf: modeMeasures().asOf })}
 
 ${measuresTable()}
 
-Ten-finger (the standard rubric; Minimal-quick uses its typing-time model):
+${say('spec.rubric.tenFinger')}
 
 ${rubricTable('ten-finger')}
 
-Typing time: ${SECONDS.keystroke} s per keystroke + ${SECONDS.perCost} s × transition cost + ${SECONDS.shift} s per Shift. Memory load = words, the number and each random swap; a deliberate swap (section 7) is not counted, since it comes with its word by one fixed rule. The full rubric lives on the Scoring page.
+${say('spec.rubric.tenFingerTime', { tenFingerKeystroke: seconds.tenFinger.keystroke, tenFingerPerCost: seconds.tenFinger.perCost, tenFingerShift: seconds.tenFinger.shift })}
 
-Two-finger: ${TWO_FINGER_SECONDS.keystroke} s per key + ${TWO_FINGER_SECONDS.perKey} s per key width each index finger travels from the last key it pressed (left keys by the left, from F; right by the right, from J) + ${TWO_FINGER_SECONDS.shift} s per Shift.
+${say('spec.rubric.twoFinger', { left: layout.homeKeys.left.toUpperCase(), right: layout.homeKeys.right.toUpperCase(), twoFingerKeystroke: seconds.twoFinger.keystroke, twoFingerPerKey: seconds.twoFinger.perKey, twoFingerShift: seconds.twoFinger.shift })}
 
 ${rubricTable('two-finger')}
 
-One-handed: ${ONE_HAND_SECONDS.keystroke} s per key + ${ONE_HAND_SECONDS.perKey} s per key width the hand travels (half a width for a roll) + ${ONE_HAND_SECONDS.shift} s per Shift, ${ONE_HAND_SECONDS.farShift} s for a shifted key more than ${ONE_HAND_SHIFT_REACH} key widths from both Shift keys (measured from the part of each Shift key next to Z and next to /), which the hand holding Shift cannot reach.
+${say('spec.rubric.oneHanded', { oneHandKeystroke: seconds.oneHand.keystroke, oneHandPerKey: seconds.oneHand.perKey, oneHandShift: seconds.oneHand.shift, oneHandFarShift: seconds.oneHand.farShift, oneHandShiftReach: layout.oneHandShiftReach })}
 
 ${rubricTable('one-handed')}
 
-Minimal-quick:
+${say('spec.rubric.minimalQuick')}
 
 ${rubricTable('quick')}
 
-## 12. Scores and the bits
+## 12. ${say('spec.scores.heading')}
 
-Three attackers, three strength figures. **Raw** and **Strength** are scores from the password alone (${code('src/lib/strength.ts')}): Raw is brute force over the characters used (the classes present make the alphabet: lower ${CLASS_SIZES.lower}, upper ${CLASS_SIZES.upper}, digits ${CLASS_SIZES.digit}, symbols ${CLASS_SIZES.symbol} including the space, anything else ${CLASS_SIZES.other}; each character one pick; a character repeating the one before it adds nothing); Strength is for an attacker who knows English and the usual habits but not this tool: a run of letters as English-like text at ${BITS_PER_ENGLISH_LETTER} bits a letter (never less than one letter's pick, a repeated letter counted once, one more bit when the run has a capital; a capital after a lower-case letter starts a new run); a run of two letters or more with no vowel (${andList([...VOWELS])}) is not English, so it reads as consonants, each letter one pick of ${CONSONANT_CHOICES} and each walk of ${MIN_CONSONANT_WALK} or more letters in it one pick of ${KEY_WALK_CHOICES}, at most its English reading plus log2 of its length plus log2 26 (an English word with one letter changed) and never below its English reading; such a run keeps the English reading when it is beside a digit, beside one of ${[...VOWEL_STAND_INS].join(' ')}, or beside a symbol typed only once in the password with a letter on its far side (a word whose vowel was swapped out, "dr1lls"; a symbol typed more than once is a separator); a run of digits by its digits at log2 10 each (a single digit its own; a memorable run one pick of ${MEMORABLE_DIGITS_CHOICES}), each distinct symbol one pick of ${SYMBOL_CHOICES} however often it appears; a block typed again and again in a row once, plus log2 of the times (three or more characters from two copies, two characters from three, so "banana" stays a word); a walk of ${MIN_KEY_WALK} or more letters along a QWERTY row or the alphabet, one step each way, one pick of ${KEY_WALK_CHOICES}; and a password exactly on SecLists' list of the ${COMMON_PASSWORD_COUNT.toLocaleString('en')} most common passwords (${code('src/lib/commonPasswords.ts')}) log2 of its place on it, nothing else. No other lists, no patterns, no swap table, no hint. A password exactly on that list is never allowed: a check "Not a common password" drops any card that is one, My list refuses one, and the typing test says "Not allowed". Difficulty and memorability come from ${code('scoreCold(password, hint)')}, a pure function of those two strings. The **bits** also come from ${code('scoreCold')}, with the session's swap list as a third argument: the figure for an attacker who knows this tool, shown dim beside a card's badges and in ${code('tep g')}, and never saved. No count or history goes into any of them, so a password's scores are the same wherever it appears. The steps of ${code('scoreCold')}:
+${say('spec.scores.intro', { lower: typing.classSizes.lower, upper: typing.classSizes.upper, digit: typing.classSizes.digit, symbol: typing.classSizes.symbol, other: typing.classSizes.other, bitsPerLetter: strengthFigures().bitsPerLetter, vowels: [...language.strengthVowels], consonantChoices: consonantChoices(), minConsonantWalk: strengthFigures().minConsonantWalk, keyWalkChoices: strengthFigures().keyWalkChoices, standIns: [...language.vowelStandIns].join(' '), memorableDigitsChoices: strengthFigures().memorableDigitsChoices, symbolChoices: strengthFigures().symbolChoices, minKeyWalk: strengthFigures().minKeyWalk, commonPasswords: commonPasswordCount() })}
 
-1. Normalise the hint into words (section 8, step 1).
-2. Align each word in the password in order, as the whole word, its deliberate swap (section 7, recomputed from the hint word; form "eased"), a shortened form (vowels dropped, interior trimmed, first + last consonant, a number's leading digits), a capital initial, or a swapped spelling of any of those (${twistsTried()}, since enumerating spellings grows with length; the built-in mappings, never the session's), and failing those the whole word or its deliberate spelling within a few single-character edits (the swaps tried for its length, never more than a third of its letters; the match starts on a letter or digit and prefers to end on one), each edit one step away, so a word reached through a custom swap is the word, not a dropped one; a repeated digit or symbol counts as the same word. Longest match wins, then fewest swaps, then the deliberate spelling as the base (reading it as random swaps of the plain word would overstate the bits; a random swap that happens to produce it is read as deliberate, the lower figure). Match in place first, then along the run of symbols that follows; a word found nowhere is "dropped".
-3. Match the words to a template (number anywhere it may go; a number of more than ${MAX_DIGITS} digits is never the tool's, so a hint with one fits no template, and the numbers of that many digits are never built to look it up). If one fits: the most restrictive comfort level whose pools contain every word, trying the pools ranked as written and as typed with deliberate swaps and keeping the fewer bits (the password cannot say for sure which made it, and the lower figure is never above the true one); sentence bits = Σ log2(pool size at that level; initials or pairs pool for those forms; ${MADE_UP_NOUNS.length.toLocaleString('en')} for a made-up noun) + log2(number placements); several fits → the fewest bits. No fit → the same rule for every word whatever its origin: a number by its digits (log2 10 each; a repeat, consecutive run or well-known skip is one pick of log2 ${MEMORABLE_DIGITS_CHOICES}); a word on the lists as one pick from the smallest list holding it (its initials list when an initial); any other word as English-like text at ${BITS_PER_ENGLISH_LETTER} bits per letter (never less than one letter's pick, log2 26), its initial log2 26; a dropped word 0. Either way, plus log2 C(eligible words, initials found), since fitting draws which words become initials for every sentence: eligible meaning neither a number nor a small word (nor, in a template fit, a made-up noun). In a template fit too, a hint word not found in the password adds nothing.
-4. Swap bits = log2 of the distinct outcomes for exactly the random swaps found, from the DP of section 7 over the aligned base forms (a deliberately swapped word's base is its swapped spelling), first letter protected when the first word is sentence-cased, counted over the swap list in force in the session (one custom swap makes ${BUILT_IN_MAPPINGS.length + 1} mappings, not ${BUILT_IN_MAPPINGS.length}). Deliberate swaps add 0 bits.
-5. Letters and digits in the password that no hint word accounts for are read as text (the reading of section 14; a repeated letter counted once) and added. Then the ceiling: a hint can only help an attacker, so the total is never above the password's own text reading (the hint read off its text with ${code('inferredHint')}, section 14); when the hint reveals structure the text alone does not show (a swapped or shortened word, a sentence whose words are mostly not there), ${code('bits')} is brought down to ${code('textBits')} and ${code('capped')} says so.
-6. Difficulty = the rubric on the password, memory load = hint words + random swaps (deliberate swaps are recognised but not charged).
-7. **Memorability**, 0-100: each hint word gets a size credit (1 at full length, swapped or not, a deliberately swapped word measured against its swapped spelling, so ${code('cool')} typed ${code('cul')} counts in full; the fraction kept when shortened; 0 when dropped); fidelity = mean credit, weight ${MEMORABILITY.fidelityWeight}; brevity = 1 at ${MEMORABILITY.shortAt} characters or fewer, 0 at ${MEMORABILITY.longAt} or more, linear between, weight ${MEMORABILITY.brevityWeight}; minus ${MEMORABILITY.swapPenalty} per word with a random swap (deliberate swaps cost nothing), at most ${MEMORABILITY.maxSwapPenalty}; rounded, never below 0. Badge colours: green above ${MEMORABILITY_BANDS.green}, yellow above ${MEMORABILITY_BANDS.yellow}, red otherwise.
+1. ${say('spec.scores.normalise')}
+2. ${say('spec.scores.align', { twistsTried: twistsTried() })}
+3. ${say('spec.scores.template', { maxDigits: maxDigits(), madeUp, memorableDigitsChoices: strengthFigures().memorableDigitsChoices, bitsPerLetter: strengthFigures().bitsPerLetter })}
+4. ${say('spec.scores.swapBits', { withCustom: builtInMappings().length + 1, builtIn: builtInMappings().length })}
+5. ${say('spec.scores.ceiling')}
+6. ${say('spec.scores.difficulty')}
+7. ${say('spec.scores.memorability', { fidelityWeight: memorabilityWeights().fidelityWeight, shortAt: memorabilityWeights().shortAt, longAt: memorabilityWeights().longAt, brevityWeight: memorabilityWeights().brevityWeight, swapPenalty: memorabilityWeights().swapPenalty, maxSwapPenalty: memorabilityWeights().maxSwapPenalty, memorabilityGreen: bands().memorability.green, memorabilityYellow: bands().memorability.yellow })}
 
-Left out of the bits on purpose: length limits and selection bias. Left out of every score: the session (which swaps were on) and the tool's own lists. Memoised; plain data.
+${say('spec.scores.leftOut')}
 
-## 13. State and persistence
+## 13. ${say('spec.state.heading')}
 
-- One React provider owns the draft and applied settings (requirements, sentence options, mappings, sentence, typing mode), the mode, the order, the current batch and the list, exposed through a hook. Forms edit the draft; generation and persistence use what is applied. Setting the typing mode edits the draft's mode and overlays the mode's options on the draft's requirements in one step.
-- Generation is one pure function ${code('runInputs(inputs) → outcome')} that never throws (problems come back as messages). When a batch makes no passwords, ${code('fitFixes(inputs)')} tries single changes with the engine (up to three to the options, then up to two to the rules, each the nearest value that works), every change ${FIT_FIX_TRIALS} times, each on draws from a small generator seeded with the try's number and the inputs tried (a hash of the text into four 32-bit words, stepped by sfc32; never the source passwords are drawn from), and at most ${FIT_FIXES_MAX_TRIALS} tries in all, which share one allowance of fitting work, a batch's (so a long sentence does not spend a budget per try; once it is spent the tries left make nothing): counted and never timed, so the same inputs get the same fixes on every run and every machine. It runs in the same timer so "Working…" covers it, and the error lists them under "Any one of these makes passwords:". It runs on the page's own thread, 120 ms after the last change (debounced; a change applied during the wait restarts it, so only the newest inputs run), within the engine's budget: the worst permitted batch takes about a quarter of a second on a desktop. The old batch stays on screen, dimmed, until the new one is ready; a "Working…" status shows, painted before the thread is taken.
-- Each batch is stored with a key of the inputs that matter (requirements, fitting options, mappings, and the sentence: the kept generated one, or the user's own) and a round counter that Refresh bumps. The kept made-up sentence is stored with it in sessionStorage; a malformed one, or one the tool could not have drawn (a word off its slot's list, an empty word, a shape it never makes), is dropped on its own and a new one drawn. On reload the batch is shown again and nothing regenerates unless an input differs.
-- localStorage: the applied settings as one configuration (${code(CONFIG_KEY)}): the config format the command line's ${code('tep.yml')} and the package use, as JSON (version 2, the typing mode, every rule and option written as a value, never ${code('preset')}, no site preset, the fitting options and the swaps), checked with the shared schema on load; the number of suggestions (${code(COUNT_KEY)}), the order (${code(SORT_KEY)}), the list (${code(SELECTED_KEY)}). Settings saved under the earlier per-part keys are read once, with their repairs, written as the configuration and removed. sessionStorage: the batch, round and applied sentence (${code(SESSION_KEY)}), validated down to the fields the cards read (typing profile numbers, breakdown rows). The list and the session store hold secrets, so they go to the browser only on the app's own origin (${code('src/state/storage.ts')}: localhost, 127.0.0.1, and the hosts named at build time in ${code('VITE_OWN_HOSTS')}); on a shared origin such as GitHub Pages they live in memory for the visit, a list or a session an earlier version stored there is removed on load, and My list says so. Every write reports whether it worked: My list, the session and the settings are each saved, visit-only or failed, and a failed write shows an alert with Try again (which retries pending list edits against the latest stored entries); the entries stay on screen to copy. My list is changed one change at a time on the list as stored, read and written under the same cross-tab lock, and follows another tab's changes through the storage event. A stored session that does not parse is removed, and the error page's button forgets the session and reloads. Settings hold no secrets and are stored everywhere. Drafts are never stored. Every value read back is parsed as untrusted and falls back field by field; a stored requirement set with a contradiction (anything ${code('ruleProblems')} finds) is repaired by resetting as few fields as will do to their defaults, the separator first (so a separator the rules forbid goes back to Automatic rather than the rules being loosened), never discarded, and a warning above the form names the fields reset ("Some saved settings could not be used, so they are back to their defaults: minimum length, separator.") until the next submit; keys are matched as own properties, so a stored "toString" or "constructor" is odd data, not a value.
-- **My list**: a shortlist, not a vault; add a suggestion one at a time (no duplicates, never a common password), newest last; each entry stores the password, hint, the configuration that made it (when added from a card; one that fails the check is dropped, the entry kept; scoring never reads it) and its zxcvbn reading: the zxcvbn library's (${ZXCVBN_VERSION}) crack time at ${powerOfTen(ZXCVBN_GUESSES_PER_SECOND)} guesses a second read as very weak (seconds to minutes), weak (hours to weeks), good (months to years) or strong (centuries), worked out in the browser with zxcvbn loaded lazily, once, when the entry is added (an entry without one gets it on the next visit), never sent anywhere, and shown as the fourth badge "zxcvbn strong" (as on cards and in the typing test, where the reading is worked out as the password appears, cached for the visit) and a line "zxcvbn: strong (centuries to crack)" under the hint; shown with the password at 13 pt on one line (an ellipsis when cut off, and then a click shows the whole of it, as on a card), "Hint:" and the hint (or "none") beneath, the same badges as a card (no bits: they need the session), Copy (touch screens only), Practise (keyboard icon: makes it the password under test) and Remove (trash) icon buttons; "Remove all" asks once ("Really remove all?", cancelled on blur).
+- ${say('spec.state.provider')}
+- ${say('spec.state.generation', { fitFixTrials: FIT_FIX_TRIALS, fitFixesMaxTrials: FIT_FIXES_MAX_TRIALS })}
+- ${say('spec.state.batches')}
+- ${say('spec.state.storage', { configKey: CONFIG_KEY, countKey: COUNT_KEY, sortKey: SORT_KEY, selectedKey: SELECTED_KEY, sessionKey: SESSION_KEY })}
+- ${say('spec.state.myList', { version: ZXCVBN_VERSION, guessesPerSecond: powerOfTen(ZXCVBN_GUESSES_PER_SECOND) })}
 
-- **This session**: a card under My list saying where the session (the passwords on screen and both sentences) is kept: through a reload of this tab, in memory only, or not saved (with Try saving again). "Forget this session" (pressed twice: "Really forget?", cancelled on blur) forgets the passwords on screen, both sentences and the password under test, in memory and storage, and draws a new sentence; My list and the settings stay.
-- **Practise**: a keyboard-icon button on every card (before Add) and every My list entry makes that password the one under test, with its hint, without adding or removing anything; on a narrow screen it opens the Testing column.
+- ${say('spec.state.thisSession')}
+- ${say('spec.state.practise')}
 
-## 14. Test a password
+## 14. ${say('spec.testing.heading')}
 
-At the top of the right column. A plain text field labelled "Typing test" (name and id ${code('practice-text')}, placeholder "type it here, then Enter"; never a password-type input, "Show as typed" (on by default) off masks with CSS; ${code('autocomplete="off"')}, ${code('data-bwignore')}, ${code('data-1p-ignore')}, ${code('data-lpignore')}, ${code('data-form-type="other"')}; not inside a form) records every key press with a timestamp (every named key is excluded, modifiers, navigation, AltGr, dead and IME keys, except Backspace and Delete). Enter ends a run: the field's text is the attempt and the field clears.
-- The password under test is the one last added to My list (set at once, with its hint; only an addition does this, removing entries never retargets), the first run's text, one picked with Practise on a card or entry, or a paste (never inserted; exactly as pasted, spaces included, one trailing line break dropped; more than one line, spaces alone or over ${MAX_LENGTH} characters refused with the reason; with the hint of a matching list entry or on-screen suggestion). A common password is marked "Not allowed". On a keyboard that names no keys ("Unidentified") the typing is read from how the text changed; Enter during an IME composition is the composition's. It stays, mistyped runs included, until the clear button (circle-with-bar cancel icon, accessible name "Clear", at the right of the "Testing:" row), a paste, or a new list entry replaces it.
-- The "Testing:" row shows the password on one line like My list: cut with an ellipsis when wider than the column, and then a click shows the whole of it (dots when masked). A known hint is shown as text and cannot be edited; a password that arrived without one gets a "Hint" field (placeholder "(hint n/a)"; Enter returns focus to the practice field).
-- The Strength and Raw badges come from the password alone (section 12). With a hint, Difficulty and Memorability are the cold score; without, Difficulty's memory load is read off the password itself (${code('difficultyAlone')}: the password scored cold with the hint read off its text), so Difficulty is the same whether that natural hint is typed in or not. No bits figure: it needs the session. The reading (${code('inferredHint')}): each run of letters, digits and twist symbols is a word, a capital after a lower-case letter starts a new word and a letter next to a digit ends one ("BlueTiger42" reads "blue tiger 42"); a run that is a swapped spelling of a word on the lists reads as that word, undoing the fewest swaps from the ${BUILT_IN_MAPPINGS.length} built-in mappings backwards ("Sm@rt" smart, "hils" hills, "tu2rz" tutors), and a run on no list still has its swaps undone to plain letters ("no0n" noon); a run of digits is a number; symbols at the end of a run, or two or more at its start, are marks around the word ("sweets!!"); accents are stripped. Memorability reads "Memorability n/a" with a tip saying memorability needs a hint.
-- Per run: "Typed correctly" or "Did not match"; seconds from first key to Enter, characters, words per minute (5 characters a word), the rubric's expected seconds; corrections (Backspace, Delete); accuracy (keystrokes minus a wasted key and its removal, over keystrokes); up to four earlier runs (time, fixes, mismatch) in one line. Nothing is stored or sent.
+${say('spec.testing.field')}
+- ${say('spec.testing.underTest', { maxLength: limits().maxLength })}
+- ${say('spec.testing.row')}
+- ${say('spec.testing.badges', { builtIn: builtInMappings().length })}
+- ${say('spec.testing.perRun')}
 
-## 15. Algorithm flow (validation)
+## 15. ${say('spec.flow.heading')}
 
-${code('docs/algorithm-flow.md')}, included verbatim: every criterion must be enforced at the step named for it, and the flowcharts give the order of operations.
+${say('spec.flow.intro')}
 
 ${algorithmFlow.replace(/^# .*\n/, '').replace(/^## /gm, '### ')}
 
-## 16. Security and accessibility
+## 16. ${say('spec.security.heading')}
 
-- The built page carries a Content-Security-Policy meta tag (first in head): scripts and styles from the same origin only; no connections, objects, base URI or form actions. The dev server does not (hot reloading needs inline scripts). ${code('referrer: no-referrer')} always.
-- A meta tag cannot carry ${code('frame-ancestors')}, so the built app checks at start-up, from its bundle and before anything renders, whether it is framed (${code('window.top !== window.self')}; an access that throws counts as framed). Framed, it mounts nothing and shows only a notice, a link that opens it in a new tab (${code('target="_blank"')}, ${code('rel="noopener noreferrer"')}) and its address. The dev server stays frameable.
-- Copy uses the clipboard API; a status region announces success (visually hidden) and, when the API is unavailable or rejects, says that the text was selected instead.
-- Downloads revoke their object URL after a delay, never synchronously.
-- Mode and section tabs follow the WAI-ARIA tabs pattern (one tab stop; arrow keys, Home and End move and select; each tab names its panel). Toggle buttons expose ${code('aria-pressed')}; the results region carries ${code('aria-busy')}; status text uses ${code('role="status"')}; every icon button has an accessible name.
+- ${say('spec.security.csp')}
+- ${say('spec.security.frames')}
+- ${say('spec.security.copy')}
+- ${say('spec.security.downloads')}
+- ${say('spec.security.tabs')}
 
-## 17. Tests
+## 17. ${say('spec.tests.heading')}
 
-Vitest for units and components (jsdom), Playwright for the browser against the production build, the dev server and a phone viewport. Key properties: uniform sampling and exact counts (DP equals brute force); every requirement combination passes every check; **Reduce to 12** on hundreds of random messy sentences; swap counts exact and limits respected; padding arithmetic exact; cold scores pure and plain data; the provider restores without regenerating and only regenerates on submit or Refresh; nothing scrolls sideways on a phone; the columns scroll as section 3 says.
+${say('spec.tests.intro')}
 
-### Every test, by file
+### ${say('spec.tests.byFile.heading')}
 
-Everything a test checks is part of this spec. Generated from the test files (${code('pnpm test:titles')}); a test fails if it is out of date. Indented lines are the tests inside a group.
+${say('spec.tests.byFile.intro')}
 
 ${testList((file) => !file.startsWith('src/cli/'))}
 
-## 18. Acceptance
+## 18. ${say('spec.acceptance.heading')}
 
-- Default settings (max ${DEFAULT_REQUIREMENTS.maxLength} characters, target ${DEFAULT_REQUIREMENTS.targetBits} bits, ${DEFAULT_REQUIREMENTS.twists} swaps, separator ${code(DEFAULT_REQUIREMENTS.separator)}) produce ${DEFAULT_REQUIREMENTS.count} sentence passwords that meet the target and pass every rule.
-- Submitting a change regenerates well under 100 ms for ${MAX_COUNT} suggestions with ${MAX_TWISTS} swaps, on the page's own thread once the debounce ends (section 13), with the previous batch kept on screen, dimmed, until the new one is ready.
-- Light and dark themes. In the dark theme raised surfaces step up from the panel colour toward white (header 8 %, phone bar 5 %, unselected toggles 4 %), and the darker line goes 18 % toward white instead of black so it stays visible. The layout and scrolling of section 3 hold on desktop; on a phone the open column fills the width under the bar of tabs, up to 800 px the other columns are buttons in strips, up to 1100 px two columns stay open, every feature is reachable, and nothing is clipped or scrolls sideways at any width down to 360 px.
+- ${say('spec.acceptance.defaults', { maxLength: defaultRequirements().maxLength, targetBits: defaultRequirements().targetBits, twists: defaultRequirements().twists, separator: defaultRequirements().separator, count: defaultRequirements().count })}
+- ${say('spec.acceptance.speed', { maxCount: limits().maxCount, maxTwists: limits().maxTwists })}
+- ${say('spec.acceptance.themes')}
 `;
 }

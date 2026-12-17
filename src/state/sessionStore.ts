@@ -7,10 +7,11 @@
 
 import { SENTENCE_KINDS, type Outcome, type SentenceKind } from '../lib/engine';
 import type { GeneratedSentence, Suggestion } from '../lib/generate';
-import { isCriterionId, LEVELS, RUBRICS, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
-import { couldBeDrawn, ROLE_LABELS } from '../lib/generate';
-import { SLOT_LABELS } from '../lib/grammar';
-import { MAPPING_KIND_LABELS } from '../lib/twists';
+import { isCriterionId, levels, rubrics, typingModeIds, type TypingMode } from '../lib/difficulty';
+import { couldBeDrawn, roleLabels } from '../lib/generate';
+import { grammar } from '../lib/grammar';
+import { isMappingKind } from '../lib/swaps';
+import { derived } from '../lib/catalog';
 import { isBoolean, isFiniteNumber, isRecord, isStoredHint, isStoredPassword, isString, keyOf, listOf, optional, readJson, removeKey, shape, writeJson, type Guard, type KeyValueStore } from './storage';
 
 export const SESSION_KEY = 'elegant-passwords:session:v1';
@@ -28,22 +29,22 @@ export interface StoredSession {
 }
 
 const isStringArray = listOf(isString) as (x: unknown) => x is string[];
-const isLevel: Guard = (x) => isFiniteNumber(x) && Number.isInteger(x) && x >= 0 && x < LEVELS.length;
+const isLevel: Guard = (x) => isFiniteNumber(x) && Number.isInteger(x) && x >= 0 && x < levels().length;
 /** A count Refresh adds one to: a whole number, and not so large that one more is the same number. */
 const isRound = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0;
 
 /** A swap as the card's "Why?" reads it: its word, its mapping (from, to, a known kind) and the text before and after. */
-const isTwist = shape(['before', 'after'], ['wordIndex'], { mapping: shape(['from', 'to'], [], { kind: keyOf(MAPPING_KIND_LABELS) }) });
+const isTwist = shape(['before', 'after'], ['wordIndex'], { mapping: shape(['from', 'to'], [], { kind: isMappingKind }) });
 
 /** Every criterion some mode scores: what a card's measurements hold, as a card shown in another typing mode is scored again from them. */
-const CRITERION_IDS = [...new Set(Object.values(RUBRICS).flatMap((rubric) => rubric.map((c) => c.id)))];
+const criterionIds = () => derived('sessionStore.criterionIds', () => [...new Set(Object.values(rubrics()).flatMap((rubric) => rubric.map((c) => c.id)))]);
 
 /** The difficulty fields the badges and the rubric table read: every criterion and every measurement a finite number. */
 const isDifficulty = shape(['label'], ['score'], {
   level: isLevel,
-  mode: optional((m) => TYPING_MODE_IDS.includes(m as TypingMode)), // a mode the core does not know has no rubric to show
+  mode: optional((m) => typingModeIds().includes(m as TypingMode)), // a mode the core does not know has no rubric to show
   criteria: listOf(shape([], ['value', 'points'], { id: (id) => isString(id) && isCriterionId(id), level: isLevel })),
-  measurements: shape([], CRITERION_IDS),
+  measurements: (m) => shape([], criterionIds())(m),
 });
 
 /** The typing profile fields a card reads; a tampered or outdated record falls back instead of crashing a render. */
@@ -57,7 +58,7 @@ const isTyping = shape([], ['shiftPresses', 'caseChanges', 'sameRowShare', 'aver
 export const isSuggestion = shape(['separator'], ['twistBits', 'twistOptions', 'separatorOptions', 'separatorBits', 'bits', 'strength', 'raw', 'memorability'], {
   password: isStoredPassword,
   hint: isStoredHint,
-  words: listOf(shape(['text', 'original'], [], { slot: keyOf(ROLE_LABELS) })),
+  words: listOf(shape(['text', 'original'], [], { slot: (x) => keyOf(roleLabels())(x) })),
   steps: isStringArray,
   twists: listOf(isTwist),
   typing: isTyping,
@@ -73,7 +74,7 @@ export const isSuggestion = shape(['separator'], ['twistBits', 'twistOptions', '
 export const isGeneratedSentence = (x: unknown): x is GeneratedSentence =>
   isRecord(x) &&
   isStringArray(x.slots) &&
-  x.slots.every((slot) => Object.hasOwn(SLOT_LABELS, slot)) &&
+  x.slots.every((slot) => Object.hasOwn(grammar().slotLabels, slot)) &&
   isStringArray(x.words) &&
   x.words.length > 0 &&
   x.words.length === x.slots.length;

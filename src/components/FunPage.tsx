@@ -1,6 +1,8 @@
 import { marked } from 'marked';
 import { useMemo, useRef, useState } from 'react';
+import { derived } from '../lib/catalog';
 import { DEV_STATS, devStatList } from '../lib/devStats';
+import { plain } from '../lib/messages';
 import { buildCliPrompt } from '../prompts/cliPrompt';
 import { buildSpecPrompt } from '../prompts/specPrompt';
 import { CopyButton, TabPanel, Tabs } from './controls';
@@ -36,22 +38,10 @@ export function downloadText(text: string, filename: string, type = 'text/markdo
 
 type PromptId = 'app' | 'cli';
 
-/** The two prompts, in the order they are built: the app, then the command line on its shared core. */
-const PROMPTS: readonly { id: PromptId; label: string; build: () => string; file: string; about: string }[] = [
-  {
-    id: 'app',
-    label: '1. The web app',
-    build: buildSpecPrompt,
-    file: 'elegant-passwords-spec.md',
-    about: 'Every option and feature of this app and how each works, with the shared core every algorithm lives in.',
-  },
-  {
-    id: 'cli',
-    label: '2. The command line',
-    build: buildCliPrompt,
-    file: 'tep-cli-spec.md',
-    about: 'tep, the command line: built after the web app, on its shared core, which it reuses by name instead of redefining.',
-  },
+/** The two prompts, in the order they are built: the app, then the command line on its shared core. Each is named and described by its messages (web.fun.prompt.<id>.label, .about). */
+const PROMPTS: readonly { id: PromptId; build: () => string; file: string }[] = [
+  { id: 'app', build: buildSpecPrompt, file: 'elegant-passwords-spec.md' },
+  { id: 'cli', build: buildCliPrompt, file: 'tep-cli-spec.md' },
 ];
 
 export function FunPage() {
@@ -60,19 +50,15 @@ export function FunPage() {
     <main className="fun">
       <div className="fun-head">
         <div>
-          <h2>Rebuild this app from two prompts</h2>
-          <p className="hint">
-            A full spec of every option and feature and how each works, generated from the app’s own settings, so it
-            always matches. Paste the first into an AI coding assistant to build Elegant Passwords from scratch, then the
-            second to add tep, its command line. Copy or download the markdown of each.
-          </p>
+          <h2>{plain('web.fun.heading')}</h2>
+          <p className="hint">{plain('web.fun.intro')}</p>
         </div>
       </div>
       <DevStatsPanel />
-      <Tabs tabs={PROMPTS.map((p) => ({ id: p.id, label: p.label }))} value={tab} onChange={setTab} label="Prompts" idPrefix="prompt" />
+      <Tabs tabs={PROMPTS.map((p) => ({ id: p.id, label: plain(`web.fun.prompt.${p.id}.label`) }))} value={tab} onChange={setTab} label={plain('web.fun.prompts')} idPrefix="prompt" />
       {PROMPTS.map((p) => (
         <TabPanel key={p.id} idPrefix="prompt" id={p.id} active={tab === p.id} className="fun-panel">
-          <PromptPanel build={p.build} file={p.file} about={p.about} />
+          <PromptPanel build={p.build} file={p.file} about={plain(`web.fun.prompt.${p.id}.about`)} />
         </TabPanel>
       ))}
     </main>
@@ -88,10 +74,10 @@ function PromptPanel({ build, file, about }: { build: () => string; file: string
       <div className="fun-head">
         <p className="hint">{about}</p>
         <div className="actions">
-          <span className="bits-label">{prompt.split(/\s+/).length.toLocaleString('en')} words</span>
-          <CopyButton text={prompt} fallback={pre} label="Copy prompt" />
+          <span className="bits-label">{plain('web.fun.words', { n: prompt.split(/\s+/).length })}</span>
+          <CopyButton text={prompt} fallback={pre} label={plain('web.fun.copy')} />
           <button type="button" onClick={() => downloadText(prompt, file)}>
-            Download .md
+            {plain('web.fun.download')}
           </button>
         </div>
       </div>
@@ -100,12 +86,15 @@ function PromptPanel({ build, file, about }: { build: () => string; file: string
   );
 }
 
+/** The date the statistics are as of, in the language's locale: "Dec 10, 2026". Made once for each catalogue. */
+const statsDate = () => derived('funPage.statsDate', (c) => new Intl.DateTimeFormat(c.language.language.locale, { year: 'numeric', month: 'short', day: 'numeric' }));
+
 /** How the app itself was built: tokens, models, code, time and commits, as of the last `pnpm stats`. */
 function DevStatsPanel() {
-  const asOf = new Date(DEV_STATS.asOf).toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' });
+  const asOf = statsDate().format(new Date(DEV_STATS.asOf));
   return (
     <section className="dev-stats" aria-labelledby="dev-stats-heading">
-      <h3 id="dev-stats-heading">How this app was made</h3>
+      <h3 id="dev-stats-heading">{plain('web.fun.stats.heading')}</h3>
       <dl>
         {devStatList().map((s) => (
           <div key={s.label}>
@@ -115,7 +104,7 @@ function DevStatsPanel() {
           </div>
         ))}
       </dl>
-      <p className="hint">As of {asOf}, from this project’s AI coding transcripts and git history.</p>
+      <p className="hint">{plain('web.fun.stats.asOf', { date: asOf })}</p>
     </section>
   );
 }

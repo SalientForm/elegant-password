@@ -1,4 +1,5 @@
 import snapshot from './devStats.json';
+import { commas, formatNumber, plain } from './messages';
 import { capitalise } from './text';
 
 /** How the app was built, snapshotted by `pnpm stats` (scripts/devStats.mjs). */
@@ -38,7 +39,7 @@ export function apiCost(m: ModelUsage): { input: number; writes: number; reads: 
 
 /** `$212`, or `$0.42` under ten dollars. */
 export function dollars(x: number): string {
-  return x >= 10 ? `$${Math.round(x).toLocaleString('en')}` : `$${x.toFixed(2)}`;
+  return plain('core.devStats.dollars', { amount: x >= 10 ? formatNumber(Math.round(x)) : x.toFixed(2) });
 }
 
 /** `claude-opus-5-5` -> `Claude Opus 5.5`: words capitalised, the trailing numbers joined as a version, a dated snapshot suffix dropped. */
@@ -54,14 +55,14 @@ export function modelName(id: string): string {
 /** 237_512_000 -> `238M`, 9_500 -> `9.5K`: one decimal below 100 of a unit, none above. */
 export function compact(n: number): string {
   const units: [number, string][] = [
-    [1e9, 'B'],
-    [1e6, 'M'],
-    [1e3, 'K'],
+    [1e9, 'core.devStats.compact.billion'],
+    [1e6, 'core.devStats.compact.million'],
+    [1e3, 'core.devStats.compact.thousand'],
   ];
   for (const [size, unit] of units) {
     if (n >= size) {
       const v = n / size;
-      return `${v >= 100 ? Math.round(v) : Math.round(v * 10) / 10}${unit}`;
+      return plain(unit, { n: String(v >= 100 ? Math.round(v) : Math.round(v * 10) / 10) });
     }
   }
   return String(n);
@@ -71,11 +72,10 @@ export function compact(n: number): string {
 export function duration(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes - h * 60);
-  return h ? `${h} h ${m} min` : `${m} min`;
+  return h ? plain('core.devStats.duration.hours', { hours: h, minutes: m }) : plain('core.devStats.duration.minutes', { minutes: m });
 }
 
 const total = (m: ModelUsage) => m.input + m.cacheWrite + m.cacheRead + m.output;
-const n = (x: number) => x.toLocaleString('en');
 
 /** The figures the Fun page shows, in order. */
 export function devStatList(s: DevStats = DEV_STATS): Stat[] {
@@ -85,32 +85,40 @@ export function devStatList(s: DevStats = DEV_STATS): Stat[] {
   const wallMinutes = (Date.parse(s.lastCommit) - Date.parse(s.firstPrompt)) / 60_000;
   return [
     {
-      label: 'Estimated tokens used',
+      label: plain('core.devStats.tokens.label'),
       value: compact(tokens),
-      detail: `${compact(sum('output'))} written by the models, ${compact(sum('cacheRead'))} re-read from cache, ${compact(sum('cacheWrite'))} cached, ${compact(sum('input'))} fresh input, over ${n(calls)} calls`,
+      detail: plain('core.devStats.tokens.detail', {
+        output: compact(sum('output')),
+        cacheRead: compact(sum('cacheRead')),
+        cacheWrite: compact(sum('cacheWrite')),
+        input: compact(sum('input')),
+        calls,
+      }),
     },
     {
-      label: s.models.length === 1 ? 'LLM model used' : 'LLM models used',
-      value: s.models.map((m) => modelName(m.model)).join(', '),
-      detail: s.models.map((m) => `${modelName(m.model)}: ${Math.round((100 * total(m)) / tokens)} % of tokens, ${n(m.calls)} calls`).join('; '),
+      label: plain('core.devStats.models.label', { count: s.models.length }),
+      value: commas(s.models.map((m) => modelName(m.model))),
+      detail: s.models
+        .map((m) => plain('core.devStats.models.one', { model: modelName(m.model), share: Math.round((100 * total(m)) / tokens), calls: m.calls }))
+        .join(plain('core.devStats.models.separator')),
     },
     costStat(s),
     {
-      label: 'Lines of code',
-      value: n(s.lines.app + s.lines.tests),
-      detail: `${n(s.lines.app)} app, ${n(s.lines.tests)} tests, in ${n(s.lines.files)} files (non-blank lines)`,
+      label: plain('core.devStats.lines.label'),
+      value: formatNumber(s.lines.app + s.lines.tests),
+      detail: plain('core.devStats.lines.detail', { app: s.lines.app, tests: s.lines.tests, files: s.lines.files }),
     },
     {
-      label: 'Time in development',
+      label: plain('core.devStats.time.label'),
       value: duration(wallMinutes),
-      detail: `from the first prompt to the last commit; ${duration(s.activeMinutes)} of it with the AI at work`,
+      detail: plain('core.devStats.time.detail', { active: duration(s.activeMinutes) }),
     },
-    { label: 'Commits', value: n(s.commits), detail: 'on main' },
-    { label: 'Tests', value: n(s.tests), detail: 'unit and end-to-end' },
+    { label: plain('core.devStats.commits.label'), value: formatNumber(s.commits), detail: plain('core.devStats.commits.detail') },
+    { label: plain('core.devStats.tests.label'), value: formatNumber(s.tests), detail: plain('core.devStats.tests.detail') },
     {
-      label: 'Prompts',
-      value: n(s.prompts),
-      detail: `typed by a person, answered with ${n(s.toolCalls)} tool calls across ${n(s.sessions)} sessions and ${n(s.subagents)} subagents`,
+      label: plain('core.devStats.prompts.label'),
+      value: formatNumber(s.prompts),
+      detail: plain('core.devStats.prompts.detail', { toolCalls: s.toolCalls, sessions: s.sessions, subagents: s.subagents }),
     },
   ];
 }
@@ -121,13 +129,17 @@ function costStat(s: DevStats): Stat {
   const priced = costs.filter((x): x is { m: ModelUsage; c: NonNullable<ReturnType<typeof apiCost>> } => x.c !== null);
   const sum = (key: 'input' | 'writes' | 'reads' | 'output') => priced.reduce((t, x) => t + x.c[key], 0);
   const unpriced = costs.filter((x) => !x.c).map((x) => modelName(x.m.model));
+  const detail = plain('core.devStats.cost.detail', {
+    models: commas(priced.map((x) => plain('core.devStats.cost.model', { model: modelName(x.m.model), cost: dollars(x.c.total) }))),
+    output: dollars(sum('output')),
+    writes: dollars(sum('writes')),
+    reads: dollars(sum('reads')),
+    input: dollars(sum('input')),
+    asOf: PRICES_AS_OF,
+  });
   return {
-    label: 'Estimated cost over the API',
+    label: plain('core.devStats.cost.label'),
     value: dollars(priced.reduce((t, x) => t + x.c.total, 0)),
-    detail:
-      `${priced.map((x) => `${modelName(x.m.model)} ${dollars(x.c.total)}`).join(', ')}: ` +
-      `${dollars(sum('output'))} output, ${dollars(sum('writes'))} cache writes, ${dollars(sum('reads'))} cache reads, ${dollars(sum('input'))} input, ` +
-      `at list prices as of ${PRICES_AS_OF}` +
-      (unpriced.length ? `; not counted: ${unpriced.join(', ')} (no known price)` : ''),
+    detail: unpriced.length ? plain('core.devStats.cost.unpriced', { detail, models: commas(unpriced) }) : detail,
   };
 }

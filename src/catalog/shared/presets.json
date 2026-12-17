@@ -1,0 +1,349 @@
+{
+  "requirementFields": {
+    "minLength": { "default": 12, "label": "core.field.minLength.label" },
+    "maxLength": { "default": 32, "label": "core.field.maxLength.label" },
+    "minUppercase": { "default": 1, "label": "core.field.minUppercase.label" },
+    "minLowercase": { "default": 0, "label": "core.field.minLowercase.label" },
+    "minDigits": { "default": 1, "label": "core.field.minDigits.label" },
+    "minSymbols": { "default": 1, "label": "core.field.minSymbols.label" },
+    "allowedSymbols": { "default": { "layout": "defaultAllowedSymbols" }, "label": "core.field.allowedSymbols.label" },
+    "allowSpaces": { "default": true, "label": "core.field.allowSpaces.label" },
+    "separator": { "default": "auto", "label": "core.field.separator.label" },
+    "includeNumber": { "default": true, "label": "core.field.includeNumber.label" },
+    "targetBits": { "default": 40, "label": "core.field.targetBits.label" },
+    "shortest": { "default": false, "label": "core.field.shortest.label" },
+    "comfort": { "default": "balanced", "label": "core.field.comfort.label" },
+    "twists": { "default": 2, "label": "core.field.twists.label" },
+    "initials": { "default": 0, "label": "core.field.initials.label" },
+    "shorthand": { "default": 0, "label": "core.field.shorthand.label" },
+    "madeUp": { "default": 0, "label": "core.field.madeUp.label" },
+    "glue": { "default": false, "label": "core.field.glue.label" },
+    "avoidPinkyStretch": { "default": true, "label": "core.field.avoidPinkyStretch.label" },
+    "shiftReach": { "default": false, "label": "core.field.shiftReach.label" },
+    "easeSwaps": { "default": true, "label": "core.field.easeSwaps.label", "heading": "core.field.easeSwaps.heading" },
+    "count": { "default": 5, "label": "core.field.count.label" }
+  },
+  "strengthPresets": [
+    {
+      "id": "minimal",
+      "aliases": [],
+      "label": "core.strength.minimal.label",
+      "bits": 4,
+      "hint": "core.strength.minimal.hint"
+    },
+    {
+      "id": "everyday",
+      "aliases": [],
+      "label": "core.strength.everyday.label",
+      "bits": 40,
+      "hint": "core.strength.everyday.hint"
+    },
+    {
+      "id": "strong",
+      "aliases": [],
+      "label": "core.strength.strong.label",
+      "bits": 50,
+      "hint": "core.strength.strong.hint"
+    },
+    {
+      "id": "very-strong",
+      "aliases": [],
+      "label": "core.strength.very-strong.label",
+      "bits": 60,
+      "hint": "core.strength.very-strong.hint"
+    },
+    {
+      "id": "master-password",
+      "aliases": ["master"],
+      "label": "core.strength.master-password.label",
+      "bits": 72,
+      "hint": "core.strength.master-password.hint"
+    }
+  ],
+  "sitePresets": [
+    {
+      "id": "typical-site",
+      "aliases": [],
+      "label": "core.site.typical-site.label",
+      "note": "core.site.typical-site.note",
+      "hint": "core.site.typical-site.hint",
+      "rules": {}
+    },
+    {
+      "id": "no-spaces",
+      "aliases": [],
+      "label": "core.site.no-spaces.label",
+      "note": "core.site.no-spaces.note",
+      "hint": "core.site.no-spaces.hint",
+      "rules": { "allowSpaces": false }
+    },
+    {
+      "id": "no-symbols",
+      "aliases": [],
+      "label": "core.site.no-symbols.label",
+      "note": "core.site.no-symbols.note",
+      "hint": "core.site.no-symbols.hint",
+      "rules": { "minSymbols": 0, "allowedSymbols": "", "allowSpaces": false }
+    },
+    {
+      "id": "short-max-16",
+      "aliases": [],
+      "label": "core.site.short-max-16.label",
+      "note": "core.site.short-max-16.note",
+      "hint": "core.site.short-max-16.hint",
+      "rules": {
+        "minLength": 8,
+        "maxLength": 16,
+        "minUppercase": 1,
+        "minLowercase": 0,
+        "minDigits": 1,
+        "minSymbols": 1,
+        "allowedSymbols": "!@#$%&*",
+        "allowSpaces": false
+      }
+    },
+    {
+      "id": "8-20-few-symbols",
+      "aliases": [],
+      "label": "core.site.8-20-few-symbols.label",
+      "note": "core.site.8-20-few-symbols.note",
+      "hint": "core.site.8-20-few-symbols.hint",
+      "rules": {
+        "minLength": 8,
+        "maxLength": 20,
+        "minUppercase": 1,
+        "minLowercase": 0,
+        "minDigits": 1,
+        "minSymbols": 1,
+        "allowedSymbols": "!@#$%^&*",
+        "allowSpaces": false
+      }
+    },
+    {
+      "id": "nist-passphrase",
+      "aliases": [],
+      "label": "core.site.nist-passphrase.label",
+      "note": "core.site.nist-passphrase.note",
+      "hint": "core.site.nist-passphrase.hint",
+      "rules": {
+        "minLength": 15,
+        "maxLength": 64,
+        "minUppercase": 0,
+        "minLowercase": 0,
+        "minDigits": 0,
+        "minSymbols": 0,
+        "allowedSymbols": { "layout": "allSymbols" },
+        "allowSpaces": true
+      }
+    }
+  ],
+  "typingModes": [
+    {
+      "id": "two-finger",
+      "aliases": [],
+      "label": "core.typingMode.two-finger.label",
+      "hint": "core.typingMode.two-finger.hint"
+    },
+    {
+      "id": "ten-finger",
+      "aliases": [],
+      "label": "core.typingMode.ten-finger.label",
+      "hint": "core.typingMode.ten-finger.hint"
+    },
+    {
+      "id": "one-handed",
+      "aliases": [],
+      "label": "core.typingMode.one-handed.label",
+      "hint": "core.typingMode.one-handed.hint"
+    },
+    {
+      "id": "quick",
+      "aliases": ["minimal-quick"],
+      "label": "core.typingMode.quick.label",
+      "hint": "core.typingMode.quick.hint"
+    }
+  ],
+  "defaultTypingMode": "ten-finger",
+  "modeProfiles": {
+    "ten-finger": { "values": {}, "unused": [] },
+    "two-finger": {
+      "values": {
+        "avoidPinkyStretch": false,
+        "easeSwaps": false,
+        "separator": "space-if-allowed",
+        "twists": 1,
+        "shorthand": 1,
+        "glue": true
+      },
+      "unused": [
+        { "key": "avoidPinkyStretch", "reason": "core.modeProfile.two-finger.unused.avoidPinkyStretch" },
+        { "key": "easeSwaps", "reason": "core.modeProfile.two-finger.unused.easeSwaps" }
+      ]
+    },
+    "one-handed": {
+      "values": {
+        "comfort": "strict",
+        "shiftReach": true,
+        "separator": "space-if-allowed",
+        "twists": 1,
+        "shorthand": 1,
+        "glue": true
+      },
+      "unused": []
+    },
+    "quick": {
+      "values": {
+        "targetBits": "minimal",
+        "shortest": true,
+        "comfort": "strict",
+        "separator": "space-if-allowed",
+        "includeNumber": false,
+        "twists": 1
+      },
+      "unused": []
+    }
+  },
+  "choices": {
+    "appModes": [
+      {
+        "id": "sentences",
+        "aliases": [],
+        "label": "core.choice.appMode.sentences.label",
+        "hint": "core.choice.appMode.sentences.hint"
+      }
+    ],
+    "defaultAppMode": "sentences",
+    "comforts": [
+      {
+        "id": "strict",
+        "aliases": [],
+        "label": "core.choice.comfort.strict.label",
+        "hint": "core.choice.comfort.strict.hint"
+      },
+      {
+        "id": "balanced",
+        "aliases": [],
+        "label": "core.choice.comfort.balanced.label",
+        "hint": "core.choice.comfort.balanced.hint"
+      },
+      {
+        "id": "relaxed",
+        "aliases": [],
+        "label": "core.choice.comfort.relaxed.label",
+        "hint": "core.choice.comfort.relaxed.hint"
+      }
+    ],
+    "separators": [
+      {
+        "id": "auto",
+        "aliases": [],
+        "value": "auto",
+        "label": "core.choice.separator.auto.label",
+        "hint": "core.choice.separator.auto.hint"
+      },
+      {
+        "id": "space",
+        "aliases": [],
+        "value": " ",
+        "label": "core.choice.separator.space.label",
+        "hint": "core.choice.separator.space.hint"
+      },
+      {
+        "id": "none",
+        "aliases": [],
+        "value": "",
+        "label": "core.choice.separator.none.label",
+        "hint": "core.choice.separator.none.hint"
+      }
+    ],
+    "separatorExample": ";",
+    "sorts": [
+      {
+        "id": "memorability",
+        "aliases": [],
+        "label": "core.choice.sort.memorability.label",
+        "hint": "core.choice.sort.memorability.hint"
+      },
+      {
+        "id": "difficulty",
+        "aliases": [],
+        "label": "core.choice.sort.difficulty.label",
+        "hint": "core.choice.sort.difficulty.hint"
+      },
+      {
+        "id": "strength",
+        "aliases": [],
+        "label": "core.choice.sort.strength.label",
+        "hint": "core.choice.sort.strength.hint"
+      }
+    ],
+    "shrinks": [
+      {
+        "id": "none",
+        "aliases": ["keep"],
+        "label": "core.choice.shrink.none.label",
+        "hint": "core.choice.shrink.none.hint"
+      },
+      {
+        "id": "vowels",
+        "aliases": [],
+        "label": "core.choice.shrink.vowels.label",
+        "hint": "core.choice.shrink.vowels.hint"
+      },
+      { "id": "ends", "aliases": [], "label": "core.choice.shrink.ends.label", "hint": "core.choice.shrink.ends.hint" }
+    ],
+    "lengthTags": [
+      {
+        "id": "total",
+        "aliases": [],
+        "label": "core.choice.lengthTag.total.label",
+        "hint": "core.choice.lengthTag.total.hint"
+      },
+      {
+        "id": "factor",
+        "aliases": [],
+        "label": "core.choice.lengthTag.factor.label",
+        "hint": "core.choice.lengthTag.factor.hint"
+      },
+      {
+        "id": "none",
+        "aliases": [],
+        "label": "core.choice.lengthTag.none.label",
+        "hint": "core.choice.lengthTag.none.hint"
+      }
+    ]
+  },
+  "defaultSentenceOptions": {
+    "shrink": "vowels",
+    "shrinkFrom": 6,
+    "allowDropping": true,
+    "smallWordInitials": true,
+    "targetLength": null,
+    "padding": true,
+    "lengthTag": "total"
+  },
+  "sortOrders": {
+    "default": "difficulty",
+    "then": {
+      "memorability": ["difficulty", "strength"],
+      "difficulty": ["strength", "memorability"],
+      "strength": ["difficulty", "memorability"]
+    }
+  },
+  "comfortShares": { "strict": 0.4, "balanced": 0.7, "relaxed": 1 },
+  "cli": {
+    "countAtTerminal": 5,
+    "countPiped": 1,
+    "wizard": {
+      "ruleOrder": ["min-length", "max-length", "symbols", "spaces", "min-uppercase", "min-digits", "min-symbols"],
+      "loosest": { "spaces": true, "comfort": "relaxed", "separator": "auto" },
+      "variants": [{}, { "glue": true }, { "separator": "" }, { "glue": true, "separator": "" }]
+    },
+    "examples": {
+      "int": 12,
+      "kinds": { "symbols": "'!@#$%'", "separator": "space", "strength": "strong", "target-length": "16" },
+      "meta": { "<file>": "bank.yml", "<mode>": "two-finger", "<format>": "json", "-": "-" },
+      "text": "\"8-20 characters\""
+    }
+  }
+}

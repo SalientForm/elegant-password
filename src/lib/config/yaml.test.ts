@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { int } from './fields';
-import { emptyModel, MAX_CONFIG_BYTES } from './json';
+import { emptyModel } from './json';
 import { configFromYaml, type YamlProblem } from './yaml';
+import { limits } from '../catalog';
 
 /** The problems a text has. */
 function problems(text: string): YamlProblem[] {
@@ -147,7 +148,7 @@ swaps:
   });
 
   it('refuses text far too big to be a configuration, without parsing it', () => {
-    const big = `version: 1\n#${'x'.repeat(MAX_CONFIG_BYTES)}\n`;
+    const big = `version: 1\n#${'x'.repeat(limits().maxConfigBytes)}\n`;
     expect(problems(big)).toEqual([{ line: 1, message: 'the text is 64 KB, too big to be a configuration (they are a few hundred bytes).', code: 'too-big', bytes: big.length }]);
   });
 

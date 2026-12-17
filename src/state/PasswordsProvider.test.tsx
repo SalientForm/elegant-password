@@ -3,16 +3,19 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inputsKey, runInputs, type GenerateInputs, type Outcome } from '../lib/engine';
-import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
-import { DEFAULT_REQUIREMENTS, NEAREST_WARNING } from '../lib/generate';
-import { activeMappings } from '../lib/mappingSettings';
+import { defaultSentenceOptions } from '../lib/fromSentence';
+import { defaultRequirements, nearestWarning } from '../lib/generate';
+import { activeMappings, builtInMappings, mappingKey } from '../lib/swaps';
 import { CONFIG_KEY, EARLIER_KEYS, loadSettings, REQUIREMENTS_KEY, saveSettings } from './configStore';
 import { SELECTED_KEY } from './selectedStore';
 import { loadSession, RUNNING_KEY, SESSION_KEY } from './sessionStore';
 import type { ZxcvbnCheck } from './zxcvbnCheck';
 import { memoryStore, type KeyValueStore } from './storage';
-import { BUILT_IN_MAPPINGS, mappingKey } from '../lib/twists';
-import { PasswordsProvider, UNFINISHED, usePasswords } from './PasswordsProvider';
+import { PasswordsProvider, usePasswords } from './PasswordsProvider';
+
+/** Said in place of a batch the tab stopped in the middle of (web.batch.unfinished). */
+const UNFINISHED =
+  'This tab stopped while these passwords were being made, so they have not been made again: making them may be what stopped it. Change the sentence or the options, or press Refresh to try again.';
 import { currentSlow, dismissSlow } from './slow';
 
 /** The user's own sentence a run was given, or null. */
@@ -72,7 +75,7 @@ function Probe() {
       <button onClick={() => p.setReq({ ...p.draft.req, minLength: 4, maxLength: 8 })}>tight</button>
       {/* Consistent, but no sentence fits: eight capitals in eight characters leave no room for a separator between two words. */}
       <button onClick={() => p.setReq({ ...p.draft.req, minUppercase: 8, minDigits: 0, minSymbols: 0, minLength: 1, maxLength: 8 })}>unfittable</button>
-      <button onClick={() => p.setReq(DEFAULT_REQUIREMENTS)}>defaults</button>
+      <button onClick={() => p.setReq(defaultRequirements())}>defaults</button>
       <button onClick={p.apply}>apply</button>
       <button onClick={p.discard}>discard</button>
       <button onClick={p.regenerate}>again</button>
@@ -83,7 +86,7 @@ function Probe() {
       <button onClick={() => p.setSentence(`  ${p.generated?.words.join('  ')} `)}>respace</button>
       <button onClick={() => p.setSentence(p.generated?.words.join(' ') ?? '')}>untype</button>
       <button onClick={() => p.setSentence('')}>clear</button>
-      <button onClick={() => p.setMappingSettings({ ...p.draft.mappingSettings, disabled: [mappingKey(BUILT_IN_MAPPINGS[0]!)] })}>disable-one</button>
+      <button onClick={() => p.setMappingSettings({ ...p.draft.mappingSettings, disabled: [mappingKey(builtInMappings()[0]!)] })}>disable-one</button>
     </div>
   );
 }
@@ -115,7 +118,7 @@ describe('PasswordsProvider', () => {
     fireEvent.click(screen.getByText('twists3'));
     expect(text('dirty')).toBe('true');
     expect(text('draft')).toBe('3');
-    expect(text('applied')).toBe(String(DEFAULT_REQUIREMENTS.twists));
+    expect(text('applied')).toBe(String(defaultRequirements().twists));
     await new Promise((r) => setTimeout(r, 20));
     expect(gen.runs).toHaveLength(1);
 
@@ -166,7 +169,7 @@ describe('PasswordsProvider', () => {
     fireEvent.click(screen.getByText('twists3'));
     fireEvent.click(screen.getByText('discard'));
     expect(text('dirty')).toBe('false');
-    expect(text('draft')).toBe(String(DEFAULT_REQUIREMENTS.twists));
+    expect(text('draft')).toBe(String(defaultRequirements().twists));
     fireEvent.click(screen.getByText('twists3'));
     fireEvent.click(screen.getByText('again'));
     await waitFor(() => expect(gen.runs).toHaveLength(2));
@@ -190,7 +193,7 @@ describe('PasswordsProvider', () => {
     const stored = loadSession(session)!;
     expect(stored.generated?.words.join(' ')).toBe(text('sentence'));
     expect(stored.key).toBe(
-      inputsKey({ req: DEFAULT_REQUIREMENTS, sentence: stored.generated ?? null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: activeMappings(loadSettings(local).mappingSettings) }),
+      inputsKey({ req: defaultRequirements(), sentence: stored.generated ?? null, sentenceOptions: defaultSentenceOptions(), mappings: activeMappings(loadSettings(local).mappingSettings) }),
     );
   });
 
@@ -282,7 +285,7 @@ describe('PasswordsProvider', () => {
     const { local, session, unmount } = mount(gen);
     await settled();
     fireEvent.click(screen.getByText('twists3'));
-    expect(savedConfig(local).options.swaps).toBe(DEFAULT_REQUIREMENTS.twists);
+    expect(savedConfig(local).options.swaps).toBe(defaultRequirements().twists);
     fireEvent.click(screen.getByText('apply'));
     await waitFor(() => expect(savedConfig(local).options.swaps).toBe(3));
     await settled(); // let the regenerated batch land before adding from it
@@ -339,7 +342,7 @@ describe('PasswordsProvider', () => {
   it('on a shared origin keeps the list and the batch in memory, removes a list an earlier version stored, and says so', async () => {
     const local = memoryStore();
     local.setItem(SELECTED_KEY, JSON.stringify([{ password: 'old;one', hint: 'old one', addedAt: '2026-10-15T00:00:00.000Z' }]));
-    local.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...DEFAULT_REQUIREMENTS, twists: 3 }));
+    local.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...defaultRequirements(), twists: 3 }));
     const session = memoryStore();
     render(
       <PasswordsProvider engine={countingEngine()} local={local} session={session} debounceMs={0} persistSecrets={false}>
@@ -365,13 +368,13 @@ describe('PasswordsProvider', () => {
     expect(text('typing-mode')).toBe('one-handed'); // previewed at once
     expect(text('dirty')).toBe('true');
     expect(text('draft-comfort')).toBe('strict');
-    expect(text('applied-comfort')).toBe(DEFAULT_REQUIREMENTS.comfort);
+    expect(text('applied-comfort')).toBe(defaultRequirements().comfort);
     await new Promise((r) => setTimeout(r, 20));
     expect(gen.runs).toHaveLength(1);
     expect(savedConfig(local)['typing-mode']).toBe('ten-finger');
     fireEvent.click(screen.getByText('discard'));
     expect(text('typing-mode')).toBe('ten-finger');
-    expect(text('draft-comfort')).toBe(DEFAULT_REQUIREMENTS.comfort);
+    expect(text('draft-comfort')).toBe(defaultRequirements().comfort);
     const sentence = text('sentence');
     fireEvent.click(screen.getByText('one-handed'));
     fireEvent.click(screen.getByText('apply'));
@@ -433,7 +436,7 @@ describe('PasswordsProvider', () => {
     expect(text('error')).toBe('');
     expect(text('sentence')).toBe(sentence); // kept, and fitted like any other
     fireEvent.click(screen.getByText('new-sentence'));
-    await waitFor(() => expect(text('warnings')).toContain(NEAREST_WARNING));
+    await waitFor(() => expect(text('warnings')).toContain(nearestWarning()));
     expect(text('error')).toBe('');
   });
 
@@ -607,7 +610,7 @@ describe('PasswordsProvider: a batch the tab stopped in the middle of', () => {
     const { engine, left } = stoppingEngine(session);
     mount(engine, memoryStore(), session);
     await settled();
-    expect(JSON.parse(left.getItem(RUNNING_KEY)!)).toBe(inputsKey({ req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS }));
+    expect(JSON.parse(left.getItem(RUNNING_KEY)!)).toBe(inputsKey({ req: defaultRequirements(), sentence: null, sentenceOptions: defaultSentenceOptions(), mappings: builtInMappings() }));
     expect(session.getItem(RUNNING_KEY)).toBeNull();
     expect(session.getItem(SESSION_KEY)).not.toBeNull();
   });
@@ -659,7 +662,7 @@ describe('PasswordsProvider: a batch the tab stopped in the middle of', () => {
     unmount();
     // The same tab, with other settings saved since (another tab's): not the batch that was under way.
     const other = memoryStore();
-    saveSettings(other, { ...loadSettings(memoryStore()), req: { ...DEFAULT_REQUIREMENTS, twists: 3 } });
+    saveSettings(other, { ...loadSettings(memoryStore()), req: { ...defaultRequirements(), twists: 3 } });
     const gen = countingEngine();
     mount(gen, other, left);
     await settled();
@@ -702,7 +705,7 @@ describe('PasswordsProvider: a contradictory requirement set', () => {
   }
   it('saved before this check existed, is repaired on load, keeping every other setting, and says what was reset until the next submit', async () => {
     const local = memoryStore();
-    local.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...DEFAULT_REQUIREMENTS, version: 2, minLength: 40, maxLength: 32, twists: 3, allowSpaces: false, separator: ' ' }));
+    local.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...defaultRequirements(), version: 2, minLength: 40, maxLength: 32, twists: 3, allowSpaces: false, separator: ' ' }));
     const gen = countingEngine();
     render(
       <PasswordsProvider engine={gen} local={local} session={memoryStore()} debounceMs={0}>
@@ -710,12 +713,12 @@ describe('PasswordsProvider: a contradictory requirement set', () => {
       </PasswordsProvider>,
     );
     const applied = JSON.parse(screen.getByTestId('applied').textContent!);
-    expect(applied).toMatchObject({ twists: 3, allowSpaces: false, maxLength: 32, minLength: DEFAULT_REQUIREMENTS.minLength, separator: 'auto' });
+    expect(applied).toMatchObject({ twists: 3, allowSpaces: false, maxLength: 32, minLength: defaultRequirements().minLength, separator: 'auto' });
     expect(screen.getByTestId('notice').textContent).toBe('Some saved settings could not be used, so they are back to their defaults: minimum length, separator.');
     // It generates from the repaired set, never from the contradiction, and saves the repair.
     await waitFor(() => expect(gen.runs).toHaveLength(1));
-    expect(gen.runs[0]!.req).toEqual(expect.objectContaining({ minLength: DEFAULT_REQUIREMENTS.minLength, separator: 'auto' }));
-    await waitFor(() => expect(savedConfig(local).rules['min-length']).toBe(DEFAULT_REQUIREMENTS.minLength));
+    expect(gen.runs[0]!.req).toEqual(expect.objectContaining({ minLength: defaultRequirements().minLength, separator: 'auto' }));
+    await waitFor(() => expect(savedConfig(local).rules['min-length']).toBe(defaultRequirements().minLength));
     for (const key of EARLIER_KEYS) expect(local.getItem(key)).toBeNull(); // moved into the configuration
     fireEvent.click(screen.getByText('edit'));
     fireEvent.click(screen.getByText('apply'));

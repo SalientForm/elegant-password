@@ -7,7 +7,8 @@
 
 import { isAlias, isMap, isPair, isScalar, isSeq, LineCounter, parseDocument, visit, type Document, type Node } from 'yaml';
 import { checkConfig, valueAt, type CheckCode, type CheckedModel, type ExtraSections, type KeyPath } from './check';
-import { MAX_CONFIG_BYTES } from './json';
+import { limits } from '../catalog';
+import { plain } from '../messages';
 
 /**
  * A problem a front end may word its own way, with what its wording needs:
@@ -35,7 +36,7 @@ export type FromYaml<G extends string = never> =
 /** The characters YAML gives a meaning to at the start of a plain value. */
 const YAML_SPECIAL = /[!&*#{}[\],:|>'"%@`?-]/;
 /** How to quote a value, with an example for the key at hand. */
-const quoteHint = (key = 'symbols') => `Symbols such as ! & * # { } [ ] , : have a meaning in YAML; put a value that has them in double quotes, as in ${/separator$/.test(key) ? `${key}: ";"` : /symbols$/.test(key) ? `${key}: "!@#$%"` : `${key}: "..."`}.`;
+const quoteHint = (key = 'symbols') => plain('config.yaml.quoteHint', { example: `${key}: ${/separator$/.test(key) ? '";"' : /symbols$/.test(key) ? '"!@#$%"' : '"..."'}` });
 /** The key a line of the text sets, for an example in a hint. */
 const keyOnLine = (line: string | undefined) => line?.match(/^\s*([a-z-]+)\s*:/)?.[1];
 
@@ -46,9 +47,10 @@ const keyOnLine = (line: string | undefined) => line?.match(/^\s*([a-z-]+)\s*:/)
  * them.
  */
 export function configFromYaml<G extends string = never>(text: string, extra?: ExtraSections<G>): FromYaml<G> {
-  if (text.length > MAX_CONFIG_BYTES) {
+  // A configuration is a few hundred bytes; anything past limits.json's maxConfigBytes is the wrong file (tep checks a file's size before reading it).
+  if (text.length > limits().maxConfigBytes) {
     const bytes = new TextEncoder().encode(text).length;
-    return { ok: false, problems: [{ line: 1, message: `the text is ${Math.round(bytes / 1024)} KB, too big to be a configuration (they are a few hundred bytes).`, code: 'too-big', bytes }] };
+    return { ok: false, problems: [{ line: 1, message: plain('config.yaml.tooBig', { kb: Math.round(bytes / 1024) }), code: 'too-big', bytes }] };
   }
   const counter = new LineCounter();
   // Only plain values make a configuration (docs/decisions.md, "Config files"), so only they are read, whatever the
@@ -62,14 +64,18 @@ export function configFromYaml<G extends string = never>(text: string, extra?: E
 
   for (const e of [...doc.errors, ...doc.warnings]) {
     const line = lineAt(e.pos[0]);
+    // The YAML reader's own words (its first line) lead its problems: they name what it stopped at.
+    const said = e.message.split('\n')[0]!;
     const message =
       e.code === 'DUPLICATE_KEY'
-        ? 'a key appears twice in the same section; keep one'
+        ? plain('config.yaml.duplicateKey')
         : e.code === 'NON_STRING_KEY'
-          ? 'a key must be a name, not a list, a map or a tagged value'
+          ? plain('config.yaml.keyNotName')
           : e.code === 'TAG_RESOLVE_FAILED'
-            ? `${e.message.split('\n')[0]}: a value starting with "!" is read as a YAML tag, not as text. ${quoteHint(keyOnLine(lines[line - 1]))}`
-            : `${e.message.split('\n')[0]}${YAML_SPECIAL.test(lines[line - 1]?.split(':').slice(1).join(':') ?? '') ? `. ${quoteHint(keyOnLine(lines[line - 1]))}` : ''}`;
+            ? plain('config.yaml.tag', { said, hint: quoteHint(keyOnLine(lines[line - 1])) })
+            : YAML_SPECIAL.test(lines[line - 1]?.split(':').slice(1).join(':') ?? '')
+              ? plain('config.yaml.specialHint', { said, hint: quoteHint(keyOnLine(lines[line - 1])) })
+              : said;
     problems.push({ line, message });
   }
   // Anchors (&name) and aliases (*name) only repeat a value elsewhere in the text, which a configuration never needs; an
@@ -84,10 +90,10 @@ export function configFromYaml<G extends string = never>(text: string, extra?: E
     // A value starting with "*" or "&" (a symbol list, a separator) is read as one, so the quoting hint comes too.
     const hint = quoteHint(keyOnLine(lines[line - 1]));
     if (isAlias(node)) {
-      problems.push({ line, message: `"*${node.source}" is a YAML alias, and aliases are not supported in a configuration. Write the value itself. ${hint}`, code: 'alias', name: node.source, hint });
+      problems.push({ line, message: plain('config.yaml.alias', { name: node.source, hint }), code: 'alias', name: node.source, hint });
     } else if (anchor) {
       const scalarHint = isScalar(node) ? hint : undefined;
-      problems.push({ line, message: `"&${anchor}" is a YAML anchor, and anchors are not supported in a configuration. Take it out.${scalarHint ? ` ${scalarHint}` : ''}`, code: 'anchor', name: anchor, hint: scalarHint });
+      problems.push({ line, message: plain(scalarHint ? 'config.yaml.anchorHint' : 'config.yaml.anchor', { name: anchor, hint: scalarHint ?? '' }), code: 'anchor', name: anchor, hint: scalarHint });
     }
   });
   if (problems.length) return failed();
@@ -97,7 +103,7 @@ export function configFromYaml<G extends string = never>(text: string, extra?: E
     data = doc.toJS({ maxAliasCount: 0 });
   } catch (e) {
     // Aliases are refused above; anything else the reader cannot turn into values is still the text's problem.
-    problems.push({ line: 1, message: `the file cannot be read as values: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}` });
+    problems.push({ line: 1, message: plain('config.yaml.notValues', { said: e instanceof Error ? e.message.split('\n')[0]! : String(e) }) });
     return failed();
   }
 
@@ -109,7 +115,7 @@ export function configFromYaml<G extends string = never>(text: string, extra?: E
     let message = rest.message;
     // An unquoted "#" after a space starts a comment, so `separator: #` reads as nothing: say so, with how to quote it.
     if ((field?.kind.type === 'symbols' || field?.kind.type === 'separator') && valueAt(data, path) === null) {
-      message += ` A "#" after a space starts a comment in YAML, so the value was read as nothing. ${quoteHint(path.join('.'))}`;
+      message = plain('config.yaml.comment', { problem: message, hint: quoteHint(path.join('.')) });
     }
     problems.push({ ...rest, ...(path.length ? { path: path.join('.') } : {}), line, message });
   }
