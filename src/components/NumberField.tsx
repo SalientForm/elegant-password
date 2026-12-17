@@ -36,16 +36,9 @@ export function NumberField({ value, min, max, onCommit, allowEmpty = false, onF
   /** Clamp whatever is typed into range (or restore the last value) and commit it. */
   const commit = () => {
     const n = parse(text);
-    if (n === null) {
-      onCommit(null);
-      setText('');
-    } else if (n === undefined) {
-      setText(show(value));
-    } else {
-      const clamped = Math.min(max, Math.max(min, n));
-      onCommit(clamped);
-      setText(String(clamped));
-    }
+    const next = n === undefined ? value : n === null ? null : Math.min(max, Math.max(min, n));
+    if (n !== undefined) onCommit(next);
+    setText(show(next));
   };
 
   return (

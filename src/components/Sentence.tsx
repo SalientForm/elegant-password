@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import { LENGTH_TAG_CHOICES, SHRINK_CHOICES } from '../lib/choices';
 import { MIN_WORD, totalTagNumber, type LengthTag } from '../lib/fluff';
 import { lengthTagSymbol, SHRINK_FROM_RANGE, TAG_SYMBOLS, TARGET_LENGTH_RANGE, type SentenceOptions } from '../lib/fromSentence';
@@ -105,6 +105,7 @@ interface SentenceFieldProps {
 /** The one sentence box, generated into or typed in: a box that wraps like the text it holds and grows to fit it. */
 export function SentenceField({ value, onChange, onSubmit, describedBy, ref }: SentenceFieldProps) {
   const own = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(ref, () => own.current!, []);
   const fit = () => {
     const el = own.current;
     if (!el) return;
@@ -131,11 +132,7 @@ export function SentenceField({ value, onChange, onSubmit, describedBy, ref }: S
   }, []);
   return (
     <textarea
-      ref={(el) => {
-        own.current = el;
-        if (typeof ref === 'function') ref(el);
-        else if (ref) ref.current = el;
-      }}
+      ref={own}
       id="sentence"
       className="sentence-text"
       data-testid="sentence"
