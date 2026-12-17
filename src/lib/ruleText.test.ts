@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REQUIREMENTS, ruleProblems, validate } from './generate';
-import { applyParsedRules, MAX_RULES_TEXT_LENGTH, mergeParsedRules, parseRuleText, rulesTextLengthProblem } from './ruleText';
+import { defaultRequirements, ruleProblems, validate } from './generate';
+import { applyParsedRules, mergeParsedRules, parseRuleText, rulesTextLengthProblem } from './ruleText';
 import type { RuleFields } from './sitePresets';
+import { limits } from './catalog';
 
 interface Case {
   name: string;
@@ -312,13 +313,13 @@ describe('parseRuleText', () => {
 
   it('reads a text up to the length cap, and none of a longer one, saying so', () => {
     const rules = 'Must be 8-20 characters and include at least one number. ';
-    const atCap = rules.padEnd(MAX_RULES_TEXT_LENGTH, ' ');
+    const atCap = rules.padEnd(limits().maxRulesTextLength, ' ');
     expect(rulesTextLengthProblem(atCap)).toBeUndefined();
     expect(parseRuleText(atCap).rules).toEqual({ minLength: 8, maxLength: 20, minDigits: 1 });
     const over = atCap + ' ';
-    expect(rulesTextLengthProblem(over)).toBe(`The rules text is ${MAX_RULES_TEXT_LENGTH + 1} characters; ${MAX_RULES_TEXT_LENGTH} is the most this tool reads. Copy just the password rules.`);
+    expect(rulesTextLengthProblem(over)).toBe(`The rules text is ${limits().maxRulesTextLength + 1} characters; ${limits().maxRulesTextLength} is the most this tool reads. Copy just the password rules.`);
     // Not cut to fit: nothing of it is read, and that is said.
-    expect(parseRuleText(over)).toEqual({ rules: {}, excludedSymbols: '', understood: [], unsupported: [`a text of ${MAX_RULES_TEXT_LENGTH + 1} characters: this tool reads at most ${MAX_RULES_TEXT_LENGTH}`] });
+    expect(parseRuleText(over)).toEqual({ rules: {}, excludedSymbols: '', understood: [], unsupported: [`a text of ${limits().maxRulesTextLength + 1} characters: this tool reads at most ${limits().maxRulesTextLength}`] });
   });
 
   it('never returns a field outside the site rules', () => {
@@ -328,7 +329,7 @@ describe('parseRuleText', () => {
 });
 
 describe('applyParsedRules', () => {
-  const custom = { ...DEFAULT_REQUIREMENTS, targetBits: 60, comfort: 'strict' as const, separator: '.', twists: 3, initials: 2, glue: true, count: 9 };
+  const custom = { ...defaultRequirements(), targetBits: 60, comfort: 'strict' as const, separator: '.', twists: 3, initials: 2, glue: true, count: 9 };
 
   it('fills in only what was understood and keeps every other setting', () => {
     const { req, notes } = applyParsedRules({ ...custom, separator: '#' }, parseRuleText('Must be 8-20 characters and include at least one number and one of !@#$%.'));
@@ -341,43 +342,43 @@ describe('applyParsedRules', () => {
   });
 
   it('raises the maximum to a new minimum above it, and says so', () => {
-    const { req, notes } = applyParsedRules(DEFAULT_REQUIREMENTS, parseRuleText('At least 40 characters.'));
+    const { req, notes } = applyParsedRules(defaultRequirements(), parseRuleText('At least 40 characters.'));
     expect(req).toMatchObject({ minLength: 40, maxLength: 40 });
     expect(notes).toEqual(['maximum raised to 40 to fit']);
     expect(() => validate(req)).not.toThrow();
   });
 
   it('lowers the minimum to a new maximum below it, and says so', () => {
-    const { req, notes } = applyParsedRules(DEFAULT_REQUIREMENTS, parseRuleText('Up to 10 characters.'));
+    const { req, notes } = applyParsedRules(defaultRequirements(), parseRuleText('Up to 10 characters.'));
     expect(req).toMatchObject({ minLength: 10, maxLength: 10 });
     expect(notes).toEqual(['minimum lowered to 10 to fit']);
   });
 
   it('caps counts at what the form allows', () => {
-    const { req, notes } = applyParsedRules(DEFAULT_REQUIREMENTS, parseRuleText('Must contain at least 6 numbers.'));
+    const { req, notes } = applyParsedRules(defaultRequirements(), parseRuleText('Must contain at least 6 numbers.'));
     expect(req.minDigits).toBe(4);
     expect(notes).toEqual(['digits capped at 4']);
     expect(() => validate(req)).not.toThrow();
   });
 
   it('takes ruled-out symbols away from the ones allowed now', () => {
-    const { req } = applyParsedRules(DEFAULT_REQUIREMENTS, parseRuleText('Must not contain the characters & * ^'));
+    const { req } = applyParsedRules(defaultRequirements(), parseRuleText('Must not contain the characters & * ^'));
     expect(req.allowedSymbols).toBe('!@#$%-_.,?;');
   });
 
   it('brings back the usual symbols when one is required and none are allowed', () => {
-    const none = { ...DEFAULT_REQUIREMENTS, minSymbols: 0, allowedSymbols: '' };
+    const none = { ...defaultRequirements(), minSymbols: 0, allowedSymbols: '' };
     const { req, notes } = applyParsedRules(none, parseRuleText('Must include a special character.'));
-    expect(req).toMatchObject({ minSymbols: 1, allowedSymbols: DEFAULT_REQUIREMENTS.allowedSymbols });
+    expect(req).toMatchObject({ minSymbols: 1, allowedSymbols: defaultRequirements().allowedSymbols });
     expect(notes).toHaveLength(1);
   });
 
   it('sets a separator the text rules out to Automatic, and says so', () => {
-    const semicolon = { ...DEFAULT_REQUIREMENTS, separator: ';' };
+    const semicolon = { ...defaultRequirements(), separator: ';' };
     const alnum = applyParsedRules(semicolon, parseRuleText('Letters and numbers only, no spaces.'));
     expect(alnum.req).toMatchObject({ separator: 'auto', allowedSymbols: '', minSymbols: 0, allowSpaces: false });
     expect(alnum.notes).toEqual(['separator set to Auto (none), as ";" is not allowed']);
-    const spaced = applyParsedRules({ ...DEFAULT_REQUIREMENTS, separator: ' ' }, parseRuleText('No spaces.'));
+    const spaced = applyParsedRules({ ...defaultRequirements(), separator: ' ' }, parseRuleText('No spaces.'));
     expect(spaced.req.separator).toBe('auto');
     expect(spaced.notes).toEqual(['separator set to Auto (a symbol drawn at random from "#" "$" "%" "^" "&" "*" "." "," "?" ";"), as spaces are not allowed']);
     const excluded = applyParsedRules(semicolon, parseRuleText('Must not contain ; or :'));
@@ -386,11 +387,11 @@ describe('applyParsedRules', () => {
     const onlyStretches = applyParsedRules(semicolon, parseRuleText('Allowed symbols: ! -'));
     if (onlyStretches.req.separator === 'auto') expect(onlyStretches.notes).toEqual(['separator set to Auto (a space), as ";" is not allowed']);
     // Automatic itself is never changed: it follows the rules on its own.
-    expect(applyParsedRules(DEFAULT_REQUIREMENTS, parseRuleText('Letters and numbers only.')).notes).toEqual([]);
+    expect(applyParsedRules(defaultRequirements(), parseRuleText('Letters and numbers only.')).notes).toEqual([]);
   });
 
   it('lowers the counts the text did not set when they no longer fit its maximum, the largest first', () => {
-    const mine = { ...DEFAULT_REQUIREMENTS, minUppercase: 3, minDigits: 4, minSymbols: 6 };
+    const mine = { ...defaultRequirements(), minUppercase: 3, minDigits: 4, minSymbols: 6 };
     const { req, notes } = applyParsedRules(mine, parseRuleText('Must be at most 8 characters.'));
     expect(req).toMatchObject({ maxLength: 8, minLength: 8, minSymbols: 1, minDigits: 4, minUppercase: 3 });
     expect(notes).toEqual(['minimum lowered to 8 to fit', 'symbols lowered to 1 to fit']);
@@ -402,12 +403,12 @@ describe('applyParsedRules', () => {
 
   it('never leaves the rules contradicting themselves, from any starting point, for any text it reads', () => {
     const starts = [
-      DEFAULT_REQUIREMENTS,
-      { ...DEFAULT_REQUIREMENTS, separator: ';' },
-      { ...DEFAULT_REQUIREMENTS, separator: ' ' },
-      { ...DEFAULT_REQUIREMENTS, separator: '-', allowedSymbols: '-' },
-      { ...DEFAULT_REQUIREMENTS, minUppercase: 8, minDigits: 4, minSymbols: 8, maxLength: 64, minLength: 30 },
-      { ...DEFAULT_REQUIREMENTS, minSymbols: 0, allowedSymbols: '', allowSpaces: false, separator: '' },
+      defaultRequirements(),
+      { ...defaultRequirements(), separator: ';' },
+      { ...defaultRequirements(), separator: ' ' },
+      { ...defaultRequirements(), separator: '-', allowedSymbols: '-' },
+      { ...defaultRequirements(), minUppercase: 8, minDigits: 4, minSymbols: 8, maxLength: 64, minLength: 30 },
+      { ...defaultRequirements(), minSymbols: 0, allowedSymbols: '', allowSpaces: false, separator: '' },
     ];
     const texts = [...CASES.map((c) => c.text), 'At most 6 characters.', 'Exactly 4 characters.', 'Must include 8 symbols, 4 digits and 8 capitals, up to 12 characters.'];
     for (const start of starts) {
@@ -422,13 +423,13 @@ describe('applyParsedRules', () => {
 
 describe('mergeParsedRules', () => {
   it('puts in what the text states, takes out the symbols it rules out, and fixes nothing', () => {
-    const { rules, fields } = mergeParsedRules({ ...DEFAULT_REQUIREMENTS, separator: '#' }, parseRuleText('At least 40 characters. Must not contain & or *.'));
-    expect(rules).toEqual({ ...DEFAULT_REQUIREMENTS, separator: '#', minLength: 40, allowedSymbols: [...DEFAULT_REQUIREMENTS.allowedSymbols].filter((c) => c !== '&' && c !== '*').join('') });
+    const { rules, fields } = mergeParsedRules({ ...defaultRequirements(), separator: '#' }, parseRuleText('At least 40 characters. Must not contain & or *.'));
+    expect(rules).toEqual({ ...defaultRequirements(), separator: '#', minLength: 40, allowedSymbols: [...defaultRequirements().allowedSymbols].filter((c) => c !== '&' && c !== '*').join('') });
     expect([...fields].sort()).toEqual(['allowedSymbols', 'minLength']);
   });
 
   it('is the step applyParsedRules then settles', () => {
     const parsed = parseRuleText('Must be 8-20 characters and include at least one number and one of !@#$%.');
-    expect(applyParsedRules(DEFAULT_REQUIREMENTS, parsed).req).toEqual(mergeParsedRules(DEFAULT_REQUIREMENTS, parsed).rules);
+    expect(applyParsedRules(defaultRequirements(), parsed).req).toEqual(mergeParsedRules(defaultRequirements(), parsed).rules);
   });
 });

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { applyTwists, cachedSpellingCount, SPELLING_BUDGET, spellingsOf, VARIANT_CACHE_LIMIT, twistOutcomes, type TwistOptions } from './twists';
+import { applyTwists, cachedSpellingCount, spellingsOf, VARIANT_CACHE_LIMIT, twistOutcomes, type TwistOptions } from './twists';
 import { builtInMappings, type Mapping, validateMapping } from './swaps';
 import { seeded } from './testRandom';
-import { DEFAULT_REQUIREMENTS } from './generate';
+import { defaultRequirements } from './generate';
 import { generate } from './engine';
+import { limits } from './catalog';
 
 const m = (from: string, to: string): Mapping => ({ from, to, kind: 'custom' });
 const opts = (over: Partial<TwistOptions>): TwistOptions => ({
@@ -67,7 +68,7 @@ describe('applyTwists', () => {
 
 describe('twists inside generate', () => {
   it('only uses symbols the site allows and keeps every requirement', () => {
-    const req = { ...DEFAULT_REQUIREMENTS, twists: 3, allowedSymbols: '.', allowSpaces: false, separator: 'auto' as const, count: 20 };
+    const req = { ...defaultRequirements(), twists: 3, allowedSymbols: '.', allowSpaces: false, separator: 'auto' as const, count: 20 };
     for (const s of generate(req, { rng: seeded(5) }).suggestions) {
       expect(s.password).not.toMatch(/[@!$(#+*|&]/);
       for (const c of s.checks) expect(c.met, `${s.password}: ${c.rule}`).toBe(true);
@@ -78,7 +79,7 @@ describe('twists inside generate', () => {
 
   it('adds bits and stays fast at the maximum setting', () => {
     const start = performance.now();
-    const result = generate({ ...DEFAULT_REQUIREMENTS, twists: 3, count: 20, targetBits: 72 }, { rng: seeded(9) });
+    const result = generate({ ...defaultRequirements(), twists: 3, count: 20, targetBits: 72 }, { rng: seeded(9) });
     const ms = performance.now() - start;
     for (const s of result.suggestions) {
       expect(s.twists).toHaveLength(3);
@@ -146,16 +147,16 @@ describe("the limit on one word's spellings", () => {
   const choose = (n: number, k: number) => Array.from({ length: k }, (_, i) => (n - i) / (i + 1)).reduce((a, b) => a * b, 1);
   const free = (count: number) => opts({ count, mappings, minDelta: -Infinity, maxDelta: Infinity });
 
-  it('gives a word every spelling of up to three swaps while writing them out is within SPELLING_BUDGET', () => {
+  it('gives a word every spelling of up to three swaps while writing them out is within the spelling budget (limits.json)', () => {
     const all = spellingsOf(run(25), mappings, 3);
     expect(all).toHaveLength(1 + 25 * 2 + choose(25, 2) * 4 + choose(25, 3) * 8); // 19,651
-    expect(all.length * 25).toBeLessThanOrEqual(SPELLING_BUDGET);
+    expect(all.length * 25).toBeLessThanOrEqual(limits().spellingBudget);
     expect(twistOutcomes([run(25)], free(3), 3)).toBe(choose(25, 3) * 8);
   });
 
   it('gives a longer word fewer swaps, and every spelling of that many: never a part of them', () => {
     // One letter more: three swaps would write 22,153 spellings of 26 characters, over the budget, so the word takes two.
-    expect((1 + 26 * 2 + choose(26, 2) * 4 + choose(26, 3) * 8) * 26).toBeGreaterThan(SPELLING_BUDGET);
+    expect((1 + 26 * 2 + choose(26, 2) * 4 + choose(26, 3) * 8) * 26).toBeGreaterThan(limits().spellingBudget);
     expect(spellingsOf(run(26), mappings, 3)).toBe(spellingsOf(run(26), mappings, 2));
     expect(spellingsOf(run(26), mappings, 3)).toHaveLength(1 + 26 * 2 + choose(26, 2) * 4);
     // The longest password there is, of nothing but a letter with swaps: one swap, of its 256.
@@ -187,7 +188,7 @@ describe("the limit on one word's spellings", () => {
   it('is asked for in bounded work whatever the word: all swap letters, every length to 128, any number of swaps', () => {
     for (let n = 1; n <= 128; n++) {
       for (const word of [run(n), 'sassiest'.repeat(16).slice(0, n), 'tollfreeseattle'.repeat(9).slice(0, n)]) {
-        for (const max of [3, 128]) expect(spellingsOf(word, builtInMappings(), max).length * n, `${word} ${max}`).toBeLessThanOrEqual(SPELLING_BUDGET);
+        for (const max of [3, 128]) expect(spellingsOf(word, builtInMappings(), max).length * n, `${word} ${max}`).toBeLessThanOrEqual(limits().spellingBudget);
       }
     }
   }, 30_000);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SENTENCE_OPTIONS, SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE } from '../lib/fromSentence';
-import { DEFAULT_REQUIREMENTS } from '../lib/generate';
+import { defaultSentenceOptions } from '../lib/fromSentence';
+import { defaultRequirements } from '../lib/generate';
 import { ruleProblems } from '../lib/validation';
 import {
   loadSort,
@@ -16,68 +16,69 @@ import {
   readRequirements,
   resetNotice,
 } from './configStore';
-import { DEFAULT_SORT } from '../lib/pipeline';
+import { defaultSort } from '../lib/pipeline';
 import { memoryStore } from './storage';
+import { limits } from '../lib/catalog';
 
 /** Requirements as this version saves them. */
-const SAVED = { ...DEFAULT_REQUIREMENTS, version: REQUIREMENTS_VERSION };
+const SAVED = { ...defaultRequirements(), version: REQUIREMENTS_VERSION };
 
 describe('settings store', () => {
   it('keeps valid fields and falls back per field for odd ones', () => {
     const parsed = readRequirements({ ...SAVED, maxLength: 40, separator: 'nope', comfort: 'strict', glue: 'yes', twists: 3 }).req;
     expect(parsed.maxLength).toBe(40);
-    expect(parsed.separator).toBe(DEFAULT_REQUIREMENTS.separator);
+    expect(parsed.separator).toBe(defaultRequirements().separator);
     expect(readRequirements({ ...SAVED, separator: '+', allowedSymbols: '+' }).req.separator).toBe('+');
-    expect(readRequirements({ ...SAVED, separator: 'x' }).req.separator).toBe(DEFAULT_REQUIREMENTS.separator);
+    expect(readRequirements({ ...SAVED, separator: 'x' }).req.separator).toBe(defaultRequirements().separator);
     expect(readRequirements({ ...SAVED, separator: '' }).req.separator).toBe('');
     expect(parsed.comfort).toBe('strict');
-    expect(parsed.glue).toBe(DEFAULT_REQUIREMENTS.glue);
+    expect(parsed.glue).toBe(defaultRequirements().glue);
     expect(parsed.twists).toBe(3);
-    expect(readRequirements({ ...DEFAULT_REQUIREMENTS, easeSwaps: true }).req.easeSwaps).toBe(true);
-    expect(readRequirements({ ...DEFAULT_REQUIREMENTS, easeSwaps: 'yes' }).req.easeSwaps).toBe(DEFAULT_REQUIREMENTS.easeSwaps);
+    expect(readRequirements({ ...defaultRequirements(), easeSwaps: true }).req.easeSwaps).toBe(true);
+    expect(readRequirements({ ...defaultRequirements(), easeSwaps: 'yes' }).req.easeSwaps).toBe(defaultRequirements().easeSwaps);
   });
 
   it('gives settings saved before "Ease awkward words" existed the new default, on, and keeps a stored choice', () => {
-    expect(DEFAULT_REQUIREMENTS.easeSwaps).toBe(true);
+    expect(defaultRequirements().easeSwaps).toBe(true);
     // Saved before the option existed: no field. Every other field is kept; the option takes the default.
     // Before version 2 the default separator was ";" (now Automatic, which is ";" here).
-    const older = { ...Object.fromEntries(Object.entries(DEFAULT_REQUIREMENTS).filter(([key]) => key !== 'easeSwaps')), separator: ';', maxLength: 40, comfort: 'strict' };
-    expect(readRequirements(older).req).toEqual({ ...DEFAULT_REQUIREMENTS, maxLength: 40, comfort: 'strict', easeSwaps: true });
+    const older = { ...Object.fromEntries(Object.entries(defaultRequirements()).filter(([key]) => key !== 'easeSwaps')), separator: ';', maxLength: 40, comfort: 'strict' };
+    expect(readRequirements(older).req).toEqual({ ...defaultRequirements(), maxLength: 40, comfort: 'strict', easeSwaps: true });
     // Saved since version 2: the stored value stands, off included.
-    expect(readRequirements({ ...DEFAULT_REQUIREMENTS, easeSwaps: false, version: REQUIREMENTS_VERSION }).req.easeSwaps).toBe(false);
+    expect(readRequirements({ ...defaultRequirements(), easeSwaps: false, version: REQUIREMENTS_VERSION }).req.easeSwaps).toBe(false);
     // Saved before version 2, when off was the default and nobody could have chosen it: the new default.
-    expect(readRequirements({ ...DEFAULT_REQUIREMENTS, easeSwaps: false }).req.easeSwaps).toBe(true);
+    expect(readRequirements({ ...defaultRequirements(), easeSwaps: false }).req.easeSwaps).toBe(true);
     const store = memoryStore();
     store.setItem(REQUIREMENTS_KEY, JSON.stringify(older));
     expect(loadRequirementsReport(store).req.easeSwaps).toBe(true);
   });
 
   it('returns the defaults for anything that does not validate', () => {
-    expect(readRequirements(null).req).toBe(DEFAULT_REQUIREMENTS);
-    expect(readRequirements('x').req).toBe(DEFAULT_REQUIREMENTS);
-    expect(readRequirements({ ...SAVED, minLength: 30, maxLength: 20 }).req).toEqual({ ...DEFAULT_REQUIREMENTS, maxLength: 20 }); // repaired, not discarded
-    expect(readRequirements({ ...SAVED, count: 99 }).req).toEqual(DEFAULT_REQUIREMENTS);
+    expect(readRequirements(null).req).toBe(defaultRequirements());
+    expect(readRequirements('x').req).toBe(defaultRequirements());
+    expect(readRequirements({ ...SAVED, minLength: 30, maxLength: 20 }).req).toEqual({ ...defaultRequirements(), maxLength: 20 }); // repaired, not discarded
+    expect(readRequirements({ ...SAVED, count: 99 }).req).toEqual(defaultRequirements());
   });
 
   it('parses sentence options and the mode', () => {
-    expect(parseSentenceOptions(null)).toBe(DEFAULT_SENTENCE_OPTIONS);
+    expect(parseSentenceOptions(null)).toBe(defaultSentenceOptions());
     expect(parseSentenceOptions({ shrink: 'ends', shrinkFrom: 4, targetLength: 12, allowDropping: false })).toEqual({
-      ...DEFAULT_SENTENCE_OPTIONS,
+      ...defaultSentenceOptions(),
       shrink: 'ends',
       shrinkFrom: 4,
       targetLength: 12,
       allowDropping: false,
     });
-    expect(parseSentenceOptions({ shrink: 'wat', shrinkFrom: 1, targetLength: 'x' })).toEqual(DEFAULT_SENTENCE_OPTIONS);
-    expect(parseSentenceOptions({ targetLength: null })).toEqual(DEFAULT_SENTENCE_OPTIONS);
+    expect(parseSentenceOptions({ shrink: 'wat', shrinkFrom: 1, targetLength: 'x' })).toEqual(defaultSentenceOptions());
+    expect(parseSentenceOptions({ targetLength: null })).toEqual(defaultSentenceOptions());
     // Each number is kept inside the range its field takes, ends included; outside it, the default (audit L5).
-    const ranged = { shrinkFrom: SHRINK_FROM_RANGE, targetLength: TARGET_LENGTH_RANGE } as const;
+    const ranged = { shrinkFrom: limits().shrinkFrom, targetLength: limits().targetLength } as const;
     for (const [key, { min, max }] of Object.entries(ranged) as [keyof typeof ranged, { min: number; max: number }][]) {
       expect(parseSentenceOptions({ [key]: min })[key], `${key} ${min}`).toBe(min);
       expect(parseSentenceOptions({ [key]: max })[key], `${key} ${max}`).toBe(max);
-      expect(parseSentenceOptions({ [key]: min - 1 })[key], `${key} ${min - 1}`).toBe(DEFAULT_SENTENCE_OPTIONS[key]);
-      expect(parseSentenceOptions({ [key]: max + 1 })[key], `${key} ${max + 1}`).toBe(DEFAULT_SENTENCE_OPTIONS[key]);
-      expect(parseSentenceOptions({ [key]: 1e9 })[key], `${key} 1e9`).toBe(DEFAULT_SENTENCE_OPTIONS[key]);
+      expect(parseSentenceOptions({ [key]: min - 1 })[key], `${key} ${min - 1}`).toBe(defaultSentenceOptions()[key]);
+      expect(parseSentenceOptions({ [key]: max + 1 })[key], `${key} ${max + 1}`).toBe(defaultSentenceOptions()[key]);
+      expect(parseSentenceOptions({ [key]: 1e9 })[key], `${key} 1e9`).toBe(defaultSentenceOptions()[key]);
     }
     expect(parseSentenceOptions({ padding: false, lengthTag: 'factor' })).toMatchObject({ padding: false, lengthTag: 'factor' });
     expect(parseSentenceOptions({ padding: 'no', lengthTag: 'percent' })).toMatchObject({ padding: true, lengthTag: 'total' });
@@ -98,12 +99,12 @@ describe('settings store', () => {
 
   it('reads settings saved under the earlier keys, and survives a missing store', () => {
     const store = memoryStore();
-    const req = { ...DEFAULT_REQUIREMENTS, targetBits: 60, separator: ' ' as const };
+    const req = { ...defaultRequirements(), targetBits: 60, separator: ' ' as const };
     store.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...req, version: REQUIREMENTS_VERSION }));
-    store.setItem(SENTENCE_OPTIONS_KEY, JSON.stringify({ ...DEFAULT_SENTENCE_OPTIONS, targetLength: 16 }));
+    store.setItem(SENTENCE_OPTIONS_KEY, JSON.stringify({ ...defaultSentenceOptions(), targetLength: 16 }));
     expect(loadRequirementsReport(store).req).toEqual(req);
     expect(loadSentenceOptions(store).targetLength).toBe(16);
-    expect(loadRequirementsReport(undefined).req).toBe(DEFAULT_REQUIREMENTS);
+    expect(loadRequirementsReport(undefined).req).toBe(defaultRequirements());
   });
 });
 
@@ -120,21 +121,21 @@ describe('stored requirements that fail validation as a whole', () => {
     // Two bad fields at once still keep the rest.
     const twice = readRequirements({ ...stored, count: 99 }).req;
     expect(twice.twists).toBe(3);
-    expect(twice.count).toBe(DEFAULT_REQUIREMENTS.count);
+    expect(twice.count).toBe(defaultRequirements().count);
   });
 
   it('treats prototype keys as odd data: a stored "toString" is neither a comfort level nor an order', () => {
-    expect(readRequirements({ ...SAVED, comfort: 'toString' }).req.comfort).toBe(DEFAULT_REQUIREMENTS.comfort);
-    expect(readRequirements({ ...SAVED, comfort: 'constructor' }).req.comfort).toBe(DEFAULT_REQUIREMENTS.comfort);
-    expect(parseSort('toString')).toBe(DEFAULT_SORT);
-    expect(parseSort('constructor')).toBe(DEFAULT_SORT);
+    expect(readRequirements({ ...SAVED, comfort: 'toString' }).req.comfort).toBe(defaultRequirements().comfort);
+    expect(readRequirements({ ...SAVED, comfort: 'constructor' }).req.comfort).toBe(defaultRequirements().comfort);
+    expect(parseSort('toString')).toBe(defaultSort());
+    expect(parseSort('constructor')).toBe(defaultSort());
     expect(parseSort('easiest')).toBe('difficulty'); // the real legacy names still map
   });
 });
 
 describe('stored requirements: contradictions, the reset report and older versions', () => {
   it('load every contradiction the form blocks as a set that validates, keeping what it can and naming what was reset', () => {
-    const cases: [string, Record<string, unknown>, (keyof typeof DEFAULT_REQUIREMENTS)[]][] = [
+    const cases: [string, Record<string, unknown>, (keyof ReturnType<typeof defaultRequirements>)[]][] = [
       ['minimum above the maximum', { minLength: 40, maxLength: 32 }, ['minLength']],
       ['symbols required, none allowed', { minSymbols: 2, allowedSymbols: '' }, ['allowedSymbols']],
       ['required characters past the maximum', { minLength: 8, maxLength: 10, minUppercase: 8, minDigits: 4 }, ['maxLength']],
@@ -164,7 +165,7 @@ describe('stored requirements: contradictions, the reset report and older versio
 
   it('report nothing for a clean record, for no record, or for fields saved before they existed', () => {
     expect(readRequirements(SAVED).reset).toEqual([]);
-    expect(readRequirements(undefined)).toEqual({ req: DEFAULT_REQUIREMENTS, reset: [] });
+    expect(readRequirements(undefined)).toEqual({ req: defaultRequirements(), reset: [] });
     const { easeSwaps: _gone, ...older } = SAVED;
     expect(readRequirements(older).reset).toEqual([]);
   });
@@ -184,7 +185,7 @@ describe('stored requirements: contradictions, the reset report and older versio
     expect(readRequirements({ ...SAVED, separator: ';' }).req.separator).toBe(';'); // chosen since Automatic existed: kept
     expect(readRequirements({ ...SAVED, separator: 'auto', allowSpaces: true }).req.separator).toBe('auto');
     const store = memoryStore();
-    store.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...DEFAULT_REQUIREMENTS, version: REQUIREMENTS_VERSION }));
-    expect(loadRequirementsReport(store).req).toEqual(DEFAULT_REQUIREMENTS);
+    store.setItem(REQUIREMENTS_KEY, JSON.stringify({ ...defaultRequirements(), version: REQUIREMENTS_VERSION }));
+    expect(loadRequirementsReport(store).req).toEqual(defaultRequirements());
   });
 });

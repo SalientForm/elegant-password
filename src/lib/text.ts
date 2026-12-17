@@ -6,17 +6,15 @@
 // module, either front end's included, can take a helper without drawing in
 // more.
 
-import { derived } from './catalog';
+import { derived, limits } from './catalog';
 
 /**
- * The longest sentence or hint either front end takes, in characters (the
- * user's limit, 2026-10-21; a password under test is at most MAX_LENGTH,
- * 128). Scoring a text is quadratic in places (the alignment, the twist
- * count), so the length is capped rather than left open; at this cap the
- * longest permitted batch answers in about a quarter of a second on a
- * desktop (docs/decisions.md, "The engine's budget").
+ * A text from the catalogue with its `{name}` placeholders filled in: a
+ * figure the text names ("{oneHandShiftReach}") comes from elsewhere in the
+ * catalogue. Until messages move into the catalogue with their formatter
+ * (EP-M2.1 phase 7), the one place a label or hint takes a value.
  */
-export const MAX_HINT_LENGTH = 512;
+export const fill = (text: string, params: Readonly<Record<string, string | number>>) => text.replace(/\{(\w+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all));
 
 /**
  * Why a sentence is too long, or undefined when it is not: the one check
@@ -25,7 +23,8 @@ export const MAX_HINT_LENGTH = 512;
  * code units, as the web app's fields and the CLI already do.
  */
 export function sentenceLengthProblem(sentence: string): string | undefined {
-  return sentence.length > MAX_HINT_LENGTH ? `The sentence is ${sentence.length} characters; ${MAX_HINT_LENGTH} is the most this tool takes. Use a shorter sentence.` : undefined;
+  const most = limits().maxHintLength;
+  return sentence.length > most ? `The sentence is ${sentence.length} characters; ${most} is the most this tool takes. Use a shorter sentence.` : undefined;
 }
 
 /** Why a sentence of the user's own cannot be used, or undefined when it can: the one wording for `tep g` and the package. */

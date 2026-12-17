@@ -7,7 +7,7 @@
 
 import { isAlias, isMap, isPair, isScalar, isSeq, LineCounter, parseDocument, visit, type Document, type Node } from 'yaml';
 import { checkConfig, valueAt, type CheckCode, type CheckedModel, type ExtraSections, type KeyPath } from './check';
-import { MAX_CONFIG_BYTES } from './json';
+import { limits } from '../catalog';
 
 /**
  * A problem a front end may word its own way, with what its wording needs:
@@ -46,7 +46,8 @@ const keyOnLine = (line: string | undefined) => line?.match(/^\s*([a-z-]+)\s*:/)
  * them.
  */
 export function configFromYaml<G extends string = never>(text: string, extra?: ExtraSections<G>): FromYaml<G> {
-  if (text.length > MAX_CONFIG_BYTES) {
+  // A configuration is a few hundred bytes; anything past limits.json's maxConfigBytes is the wrong file (tep checks a file's size before reading it).
+  if (text.length > limits().maxConfigBytes) {
     const bytes = new TextEncoder().encode(text).length;
     return { ok: false, problems: [{ line: 1, message: `the text is ${Math.round(bytes / 1024)} KB, too big to be a configuration (they are a few hundred bytes).`, code: 'too-big', bytes }] };
   }

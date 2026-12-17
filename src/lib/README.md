@@ -59,7 +59,7 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   - No step takes the letters the uppercase rule needs, so "ducks" with 5 capitals is `DUCKS`, not a refusal.
   - The compression steps from a state depend on the state alone, so the ladders of one batch share every state they
     have in common (one more word kept whole joins the ladder before it within a few steps).
-  - A batch's fitting is bounded by work, counted and never timed (`FIT_BUDGET` in `fromSentence.ts`: 4,000,000
+  - A batch's fitting is bounded by work, counted and never timed (`fitBudget` in `limits.json`: 4,000,000
     units; a compression step costs two per token of its state, a rung walked one, a state finished 64 and three
     per character and 24 per token; about a second on a desktop). An ordinary batch spends a hundredth of it. A
     long sentence under rules no state of it meets (fifty words into 16 characters that must hold a lowercase letter
@@ -113,7 +113,7 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   - the line says what was asked and what was kept: "at least 3 of uppercase, lowercase, digits and symbols (kept as
     an uppercase letter, a lowercase letter and a digit)". It never claims all four.
   - A choice it cannot keep (it recognises fewer kinds than asked) is listed under "Not kept".
-- **The box takes up to 2,000 characters** (`MAX_RULES_TEXT_LENGTH`, the CLI's cap too), several times a sign-up
+- **The box takes up to 2,000 characters** (`maxRulesTextLength` in `limits.json`, the CLI's cap too), several times a sign-up
   form's rules with their labels. A paste that would pass it is refused whole, with the reason, never cut, so no rule
   past a cut is dropped unseen. The text is read once per change.
 - **Rules that cannot all hold are caught, never generated.** One pure function (`src/lib/validation.ts`) finds every
@@ -158,7 +158,7 @@ The core is also the package `@salientform/elegant-passwords`, for other project
     sets, the user's own and the deliberate swaps for typing ease. Nothing else reads the sets.
   - Mapping choices are saved in localStorage.
   - Twist strength is counted exactly from the number of distinct ways the twists could land.
-  - One word's swapped spellings are written out only within a fixed budget (`SPELLING_BUDGET` in `twists.ts`:
+  - One word's swapped spellings are written out only within a fixed budget (`spellingBudget` in `limits.json`:
     spellings × the word's letters, 524,288 characters). A word past it takes fewer swaps: three on any word up to
     some 20 letters, two to some 40, one beyond. The draw and the count leave out the same placements, so the count
     stays exact for what can be drawn and is never above what no limit would give, and any password of 128
@@ -252,7 +252,10 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 ## Files
 
 - `catalog.ts`: the catalogue (`src/catalog/`, the data this core reads) a front end installed at startup, read
-  through `catalog()`, and the tables built from it (`derived`), rebuilt when another is installed
+  through `catalog()` (its limits and budgets through `limits()`), and the tables built from it (`derived`), rebuilt
+  when another is installed. The presets, choices, rubric, bands and limits are the catalogue's (`shared/*.json`):
+  the modules below read them through functions (`defaultRequirements()`, `strengthPresets()`, `rubrics()`), never
+  module-level constants
 - `keyboard.ts`: the keyboard model built from the catalogue's layout (`layouts/us-qwerty/layout.json`): each key's
   place and finger, the pinky stretches and far Shift keys, the rows of letters walks and key rolls run along, typing
   cost (`typing.json`), and the one walk over a text's key moves
@@ -265,15 +268,16 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 - `lengthModel.ts`: exact counting and uniform sampling under length limits
 - `generate.ts`: drawing a sentence: plan selection, exact counting of the draw
 - `validation.ts`: the shape of a site's requirements and the plain types they are written with, the defaults and
-  labels, every contradiction in a set of them, each with a code, and the checks a finished password must pass
+  labels (`shared/presets.json`), every contradiction in a set of them, each with a code, and the checks a finished password must pass
 - `consistency.ts`: contradictions including what only planning finds, and the unreachable-target warning
 - `swaps.ts`: the swap manager: the catalogue's swap sets (built-in, the user's own, the ease swaps), the built-in
   mappings, which are on under the user's settings, and the one rule for a swap of the user's own
 - `twists.ts`: exact twist counting, and drawing twists
 - `fromSentence.ts`: fitting, the one engine that makes every password from a sentence, drawn or the user's own
 - `sitePresets.ts`, `ruleText.ts`: site rule presets and the pasted-rules parser
-- `modeProfiles.ts`: the options each typing mode fills in
-- `difficulty.ts`: the difficulty rubric
+- `modeProfiles.ts`: the options each typing mode fills in (`shared/presets.json`), and what they measure
+  (`shared/measures.json`, written by `pnpm measure:modes`)
+- `difficulty.ts`: the difficulty rubric (`shared/scoring.json`)
 - `score.ts`: cold scoring of a password from its hint: memorability, difficulty, and the session's bits
 - `strength.ts`: the Strength and Raw scores, from the password alone
 - `common.ts`: a password's rank among the catalogue's most common passwords
@@ -282,12 +286,13 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   engine on draws seeded by what is tried, within a fixed number of tries and one batch's fitting work between them,
   so the same inputs get the same fixes
 - `pipeline.ts`: settings to engine inputs, and suggestions as shown (rescored for the typing mode, put in one of the
-  sort orders); how long one piece of work may take before it is a failure (2 s), for both front ends
-- `readings.ts`: a password's four scores and how they read (badge label, figure, band, sentence), and how long an
-  attacker needs for the bits
+  sort orders); how long one piece of work may take before it is a failure (`slowMs`, 2 s), for both front ends
+- `readings.ts`: a password's four scores and how they read (badge label, figure, band, sentence), how long an
+  attacker needs for the bits, and the colour band and crack times of zxcvbn's words
 - `choices.ts`: the choice lists and their words (app modes, comfort, separators, sort orders)
 - `explain.ts`: the card's "Why?" sentences, shared with `tep g --explain`
-- `zxcvbnReading.ts`: the zxcvbn library's crack time read as one of four words
+- `zxcvbnReading.ts`: the zxcvbn library's crack time read as one of four words; it loads no data, so the package's
+  zxcvbn entry loads nothing but zxcvbn
 - `cache.ts`: the one memo (per object) and the one capped cache (per text) the modules share
 - `random.ts`, `text.ts`, `typingTest.ts`, `fluff.ts`: randomness, text helpers (a sentence split into words of the
   language's alphabet and digits, vowels dropped), the typing test's maths, padding

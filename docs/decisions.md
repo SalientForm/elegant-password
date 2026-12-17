@@ -138,7 +138,8 @@ accepted or declined; each item's decisions are recorded here.
   sentence drops the preset names. A badge with no word would leave its
   band, read by a screen reader, to colour alone; the presets' own words
   or zxcvbn's would put one word on two badges with two meanings.
-  `STRENGTH_WORDS` and `strengthWord` in `src/lib/readings.ts`.
+  `strengthWords` in the catalogue's `shared/scoring.json`, read by
+  `strengthWord` in `src/lib/readings.ts`.
 - **A deliberate swap costs nothing** (2026-10-15, the user's decision). It
   follows from its word by one fixed rule, so it is not memory load; the
   measurement is under Generation, "Deliberate swaps, on by default".
@@ -367,9 +368,9 @@ discarded. Rather than guard that with a worker's time limit, the engine
 was bounded:
 
 - **The maximum password length is 128** (the user's decision), read from
-  `MAX_LENGTH` in `src/lib/validation.ts` everywhere a length is named. A
-  stored maximum above it is repaired on load. `MAX_TARGET_BITS` is also
-  256 and stays: it is bits.
+  `maxLength` in the catalogue's `shared/limits.json` everywhere a length
+  is named. A stored maximum above it is repaired on load. `maxTargetBits`
+  is 256 and stays: it is bits.
 - **A suggestion is scored once, after the duplicate check.** The search in
   `fitLength` finishes drafts without scores; `scoreCold`, `strengthBits`,
   `rawBits` and `checkRequirements` run once per suggestion returned.
@@ -383,9 +384,9 @@ was bounded:
   suffix gives every block length's repeat count in one pass: quadratic
   with no allocation, against cubic with a slice and join per step. 133 ms
   to 1.1 ms for 500 characters. `src/lib/strength.ts`.
-- **The engine caps the sentence at 512 characters** (`MAX_HINT_LENGTH`,
-  `src/lib/text.ts`), not only the fields and the CLI, with one message
-  both front ends use.
+- **The engine caps the sentence at 512 characters** (`maxHintLength` in
+  `limits.json`, checked in `src/lib/text.ts`), not only the fields and the
+  CLI, with one message both front ends use.
 - **The budget: the worst permitted batch answers in under 300 ms on a
   desktop.** Asserted in tests as counts (one scoring per kept suggestion,
   three attempts per suggestion), never as a wall clock in CI. Measured
@@ -477,7 +478,7 @@ twists). It is the lead if the budget is ever missed.
 ### Slow work (2026-10-21)
 
 - **Any one piece of work on the page's thread over 2 s is a failure**
-  (the user's line; `SLOW_MS` in `src/state/slow.ts`). Timed: a batch
+  (the user's line; `slowMs` in `limits.json`, timed by `src/state/slow.ts`). Timed: a batch
   (the provider's engine call), a zxcvbn reading (the library call, not
   its lazy load) and the typing test's scoring of the password under test.
 - **A failure shows a floating error until it is dismissed**: a snackbar
@@ -555,14 +556,14 @@ undone).
 
 - **A password field holds at most 128 characters, a sentence or hint
   field 512** (2026-10-21, the user's limits; UTF-16 units). 128 is
-  `MAX_LENGTH`, the longest password the tool makes, and holds the typing
-  test's field, typed or pasted; 512 is `MAX_HINT_LENGTH`, for the typing
+  `maxLength` (`limits.json`), the longest password the tool makes, and holds the typing
+  test's field, typed or pasted; 512 is `maxHintLength`, for the typing
   test's hint, both sentence fields, the CLI and the engine. Scoring a text
   is quadratic in places, and zxcvbn is not bounded at all (250 random
   characters 21.8 s, 128 about 1.1 s on a desktop), so the lengths are
   capped rather than left open.
 - **A pasted rules text is at most 2,000 characters** (2026-10-22, audit
-  L4; `MAX_RULES_TEXT_LENGTH` in `src/lib/ruleText.ts`, UTF-16 units), in
+  L4; `maxRulesTextLength` in `limits.json`, UTF-16 units), in
   the web box (`maxLength`, and the paste) and in `tep` (`--rules`, the
   wizard's paste). Four times a hint, because a copied sign-up form
   carries labels, headings and advice round its rules; the longest real
@@ -819,7 +820,7 @@ undone).
   build the same inputs from the same settings. It also fails on any
   import cycle in `src`, type-only imports counted (2026-10-22, audit
   L12): a cycle of types still ties the modules so neither can be read or
-  moved alone. That is why `Requirements`, `DEFAULT_REQUIREMENTS`,
+  moved alone. That is why `Requirements`, `defaultRequirements`,
   `RequirementCheck` and `checkRequirements` live in `validation.ts`, which
   imports no engine module, rather than in `generate.ts`, which imports it;
   `generate.ts` re-exports them, so callers keep one import for
@@ -851,11 +852,11 @@ undone).
   states is a named constant that the module owning it uses in its own
   code (2026-10-22, audit L18): the number's range (the catalogue's `grammar.json`),
   the word length (the catalogue's `words.json`, which the made-up nouns are cut to as
-  well), `MAX_SENTENCE_DRAWS` (`generate.ts`; the engine draws again when
-  fitting a new draw fails, eight sentences in all, the first included), `MAX_TARGET_DRAWS` (`generate.ts`;
+  well), `maxSentenceDraws` (`limits.json`; the engine draws again when
+  fitting a new draw fails, eight sentences in all, the first included), `maxTargetDraws` (`limits.json`;
   it draws again when a new draw's plan reaches the target and fitting takes every card below it, three sentences in
-  all) and `MAX_MAPPING_LENGTH`
-  (`swaps.ts`, for both sides of a custom swap). The README stays static
+  all) and `maxMappingLength`
+  (`limits.json`, for both sides of a custom swap). The README stays static
   text and states none of them.
 - **The three largest core modules are split only as a change needs it**
   (accepted 2026-10-22, audit L13): `generate.ts`, `score.ts` and

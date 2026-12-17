@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { type MappingSettings, mappingSettingsProblems } from '../swaps';
-import { APP_MODE_NAMES, fieldsIn, lookup, meant, MODE_NAMES, parseValue, shownValue, SITE_NAMES, type FieldGroup, type FieldOf, type Named } from './fields';
+import { appModeNames, fieldsIn, lookup, meant, modeNames, parseValue, shownValue, siteNames, type FieldGroup, type FieldOf, type Named } from './fields';
 import { CONFIG_VERSION, emptyModel, READ_VERSIONS, VERSIONS_READ, type ConfigModel } from './json';
 
 /** Where a problem is: ["rules", "max-length"], ["swaps", "custom", 1, "to"]; [] for the configuration as a whole. */
@@ -136,11 +136,11 @@ export function checkConfig<G extends string = never>(input: unknown, extra?: Ex
     return undefined;
   };
   // Version 1's mode is version 2's typing-mode, and its app mode is the only one there was: left unstated.
-  const typingMode = named(v1 ? 'mode' : 'typing-mode', 'typing mode', MODE_NAMES);
+  const typingMode = named(v1 ? 'mode' : 'typing-mode', 'typing mode', modeNames());
   if (typingMode) model.typingMode = typingMode.value;
-  const appMode = v1 ? undefined : named('app-mode', 'app mode', APP_MODE_NAMES);
+  const appMode = v1 ? undefined : named('app-mode', 'app mode', appModeNames());
   if (appMode) model.appMode = appMode.value;
-  const site = named('site', 'site preset', SITE_NAMES);
+  const site = named('site', 'site preset', siteNames());
   if (site) model.site = site.name;
 
   const readSection = (name: string, into: Record<string, unknown>) => {

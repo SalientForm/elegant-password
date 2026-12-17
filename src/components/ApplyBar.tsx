@@ -1,8 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { usePasswords } from '../state/PasswordsProvider';
-import { currentSlow, dismissSlow, SLOW_MS, subscribeSlow } from '../state/slow';
+import { currentSlow, dismissSlow, subscribeSlow } from '../state/slow';
 import { listen } from './hooks';
 import { useShownProblems } from './RequirementsForm';
+import { limits } from '../lib/catalog';
 
 /** Controls where Enter already means something else; the global shortcut leaves them alone. */
 const OWN_ENTER = new Set(['BUTTON', 'A', 'SELECT', 'TEXTAREA', 'SUMMARY']);
@@ -95,7 +96,7 @@ export function ApplyBar({ onShowProblems, active = true }: Props) {
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 /**
- * A floating error while some work took longer than SLOW_MS: a snackbar in
+ * A floating error while some work took longer than limits.json's slowMs: a snackbar in
  * the error colour, 1.5 rem above the foot of the page (above the
  * unapplied-changes bar when both show), naming what was slow and how long
  * it took, until Dismiss (or Escape inside it). A newer failure replaces it.
@@ -117,7 +118,7 @@ export function SlowNotice() {
     >
       <div className="snackbar failed">
         <p className="snackbar-text" role="alert">
-          {slow.what} took {seconds(slow.ms)}, over the {seconds(SLOW_MS)} this app allows. Looser settings, shorter text or a faster device make it quicker.
+          {slow.what} took {seconds(slow.ms)}, over the {seconds(limits().slowMs)} this app allows. Looser settings, shorter text or a faster device make it quicker.
         </p>
         <div className="snackbar-actions">
           <button type="button" className="ghost" onClick={dismissSlow}>

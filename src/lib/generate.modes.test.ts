@@ -2,13 +2,13 @@
 // meets the target, and keeping Shift within one hand's reach. In a file of
 // their own: generate.test.ts is already the heaviest worker.
 import { describe, expect, it } from 'vitest';
-import { applyUppercase, DEFAULT_REQUIREMENTS, separatorsFor, mappingBlock, plan, usableMappings, type Requirements } from './generate';
+import { applyUppercase, defaultRequirements, separatorsFor, mappingBlock, plan, usableMappings, type Requirements } from './generate';
 import { generate } from './engine';
 import { isFarShift } from './keyboard';
 import { seeded } from './testRandom';
 import { builtInMappings, mappingKey } from './swaps';
 
-const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, ...over });
+const req = (over: Partial<Requirements>): Requirements => ({ ...defaultRequirements(), ...over });
 
 describe('shortest that meets the target', () => {
   it('at the Minimal target makes the shortest sentence the rules allow: one length, every password at or under it', () => {
@@ -22,7 +22,7 @@ describe('shortest that meets the target', () => {
     expect(r.plan!.template.slots).toEqual(['noun', 'verb', 'noun']);
     for (const s of r.suggestions) {
       expect(s.password.length).toBeLessThanOrEqual(r.plan!.maxLength);
-      expect(s.password.length).toBeGreaterThanOrEqual(DEFAULT_REQUIREMENTS.minLength);
+      expect(s.password.length).toBeGreaterThanOrEqual(defaultRequirements().minLength);
       for (const c of s.checks) expect(c.met, `${s.password}: ${c.rule}`).toBe(true);
     }
     expect(r.warnings.some((w) => /below the 4-bit target/.test(w))).toBe(false);
@@ -34,7 +34,7 @@ describe('shortest that meets the target', () => {
     expect(with40.meetsTarget).toBe(true);
     expect(with40.bits).toBeGreaterThanOrEqual(40);
     expect(with40.bits).toBeLessThan(without.bits);
-    expect(with40.maxLength).toBeLessThan(DEFAULT_REQUIREMENTS.maxLength);
+    expect(with40.maxLength).toBeLessThan(defaultRequirements().maxLength);
     expect(with40.expectedLength).toBeLessThanOrEqual(without.expectedLength);
     const r = generate(req({ shortest: true, count: 10 }), { rng: seeded(4) });
     for (const s of r.suggestions) expect(s.password.length, s.password).toBeLessThanOrEqual(r.plan!.maxLength);
@@ -43,7 +43,7 @@ describe('shortest that meets the target', () => {
   it('leaves the windows alone when no cut reaches the target, and says the target is out of reach', () => {
     const r = generate(req({ shortest: true, targetBits: 200, count: 2 }), { rng: seeded(1) });
     expect(r.plan!.meetsTarget).toBe(false);
-    expect(r.plan!.maxLength).toBe(DEFAULT_REQUIREMENTS.maxLength);
+    expect(r.plan!.maxLength).toBe(defaultRequirements().maxLength);
     expect(r.warnings.some((w) => /below the 200-bit target/.test(w))).toBe(true);
   });
 

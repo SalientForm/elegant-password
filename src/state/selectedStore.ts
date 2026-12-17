@@ -11,7 +11,8 @@
 
 import type { Config } from '../lib/config/json';
 import { entryConfig } from './configStore';
-import { ZXCVBN_ESTIMATOR, isZxcvbnLabel, type ZxcvbnReading } from '../lib/zxcvbnReading';
+import { ZXCVBN_ESTIMATOR, type ZxcvbnReading } from '../lib/zxcvbnReading';
+import { isZxcvbnLabel } from '../lib/readings';
 import { attempt, browserStore, isRecord, isStoredHint, isStoredPassword, parseJson, readJson, shape, writeJson, type KeyValueStore } from './storage';
 
 export const SELECTED_KEY = 'elegant-passwords:selected:v1';

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { compressions, DEFAULT_SENTENCE_OPTIONS, FIT_BUDGET, fitDrawn, fromSentence, MAX_ATTEMPTS_PER_SUGGESTION, type SentenceOptions, type ShrinkStyle } from './fromSentence';
-import { DEFAULT_REQUIREMENTS, RequirementsError, type Requirements } from './generate';
+import { compressions, defaultSentenceOptions, fitDrawn, fromSentence, MAX_ATTEMPTS_PER_SUGGESTION, type SentenceOptions, type ShrinkStyle } from './fromSentence';
+import { defaultRequirements, RequirementsError, type Requirements } from './generate';
 import { easedText } from './ease';
 import { scoreCold } from './score';
 import { rawBits, strengthBits } from './strength';
@@ -8,9 +8,9 @@ import { randomInt, type RandomSource } from './random';
 import { seeded } from './testRandom';
 import { applyTwists } from './twists';
 import { builtInMappings, type Mapping } from './swaps';
-import { dropVowels, MAX_HINT_LENGTH, normalizeSentence, trimInterior } from './text';
-import { catalog } from './catalog';
-import { MAX_LENGTH, MAX_MADE_HINT_LENGTH } from './validation';
+import { dropVowels, normalizeSentence, trimInterior } from './text';
+import { catalog, limits } from './catalog';
+import { maxMadeHintLength } from './validation';
 import { isMadeUpNoun, madeUpNouns, type Slot } from './grammar';
 import { twoLetter } from './language';
 
@@ -22,7 +22,7 @@ vi.mock('./twists', { spy: true });
 // Without the leading number the defaults ask for, so each test sees only the step it is about; the drawing options have their own tests below.
 /** The word lists the sentences are drawn from. */
 const W = catalog().language.words;
-const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, minLength: 8, includeNumber: false, ...over });
+const req = (over: Partial<Requirements>): Requirements => ({ ...defaultRequirements(), minLength: 8, includeNumber: false, ...over });
 
 describe('normalizing', () => {
   it('lowercases and strips accents and punctuation', () => {
@@ -60,7 +60,7 @@ describe('fromSentence', () => {
     const r = fromSentence(
       'jupiter brings 5 leds for piece',
       req({ separator: ';', glue: true, initials: 1, twists: 0, minLength: 8, count: 8 }),
-      { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'vowels', shrinkFrom: 6, allowDropping: true, smallWordInitials: true, targetLength: 12 },
+      { ...defaultSentenceOptions(), shrink: 'vowels', shrinkFrom: 6, allowDropping: true, smallWordInitials: true, targetLength: 12 },
       { rng: seeded(12) },
     );
     console.log(r.suggestions.map((s) => s.password).join('  '));
@@ -80,14 +80,14 @@ describe('fromSentence', () => {
     const r = fromSentence(
       'jupiter brings bright leds',
       req({ separator: ' ', twists: 0, minDigits: 0, minSymbols: 0, minUppercase: 0, minLength: 4, count: 1 }),
-      { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'ends', shrinkFrom: 4, allowDropping: true, smallWordInitials: true, targetLength: null },
+      { ...defaultSentenceOptions(), shrink: 'ends', shrinkFrom: 4, allowDropping: true, smallWordInitials: true, targetLength: null },
       { rng: seeded() },
     );
     expect(r.suggestions[0]!.password).toBe('jr bs bt ls');
   });
 
   it('drops small words, then others, for very short targets', () => {
-    const opts = { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'vowels' as const, shrinkFrom: 6, allowDropping: true, smallWordInitials: false, targetLength: 8 };
+    const opts = { ...defaultSentenceOptions(), shrink: 'vowels' as const, shrinkFrom: 6, allowDropping: true, smallWordInitials: false, targetLength: 8 };
     const r = fromSentence('the cat sat on the warm mat by the door', req({ separator: '', twists: 0, minLength: 6, count: 3 }), opts, {
       rng: seeded(),
     });
@@ -153,27 +153,27 @@ describe('fromSentence', () => {
 
   it('explains what cannot be fitted', () => {
     expect(() => fromSentence('', req({}))).toThrow(/Type a sentence/);
-    const noPadding = { ...DEFAULT_SENTENCE_OPTIONS, padding: false };
+    const noPadding = { ...defaultSentenceOptions(), padding: false };
     expect(() => fromSentence('hi', req({ minLength: 20 }), noPadding, { rng: seeded() })).toThrow(/under the 20 minimum/);
-    const noDropping = { ...DEFAULT_SENTENCE_OPTIONS, allowDropping: false };
+    const noDropping = { ...defaultSentenceOptions(), allowDropping: false };
     expect(() => fromSentence('a b c d e f g h i j k l m n o p', req({ maxLength: 12 }), noDropping, { rng: seeded() })).toThrow(RequirementsError);
   });
 
-  it('makes no hint longer than MAX_MADE_HINT_LENGTH: the sentence at its cap, and what fitting adds to it', () => {
+  it('makes no hint longer than maxMadeHintLength(): the sentence at its cap, and what fitting adds to it', () => {
     // A sentence at its cap of one word and punctuation stays in the hint whole and is padded to 128; a long one of
     // words gets a number and made-up nouns. Each with and without a separator, which padding puts between its pieces.
-    const sentences = [`cat${' !'.repeat(254)}`, `hi${' .'.repeat(255)}`, 'Sally eats sweets on Sundays and then some more words '.repeat(10).slice(0, MAX_HINT_LENGTH)];
+    const sentences = [`cat${' !'.repeat(254)}`, `hi${' .'.repeat(255)}`, 'Sally eats sweets on Sundays and then some more words '.repeat(10).slice(0, limits().maxHintLength)];
     let longest = 0;
     for (const sentence of sentences) {
       for (const rules of [{}, { minDigits: 4, madeUp: 3 }, { separator: '', allowSpaces: false, minDigits: 4, madeUp: 3 }, { separator: '', minDigits: 0, minSymbols: 0, minUppercase: 0 }]) {
         for (const seed of [1, 2, 3]) {
-          const r = fromSentence(sentence, req({ minLength: MAX_LENGTH, maxLength: MAX_LENGTH, count: 5, ...rules }), undefined, { rng: seeded(seed) });
+          const r = fromSentence(sentence, req({ minLength: limits().maxLength, maxLength: limits().maxLength, count: 5, ...rules }), undefined, { rng: seeded(seed) });
           longest = Math.max(longest, ...r.suggestions.map((s) => s.hint.length));
         }
       }
     }
-    expect(longest).toBeGreaterThan(MAX_HINT_LENGTH + MAX_LENGTH); // past the 640 the stored cards once allowed
-    expect(longest).toBeLessThanOrEqual(MAX_MADE_HINT_LENGTH);
+    expect(longest).toBeGreaterThan(limits().maxHintLength + limits().maxLength); // past the 640 the stored cards once allowed
+    expect(longest).toBeLessThanOrEqual(maxMadeHintLength());
   });
 
   it('refuses a sentence past the cap the fields enforce, so a stored or scripted sentence cannot run for seconds', () => {
@@ -186,7 +186,7 @@ describe('fromSentence', () => {
 
 describe('padding', () => {
   const short = (over: Partial<Requirements>, opts: Partial<SentenceOptions> = {}, sentence = 'hi there', seed = 3) =>
-    fromSentence(sentence, req({ twists: 0, count: 3, ...over }), { ...DEFAULT_SENTENCE_OPTIONS, ...opts }, { rng: seeded(seed) });
+    fromSentence(sentence, req({ twists: 0, count: 3, ...over }), { ...defaultSentenceOptions(), ...opts }, { rng: seeded(seed) });
 
   it('pads a short sentence to exactly the minimum, ending with a total-length tag that states that length', () => {
     const r = short({ minLength: 20, maxLength: 32 });
@@ -296,9 +296,9 @@ describe('fromSentence: fits found by review', () => {
   });
 
   it('keeps long words whole rather than shrinking away the letters the uppercase rule needs', () => {
-    const r = fromSentence('elephants', req({ minUppercase: 3, minLength: 1 }), { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'ends', shrinkFrom: 4 }, { rng: seeded(1) });
+    const r = fromSentence('elephants', req({ minUppercase: 3, minLength: 1 }), { ...defaultSentenceOptions(), shrink: 'ends', shrinkFrom: 4 }, { rng: seeded(1) });
     for (const sg of r.suggestions) expect(upper(sg.password)).toBeGreaterThanOrEqual(3);
-    const r2 = fromSentence('the elephants remember', req({ minUppercase: 6, minLength: 1 }), { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'ends', shrinkFrom: 4 }, { rng: seeded(1) });
+    const r2 = fromSentence('the elephants remember', req({ minUppercase: 6, minLength: 1 }), { ...defaultSentenceOptions(), shrink: 'ends', shrinkFrom: 4 }, { rng: seeded(1) });
     for (const sg of r2.suggestions) expect(upper(sg.password)).toBeGreaterThanOrEqual(6);
   });
 
@@ -326,9 +326,9 @@ describe('fromSentence: fits found by review', () => {
 
   it('turns a pasted paragraph into initials without enumerating every choice', () => {
     // The longest the engine takes: 500 characters, about 90 words.
-    const paragraph = Array.from({ length: 200 }, (_, i) => ['river', 'otters', 'carry', 'bright', 'stones', 'home', 'under', 'quiet', 'skies'][i % 9]).join(' ').slice(0, MAX_HINT_LENGTH);
+    const paragraph = Array.from({ length: 200 }, (_, i) => ['river', 'otters', 'carry', 'bright', 'stones', 'home', 'under', 'quiet', 'skies'][i % 9]).join(' ').slice(0, limits().maxHintLength);
     const started = performance.now();
-    const r = fromSentence(paragraph, req({ initials: 3, minLength: 12, maxLength: 64, count: 1 }), { ...DEFAULT_SENTENCE_OPTIONS, allowDropping: true }, { rng: seeded(1) });
+    const r = fromSentence(paragraph, req({ initials: 3, minLength: 12, maxLength: 64, count: 1 }), { ...defaultSentenceOptions(), allowDropping: true }, { rng: seeded(1) });
     expect(performance.now() - started).toBeLessThan(3000);
     expect(r.suggestions).toHaveLength(1);
     expect(upper(r.suggestions[0]!.password)).toBeGreaterThanOrEqual(1);
@@ -368,7 +368,7 @@ describe('variety across a batch of one sentence', () => {
 });
 
 describe('deliberate swaps in your own sentence', () => {
-  const plainOpts = { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none' as const, smallWordInitials: false };
+  const plainOpts = { ...defaultSentenceOptions(), shrink: 'none' as const, smallWordInitials: false };
 
   it('swaps the words kept whole, scored cold at zero bits, with the sentence kept as the hint', () => {
     const r = fromSentence('wise kids like cool bricks', req({ easeSwaps: true, separator: ';', twists: 0, minDigits: 0, minSymbols: 0, maxLength: 40, count: 3 }), plainOpts, { rng: seeded(3) });
@@ -385,7 +385,7 @@ describe('deliberate swaps in your own sentence', () => {
   });
 
   it('leaves shortened words, initials and numbers alone, and random swaps land on the swapped spelling', () => {
-    const r = fromSentence('the wise kids carve 12 bricks', req({ easeSwaps: true, twists: 2, maxLength: 40, count: 5 }), { ...DEFAULT_SENTENCE_OPTIONS, shrinkFrom: 6 }, { rng: seeded(4) });
+    const r = fromSentence('the wise kids carve 12 bricks', req({ easeSwaps: true, twists: 2, maxLength: 40, count: 5 }), { ...defaultSentenceOptions(), shrinkFrom: 6 }, { rng: seeded(4) });
     for (const s of r.suggestions) {
       const cold = scoreCold(s.password, s.hint);
       expect(cold.aligned, `${s.password} / ${s.hint}`).toBe(true);
@@ -450,14 +450,14 @@ describe('a rule the most compressed state cannot meet', () => {
 
   it('fits "ducks" with 5 capitals required: the letters are in the uncompressed word', () => {
     // Padded to the 12-character minimum, then with no padding and a minimum the word itself can reach.
-    const padded = fromSentence('ducks', { ...DEFAULT_REQUIREMENTS, minUppercase: 5, count: 3 }, undefined, { rng: seeded(1) });
+    const padded = fromSentence('ducks', { ...defaultRequirements(), minUppercase: 5, count: 3 }, undefined, { rng: seeded(1) });
     allMet(padded);
     for (const sg of padded.suggestions) expect(sg.password).toContain('DUCKS');
-    const plain = fromSentence('ducks', req({ minUppercase: 5, minLength: 5 }), { ...DEFAULT_SENTENCE_OPTIONS, padding: false }, { rng: seeded(1) });
+    const plain = fromSentence('ducks', req({ minUppercase: 5, minLength: 5 }), { ...defaultSentenceOptions(), padding: false }, { rng: seeded(1) });
     allMet(plain);
     for (const sg of plain.suggestions) expect(sg.password).toContain('DUCKS');
     // A target the letters cannot reach is missed, with a warning, rather than refused.
-    const targeted = fromSentence('ducks eat', req({ minUppercase: 7, minLength: 8 }), { ...DEFAULT_SENTENCE_OPTIONS, targetLength: 8 }, { rng: seeded(1) });
+    const targeted = fromSentence('ducks eat', req({ minUppercase: 7, minLength: 8 }), { ...defaultSentenceOptions(), targetLength: 8 }, { rng: seeded(1) });
     allMet(targeted);
     for (const sg of targeted.suggestions) expect(upper(sg.password)).toBeGreaterThanOrEqual(7);
     expect(targeted.warnings.some((w) => /could not get down to 8/.test(w))).toBe(true);
@@ -468,7 +468,7 @@ describe('a rule the most compressed state cannot meet', () => {
   it('never compresses away the letters the uppercase rule needs, dropping vowels included', () => {
     const word = (text: string) => ({ text, original: text, kind: 'word' as const, small: false, role: 'yours' as const });
     const states = (words: string[], minUppercase: number) =>
-      [...compressions(words.map(word), req({ minUppercase }), DEFAULT_SENTENCE_OPTIONS)].map((st) => st.map((t) => t.text).join(' '));
+      [...compressions(words.map(word), req({ minUppercase }), defaultSentenceOptions())].map((st) => st.map((t) => t.text).join(' '));
     expect(states(['ducks'], 5)).toEqual(['ducks']);
     expect(states(['ducks'], 1)).toContain('dcks');
     for (const st of states(['ducks', 'eat', 'warm', 'bread'], 12)) expect(st.replace(/[^a-z]/g, '').length, st).toBeGreaterThanOrEqual(12);
@@ -479,7 +479,7 @@ describe('a rule the most compressed state cannot meet', () => {
     allMet(the);
     for (const sg of the.suggestions) expect(sg.password).toContain('THE');
     // The longest small word stays whole first: "for" keeps its three letters, "in" and "my" become initials.
-    const three = fromSentence('for in my', req({ minUppercase: 5, minLength: 1 }), { ...DEFAULT_SENTENCE_OPTIONS, padding: false }, { rng: seeded(1) });
+    const three = fromSentence('for in my', req({ minUppercase: 5, minLength: 1 }), { ...defaultSentenceOptions(), padding: false }, { rng: seeded(1) });
     allMet(three);
     for (const sg of three.suggestions) expect(sg.password).toMatch(/FOR.*I.*M/);
     const teach = fromSentence('or teach', req({ minUppercase: 7, minLength: 1 }), undefined, { rng: seeded(1) });
@@ -490,11 +490,11 @@ describe('a rule the most compressed state cannot meet', () => {
   it('keeps the words whose separators the symbol rule needs when the separator is the only symbol allowed', () => {
     const onlySeparator = { allowedSymbols: ';', separator: ';', allowSpaces: false, minDigits: 0, minLength: 4 };
     // A target of 4 would drop words, and with them separators; three words (two separators) is the most compressed that keeps the rule.
-    const two = fromSentence('ducks eat warm bread', req({ ...onlySeparator, minSymbols: 2 }), { ...DEFAULT_SENTENCE_OPTIONS, targetLength: 4 }, { rng: seeded(1) });
+    const two = fromSentence('ducks eat warm bread', req({ ...onlySeparator, minSymbols: 2 }), { ...defaultSentenceOptions(), targetLength: 4 }, { rng: seeded(1) });
     allMet(two);
     for (const sg of two.suggestions) expect(sg.password.split(';')).toHaveLength(3);
     expect(two.warnings.some((w) => /could not get down to 4/.test(w))).toBe(true);
-    const three = fromSentence('ducks eat warm bread', req({ ...onlySeparator, minSymbols: 3 }), { ...DEFAULT_SENTENCE_OPTIONS, targetLength: 6 }, { rng: seeded(1) });
+    const three = fromSentence('ducks eat warm bread', req({ ...onlySeparator, minSymbols: 3 }), { ...defaultSentenceOptions(), targetLength: 6 }, { rng: seeded(1) });
     allMet(three);
     for (const sg of three.suggestions) expect(sg.password.split(';')).toHaveLength(4);
     // Four separators from four words cannot be had at any compression: refused, naming the separator.
@@ -526,7 +526,7 @@ describe('a rule the most compressed state cannot meet', () => {
         count: 2,
       });
       const opts = {
-        ...DEFAULT_SENTENCE_OPTIONS,
+        ...defaultSentenceOptions(),
         shrink: pick<ShrinkStyle>(['none', 'vowels', 'ends'], rng),
         shrinkFrom: 3 + randomInt(5, rng),
         targetLength: randomInt(2, rng) ? null : Math.max(rules.minLength, 4 + randomInt(10, rng)),
@@ -543,7 +543,7 @@ describe('a rule the most compressed state cannot meet', () => {
 });
 
 describe('a lowercase minimum and the common-password rule', () => {
-  const plain = { ...DEFAULT_SENTENCE_OPTIONS, padding: false, shrink: 'none' as const };
+  const plain = { ...defaultSentenceOptions(), padding: false, shrink: 'none' as const };
 
   it('never passes "DUCKS" off as meeting a lowercase rule: five capitals and a lowercase letter need six characters', () => {
     const r = req({ minLength: 5, maxLength: 5, minUppercase: 5, minLowercase: 1, minDigits: 0, minSymbols: 0, twists: 0, includeNumber: false });
@@ -606,14 +606,14 @@ describe('the budget: what a batch may cost', () => {
   const sixteen = 'sleepy otters swimming daily around bigger lakes without getting tired because swimming makes otters happier';
   /** The work a batch spent fitting, by the allowance a caller hands it, and how it ended. */
   const spentOn = (sentence: string, rules: Requirements, opts: Partial<SentenceOptions> = {}) => {
-    const work = { left: 100 * FIT_BUDGET };
+    const work = { left: 100 * limits().fitBudget };
     let ended: string;
     try {
-      ended = `${fromSentence(sentence, rules, { ...DEFAULT_SENTENCE_OPTIONS, ...opts }, { rng: seeded(1), work }).suggestions.length} made`;
+      ended = `${fromSentence(sentence, rules, { ...defaultSentenceOptions(), ...opts }, { rng: seeded(1), work }).suggestions.length} made`;
     } catch (e) {
       ended = (e as Error).message;
     }
-    return { spent: 100 * FIT_BUDGET - work.left, ended };
+    return { spent: 100 * limits().fitBudget - work.left, ended };
   };
 
   it('spends a fixed budget of work on a long sentence under rules no state of it meets, where it took a minute', () => {
@@ -622,13 +622,13 @@ describe('the budget: what a batch may cost', () => {
     // attempt in hand ends on that step, so a batch can run a little over, never far.
     const short = spentOn(sixteen, { ...unmeetable, count: 5 }, { shrinkFrom: 7 });
     expect(short.ended).toMatch(/does not leave 1 lowercase letter beside its 2 capitals/);
-    expect(short.spent).toBeLessThan(FIT_BUDGET / 2);
+    expect(short.spent).toBeLessThan(limits().fitBudget / 2);
     const letters = Array.from({ length: 256 }, (_, i) => 'abcdefghijklmnopqrstuvwxyz'[i % 26]).join(' ');
     for (const [sentence, rules] of [[`${sixteen} ${sixteen} ${sixteen}`, unmeetable], [letters, req({ minLength: 16, maxLength: 16, minUppercase: 2, minLowercase: 8, initials: 3, shorthand: 3, count: 20 })]] as const) {
       const long = spentOn(sentence, rules, { shrinkFrom: 7 });
       expect(long.ended).toMatch(/does not leave \d lowercase letters? beside its 2 capitals/);
-      expect(long.spent).toBeGreaterThanOrEqual(FIT_BUDGET);
-      expect(long.spent).toBeLessThan(1.25 * FIT_BUDGET);
+      expect(long.spent).toBeGreaterThanOrEqual(limits().fitBudget);
+      expect(long.spent).toBeLessThan(1.25 * limits().fitBudget);
     }
   });
 
@@ -639,15 +639,15 @@ describe('the budget: what a batch may cost', () => {
     expect(once.spent).toBeGreaterThan(0);
     expect(spentOn(long, rules)).toEqual(once);
     // A batch of the defaults from an ordinary sentence is nowhere near the budget.
-    expect(spentOn('Sally eats sweets on Sundays', req({})).spent).toBeLessThan(FIT_BUDGET / 100);
+    expect(spentOn('Sally eats sweets on Sundays', req({})).spent).toBeLessThan(limits().fitBudget / 100);
   });
 
   it('out of work, ends the attempt on the last step of backing off: every word whole, padded when that is still short', () => {
     const rules = req({ minLength: 22, maxLength: 30, initials: 2, twists: 0, minDigits: 0, minSymbols: 0, separator: '-', easeSwaps: false, count: 1 });
-    const whole = { ...DEFAULT_SENTENCE_OPTIONS, padding: false };
+    const whole = { ...defaultSentenceOptions(), padding: false };
     const run = (left: number, r = rules, opts = whole) => fromSentence('sleepy otters swim daily', r, opts, { rng: seeded(3), work: { left } });
     // With work to spare the search backs off a step at a time, and stops at the first that reaches the minimum.
-    const searched = run(FIT_BUDGET).suggestions[0]!;
+    const searched = run(limits().fitBudget).suggestions[0]!;
     expect(searched.password.toLowerCase()).not.toBe('sleepy-otters-swim-daily');
     expect(searched.password.length).toBeGreaterThanOrEqual(22);
     // With one unit, the first search spends it: the next is the last step, no initials and every word whole.
@@ -655,7 +655,7 @@ describe('the budget: what a batch may cost', () => {
     expect(cut.password).toBe('Sleepy-otters-swim-daily');
     expect(cut.steps).toEqual(expect.arrayContaining(['kept some long words whole to reach the minimum length', 'used fewer random initials to reach the minimum length']));
     // Still short with every word whole, and padding on: padded, as at the end of backing off.
-    const padded = run(1, { ...rules, minLength: 40, maxLength: 48 }, DEFAULT_SENTENCE_OPTIONS).suggestions[0]!;
+    const padded = run(1, { ...rules, minLength: 40, maxLength: 48 }, defaultSentenceOptions()).suggestions[0]!;
     expect(padded.password.length).toBeGreaterThanOrEqual(40);
     expect(padded.checks.every((c) => c.met)).toBe(true);
     // A caller's allowance already spent: no attempt is made.
@@ -663,12 +663,12 @@ describe('the budget: what a batch may cost', () => {
   });
 
   it('takes what a batch spent from the caller\'s allowance, so many batches share one', () => {
-    const work = { left: FIT_BUDGET };
+    const work = { left: limits().fitBudget };
     fromSentence('Sally eats sweets on Sundays', req({}), undefined, { rng: seeded(1), work });
     const afterOne = work.left;
-    expect(afterOne).toBeLessThan(FIT_BUDGET);
+    expect(afterOne).toBeLessThan(limits().fitBudget);
     fromSentence('Sally eats sweets on Sundays', req({}), undefined, { rng: seeded(1), work });
-    expect(FIT_BUDGET - work.left).toBe(2 * (FIT_BUDGET - afterOne));
+    expect(limits().fitBudget - work.left).toBe(2 * (limits().fitBudget - afterOne));
   });
 });
 
@@ -706,7 +706,7 @@ describe('the drawing options on any sentence', () => {
   });
 
   it('types random words of four or more letters as their first and last consonant, the hint keeping the word', () => {
-    const r = fromSentence(sentence, req({ shorthand: 2, count: 5, maxLength: 64, minDigits: 0 }), { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none', smallWordInitials: false }, { rng: seeded(2) });
+    const r = fromSentence(sentence, req({ shorthand: 2, count: 5, maxLength: 64, minDigits: 0 }), { ...defaultSentenceOptions(), shrink: 'none', smallWordInitials: false }, { rng: seeded(2) });
     const picked = new Set<string>();
     for (const x of r.suggestions) {
       const short = x.words.filter((w) => w.text.toLowerCase() !== w.original && w.text.toLowerCase() === twoLetter(w.original));
@@ -723,7 +723,7 @@ describe('the drawing options on any sentence', () => {
   });
 
   it('never takes the letters the uppercase rule needs for shorthand', () => {
-    const r = fromSentence('otters paint', req({ shorthand: 2, minUppercase: 8, minLength: 1 }), { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none' }, { rng: seeded(3) });
+    const r = fromSentence('otters paint', req({ shorthand: 2, minUppercase: 8, minLength: 1 }), { ...defaultSentenceOptions(), shrink: 'none' }, { rng: seeded(3) });
     expect(met(r)).toBe(true);
   });
 
@@ -746,7 +746,7 @@ describe('the drawing options on any sentence', () => {
 
   it('counts the made-up nouns a drawn sentence already holds when it says too few were used', () => {
     const drawn = { slots: ['num', 'noun', 'verb', 'noun'] as Slot[], words: ['80', madeUpNouns()[0]!, 'nurture', madeUpNouns()[1]!] };
-    const r = fitDrawn(drawn, { ...DEFAULT_REQUIREMENTS, madeUp: 3, count: 1 }, undefined, { rng: seeded(4) });
+    const r = fitDrawn(drawn, { ...defaultRequirements(), madeUp: 3, count: 1 }, undefined, { rng: seeded(4) });
     expect(r.warnings).toContain("This sentence has no more nouns on the tool's noun list to replace, so only 2 of the 3 made-up nouns asked for were used.");
     const none = fromSentence('Sally sings quickly', req({ madeUp: 1 }), undefined, { rng: seeded(4) });
     expect(none.warnings).toContain("This sentence has no nouns on the tool's noun list to replace, so the made-up noun asked for was not used.");
@@ -757,7 +757,7 @@ describe('the drawing options on any sentence', () => {
     const both = fromSentence('were trio', req({ minLength: 6, minUppercase: 1 }), undefined, { rng: seeded(4) });
     expect(both.suggestions.length).toBeGreaterThan(0);
     expect(both.suggestions.every((s) => /[A-Z]/.test(s.password))).toBe(true); // a typed word can take the capital
-    const r = fromSentence('the otters were near boats', req({ madeUp: 1, count: 1, maxLength: 64, minDigits: 0 }), { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none' }, { rng: seeded(4) });
+    const r = fromSentence('the otters were near boats', req({ madeUp: 1, count: 1, maxLength: 64, minDigits: 0 }), { ...defaultSentenceOptions(), shrink: 'none' }, { rng: seeded(4) });
     const words = r.suggestions[0]!.hint.split(' ');
     expect(words).toContain('were');
     expect(words.filter((w) => isMadeUpNoun(w) && w !== 'were')).toHaveLength(1); // one swapped in for a noun on the list
@@ -767,7 +767,7 @@ describe('the drawing options on any sentence', () => {
   it('replaces the same word in the hint as in the password: the second of a repeated noun, a noun with an apostrophe or an accent', () => {
     for (let seed = 1; seed <= 12; seed++) {
       for (const typed of ['boats chase boats quietly', "my otter's boats sink", 'the café otters paint boats']) {
-        const r = fromSentence(typed, req({ madeUp: 1, count: 1, maxLength: 64, minDigits: 0 }), { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none' }, { rng: seeded(seed) });
+        const r = fromSentence(typed, req({ madeUp: 1, count: 1, maxLength: 64, minDigits: 0 }), { ...defaultSentenceOptions(), shrink: 'none' }, { rng: seeded(seed) });
         // The hint, read back as words, is the sentence fitting typed: the made-up noun stands where the password has it.
         expect(normalizeSentence(r.suggestions[0]!.hint)).toEqual(r.words.map((w) => w.toLowerCase()));
       }
@@ -788,7 +788,7 @@ describe('the drawing options on any sentence', () => {
   });
 
   it('compresses toward the shortest password that still reaches the target with Shortest on; a length to compress toward wins', () => {
-    const opts = { ...DEFAULT_SENTENCE_OPTIONS, shrink: 'none' as const };
+    const opts = { ...defaultSentenceOptions(), shrink: 'none' as const };
     const plain = fromSentence(sentence, req({ count: 3, targetBits: 30 }), opts, { rng: seeded(5) });
     const short = fromSentence(sentence, req({ count: 3, targetBits: 30, shortest: true }), opts, { rng: seeded(5) });
     const longest = (r: ReturnType<typeof fromSentence>) => Math.max(...r.suggestions.map((x) => x.password.length));
@@ -801,7 +801,7 @@ describe('the drawing options on any sentence', () => {
   it('fits a drawn sentence as drawn: its made-up nouns keep their capitals, its words their parts of speech', () => {
     const drawn = { slots: ['num', 'adj', 'noun', 'verb', 'noun'] as const, words: ['63', 'silver', 'QWERTY', 'post', 'surfers'] };
     const known = isMadeUpNoun('QWERTY') ? drawn : { ...drawn, words: ['63', 'silver', 'lasers', 'post', 'surfers'] };
-    const r = fitDrawn({ slots: [...known.slots], words: known.words }, { ...DEFAULT_REQUIREMENTS, count: 3 }, undefined, { rng: seeded(6) });
+    const r = fitDrawn({ slots: [...known.slots], words: known.words }, { ...defaultRequirements(), count: 3 }, undefined, { rng: seeded(6) });
     for (const x of r.suggestions) {
       expect(x.hint).toBe(known.words.join(' '));
       expect(x.words.map((w) => w.slot)).toEqual([...known.slots]);

@@ -10,7 +10,7 @@ import { runInputs } from '../lib/engine';
 import { fitFixes } from '../lib/fitFixes';
 import { NEAREST_WARNING, shortfallWarning } from '../lib/generate';
 import { inputsFor, presentSuggestions } from '../lib/pipeline';
-import { MAX_HINT_LENGTH, sentenceProblem } from '../lib/text';
+import { sentenceProblem } from '../lib/text';
 import { copyToClipboard } from './clipboard';
 import { DEFAULT_CONFIG_FILE, layerOf, loadConfig } from './config';
 import { CliError, EXIT, ISSUES, usageError } from './errors';
@@ -20,6 +20,7 @@ import type { Io } from './io';
 import { contradictionError, drawingWarning, explainWarning, FIT_FIXES_INTRO, fitFixLines, renderExplained, type Refer } from './messages';
 import { COLOR, configLine, PLAIN, render, renderNotice, useColor, type Config } from './output';
 import { resolve, type Layer } from './resolve';
+import { limits } from '../lib/catalog';
 
 async function readSentence(io: Io): Promise<string> {
   if (io.stdin.isTTY) {
@@ -34,11 +35,11 @@ async function readSentence(io: Io): Promise<string> {
         ended ||= !!sentence;
         whitespace = '';
       } else if (char.trim() === '') {
-        if (sentence && !ended && whitespace.length <= MAX_HINT_LENGTH) whitespace += char;
+        if (sentence && !ended && whitespace.length <= limits().maxHintLength) whitespace += char;
       } else {
         if (ended) throw usageError('--sentence - found 2 lines on stdin; it takes one sentence, on one line.');
-        if (sentence.length + whitespace.length + char.length > MAX_HINT_LENGTH) {
-          throw usageError(`--sentence -: the sentence on stdin exceeds ${MAX_HINT_LENGTH} characters. Use a shorter sentence.`);
+        if (sentence.length + whitespace.length + char.length > limits().maxHintLength) {
+          throw usageError(`--sentence -: the sentence on stdin exceeds ${limits().maxHintLength} characters. Use a shorter sentence.`);
         }
         sentence += whitespace + char;
         whitespace = '';

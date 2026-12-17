@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { commonPasswordProblem, commonRank } from '../lib/common';
-import { criterionOf, DEFAULT_TYPING_MODE } from '../lib/difficulty';
+import { criterionOf, defaultTypingMode } from '../lib/difficulty';
 import { passwordScores } from '../lib/readings';
-import { MAX_HINT_LENGTH, plural } from '../lib/text';
-import { MAX_LENGTH } from '../lib/validation';
+import { plural } from '../lib/text';
+
 import { finishAttempt, nextTarget, pastedTarget, recordChange, recordKey, startRecording, UNNAMED_KEYS, type Attempt, type Recording } from '../lib/typingTest';
 import { usePasswordsOptional } from '../state/PasswordsProvider';
 import { timed } from '../state/slow';
@@ -12,6 +12,7 @@ import { Check, IconButton } from './controls';
 import { onEnter, PLAIN_TEXT } from './hooks';
 import { CancelIcon } from './icons';
 import { PasswordText, ScoreBadges } from './SuggestionCard';
+import { limits } from '../lib/catalog';
 
 /** What the slow-work notice names when scoring the password under test takes too long. */
 const SCORING = 'Scoring the password under test';
@@ -122,7 +123,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
   const hintText = hint?.trim() ? hint.trim() : undefined;
   /** The password as displayed: masked unless shown. Too long for the column, it ends in an ellipsis and a click shows the whole of it, like My list. */
   const shownTarget = target === undefined ? undefined : shown ? target : '•'.repeat([...target].length);
-  const typingMode = passwords?.typingMode ?? DEFAULT_TYPING_MODE;
+  const typingMode = passwords?.typingMode ?? defaultTypingMode();
   const scores = useMemo(() => target === undefined ? undefined : timed(SCORING, () => passwordScores(target, hintText, typingMode)), [target, hintText, typingMode]);
   const rank = useMemo(() => target === undefined ? undefined : commonRank(target), [target]);
   const last = attempts[0];
@@ -137,7 +138,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
   /** Pasting selects a password to test, as adding one from the list does; it is not typed into the field. Exactly as pasted, or refused with the reason. */
   const onPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
-    const pasted = pastedTarget(e.clipboardData.getData('text'), MAX_LENGTH);
+    const pasted = pastedTarget(e.clipboardData.getData('text'), limits().maxLength);
     if (!pasted) return;
     if ('problem' in pasted) return setPasteProblem(pasted.problem);
     testThis(pasted.password, hintFor(pasted.password)); // a known password keeps its hint; an unknown one may be given one
@@ -145,7 +146,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
 
   /** A soft keyboard's typing, read from the change of text when its key down named no key. */
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const next = e.target.value.slice(0, MAX_LENGTH);
+    const next = e.target.value.slice(0, limits().maxLength);
     if (unnamed.current) recordChange(recording.current, value, next, now());
     unnamed.current = false;
     setValue(next);
@@ -199,7 +200,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
         {...MANAGER_OPT_OUT}
         placeholder="type it here, then Enter"
         value={value}
-        maxLength={MAX_LENGTH}
+        maxLength={limits().maxLength}
         onChange={onChange}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
@@ -230,7 +231,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
                 placeholder="none yet: type one to score memorability"
                 {...PLAIN_TEXT}
                 value={hint ?? ''}
-                maxLength={MAX_HINT_LENGTH}
+                maxLength={limits().maxHintLength}
                 onChange={(e) => setHint(e.target.value)}
                 onKeyDown={onEnter(() => input.current?.focus())}
               />

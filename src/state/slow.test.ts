@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { currentSlow, dismissSlow, SLOW_MS, subscribeSlow, timed } from './slow';
+import { currentSlow, dismissSlow, subscribeSlow, timed } from './slow';
+import { limits } from '../lib/catalog';
 
 afterEach(dismissSlow);
 
@@ -7,7 +8,7 @@ const clock = (...readings: number[]) => () => readings.shift()!;
 
 describe('timed', () => {
   it('reports work over 2 s with what it was and how long it took, and passes the result through', () => {
-    expect(SLOW_MS).toBe(2000);
+    expect(limits().slowMs).toBe(2000);
     expect(timed('Making passwords', () => 42, clock(0, 2400))).toBe(42);
     expect(currentSlow()).toEqual({ what: 'Making passwords', ms: 2400 });
   });

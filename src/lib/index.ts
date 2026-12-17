@@ -16,23 +16,23 @@
 // generate, scoreCold and the strength figures to score, scoreReadings to
 // read the scores).
 
-import { APP_MODES as APP_MODE_LIST, SEPARATOR_KINDS } from './choices';
+import { appModes, separatorKinds } from './choices';
 import { checkConfig } from './config/check';
-import { APP_MODE_NAMES, fieldsIn, FIELDS as CONFIG_FIELDS, formatValue, keyPath, lookup, MODE_NAMES, OUTPUT_KINDS, reqField, SEPARATOR_NAMES, SITE_NAMES, STRENGTH_NAMES, type ConfigField } from './config/fields';
+import { appModeNames, configFields, fieldsIn, formatValue, keyPath, lookup, modeNames, outputKinds, reqField, separatorNames, siteNames, strengthNames, type ConfigField } from './config/fields';
 import { CONFIG_VERSION, configToJson, configToText, type Config, type ConfigValue } from './config/json';
 import { changedOptions, configLayer, emptyLayer, layerSettings, unusedNote } from './config/resolve';
 import { configFromYaml as readYaml } from './config/yaml';
 import { configProblems, drawProblems, warningsOf } from './consistency';
-import { DEFAULT_TYPING_MODE, TYPING_MODES as TYPING_MODE_LIST, type TypingMode } from './difficulty';
+import { defaultTypingMode, typingModes, type TypingMode } from './difficulty';
 import { runInputs } from './engine';
-import { TARGET_LENGTH_RANGE } from './fromSentence';
-import { DEFAULT_REQUIREMENTS, STRENGTH_PRESETS as STRENGTH_PRESET_LIST, type GeneratedSentence, type RequirementCheck, type Requirements } from './generate';
-import { DEFAULT_SORT, inputsFor, presentSuggestions, type GenerationSettings } from './pipeline';
+import { defaultRequirements, strengthPresets, type GeneratedSentence, type RequirementCheck, type Requirements } from './generate';
+import { defaultSort, inputsFor, presentSuggestions, type GenerationSettings } from './pipeline';
 import { passwordScores, scoreReadings, type Band, type Reading, type ScoreReadings } from './readings';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from './ruleText';
 import { rulesOf } from './sitePresets';
 import { capitalise, sentenceProblem } from './text';
-import { MAX_COUNT, MAX_LENGTH, MAX_MADE_HINT_LENGTH, MAX_TARGET_BITS, MIN_COUNT } from './validation';
+import { limits } from './catalog';
+import { maxMadeHintLength } from './validation';
 
 export { CONFIG_VERSION };
 export type { Band, Config, ConfigValue, Reading, RequirementCheck };
@@ -58,11 +58,11 @@ export interface ModeChoice {
 }
 
 export const APP_MODES: readonly ModeChoice[] = frozen(
-  APP_MODE_NAMES.map((m) => ({ name: m.name, label: m.label, description: APP_MODE_LIST.find((a) => a.id === m.value)!.hint })),
+  appModeNames().map((m) => ({ name: m.name, label: m.label, description: appModes().find((a) => a.id === m.value)!.hint })),
 );
 
 export const TYPING_MODES: readonly ModeChoice[] = frozen(
-  MODE_NAMES.map((m) => ({ name: m.name, label: m.label, description: TYPING_MODE_LIST.find((t) => t.id === m.value)!.hint })),
+  modeNames().map((m) => ({ name: m.name, label: m.label, description: typingModes().find((t) => t.id === m.value)!.hint })),
 );
 
 export interface SitePresetChoice {
@@ -75,7 +75,7 @@ export interface SitePresetChoice {
 }
 
 export const SITE_PRESETS: readonly SitePresetChoice[] = frozen(
-  SITE_NAMES.map((s) => ({
+  siteNames().map((s) => ({
     name: s.name,
     label: s.label,
     note: s.value.note,
@@ -93,7 +93,7 @@ export interface StrengthPresetChoice {
 }
 
 export const STRENGTH_PRESETS: readonly StrengthPresetChoice[] = frozen(
-  STRENGTH_PRESET_LIST.map((p) => ({ name: p.id, label: p.label, bits: p.bits, hint: p.hint })),
+  strengthPresets().map((p) => ({ name: p.id, label: p.label, bits: p.bits, hint: p.hint })),
 );
 
 /** One value a setting may take from a list: its name in a configuration, its label, and a sentence about it. */
@@ -146,11 +146,11 @@ function fieldOf(f: ConfigField): Field {
       : k.type === 'choice'
         ? { kind: 'choice', choices: k.choices.map((c) => ({ value: c.value, label: c.label, hint: c.hint })) }
         : k.type === 'separator'
-          ? { kind: 'separator', choices: SEPARATOR_NAMES.map((s) => ({ value: s.name, label: SEPARATOR_KINDS.find((c) => c.value === s.value)!.label, hint: SEPARATOR_KINDS.find((c) => c.value === s.value)!.hint })) }
+          ? { kind: 'separator', choices: separatorNames().map((s) => ({ value: s.name, label: separatorKinds().find((c) => c.value === s.value)!.label, hint: separatorKinds().find((c) => c.value === s.value)!.hint })) }
           : k.type === 'strength'
-            ? { kind: 'strength', ...range(0, MAX_TARGET_BITS), choices: STRENGTH_NAMES.map((s) => ({ value: s.name, label: s.label, hint: STRENGTH_PRESET_LIST.find((p) => p.id === s.name)!.hint })) }
+            ? { kind: 'strength', ...range(0, limits().maxTargetBits), choices: strengthNames().map((s) => ({ value: s.name, label: s.label, hint: strengthPresets().find((p) => p.id === s.name)!.hint })) }
             : k.type === 'target-length'
-              ? { kind: 'target-length', ...range(TARGET_LENGTH_RANGE.min, TARGET_LENGTH_RANGE.max), choices: [{ value: 'none', label: 'None', hint: 'Toward the maximum length' }] }
+              ? { kind: 'target-length', ...range(limits().targetLength.min, limits().targetLength.max), choices: [{ value: 'none', label: 'None', hint: 'Toward the maximum length' }] }
               : { kind: k.type };
   return {
     key: `${f.group}.${f.name}`,
@@ -163,7 +163,7 @@ function fieldOf(f: ConfigField): Field {
   };
 }
 
-export const FIELDS: readonly Field[] = frozen(CONFIG_FIELDS.map(fieldOf));
+export const FIELDS: readonly Field[] = frozen(configFields().map(fieldOf));
 
 /** The configuration that states nothing but its version: every setting takes its default. */
 export const DEFAULT_CONFIG: Readonly<Config> = frozen(configToJson({ rules: {}, options: 'preset', sentence: {} }));
@@ -239,7 +239,7 @@ export function readRulesText(text: string): { rules: Record<string, ConfigValue
   const tooLong = rulesTextLengthProblem(text);
   if (tooLong) return { rules: {}, understood: [], unsupported: [tooLong] };
   const parsed = parseRuleText(text);
-  const merged = mergeParsedRules(rulesOf(DEFAULT_REQUIREMENTS), parsed);
+  const merged = mergeParsedRules(rulesOf(defaultRequirements()), parsed);
   const rules = Object.fromEntries(merged.fields.map((key) => [reqField(key)!.name, formatValue(reqField(key)!, merged.rules[key])]));
   return { rules, understood: parsed.understood, unsupported: parsed.unsupported };
 }
@@ -252,7 +252,7 @@ export function configToYaml(config: Config): string {
 }
 
 /** tep's own section of a tep.yml, by name with its fields, as the reader takes a front end's sections. */
-const TEP_SECTIONS = { output: Object.entries(OUTPUT_KINDS).map(([name, kind]) => ({ name, kind })) };
+const tepSections = () => ({ output: Object.entries(outputKinds()).map(([name, kind]) => ({ name, kind })) });
 
 /**
  * A configuration read from YAML text, as its JSON form at the current
@@ -261,7 +261,7 @@ const TEP_SECTIONS = { output: Object.entries(OUTPUT_KINDS).map(([name, kind]) =
  * checks it and left out, since a configuration has none.
  */
 export function configFromYaml(text: string): { ok: true; config: Config } | { ok: false; problems: { path?: string; line: number; message: string }[] } {
-  const read = readYaml(text, TEP_SECTIONS);
+  const read = readYaml(text, tepSections());
   if (read.ok) return { ok: true, config: configToJson(read.config) };
   return { ok: false, problems: read.problems.map((p) => ({ ...(p.path ? { path: p.path } : {}), line: p.line, message: p.message })) };
 }
@@ -345,7 +345,8 @@ const isDrawn = (x: unknown): x is DrawnData => {
 export function generate(settings: Settings, request: GenerateRequest = {}): Outcome {
   const { req, sentenceOptions, mappingSettings, typingMode } = settings as unknown as SettingsData;
   const count = request.count ?? 1;
-  if (!Number.isInteger(count) || count < MIN_COUNT || count > MAX_COUNT) return failed(`count must be a whole number from ${MIN_COUNT} to ${MAX_COUNT}; found ${String(count)}.`);
+  const { minCount, maxCount } = limits();
+  if (!Number.isInteger(count) || count < minCount || count > maxCount) return failed(`count must be a whole number from ${minCount} to ${maxCount}; found ${String(count)}.`);
 
   const given = request.sentence;
   const own = typeof given === 'string' ? given : undefined;
@@ -361,7 +362,7 @@ export function generate(settings: Settings, request: GenerateRequest = {}): Out
   const outcome = runInputs(inputsFor(generation, drawn ? { slots: [...drawn.slots], words: [...drawn.words] } : null));
   if (!outcome.ok) return failed(outcome.error);
 
-  const suggestions = presentSuggestions(outcome.suggestions, typingMode, DEFAULT_SORT).map(
+  const suggestions = presentSuggestions(outcome.suggestions, typingMode, defaultSort()).map(
     (s): Suggestion => ({
       password: s.password,
       hint: s.hint,
@@ -386,9 +387,10 @@ export function generate(settings: Settings, request: GenerateRequest = {}): Out
  * (docs/decisions.md, "Limits and caches").
  */
 export function scorePassword(password: string, hint: string, typingMode?: string): Readings {
-  if (password.length > MAX_LENGTH) throw new RangeError(`The password is ${password.length} characters; ${MAX_LENGTH} is the most this tool scores.`);
-  if (hint?.length > MAX_MADE_HINT_LENGTH) throw new RangeError(`The hint is ${hint.length} characters; ${MAX_MADE_HINT_LENGTH} is the most this tool takes.`);
-  const found = typingMode === undefined ? undefined : lookup('typing mode', MODE_NAMES, typingMode);
+  const { maxLength } = limits();
+  if (password.length > maxLength) throw new RangeError(`The password is ${password.length} characters; ${maxLength} is the most this tool scores.`);
+  if (hint?.length > maxMadeHintLength()) throw new RangeError(`The hint is ${hint.length} characters; ${maxMadeHintLength()} is the most this tool takes.`);
+  const found = typingMode === undefined ? undefined : lookup('typing mode', modeNames(), typingMode);
   if (found && !found.ok) throw new RangeError(found.error);
-  return scoreReadings(passwordScores(password, hint, found?.value ?? DEFAULT_TYPING_MODE));
+  return scoreReadings(passwordScores(password, hint, found?.value ?? defaultTypingMode()));
 }

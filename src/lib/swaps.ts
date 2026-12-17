@@ -14,7 +14,7 @@
 
 import type { SWAP_KINDS } from '../catalog/schema';
 import { parseRules, type SwapRule } from '../catalog/swapRules';
-import { catalog, derived } from './catalog';
+import { catalog, derived, limits } from './catalog';
 import { lookupKey } from './keyboard';
 
 export type { SwapRule } from '../catalog/swapRules';
@@ -89,9 +89,6 @@ export const endPreference = (): readonly string[] => catalog().language.swaps.e
 
 // ---------------------------------------------------------------- the user's own
 
-/** The most characters either side of a custom swap may have: Replace is 1 to this many lowercase letters, With at most this many characters. */
-export const MAX_MAPPING_LENGTH = 8;
-const CUSTOM_FROM = new RegExp(`^[a-z]{1,${MAX_MAPPING_LENGTH}}$`);
 
 /**
  * Reason a custom mapping is unusable, or undefined if it is fine. The
@@ -100,8 +97,10 @@ const CUSTOM_FROM = new RegExp(`^[a-z]{1,${MAX_MAPPING_LENGTH}}$`);
  * typing model never allows, and it would be silently skipped anyway.
  */
 export function validateMapping(from: string, to: string): string | undefined {
-  if (!CUSTOM_FROM.test(from)) return `Replace: 1-${MAX_MAPPING_LENGTH} lowercase letters.`;
-  if (to.length > MAX_MAPPING_LENGTH) return `With: at most ${MAX_MAPPING_LENGTH} characters.`;
+  // The most characters either side may have (limits.json's maxMappingLength): Replace is 1 to that many lowercase letters, With at most that many characters.
+  const most = limits().maxMappingLength;
+  if (!/^[a-z]+$/.test(from) || from.length > most) return `Replace: 1-${most} lowercase letters.`;
+  if (to.length > most) return `With: at most ${most} characters.`;
   if (to === from) return 'Replace and With are the same.';
   for (const c of to) {
     if (c === ' ') return 'With: spaces are not allowed.';

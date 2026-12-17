@@ -4,11 +4,23 @@
 // disagree. With them, how the bits read: the time an attacker needs at a
 // few speeds.
 
+import { ZXCVBN_LABELS } from '../catalog/schema';
 import { catalog } from './catalog';
 import { difficultyIn, typingModeLabel, type Difficulty, type TypingMode } from './difficulty';
-import { difficultyAlone, MEMORABILITY_BANDS, scoreCold, STRENGTH_BANDS } from './score';
+import { bands, difficultyAlone, scoreCold } from './score';
 import { rawBits, strengthBits } from './strength';
 import { wordList } from './text';
+import type { ZxcvbnLabel } from './zxcvbnReading';
+
+/** zxcvbn's four words, weakest first: the reading's crack time (zxcvbnBand) picks one. */
+export { ZXCVBN_LABELS };
+export const isZxcvbnLabel = (x: unknown): x is ZxcvbnLabel => (ZXCVBN_LABELS as readonly unknown[]).includes(x);
+
+/** zxcvbn's four words in the app's colour bands (scoring.json): strong and good green, weak yellow, very weak red. */
+export const zxcvbnBands = (): Readonly<Record<ZxcvbnLabel, Band>> => catalog().shared.scoring.zxcvbn.bands;
+
+/** The crack times each word covers (scoring.json), weakest first. */
+export const zxcvbnLevels = (): Readonly<Record<ZxcvbnLabel, string>> => catalog().shared.scoring.zxcvbn.levels;
 
 /** The readings shared by saved entries, the typing test and the public API. */
 export function passwordScores(password: string, hint: string | undefined, mode: TypingMode) {
@@ -21,16 +33,22 @@ export function passwordScores(password: string, hint: string | undefined, mode:
 export type Band = 'high' | 'mid' | 'low';
 
 /** Colour band for a memorability score: green above 75, yellow above 45, red below. */
-export const memorabilityLevel = (score: number): Band => (score > MEMORABILITY_BANDS.green ? 'high' : score > MEMORABILITY_BANDS.yellow ? 'mid' : 'low');
+export const memorabilityLevel = (score: number): Band => {
+  const { green, yellow } = bands().memorability;
+  return score > green ? 'high' : score > yellow ? 'mid' : 'low';
+};
 
 /** Colour band for strength in bits: green from 50 bits, yellow from 40, red below. Give it the figure as shown (rounded), so a badge reading 50 is never yellow. */
-export const strengthLevel = (bits: number): Band => (bits >= STRENGTH_BANDS.green ? 'high' : bits >= STRENGTH_BANDS.yellow ? 'mid' : 'low');
+export const strengthLevel = (bits: number): Band => {
+  const { green, yellow } = bands().strength;
+  return bits >= green ? 'high' : bits >= yellow ? 'mid' : 'low';
+};
 
 /** Colour band for a difficulty level: effortless and easy green, moderate yellow, demanding and hard red. */
 export const difficultyBand = (level: Difficulty['level']): Band => (level <= 1 ? 'high' : level === 2 ? 'mid' : 'low');
 
-/** The word for each strength band, the colour said in words. */
-export const STRENGTH_WORDS: Record<Band, string> = { high: 'high', mid: 'fair', low: 'low' };
+/** The word for each strength band, the colour said in words (scoring.json). */
+export const strengthWords = (): Readonly<Record<Band, string>> => catalog().shared.scoring.strengthWords;
 
 /**
  * The word a strength reads: its band's, never a preset's. The presets are
@@ -38,7 +56,7 @@ export const STRENGTH_WORDS: Record<Band, string> = { high: 'high', mid: 'fair',
  * Strength assumes one who does not, so it reads higher and the presets'
  * words would overstate it. Give it the figure as shown, as for the colour.
  */
-export const strengthWord = (bits: number) => STRENGTH_WORDS[strengthLevel(bits)];
+export const strengthWord = (bits: number) => strengthWords()[strengthLevel(bits)];
 
 export interface Reading {
   /** The badge's word: "Strength", "Raw", "Difficulty", "Memorability". */
@@ -127,16 +145,13 @@ export function scoreReadings({
   };
 }
 
-export const ATTACK_SCENARIOS: readonly { scenario: string; guessesPerSecond: number }[] = [
-  { scenario: 'Online attack, rate limited', guessesPerSecond: 10 },
-  { scenario: 'Stolen database, slow hash (bcrypt)', guessesPerSecond: 1e5 },
-  { scenario: 'Stolen database, fast hash, GPU farm', guessesPerSecond: 1e11 },
-];
+/** The attackers a time to crack is worked out for (scoring.json). */
+export const attackScenarios = (): readonly { scenario: string; guessesPerSecond: number }[] => catalog().shared.scoring.attackScenarios;
 
 /** Average time to guess, i.e. half the space, at a few attacker speeds. */
 export function crackEstimates(bits: number): { scenario: string; guessesPerSecond: number; seconds: number }[] {
   const guesses = 2 ** (bits - 1);
-  return ATTACK_SCENARIOS.map((s) => ({ ...s, seconds: guesses / s.guessesPerSecond }));
+  return attackScenarios().map((s) => ({ ...s, seconds: guesses / s.guessesPerSecond }));
 }
 
 const UNITS = Object.entries({ year: 365.25 * 24 * 3600, day: 24 * 3600, hour: 3600, minute: 60, second: 1 });

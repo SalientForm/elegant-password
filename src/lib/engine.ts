@@ -2,14 +2,13 @@
 // same in the page, in the CLI and in a test: the same inputs always mean the
 // same thing, and the result is plain data that can be stored and restored.
 
-import { DEFAULT_SENTENCE_OPTIONS, fitDrawn, fromSentence, type SentenceOptions } from './fromSentence';
+import { limits } from './catalog';
+import { defaultSentenceOptions, fitDrawn, fromSentence, type SentenceOptions } from './fromSentence';
 import {
   couldBeDrawn,
   drawSentence,
   fittedShortfallWarning,
   keptDraw,
-  MAX_SENTENCE_DRAWS,
-  MAX_TARGET_DRAWS,
   NEAREST_WARNING,
   RequirementsError,
   shortfallWarning,
@@ -44,7 +43,7 @@ function fittedShortfall(suggestions: readonly Suggestion[], req: Requirements, 
  * engine as the user's own sentence.
  */
 export function generate(req: Requirements, options: DrawnSentenceOptions = {}): GenerateResult {
-  const { rng = cryptoRandom, sentence: kept, sentenceOptions = DEFAULT_SENTENCE_OPTIONS } = options;
+  const { rng = cryptoRandom, sentence: kept, sentenceOptions = defaultSentenceOptions() } = options;
   if (kept && !couldBeDrawn(kept.slots, kept.words)) {
     throw new RequirementsError('The kept sentence is not one this tool makes: its shape, or a word in it, is not from the tool\'s lists. Generate a new sentence with the button beside it.');
   }
@@ -55,7 +54,7 @@ export function generate(req: Requirements, options: DrawnSentenceOptions = {}):
       const planShort = draw.plan && !draw.plan.meetsTarget && !draw.nearest;
       const fittedShort = planShort ? [] : fittedShortfall(fitted.suggestions, req, draw.nearest ? 'nearest' : 'fitting');
       // The plan reached the target and fitting took every card below it: another sentence, a few times at most.
-      if (!kept && !planShort && !draw.nearest && fittedShort.length && i < MAX_TARGET_DRAWS) continue;
+      if (!kept && !planShort && !draw.nearest && fittedShort.length && i < limits().maxTargetDraws) continue;
       const warnings = [
         ...(draw.nearest ? [NEAREST_WARNING] : []),
         ...(planShort ? [shortfallWarning(draw.plan!.bits, req)] : fittedShort),
@@ -63,7 +62,7 @@ export function generate(req: Requirements, options: DrawnSentenceOptions = {}):
       ];
       return { ...(draw.plan ? { plan: draw.plan } : {}), separators: fitted.separators, suggestions: fitted.suggestions, warnings, sentence: draw.sentence, words: fitted.words };
     } catch (e) {
-      if (kept || !(e instanceof RequirementsError) || i >= MAX_SENTENCE_DRAWS) throw e;
+      if (kept || !(e instanceof RequirementsError) || i >= limits().maxSentenceDraws) throw e;
     }
   }
 }

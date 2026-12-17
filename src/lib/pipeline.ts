@@ -5,25 +5,24 @@
 // or neither. src/boundaries.test.ts holds both front ends to it. The order
 // the suggestions are shown in is here too (most memorable first, easiest to
 // type first, or strongest first, by the Strength score and not the
-// session's bits), and how long one piece of that work may take: a plain
-// number, since src/lib has no clock and each front end times its own work.
+// session's bits). How long one piece of that work may take is limits.json's
+// slowMs: a plain number, since src/lib has no clock and each front end
+// times its own work.
 
+import type { SORT_ORDERS as SORT_ORDER_IDS } from '../catalog/schema';
+import { catalog, derived } from './catalog';
 import { difficultyIn, type TypingMode } from './difficulty';
 import type { GenerateInputs } from './engine';
 import type { SentenceOptions } from './fromSentence';
 import type { GeneratedSentence, Requirements, Suggestion } from './generate';
 import { activeMappings, type Mapping, type MappingSettings } from './swaps';
 
-/**
- * Longer than this, one piece of work is a failure (the user's line,
- * 2026-10-21): the web app shows its slow-work notice, and
- * `pnpm measure:wizard` fails a tep config question.
- */
-export const SLOW_MS = 2000;
-
-export type SortOrder = 'memorability' | 'difficulty' | 'strength';
-export const SORT_ORDERS: readonly SortOrder[] = ['memorability', 'difficulty', 'strength'];
-export const DEFAULT_SORT: SortOrder = 'difficulty';
+/** The orders suggestions can be shown in (the schema's: each is compared its own way, below). */
+export type SortOrder = (typeof SORT_ORDER_IDS)[number];
+/** The orders, as the choices list them (presets.json). */
+export const sortOrders = (): readonly SortOrder[] => derived('pipeline.sortOrders', (c) => c.shared.presets.choices.sorts.map((s) => s.id));
+/** The order suggestions are shown in until the user picks one (presets.json). */
+export const defaultSort = (): SortOrder => catalog().shared.presets.sortOrders.default;
 
 type Sortable = Pick<Suggestion, 'strength' | 'difficulty' | 'memorability'>;
 
@@ -33,12 +32,11 @@ const BY: Record<SortOrder, (a: Sortable, b: Sortable) => number> = {
   difficulty: (a, b) => a.difficulty.score - b.difficulty.score,
   strength: (a, b) => b.strength - a.strength,
 };
-/** The keys that break an order's ties, in turn. */
-const THEN: Record<SortOrder, readonly SortOrder[]> = { memorability: ['difficulty', 'strength'], difficulty: ['strength', 'memorability'], strength: ['difficulty', 'memorability'] };
 
 /** Sorted by the order's key, then its tie-breakers; what is still tied stays in the order it came (the sort is stable). */
 export function sortSuggestions<T extends Sortable>(suggestions: readonly T[], order: SortOrder): T[] {
-  const keys = [order, ...THEN[order]].map((key) => BY[key]);
+  // The keys that break an order's ties, in turn: presets.json's sortOrders.
+  const keys = [order, ...catalog().shared.presets.sortOrders.then[order]].map((key) => BY[key]);
   return [...suggestions].sort((a, b) => keys.map((by) => by(a, b)).find((d) => d !== 0) ?? 0);
 }
 

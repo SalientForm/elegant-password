@@ -7,41 +7,41 @@
 // core's configuration: the flags that are not settings, and a config
 // file's contents and text with the output section. Pure.
 
-import { SORT_CHOICES } from '../lib/choices';
+import { sortChoices } from '../lib/choices';
+import { catalog, derived, limits } from '../lib/catalog';
 import {
-  FIELDS as CONFIG_FIELDS,
-  MODE_NAMES,
-  OUTPUT_KINDS,
-  SITE_NAMES,
+  configFields,
+  modeNames,
+  outputKinds,
+  siteNames,
   type ConfigField,
   type FieldGroup as ConfigGroup,
   type FieldTarget as ConfigTarget,
 } from '../lib/config/fields';
 import { configToText, emptyModel as emptyConfigModel, sectionLines, type ConfigModel as CoreConfigModel } from '../lib/config/json';
-import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
-import { DEFAULT_SORT } from '../lib/pipeline';
+import { defaultSort } from '../lib/pipeline';
 import { lowerFirst, wordList } from '../lib/text';
-import { FIELD_LABELS, MAX_COUNT, MIN_COUNT } from '../lib/validation';
+import { fieldLabels } from '../lib/validation';
 
 // Parsing, formatting and describing a value, the key path, the names and "did you mean" are the core's, for tep's settings too.
 export {
-  APP_MODE_NAMES,
+  appModeNames,
   closest,
   describeValue,
   formatValue,
   keyPath,
   lookup,
   meant,
-  MODE_NAMES,
+  modeNames,
   modeName,
   parseValue,
   reqField,
-  SEPARATOR_NAMES,
+  separatorNames,
   shownValue,
-  SITE_NAMES,
+  siteNames,
   siteName,
-  STRENGTH_INPUTS,
-  STRENGTH_NAMES,
+  strengthInputs,
+  strengthNames,
   symbolProblem,
   type ConfigField,
   type FieldKind,
@@ -56,24 +56,29 @@ export type FieldTarget = ConfigTarget | { kind: 'output'; key: 'count' | 'sort'
 
 export type CliField = ConfigField<FieldGroup, FieldTarget>;
 
-/** How many passwords tep g makes when the count is not set: at a terminal, and when its output is piped. */
-export const COUNT_AT_TERMINAL = 5;
-export const COUNT_PIPED = 1;
+/** How many passwords tep g makes when the count is not set: at a terminal, and when its output is piped (presets.json's cli). */
+export const countAtTerminal = () => catalog().shared.presets.cli.countAtTerminal;
+export const countPiped = () => catalog().shared.presets.cli.countPiped;
 
-/** The orders, the default first, each with what it puts first: "difficulty (easiest to type first)". */
-const SORT_ORDERS = [...SORT_CHOICES].sort((a, b) => Number(b.value === DEFAULT_SORT) - Number(a.value === DEFAULT_SORT));
 /** What the default order puts first, as a phrase: "easiest to type first". */
-export const DEFAULT_SORT_HINT = lowerFirst(SORT_CHOICES.find((c) => c.value === DEFAULT_SORT)!.hint);
+export const defaultSortHint = () => lowerFirst(sortChoices().find((c) => c.value === defaultSort())!.hint);
 
-export const FIELDS: readonly CliField[] = [
-  ...CONFIG_FIELDS,
-  // Output.
-  { name: 'count', group: 'output', target: { kind: 'output', key: 'count' }, label: FIELD_LABELS.count, description: `How many passwords (${MIN_COUNT}-${MAX_COUNT}); ${COUNT_AT_TERMINAL} at a terminal, ${COUNT_PIPED} when piped`, kind: OUTPUT_KINDS.count },
-  { name: 'sort', group: 'output', target: { kind: 'output', key: 'sort' }, label: 'order', description: `Order: ${wordList(SORT_ORDERS.map((c) => `${c.value} (${lowerFirst(c.hint)})`))}`, kind: OUTPUT_KINDS.sort },
-];
+/** Every setting tep takes: the core's configuration's, then tep's output. */
+export const cliFields = (): readonly CliField[] =>
+  derived('cli.fields', (): readonly CliField[] => {
+    // The orders, the default first, each with what it puts first: "difficulty (easiest to type first)".
+    const orders = [...sortChoices()].sort((a, b) => Number(b.value === defaultSort()) - Number(a.value === defaultSort()));
+    const L = limits();
+    return [
+      ...configFields(),
+      // Output.
+      { name: 'count', group: 'output', target: { kind: 'output', key: 'count' }, label: fieldLabels().count, description: `How many passwords (${L.minCount}-${L.maxCount}); ${countAtTerminal()} at a terminal, ${countPiped()} when piped`, kind: outputKinds().count },
+      { name: 'sort', group: 'output', target: { kind: 'output', key: 'sort' }, label: 'order', description: `Order: ${wordList(orders.map((c) => `${c.value} (${lowerFirst(c.hint)})`))}`, kind: outputKinds().sort },
+    ];
+  });
 
-export const fieldNamed = (name: string) => FIELDS.find((f) => f.name === name);
-export const fieldsIn = (group: FieldGroup) => FIELDS.filter((f) => f.group === group);
+export const fieldNamed = (name: string) => cliFields().find((f) => f.name === name);
+export const fieldsIn = (group: FieldGroup) => cliFields().filter((f) => f.group === group);
 
 /** Short forms of the settings' flags: -n for --count. */
 export const SHORT_SETTINGS: Record<string, string> = { count: 'n' };
@@ -82,9 +87,30 @@ export const SHORT_SETTINGS: Record<string, string> = { count: 'n' };
 export const META_FLAGS = [
   { name: 'config', short: 'c', value: '<file>', description: 'Read settings from this config file instead of ./tep.yml' },
   { name: 'no-config', value: '', description: 'Read no config file, not even ./tep.yml' },
-  { name: 'typing-mode', short: 'm', value: '<mode>', description: `Typing mode: ${MODE_NAMES.map((m) => m.name).join(', ')}; fills in the options that suit it` },
-  { name: 'site', short: 's', value: '<preset>', description: `Site rules preset: ${SITE_NAMES.map((s) => s.name).join(', ')}` },
-  { name: 'rules', value: '<text>', description: `The site's rules as written on its sign-up form ("8-20 characters, one number"), at most ${MAX_RULES_TEXT_LENGTH} characters` },
+  // Read when shown, as the catalogue installed then names the modes, the presets and the cap.
+  {
+    name: 'typing-mode',
+    short: 'm',
+    value: '<mode>',
+    get description() {
+      return `Typing mode: ${modeNames().map((m) => m.name).join(', ')}; fills in the options that suit it`;
+    },
+  },
+  {
+    name: 'site',
+    short: 's',
+    value: '<preset>',
+    get description() {
+      return `Site rules preset: ${siteNames().map((s) => s.name).join(', ')}`;
+    },
+  },
+  {
+    name: 'rules',
+    value: '<text>',
+    get description() {
+      return `The site's rules as written on its sign-up form ("8-20 characters, one number"), at most ${limits().maxRulesTextLength} characters`;
+    },
+  },
   { name: 'sentence', value: '-', description: 'Use your own sentence, read from stdin (or typed, hidden, at a terminal)' },
   { name: 'format', short: 'f', value: '<format>', description: 'table (at a terminal), plain (piped: passwords only) or json' },
   { name: 'copy', value: '', description: 'Also copy the first password to the clipboard' },

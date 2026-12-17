@@ -540,7 +540,7 @@ describe.skipIf(!ON)('the golden master', () => {
 
   it('generation: every typing mode × site preset × strength preset, drawn, kept and given sentences', LONG, async () => {
     const api = await import('./lib/index');
-    const { inputsFor, presentSuggestions, DEFAULT_SORT } = await import('./lib/pipeline');
+    const { inputsFor, presentSuggestions, defaultSort } = await import('./lib/pipeline');
     const { runInputs } = await import('./lib/engine');
     const { scoreReadings } = await import('./lib/readings');
     const { typingLines, twistLine, twistOptionsLine, easedIn, easedLine } = await import('./lib/explain');
@@ -551,7 +551,7 @@ describe.skipIf(!ON)('the golden master', () => {
     const run = (settings: Settings, sentence: string, kept: Drawn | null, seed: number, count = 3) => {
       const outcome = runInputs(inputsFor({ req: { ...settings.req, count }, sentence, sentenceOptions: settings.sentenceOptions, mappingSettings: settings.mappingSettings }, kept), seeded(seed));
       if (!outcome.ok) return { outcome };
-      const suggestions = presentSuggestions(outcome.suggestions, settings.typingMode, DEFAULT_SORT);
+      const suggestions = presentSuggestions(outcome.suggestions, settings.typingMode, defaultSort());
       for (const s of suggestions) pairs.push([s.password, s.hint]);
       return {
         outcome: { ...outcome, suggestions: undefined },
@@ -693,11 +693,11 @@ describe.skipIf(!ON)('the golden master', () => {
   it('rules text: every example in the tests and some of our own, read and applied', LONG, async () => {
     const api = await import('./lib/index');
     const { parseRuleText, applyParsedRules, rulesTextLengthProblem } = await import('./lib/ruleText');
-    const { DEFAULT_REQUIREMENTS } = await import('./lib/generate');
+    const { defaultRequirements } = await import('./lib/generate');
     const read = [...RULE_TEXTS_FROM_TESTS, ...RULE_TEXTS_OWN].map((text) => ({
       text: text.length > 200 ? `${text.slice(0, 200)}… (${text.length})` : text,
       parsed: parseRuleText(text),
-      applied: applyParsedRules(DEFAULT_REQUIREMENTS, parseRuleText(text)),
+      applied: applyParsedRules(defaultRequirements(), parseRuleText(text)),
       package: api.readRulesText(text),
       tooLong: rulesTextLengthProblem(text),
     }));
@@ -764,8 +764,8 @@ describe.skipIf(!ON)('the golden master', () => {
   it('tep: help, every flag, generate under every preset, config and uninstall, wizard transcripts', LONG, async () => {
     const { main } = await import('./cli/main');
     const { fakeIo } = await import('./cli/testing');
-    const { FIELDS, META_FLAGS } = await import('./cli/fields');
-    const { MODE_NAMES, SITE_NAMES } = await import('./lib/config/fields');
+    const { cliFields, META_FLAGS } = await import('./cli/fields');
+    const { modeNames, siteNames } = await import('./lib/config/fields');
     type Step = import('./cli/testing').Step;
 
     const root = mkdtempSync(join(tmpdir(), 'ep-golden-'));
@@ -793,7 +793,7 @@ describe.skipIf(!ON)('the golden master', () => {
       for (const args of [[], ['-h'], ['--help'], ['help'], ['help', 'g'], ['help', 'generate'], ['help', 'config'], ['help', 'uninstall'], ['help', 'help'], ['help', 'nope'], ['g', '--help'], ['g', '-h'], ['config', '--help'], ['uninstall', '--help'], ['--version'], ['-V'], ['-v'], ['--nope'], ['--max-length'], ['gen'], ['nope']]) await tep(args);
 
       // Every setting's flag, with a valid value and invalid ones.
-      for (const f of FIELDS) {
+      for (const f of cliFields()) {
         const k = f.kind;
         const valid: string[][] =
           k.type === 'bool' ? [[`--${f.name}`], [`--no-${f.name}`]]
@@ -810,8 +810,8 @@ describe.skipIf(!ON)('the golden master', () => {
       }
       // The flags that are not settings.
       for (const m of META_FLAGS) await tep(['g', '--no-config', `--${m.name}`, ...(m.value && m.value !== '-' ? ['nonsense'] : [])]);
-      for (const mode of MODE_NAMES) for (const args of [['--typing-mode', mode.name], ['-m', mode.name]]) await tep(['g', '--no-config', ...args]);
-      for (const site of SITE_NAMES) await tep(['g', '--no-config', '--site', site.name, '-n', '2', '--format', 'json']);
+      for (const mode of modeNames()) for (const args of [['--typing-mode', mode.name], ['-m', mode.name]]) await tep(['g', '--no-config', ...args]);
+      for (const site of siteNames()) await tep(['g', '--no-config', '--site', site.name, '-n', '2', '--format', 'json']);
       for (const format of ['table', 'plain', 'json']) await tep(['g', '--no-config', '--format', format, '-n', '3'], { stdoutTTY: true });
       for (const args of [['--mode', 'quick'], ['--typing-mode', 'ten-fingr'], ['--site', 'shortmax'], ['--max-lenght', '20'], ['-x'], ['g'], ['--count', '0'], ['--count', '21'], ['-n', '2', 'extra']]) await tep(['g', '--no-config', ...args]);
       await tep(['g', '--no-config', '--rules', 'Must be 8-20 characters and include at least one number and one of !@#$%', '-n', '2', '--explain'], { stdoutTTY: true });
@@ -827,8 +827,8 @@ describe.skipIf(!ON)('the golden master', () => {
       await tep(['g', '--no-config', '--copy'], { platform: 'darwin', tools: ['pbcopy'] });
 
       // Generate under every typing mode and site preset: drawn and given sentences, at a terminal with --explain, piped, as JSON.
-      for (const mode of MODE_NAMES) {
-        for (const site of SITE_NAMES) {
+      for (const mode of modeNames()) {
+        for (const site of siteNames()) {
           await tep(['g', '--no-config', '-m', mode.name, '-s', site.name, '-n', '2', '--explain', '--no-color'], { stdoutTTY: true });
           await tep(['g', '--no-config', '-m', mode.name, '-s', site.name, '--sentence', '-'], { stdin: 'My cat Pixel sleeps on 3 warm laptops!\n' });
           await tep(['g', '--no-config', '-m', mode.name, '-s', site.name, '--sentence', '-', '-f', 'json', '-n', '2'], { stdin: 'the otters eat their salad at noon' });

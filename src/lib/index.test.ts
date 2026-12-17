@@ -4,12 +4,13 @@
 
 import { describe, expect, it } from 'vitest';
 import * as api from './index';
-import { DEFAULT_REQUIREMENTS } from './generate';
-import { MAX_RULES_TEXT_LENGTH } from './ruleText';
+import { defaultRequirements } from './generate';
+
 import { difficultyIn } from './difficulty';
 import { scoreCold } from './score';
 import { rawBits, strengthBits } from './strength';
 import { scoreReadings } from './readings';
+import { limits } from './catalog';
 
 const {
   APP_MODES,
@@ -67,8 +68,8 @@ describe('the choices', () => {
   it('list every rules, options and sentence key with its default, symbols filled with the default set', () => {
     expect(FIELDS.map((f) => f.section)).toEqual([...Array(8).fill('rules'), ...Array(13).fill('options'), ...Array(7).fill('sentence')]);
     const field = (key: string) => FIELDS.find((f) => f.key === key)!;
-    expect(field('rules.symbols')).toMatchObject({ kind: 'symbols', default: DEFAULT_REQUIREMENTS.allowedSymbols, label: 'Allowed symbols' });
-    expect(field('rules.max-length')).toMatchObject({ kind: 'int', min: 1, max: 128, default: DEFAULT_REQUIREMENTS.maxLength });
+    expect(field('rules.symbols')).toMatchObject({ kind: 'symbols', default: defaultRequirements().allowedSymbols, label: 'Allowed symbols' });
+    expect(field('rules.max-length')).toMatchObject({ kind: 'int', min: 1, max: 128, default: defaultRequirements().maxLength });
     expect(field('options.strength')).toMatchObject({ kind: 'strength', min: 0, max: 256, default: 'everyday' });
     expect(field('options.strength').choices!.map((c) => c.value)).toEqual(STRENGTH_PRESETS.map((p) => p.name));
     expect(field('options.separator')).toMatchObject({ kind: 'separator', default: 'auto' });
@@ -88,7 +89,7 @@ describe('resolveConfig', () => {
   it('resolves the configuration that states nothing to the defaults and the ten-finger options', () => {
     const r = settingsFor(DEFAULT_CONFIG);
     expect(r).toMatchObject({ warnings: [], notes: [], changed: [] });
-    expect(r.settings).toMatchObject({ req: DEFAULT_REQUIREMENTS, typingMode: 'ten-finger' });
+    expect(r.settings).toMatchObject({ req: defaultRequirements(), typingMode: 'ten-finger' });
   });
 
   it('names the keys of every schema problem at once', () => {
@@ -247,7 +248,7 @@ describe('the limits on text, which are those of the front ends\' fields', () =>
   it('generate gives a problem for a sentence over 512 characters, readRulesText reads nothing of text over 2,000, configFromYaml gives one problem for text over 64 KB', () => {
     const { settings } = settingsFor({ version: 2 });
     expect(generate(settings, { sentence: 'word '.repeat(103) })).toEqual({ ok: false, problem: { keys: [], message: 'The sentence is 515 characters; 512 is the most this tool takes. Use a shorter sentence.' } });
-    expect(readRulesText(`8-20 characters ${'x'.repeat(MAX_RULES_TEXT_LENGTH)}`)).toEqual({ rules: {}, understood: [], unsupported: ['The rules text is 2016 characters; 2000 is the most this tool reads. Copy just the password rules.'] });
+    expect(readRulesText(`8-20 characters ${'x'.repeat(limits().maxRulesTextLength)}`)).toEqual({ rules: {}, understood: [], unsupported: ['The rules text is 2016 characters; 2000 is the most this tool reads. Copy just the password rules.'] });
     expect(configFromYaml(`version: 2\n#${'x'.repeat(64 * 1024)}\n`)).toEqual({ ok: false, problems: [{ line: 1, message: 'the text is 64 KB, too big to be a configuration (they are a few hundred bytes).' }] });
   });
 
@@ -275,12 +276,12 @@ describe('readRulesText', () => {
 
   it('takes symbols it rules out from the default set', () => {
     const r = readRulesText('any symbol except ; and ?');
-    expect(r.rules.symbols).toBe([...DEFAULT_REQUIREMENTS.allowedSymbols].filter((c) => c !== ';' && c !== '?').join(''));
+    expect(r.rules.symbols).toBe([...defaultRequirements().allowedSymbols].filter((c) => c !== ';' && c !== '?').join(''));
   });
 
   it('names a rule it cannot keep, and refuses text past the cap whole', () => {
     expect(readRulesText('exactly 300 characters').unsupported).toHaveLength(1);
-    const long = readRulesText(`8-20 characters ${'x'.repeat(MAX_RULES_TEXT_LENGTH)}`);
+    const long = readRulesText(`8-20 characters ${'x'.repeat(limits().maxRulesTextLength)}`);
     expect(long).toMatchObject({ rules: {}, understood: [] });
     expect(long.unsupported).toHaveLength(1);
   });

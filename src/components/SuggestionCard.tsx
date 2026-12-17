@@ -1,13 +1,13 @@
 import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { criterionOf, LEVELS, typingModeLabel, type Difficulty, type TypingMode } from '../lib/difficulty';
+import { criterionOf, levels, typingModeLabel, type Difficulty, type TypingMode } from '../lib/difficulty';
 import { describeRemoved } from '../lib/ease';
 import type { SentenceKind } from '../lib/engine';
 import { capitalInitials, changedWordsOf, easedOf, twistKind, twistOptionsLine, typingLines } from '../lib/explain';
 import { roleLabel, type Suggestion } from '../lib/generate';
 import { keyboardRows, lookupKey } from '../lib/keyboard';
-import { difficultyBand, largeNumber, passwordScores, READING_ORDER, scoreReadings } from '../lib/readings';
-import { MEMORABILITY, scoreCold } from '../lib/score';
-import { ZXCVBN_BAND, ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LEVELS, ZXCVBN_VERSION, zxcvbnLine } from '../lib/zxcvbnReading';
+import { difficultyBand, largeNumber, passwordScores, READING_ORDER, scoreReadings, zxcvbnBands, zxcvbnLevels } from '../lib/readings';
+import { memorabilityWeights, scoreCold } from '../lib/score';
+import { ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_VERSION, zxcvbnLine } from '../lib/zxcvbnReading';
 import type { SelectedEntry } from '../state/selectedStore';
 import { useZxcvbn, type ZxcvbnState } from '../state/zxcvbnCheck';
 import { CopyButton, IconButton, InstantTip, StackTable, TipGroup } from './controls';
@@ -44,9 +44,9 @@ function zxcvbnBadge(state: ZxcvbnState): Badge {
   if (state === 'pending') return { className: 'badge zxcvbn pending', shown: 'zxcvbn…', text: 'zxcvbn: checking…', tip: false };
   if (state === 'failed') return { className: 'badge zxcvbn pending', shown: 'zxcvbn n/a', text: 'zxcvbn: not available (the library did not load)', tip: false };
   return {
-    className: `badge zxcvbn band-${ZXCVBN_BAND[state.label]}`,
+    className: `badge zxcvbn band-${zxcvbnBands()[state.label]}`,
     shown: <>zxcvbn {state.label}</>,
-    text: `${zxcvbnLine(state)}: a second opinion from the zxcvbn library (${ZXCVBN_VERSION}), its crack time for an offline attack on a slow hash, ${largeNumber(ZXCVBN_GUESSES_PER_SECOND)} guesses a second (${state.label}: ${ZXCVBN_LEVELS[state.label]}). Worked out here in this browser; not one of this app's scores`,
+    text: `${zxcvbnLine(state)}: a second opinion from the zxcvbn library (${ZXCVBN_VERSION}), its crack time for an offline attack on a slow hash, ${largeNumber(ZXCVBN_GUESSES_PER_SECOND)} guesses a second (${state.label}: ${zxcvbnLevels()[state.label]}). Worked out here in this browser; not one of this app's scores`,
   };
 }
 
@@ -194,7 +194,7 @@ function KeyboardMap({ text }: { text: string }) {
 function DifficultyTable({ difficulty }: { difficulty: Difficulty }) {
   const rows = difficulty.criteria.map(({ id, value, level, points }) => {
     const criterion = criterionOf(id, difficulty.mode);
-    const pip = <span className={`pip band-${difficultyBand(level)}`}>{LEVELS[level]}</span>;
+    const pip = <span className={`pip band-${difficultyBand(level)}`}>{levels()[level]}</span>;
     return { title: criterion.measures, cells: [criterion.name, criterion.format(value), pip, <>{points % 1 ? points.toFixed(1) : points} / {criterion.weight}</>] };
   });
   return <StackTable head={['Criterion', 'Measured', 'Level', 'Points']} rows={rows} />;
@@ -403,11 +403,11 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
                       .map((w) => (w.form === 'dropped' ? `“${w.word}” was dropped` : `“${w.word}” became “${w.text}” (${[...w.text].length} of ${[...w.word].length} letters)`))
                       .join(', ')}`
                   : ''}
-                . Fidelity {Math.round(memo.fidelity * 100)}%, worth {MEMORABILITY.fidelityWeight * 100}% of the score.
+                . Fidelity {Math.round(memo.fidelity * 100)}%, worth {memorabilityWeights().fidelityWeight * 100}% of the score.
               </li>
               <li>
-                {[...password].length} characters: brevity {Math.round(memo.brevity * 100)}% (full marks at {MEMORABILITY.shortAt} or fewer, none at{' '}
-                {MEMORABILITY.longAt} or more), worth {MEMORABILITY.brevityWeight * 100}%.
+                {[...password].length} characters: brevity {Math.round(memo.brevity * 100)}% (full marks at {memorabilityWeights().shortAt} or fewer, none at{' '}
+                {memorabilityWeights().longAt} or more), worth {memorabilityWeights().brevityWeight * 100}%.
               </li>
               <li>
                 {memo.swappedWords === 0

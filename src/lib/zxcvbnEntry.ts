@@ -8,7 +8,7 @@ import { readingOf, type ZxcvbnReading } from './zxcvbnReading';
 export type { ZxcvbnLabel, ZxcvbnReading } from './zxcvbnReading';
 
 /**
- * The most characters a password may have: MAX_LENGTH in validation.ts, as
+ * The most characters a password may have: limits.json's maxLength, as
  * scorePassword's. Written out here so that the built entry still loads
  * nothing but zxcvbn; a test holds the two together.
  */

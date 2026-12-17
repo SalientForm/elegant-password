@@ -9,6 +9,7 @@
 // swap manager's (src/lib/swaps.ts).
 
 import { Capped, memo } from './cache';
+import { limits } from './catalog';
 import { weightedIndex, type RandomSource } from './random';
 import { mappingKey, type Mapping } from './swaps';
 import { letterCount } from './text';
@@ -82,11 +83,12 @@ function candidatesFor(word: string, mappings: readonly Mapping[], protectStart:
   return out;
 }
 
-/**
- * The most characters written out for one word's spellings: every way of
- * placing twists on the word writes it once, and the ways grow with the
- * word's length to the power of the twists. So a word takes only as many
- * twists as this allows: three on any word up to some 20 letters (15 of
+/*
+ * The spelling budget (limits.json's spellingBudget, 2^19): the most
+ * characters written out for one word's spellings. Every way of placing
+ * twists on the word writes it once, and the ways grow with the word's
+ * length to the power of the twists. So a word takes only as many twists
+ * as it allows: three on any word up to some 20 letters (15 of
  * nothing but letters with several swaps), two up to some 40, one beyond.
  * What is left out are the spellings with more twists on that one word, for
  * the draw and for the count alike, so the count is exact for what can be
@@ -94,11 +96,10 @@ function candidatesFor(word: string, mappings: readonly Mapping[], protectStart:
  * of the tool's lists needs is 7,424 characters; the budget is there for
  * the user's own sentences and for passwords read in the tester.
  */
-export const SPELLING_BUDGET = 2 ** 19;
 
 /**
  * The most twists, up to `max`, whose every placement on the word is within
- * SPELLING_BUDGET. Counted, not walked: `ways[p]` is the number of sets of
+ * the spelling budget. Counted, not walked: `ways[p]` is the number of sets of
  * the current size, none overlapping another, that start at position p or
  * after it.
  */
@@ -107,11 +108,12 @@ function depthWithin(length: number, candidates: readonly Candidate[], max: numb
   for (const c of candidates) endsAt[c.start]!.push(c.end);
   let ways = new Array<number>(length + 1).fill(1); // one set of no twists
   let written = 1;
+  const budget = limits().spellingBudget;
   for (let depth = 1; depth <= max && ways[0]! > 0; depth++) {
     const next = new Array<number>(length + 1).fill(0);
     for (let p = length - 1; p >= 0; p--) next[p] = endsAt[p]!.reduce((n, end) => n + ways[end]!, next[p + 1]!);
     written += next[0]!;
-    if (written * length > SPELLING_BUDGET) return depth - 1;
+    if (written * length > budget) return depth - 1;
     ways = next;
   }
   return max;

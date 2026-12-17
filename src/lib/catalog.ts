@@ -29,6 +29,12 @@ export function catalog(): Catalog {
   return installed ?? bundled();
 }
 
+/**
+ * The limits and work budgets (shared/limits.json), read often enough to
+ * have an accessor of their own: `limits().maxLength`.
+ */
+export const limits = () => (installed ?? bundled()).shared.limits;
+
 /** Tables built so far, by catalogue, then by key. A catalogue no longer installed or held takes its tables with it. */
 const tables = new WeakMap<Catalog, Map<string, unknown>>();
 /** The last catalogue a table was asked of, and its tables: the core asks in tight loops, nearly always of the same one. */

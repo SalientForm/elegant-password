@@ -47,13 +47,13 @@
 // a random swap and be charged as one.
 
 import { Capped, memo } from './cache';
-import { derived } from './catalog';
+import { catalog, derived } from './catalog';
 import { scoreDifficulty, type Difficulty } from './difficulty';
 import { comforts, grammar, initialsOf, isListWord, isMadeUpNoun, madeUpNouns, pools, shapes, twoLettersOf, type Comfort, type Slot } from './grammar';
 import { typingProfile, type TypingProfile } from './keyboard';
 import { twoLetter } from './language';
 import { easedText, clearEaseCache } from './ease';
-import { BITS_PER_ENGLISH_LETTER, collapseRuns, isMemorableDigits, MEMORABLE_DIGITS_CHOICES } from './strength';
+import { collapseRuns, isMemorableDigits, strengthFigures } from './strength';
 import { dropVowels, normalizeSentence, smallWords, trimInterior } from './text';
 import { builtInMappings, type Mapping } from './swaps';
 import { spellingsOf, twistOutcomes, type Spelling, clearSpellingCache } from './twists';
@@ -95,13 +95,15 @@ export interface Memorability {
   sameSize: number;
   /** Hint words with a random swap; deliberate swaps are not counted. */
   swappedWords: number;
-  /** Points taken off for the random swaps (at most MEMORABILITY.maxSwapPenalty). */
+  /** Points taken off for the random swaps (at most memorabilityWeights().maxSwapPenalty). */
   swapPenalty: number;
 }
 
-export const MEMORABILITY = { fidelityWeight: 0.6, brevityWeight: 0.4, shortAt: 16, longAt: 48, swapPenalty: 5, maxSwapPenalty: 20 } as const;
+/** Memorability's weights (scoring.json): fidelity's and brevity's, the lengths brevity falls between, and what a random swap costs. */
+export const memorabilityWeights = () => catalog().shared.scoring.memorability;
 
 export function memorabilityOf(password: string, words: readonly ScoredWord[]): Memorability {
+  const weights = memorabilityWeights();
   const credits = words.map((w) => {
     if (w.form === 'dropped') return 0;
     // A deliberately swapped word is the whole word as this tool types it ("cool" as "cul"), so its full length is its swapped spelling's.
@@ -111,10 +113,10 @@ export function memorabilityOf(password: string, words: readonly ScoredWord[]): 
   });
   const fidelity = credits.length ? credits.reduce((a, b) => a + b, 0) / credits.length : 0;
   const length = [...password].length;
-  const brevity = Math.min(1, Math.max(0, 1 - (length - MEMORABILITY.shortAt) / (MEMORABILITY.longAt - MEMORABILITY.shortAt)));
+  const brevity = Math.min(1, Math.max(0, 1 - (length - weights.shortAt) / (weights.longAt - weights.shortAt)));
   const swappedWords = words.filter((w) => w.twists > 0).length;
-  const penalty = Math.min(MEMORABILITY.maxSwapPenalty, swappedWords * MEMORABILITY.swapPenalty);
-  const score = Math.max(0, Math.round(100 * (MEMORABILITY.fidelityWeight * fidelity + MEMORABILITY.brevityWeight * brevity) - penalty));
+  const penalty = Math.min(weights.maxSwapPenalty, swappedWords * weights.swapPenalty);
+  const score = Math.max(0, Math.round(100 * (weights.fidelityWeight * fidelity + weights.brevityWeight * brevity) - penalty));
   return { score, fidelity, brevity, sameSize: credits.filter((c) => c >= 1).length, swappedWords, swapPenalty: penalty };
 }
 
@@ -532,9 +534,8 @@ function measureMatch(words: readonly string[], scored: readonly ScoredWord[], s
   return { template: [...slots], comfort, sizes, bits };
 }
 
-/** Badge colour bands: strength in bits (green from 50, yellow from 40, red below) and memorability out of 100. */
-export const STRENGTH_BANDS = { green: 50, yellow: 40 } as const;
-export const MEMORABILITY_BANDS = { green: 75, yellow: 45 } as const;
+/** Badge colour bands (scoring.json): strength in bits (green from 50, yellow from 40, red below) and memorability out of 100. */
+export const bands = () => catalog().shared.scoring.bands;
 
 /** The smallest of the tool's lists containing a word, or undefined. */
 function smallestPoolFor(word: string): readonly string[] | undefined {
@@ -553,12 +554,12 @@ function smallestPoolFor(word: string): readonly string[] | undefined {
  */
 export function wordBitsFromText(w: ScoredWord): number {
   if (w.form === 'dropped') return 0;
-  if (/^[0-9]+$/.test(w.word)) return isMemorableDigits(w.word) ? Math.log2(MEMORABLE_DIGITS_CHOICES) : w.word.length * Math.log2(10);
+  if (/^[0-9]+$/.test(w.word)) return isMemorableDigits(w.word) ? Math.log2(strengthFigures().memorableDigitsChoices) : w.word.length * Math.log2(10);
   const pool = smallestPoolFor(w.word);
   if (w.form === 'initial') return Math.log2(pool ? initialsOf(pool).length : 26);
   if (pool) return Math.log2(pool.length);
   // English-like text; a word of one or two letters is at least one pick of a letter, as an initial is.
-  return Math.max(Math.log2(26), collapseRuns(w.word).length * BITS_PER_ENGLISH_LETTER);
+  return Math.max(Math.log2(26), collapseRuns(w.word).length * strengthFigures().bitsPerLetter);
 }
 
 const choose = (n: number, k: number) => {

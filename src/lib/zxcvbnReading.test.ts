@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { scorePassword } from './index';
-import { MAX_LENGTH } from './validation';
+
 import { zxcvbnReading } from './zxcvbnEntry';
-import { ZXCVBN_BAND, ZXCVBN_LABELS, zxcvbnBand, zxcvbnLine } from './zxcvbnReading';
+import { zxcvbnBand, zxcvbnLine } from './zxcvbnReading';
+import { zxcvbnBands, ZXCVBN_LABELS } from './readings';
+import { limits } from './catalog';
 
 describe("reading zxcvbn's crack time", () => {
   it('turns crack times into four words', () => {
@@ -24,14 +26,14 @@ describe("reading zxcvbn's crack time", () => {
 
 describe("zxcvbn's colour bands", () => {
   it('puts strong and good in green, weak in yellow and very weak in red', () => {
-    expect(ZXCVBN_LABELS.map((l) => ZXCVBN_BAND[l])).toEqual(['low', 'mid', 'high', 'high']);
+    expect(ZXCVBN_LABELS.map((l) => zxcvbnBands()[l])).toEqual(['low', 'mid', 'high', 'high']);
   });
 });
 
 describe("the package's zxcvbn entry", () => {
   it('reads a password of up to 128 characters and refuses a longer one at once, in the words scorePassword uses', async () => {
     // zxcvbn's matching grows faster than the password: 2,000 letters took 37 s. No length is left open.
-    const longest = 'a'.repeat(MAX_LENGTH);
+    const longest = 'a'.repeat(limits().maxLength);
     expect((await zxcvbnReading(longest)).label).toBe('very weak');
     const refusal = (call: () => unknown) => { try { call(); } catch (e) { return e as Error; } return undefined; };
     for (const over of [`${longest}a`, 'ab1!'.repeat(500), 'a'.repeat(100_000)]) {
@@ -39,7 +41,7 @@ describe("the package's zxcvbn entry", () => {
       const refused = await zxcvbnReading(over).then(() => undefined, (e: Error) => e);
       expect(performance.now() - started).toBeLessThan(100);
       expect(refused).toBeInstanceOf(RangeError);
-      expect(refused!.message).toBe(`The password is ${over.length} characters; ${MAX_LENGTH} is the most this tool scores.`);
+      expect(refused!.message).toBe(`The password is ${over.length} characters; ${limits().maxLength} is the most this tool scores.`);
       expect(refused!.message).toBe(refusal(() => scorePassword(over, ''))!.message);
     }
   });

@@ -1,11 +1,12 @@
-import {writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkRequirements, DEFAULT_REQUIREMENTS } from '../lib/generate';
-import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
+import { checkRequirements, defaultRequirements } from '../lib/generate';
+
 import { EXIT } from './errors';
 import { main, VERSION } from './main';
 import { fakeIo, scratch, type FakeIo } from './testing';
+import { limits } from '../lib/catalog';
 
 async function run(args: string[], over: Parameters<typeof fakeIo>[0] = {}): Promise<{ code: number; io: FakeIo }> {
   const io = fakeIo(over);
@@ -32,7 +33,7 @@ describe('tep g: output', () => {
     expect(code).toBe(EXIT.ok);
     const lines = io.out().trimEnd().split('\n');
     expect(lines).toHaveLength(1);
-    expect(checkRequirements(lines[0]!, DEFAULT_REQUIREMENTS).every((c) => c.met)).toBe(true);
+    expect(checkRequirements(lines[0]!, defaultRequirements()).every((c) => c.met)).toBe(true);
     expect(io.err()).toBe('tep g: note: Config: none (no tep.yml in /nonexistent-tep-test-dir)\n'); // which config the settings came from is always said; piped, on stderr
     expect((await run(['g', '--quiet'])).io.err()).toBe('');
   });
@@ -146,7 +147,7 @@ describe('tep g: contradictions (exit 3)', () => {
     expect(squeeze.io.err()).toMatch(/warning: no sentence tep draws fits these settings, so the nearest was drawn and fitted to them:\n {2}No made-up sentence fits between 12 and 12 characters with 8 uppercase letters, 1 digit and 1 symbol\./);
     expect(squeeze.io.err()).toMatch(/required uppercase letters: 8 \(from --min-uppercase\)/); // the counts are among the values, with their sources
     expect(squeeze.io.err()).toMatch(/Fix: To draw a sentence that fits exactly, raise the maximum length to \d+ or more \(--max-length\)\./); // fewer capitals alone would not help here, so that is not offered
-    for (const p of squeeze.io.out().trim().split('\n')) expect(checkRequirements(p, { ...DEFAULT_REQUIREMENTS, minUppercase: 8, maxLength: 12 }).every((c) => c.met), p).toBe(true);
+    for (const p of squeeze.io.out().trim().split('\n')) expect(checkRequirements(p, { ...defaultRequirements(), minUppercase: 8, maxLength: 12 }).every((c) => c.met), p).toBe(true);
   });
 
   it('names each problem, its values and where each came from, and a fix; nothing on stdout', async () => {
@@ -274,7 +275,7 @@ describe('tep g: the command line (exit 2)', () => {
   });
   it('rules text with no rules', () => usage(['--rules', 'hello'], '--rules: no password rules found in "hello".'));
   it('rules text past the core\'s cap, refused whole', () =>
-    usage(['--rules', `8-20 characters ${'x'.repeat(MAX_RULES_TEXT_LENGTH)}`], '--rules: the rules text is too long to read.', new RegExp(`^The rules text is ${MAX_RULES_TEXT_LENGTH + 16} characters; ${MAX_RULES_TEXT_LENGTH} is the most this tool reads`)));
+    usage(['--rules', `8-20 characters ${'x'.repeat(limits().maxRulesTextLength)}`], '--rules: the rules text is too long to read.', new RegExp(`^The rules text is ${limits().maxRulesTextLength + 16} characters; ${limits().maxRulesTextLength} is the most this tool reads`)));
   it('refuses rules text it cannot keep, never making a password that breaks it', async () => {
     // The audit's case: "exactly 300" once came back as 256 characters with exit 0.
     const { code, io } = await run(['g', '--no-config', '--rules', 'exactly 300 characters', '--sentence', '-', '--format', 'json'], { stdin: 'ducks\n' });

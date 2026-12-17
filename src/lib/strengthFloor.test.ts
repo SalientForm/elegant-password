@@ -4,18 +4,18 @@
 // tests hold the rest. Strength itself never sees the tool's lists; the
 // tests use them to check it.
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
+import { defaultRequirements, type Requirements } from './generate';
 import { generate } from './engine';
 import { catalog } from './catalog';
 import { madeUpNouns, pools, twoLettersOf } from './grammar';
 import { activeMappings, DEFAULT_MAPPING_SETTINGS } from './swaps';
-import { MINIMAL_BITS, MODE_PROFILES, withProfile } from './modeProfiles';
+import { minimalBits, modeProfiles, withProfile } from './modeProfiles';
 import { letterBits } from './strength';
 import { seeded } from './testRandom';
 import type { TypingMode } from './difficulty';
 
 const mappings = activeMappings(DEFAULT_MAPPING_SETTINGS);
-const MODES = Object.keys(MODE_PROFILES) as TypingMode[];
+const MODES = Object.keys(modeProfiles()) as TypingMode[];
 const BATCHES = 20;
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const hasVowel = (w: string) => [...w.toLowerCase()].some((c) => catalog().language.language.strengthVowels.includes(c));
@@ -53,16 +53,16 @@ describe('Strength against the bits', { timeout: 60_000 }, () => {
   // docs/decisions.md (Scoring).
   it('is never below the exact figure less the separator\'s draw in a shortest plan, made-up nouns or not', () => {
     for (const mode of MODES) {
-      const base = withProfile(DEFAULT_REQUIREMENTS, mode).req;
+      const base = withProfile(defaultRequirements(), mode).req;
       for (const madeUp of [0, 2]) {
-        for (const c of cards({ ...base, targetBits: MINIMAL_BITS, shortest: true, madeUp })) expect(c.strength, `${mode} ${c.password}`).toBeGreaterThanOrEqual(c.exact - c.draw - 1e-9);
+        for (const c of cards({ ...base, targetBits: minimalBits(), shortest: true, madeUp })) expect(c.strength, `${mode} ${c.password}`).toBeGreaterThanOrEqual(c.exact - c.draw - 1e-9);
       }
     }
   });
 
   it('without made-up nouns, outside shortest plans, is below the card\'s bits less the draw for at most 3 % of cards, by at most 4.5 bits, and below the bits for at most 13 %, by at most 8', () => {
-    for (const mode of MODES.filter((m) => !MODE_PROFILES[m].values.shortest)) {
-      const base = withProfile(DEFAULT_REQUIREMENTS, mode).req;
+    for (const mode of MODES.filter((m) => !modeProfiles()[m].values.shortest)) {
+      const base = withProfile(defaultRequirements(), mode).req;
       for (const shape of [{}, { initials: 3 }, { shorthand: 3 }, { glue: true }]) {
         const all = cards({ ...base, ...shape });
         const label = `${mode} ${JSON.stringify(shape)}`;

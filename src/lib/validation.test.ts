@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REQUIREMENTS, plan, separatorsFor, type Requirements } from './generate';
+import { defaultRequirements, plan, separatorsFor, type Requirements } from './generate';
 import { fromSentence } from './fromSentence';
 import { scoreCold } from './score';
 import { generate } from './engine';
 import { seeded } from './testRandom';
 import { allowedSymbolSet, ignoredSymbols, RequirementsError, ruleProblems, separatorProblem, validate } from './validation';
 
-const req = (over: Partial<Requirements> | Record<string, unknown>): Requirements => ({ ...DEFAULT_REQUIREMENTS, ...over }) as Requirements;
+const req = (over: Partial<Requirements> | Record<string, unknown>): Requirements => ({ ...defaultRequirements(), ...over }) as Requirements;
 /** The fields of each problem, for compact expectations. */
 const fieldsOf = (over: Partial<Requirements> | Record<string, unknown>) => ruleProblems(req(over)).map((p) => p.fields);
 const messages = (over: Partial<Requirements> | Record<string, unknown>) => ruleProblems(req(over)).map((p) => p.message);
 
 describe('ruleProblems', () => {
   it('finds nothing in the defaults', () => {
-    expect(ruleProblems(DEFAULT_REQUIREMENTS)).toEqual([]);
+    expect(ruleProblems(defaultRequirements())).toEqual([]);
   });
 
   it('length: each bound a whole number from 1 to 128, and the minimum not above the maximum', () => {
@@ -93,7 +93,7 @@ describe('ruleProblems', () => {
   });
 
   it('is what the engine checks: validate throws the first problem, so nothing is ever made from a contradiction', () => {
-    expect(() => validate(DEFAULT_REQUIREMENTS)).not.toThrow();
+    expect(() => validate(defaultRequirements())).not.toThrow();
     expect(() => validate(req({ minLength: 40, maxLength: 32, count: 0 }))).toThrow(new RequirementsError('The minimum length (40) is above the maximum (32).'));
     expect(() => generate(req({ minSymbols: 1, allowedSymbols: '' }))).toThrow(/no symbols are allowed/);
   });
@@ -103,13 +103,13 @@ describe('the symbols field', () => {
   it('uses keyboard symbols once each, and names everything else as not used', () => {
     expect(allowedSymbolSet({ allowedSymbols: '!!@a1 é#' })).toEqual(['!', '@', '#']);
     expect(ignoredSymbols('!!@a1 é#')).toEqual(['a', '1', ' ', 'é']);
-    expect(ignoredSymbols(DEFAULT_REQUIREMENTS.allowedSymbols)).toEqual([]);
+    expect(ignoredSymbols(defaultRequirements().allowedSymbols)).toEqual([]);
   });
 });
 
 describe('the Automatic separator', () => {
   it('draws from every allowed symbol that is comfortable to type and does not read as a vowel, else a space, else none', () => {
-    expect(separatorsFor(DEFAULT_REQUIREMENTS)).toEqual(['#', '$', '%', '^', '&', '*', '.', ',', '?', ';']);
+    expect(separatorsFor(defaultRequirements())).toEqual(['#', '$', '%', '^', '&', '*', '.', ',', '?', ';']);
     expect(separatorsFor(req({ allowedSymbols: '!@#$%&*' }))).toEqual(['#', '$', '%', '&', '*']); // "!" is a pinky stretch, and "@" reads as an "a"
     expect(separatorsFor(req({ allowedSymbols: '!@|', avoidPinkyStretch: false }))).toEqual([' ']); // every one reads as a vowel
     expect(separatorsFor(req({ shiftReach: true }))).toEqual(['#', '.', ',', '?', ';']);
@@ -142,11 +142,11 @@ describe('the Automatic separator', () => {
   });
 
   it('is the default, and draws one separator for each password, the same in every gap, adding log2 of the choices to its bits', () => {
-    expect(DEFAULT_REQUIREMENTS.separator).toBe('auto');
-    const choices = separatorsFor(DEFAULT_REQUIREMENTS);
+    expect(defaultRequirements().separator).toBe('auto');
+    const choices = separatorsFor(defaultRequirements());
     const drawn = new Set<string>();
     for (let seed = 1; seed <= 12; seed++) {
-      const r = generate({ ...DEFAULT_REQUIREMENTS, count: 5 }, { rng: seeded(seed) });
+      const r = generate({ ...defaultRequirements(), count: 5 }, { rng: seeded(seed) });
       expect(r.separators).toEqual(choices);
       for (const s of r.suggestions) {
         expect(choices).toContain(s.separator);
@@ -171,13 +171,13 @@ describe('the Automatic separator', () => {
   });
 
   it('counts the draw once in the plan: a separator row, and Shortest cut to the target less the draw', () => {
-    const auto = plan(DEFAULT_REQUIREMENTS).plan;
-    const semicolon = plan({ ...DEFAULT_REQUIREMENTS, separator: ';' }).plan;
+    const auto = plan(defaultRequirements()).plan;
+    const semicolon = plan({ ...defaultRequirements(), separator: ';' }).plan;
     expect(auto.template).toEqual(semicolon.template);
     expect(auto.bits).toBeCloseTo(semicolon.bits + Math.log2(10), 10);
     expect(auto.breakdown.at(-1)).toEqual({ slot: 'separator', label: 'separator', poolSize: 10, bits: Math.log2(10) });
     expect(semicolon.breakdown.some((b) => b.slot === 'separator')).toBe(false);
-    const shortest = { ...DEFAULT_REQUIREMENTS, shortest: true, targetBits: 40 };
+    const shortest = { ...defaultRequirements(), shortest: true, targetBits: 40 };
     const cut = plan(shortest).plan;
     expect(cut.bits).toBeGreaterThanOrEqual(40);
     expect(cut.bits - Math.log2(10)).toBeLessThan(40);

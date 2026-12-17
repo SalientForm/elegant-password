@@ -4,18 +4,19 @@
 // answer can contradict another; if one ever gets through, that is a bug,
 // said at once, and the question is asked again without it.
 
-import { DEFAULT_APP_MODE } from '../lib/choices';
+import { catalog } from '../lib/catalog';
+import { defaultAppMode } from '../lib/choices';
 import { drawProblems, warningsOf } from '../lib/consistency';
-import { DEFAULT_TYPING_MODE } from '../lib/difficulty';
+import { defaultTypingMode } from '../lib/difficulty';
 import { runInputs } from '../lib/engine';
 import { fitFixes } from '../lib/fitFixes';
-import { DEFAULT_SENTENCE_OPTIONS, type SentenceOptions } from '../lib/fromSentence';
+import { defaultSentenceOptions, type SentenceOptions } from '../lib/fromSentence';
 import { DEFAULT_MAPPING_SETTINGS } from '../lib/swaps';
 import { modeLabel } from '../lib/modeProfiles';
-import { DEFAULT_SORT, inputsFor, presentSuggestions, type SortOrder } from '../lib/pipeline';
+import { defaultSort, inputsFor, presentSuggestions, type SortOrder } from '../lib/pipeline';
 import { scoreReadings } from '../lib/readings';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../lib/ruleText';
-import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
+import { defaultSitePreset } from '../lib/sitePresets';
 import { capitalise, lowerFirst } from '../lib/text';
 import {
   bitsShape,
@@ -44,16 +45,19 @@ import {
   type Where,
 } from './constraints';
 import { CliError, EXIT, ISSUES } from './errors';
-import { COUNT_PIPED, describeValue, fieldNamed, fieldsIn, SITE_NAMES, siteName, type CliField, type ConfigModel } from './fields';
+import { countPiped, describeValue, fieldNamed, fieldsIn, siteNames, siteName, type CliField, type ConfigModel } from './fields';
 import { Cancelled, wrapHanging, type Prompter } from './io';
 import { explainProblem, explainWarning, FIT_FIXES_INTRO, fitFixLines, type Refer } from './messages';
 import { badges, PLAIN } from './output';
 
 /** The site preset pasted rules and a file without one start from, by name. */
-const DEFAULT_SITE = siteName(DEFAULT_SITE_PRESET);
+const defaultSite = () => siteName(defaultSitePreset());
 
-/** The order rules are asked in, each limiting the next (spec §7.1). */
-const RULE_ORDER = ['min-length', 'max-length', 'symbols', 'spaces', 'min-uppercase', 'min-digits', 'min-symbols']; // a lowercase count comes from pasted rules, a flag or the file, never asked: sites almost never set one
+/**
+ * The order rules are asked in, each limiting the next (spec §7.1), presets.json's cli.wizard.ruleOrder. A lowercase
+ * count comes from pasted rules, a flag or the file, never asked: sites almost never set one.
+ */
+const ruleOrder = () => catalog().shared.presets.cli.wizard.ruleOrder;
 
 /** What the wizard can be told to do instead of the real thing, for tests of the bug path. */
 export interface WizardHooks {
@@ -89,11 +93,11 @@ export function reviewLines(a: Answers): ReviewLine[] {
   const value = (f: CliField) => describeValue(f, valueIn(a, f));
   const names = (fields: readonly CliField[]) => fields.map((f) => f.name);
   const fieldLine = (f: CliField, label = `  ${capitalise(f.label)}`, shown = value(f)) => ({ label, value: shown, edit: f, fields: [f.name] });
-  const mode = modeLabel(a.typingMode ?? DEFAULT_TYPING_MODE);
+  const mode = modeLabel(a.typingMode ?? defaultTypingMode());
   lines.push({ label: 'Typing mode', value: mode, edit: 'mode', fields: ['mode'] });
 
   const rules = fieldsIn('rules');
-  const preset = a.site ? SITE_NAMES.find((s) => s.name === a.site)! : undefined;
+  const preset = a.site ? siteNames().find((s) => s.name === a.site)! : undefined;
   const ruleLines = preset ? rules.filter((f) => f.name in a.rules) : rules;
   lines.push({
     label: 'Site rules',
@@ -108,7 +112,7 @@ export function reviewLines(a: Answers): ReviewLine[] {
   const used = options.filter((f) => !unused.has(f.name));
   if (typeof a.options === 'object') lines.push({ label: 'Options', value: 'set one by one:', edit: 'options-how', fields: names(options.filter((f) => unused.has(f.name))) }, ...used.map((f) => fieldLine(f)));
   else lines.push({ label: 'Options', value: `the ${mode} preset: ${used.map((f) => `${f.label} ${value(f)}`).join(', ')}`, edit: 'options-how', fields: names(options) });
-  for (const f of fieldsIn('output')) lines.push(fieldLine(f, capitalise(f.name === 'count' ? 'count' : f.label), f.name === 'count' && !('count' in a.output) ? `${value(f)} at a terminal, ${COUNT_PIPED} when piped` : value(f)));
+  for (const f of fieldsIn('output')) lines.push(fieldLine(f, capitalise(f.name === 'count' ? 'count' : f.label), f.name === 'count' && !('count' in a.output) ? `${value(f)} at a terminal, ${countPiped()} when piped` : value(f)));
   return lines.map((l, i) => ({ ...l, n: i + 1 }));
 }
 
@@ -146,8 +150,8 @@ export function modelOf({ loadedOptions, dropped, ...a }: Answers): ConfigModel 
   const unused = unusedOptions(a);
   return {
     ...a,
-    appMode: a.appMode ?? DEFAULT_APP_MODE,
-    typingMode: a.typingMode ?? DEFAULT_TYPING_MODE,
+    appMode: a.appMode ?? defaultAppMode(),
+    typingMode: a.typingMode ?? defaultTypingMode(),
     rules: a.site ? a.rules : rulesOf(a),
     options: typeof a.options === 'object' ? valuesOf(fieldsIn('options').filter((f) => !unused.has(f.name) || loadedOptions?.includes(f.name)), reqOf(a)) : 'preset',
   };
@@ -155,7 +159,7 @@ export function modelOf({ loadedOptions, dropped, ...a }: Answers): ConfigModel 
 
 /** The answers a loaded config stands for. Rules a file leaves out are the defaults, as tep g reads them; options set one by one are the file's over the mode's preset. */
 export function answersOf(model: ConfigModel): Answers {
-  const a: Answers = { ...model, typingMode: model.typingMode ?? DEFAULT_TYPING_MODE, rules: { ...(model.site ? {} : rulesOf({ ...noAnswers(), site: DEFAULT_SITE })), ...model.rules } };
+  const a: Answers = { ...model, typingMode: model.typingMode ?? defaultTypingMode(), rules: { ...(model.site ? {} : rulesOf({ ...noAnswers(), site: defaultSite() })), ...model.rules } };
   return model.options === 'preset' ? a : { ...a, loadedOptions: Object.keys(model.options), options: { ...valuesOf(fieldsIn('options'), presetReq(a)), ...model.options } };
 }
 
@@ -324,7 +328,7 @@ export class Wizard {
   }
 
   private async askEachRule(a: Answers, where: Where, defaults: Record<string, unknown>, from = 'the file'): Promise<Answers> {
-    for (const name of RULE_ORDER) a = await this.field(a, fieldNamed(name)!, where, defaults, false, from);
+    for (const name of ruleOrder()) a = await this.field(a, fieldNamed(name)!, where, defaults, false, from);
     return a;
   }
 
@@ -345,7 +349,7 @@ export class Wizard {
     });
     const parsed = parseRuleText(text);
     // What the text does not say stays as it was: the rules so far, or the Typical site's before any.
-    const from = a.site || Object.keys(a.rules).length ? a : { ...a, site: DEFAULT_SITE, rules: {} };
+    const from = a.site || Object.keys(a.rules).length ? a : { ...a, site: defaultSite(), rules: {} };
     const values = valuesOf(fieldsIn('rules'), mergeParsedRules(reqOf(from), parsed).rules);
     this.p.info(`Read as: ${parsed.understood.join('; ')}.`);
     // What the text says that the tool cannot keep is dropped, and said, never applied cut down.
@@ -418,7 +422,7 @@ export class Wizard {
   /** One password from these answers, made the way tep g makes them; or why none can be, with the fixes tried and found to work. */
   private sample(a: Answers, refer: Refer): Sampled {
     const req = { ...reqOf(a), count: 1 };
-    const sentenceOptions = { ...DEFAULT_SENTENCE_OPTIONS, ...(a.sentence as Partial<SentenceOptions>) };
+    const sentenceOptions = { ...defaultSentenceOptions(), ...(a.sentence as Partial<SentenceOptions>) };
     const inputs = inputsFor({ req, sentence: '', sentenceOptions, mappingSettings: a.swaps ?? DEFAULT_MAPPING_SETTINGS });
     const key = JSON.stringify(inputs);
     if (this.failed?.key === key) return this.failed.failed;
@@ -429,7 +433,7 @@ export class Wizard {
       this.failed = { key, failed };
       return failed;
     }
-    const [s] = presentSuggestions(outcome.suggestions, a.typingMode ?? DEFAULT_TYPING_MODE, (a.output.sort as SortOrder | undefined) ?? DEFAULT_SORT);
+    const [s] = presentSuggestions(outcome.suggestions, a.typingMode ?? defaultTypingMode(), (a.output.sort as SortOrder | undefined) ?? defaultSort());
     return { ok: true, password: s!.password, hint: s!.hint, badges: badges(scoreReadings(s!), PLAIN) };
   }
 
@@ -498,7 +502,7 @@ export class Wizard {
 
     if (line.edit === 'mode') {
       const shape = modeShape(a, where);
-      const why = blocked(shape, a.typingMode ?? DEFAULT_TYPING_MODE);
+      const why = blocked(shape, a.typingMode ?? defaultTypingMode());
       if (why) return holdIt(why);
       let next = (await this.select(a, shape, where, true)).answers;
       if (typeof next.options === 'object' && next.typingMode !== a.typingMode) {

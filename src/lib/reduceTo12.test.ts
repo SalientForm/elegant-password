@@ -5,8 +5,8 @@
 // minimum when the sentence has enough material.
 
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SENTENCE_OPTIONS, fromSentence, type SentenceOptions, type ShrinkStyle } from './fromSentence';
-import { DEFAULT_REQUIREMENTS, type Requirements, type Separator } from './generate';
+import { defaultSentenceOptions, fromSentence, type SentenceOptions, type ShrinkStyle } from './fromSentence';
+import { defaultRequirements, type Requirements, type Separator } from './generate';
 import { randomInt, type RandomSource } from './random';
 import { seeded } from './testRandom';
 import { catalog } from './catalog';
@@ -43,7 +43,7 @@ const SHRINK: ShrinkStyle[] = ['none', 'vowels', 'ends'];
 function randomSettings(rng: RandomSource): { req: Requirements; opts: SentenceOptions } {
   return {
     req: {
-      ...DEFAULT_REQUIREMENTS,
+      ...defaultRequirements(),
       minLength: 1,
       maxLength: 12,
       minUppercase: randomInt(3, rng),
@@ -57,7 +57,7 @@ function randomSettings(rng: RandomSource): { req: Requirements; opts: SentenceO
       count: 3,
     },
     opts: {
-      ...DEFAULT_SENTENCE_OPTIONS,
+      ...defaultSentenceOptions(),
       shrink: pick(SHRINK, rng),
       shrinkFrom: 2 + randomInt(8, rng),
       smallWordInitials: randomInt(2, rng) === 1,
@@ -84,7 +84,7 @@ describe('any sentence reduces to 12 characters', { timeout: 60_000 }, () => {
   it('with the default settings', () => {
     const rng = seeded(1);
     for (let i = 0; i < sweep(300); i++) {
-      expectFits(randomSentence(rng), { ...DEFAULT_REQUIREMENTS, minLength: 1, maxLength: 12 }, DEFAULT_SENTENCE_OPTIONS, i);
+      expectFits(randomSentence(rng), { ...defaultRequirements(), minLength: 1, maxLength: 12 }, defaultSentenceOptions(), i);
     }
   });
 
@@ -122,7 +122,7 @@ describe('any sentence reduces to 12 characters', { timeout: 60_000 }, () => {
     ['one letter', 'x'],
   ])('%s', (_name, sentence) => {
     for (let seed = 0; seed < sweep(20); seed++) {
-      expectFits(sentence, { ...DEFAULT_REQUIREMENTS, minLength: 1, maxLength: 12, twists: seed % 4, initials: seed % 3 }, DEFAULT_SENTENCE_OPTIONS, seed);
+      expectFits(sentence, { ...defaultRequirements(), minLength: 1, maxLength: 12, twists: seed % 4, initials: seed % 3 }, defaultSentenceOptions(), seed);
     }
   });
 
@@ -147,7 +147,7 @@ describe('any sentence reduces to 12 characters', { timeout: 60_000 }, () => {
   });
 
   it('needs a letter or digit to work with, and says so for another script', () => {
-    expect(() => fromSentence('日本語 !!! ...', { ...DEFAULT_REQUIREMENTS, maxLength: 12 })).toThrow(/no words made of the letters a-z or digits/);
-    expect(() => fromSentence('   ', { ...DEFAULT_REQUIREMENTS, maxLength: 12 })).toThrow(/Type a sentence/);
+    expect(() => fromSentence('日本語 !!! ...', { ...defaultRequirements(), maxLength: 12 })).toThrow(/no words made of the letters a-z or digits/);
+    expect(() => fromSentence('   ', { ...defaultRequirements(), maxLength: 12 })).toThrow(/Type a sentence/);
   });
 });

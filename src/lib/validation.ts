@@ -10,11 +10,16 @@
 // rule instead. generate.ts re-exports all of it, so callers keep one import
 // for requirements.
 
-import { bundled } from './catalog';
+import { catalog, derived, limits } from './catalog';
+import type { Catalog } from './catalog';
+import { REQUIREMENT_KEYS } from '../catalog/schema';
 import { commonPasswordCount, commonPasswordProblem, commonRank } from './common';
 import { comforts, type Comfort } from './grammar';
 import { lookupKey } from './keyboard';
-import { capitalise, MAX_HINT_LENGTH, plural, wordList } from './text';
+import { capitalise, plural, wordList } from './text';
+
+/** The requirement fields, in the form's order: the code reads each one. */
+export { REQUIREMENT_KEYS };
 
 /**
  * What goes between words: 'auto' (Automatic: see resolveSeparator), ''
@@ -28,94 +33,57 @@ export interface RequirementCheck {
   how: string;
 }
 
-/** The shortest a length rule may be, and the fewest suggestions a batch may ask for. */
-export const MIN_LENGTH = 1;
-export const MIN_COUNT = 1;
-export const MAX_LENGTH = 128;
-
 /**
- * The longest hint the engine makes, and so the longest any part of the
- * tool takes back (the library's scorePassword, the stored cards): the
- * sentence at its cap and what fitting adds to it. Without padding that is
- * a leading number, a number for the digit rule (MAX_DIGITS and a space
- * each) and made-up nouns longer than the nouns they stand for, a few dozen
- * characters. Padding comes only when every word is typed whole, and then
- * all it adds is typed in the password too (at most MAX_LENGTH characters,
- * one at least a piece) with a space before each piece in the hint: at most
- * twice MAX_LENGTH. A 512-character sentence of one word and punctuation,
- * padded to 128, makes a hint of some 655.
+ * A site's rules and how the user likes passwords made: every requirement
+ * field. Their defaults and labels are the catalogue's (presets.json's
+ * requirementFields, in this order); what each means is here.
  */
-export const MAX_MADE_HINT_LENGTH = MAX_HINT_LENGTH + 2 * MAX_LENGTH;
-export const MAX_TARGET_BITS = 256;
-export const MAX_COUNT = 20;
-export const MAX_TWISTS = 3;
-export const MAX_INITIALS = 3;
-export const MAX_SHORTHAND = 3;
-export const MAX_MADE_UP = 3;
-export const MAX_UPPERCASE = 8;
-export const MAX_LOWERCASE = 8;
-/**
- * The most digits a rule may require: the most a number the tool draws has
- * (grammar.json's maxDigits). The bundled language's, as the limits below
- * are built when this module loads, until the limits come into the
- * catalogue (EP-M2.1 phase 5).
- */
-export const MAX_DIGITS = bundled().language.grammar.maxDigits;
-export const MAX_SYMBOLS = 8;
-
-/** Every requirement: its default, and how it is named in messages. */
-const FIELDS = {
-  minLength: { default: 12, label: 'minimum length' },
-  maxLength: { default: 32, label: 'maximum length' },
+export interface Requirements {
+  minLength: number;
+  maxLength: number;
   /** At least this many uppercase letters, digits and symbols (0 = not required). */
-  minUppercase: { default: 1, label: 'uppercase letters' },
+  minUppercase: number;
   /**
    * At least this many lowercase letters (0 = not required). Words are
    * lower case, so this only bites when capitals take most of the letters:
    * more than one capital puts whole words in capitals, and a password left
    * with too few lowercase letters is never shown.
    */
-  minLowercase: { default: 0, label: 'lowercase letters' },
-  minDigits: { default: 1, label: 'digits' },
-  minSymbols: { default: 1, label: 'symbols' },
-  /**
-   * Symbols the site accepts. Separators and end marks are drawn from these.
-   * The default is the bundled layout's (typing.json's defaultAllowedSymbols):
-   * the defaults are built when this module loads, before startup installs a
-   * catalogue, until they come into the catalogue with the presets (EP-M2.1
-   * phase 5).
-   */
-  allowedSymbols: { default: bundled().layout.typing.defaultAllowedSymbols, label: 'allowed symbols' },
-  allowSpaces: { default: true, label: 'spaces' },
-  separator: { default: 'auto' as Separator, label: 'separator' },
+  minLowercase: number;
+  minDigits: number;
+  minSymbols: number;
+  /** Symbols the site accepts. Separators and end marks are drawn from these. */
+  allowedSymbols: string;
+  allowSpaces: boolean;
+  separator: Separator;
   /** Lead with a number even when digits are not required (cheap extra strength). */
-  includeNumber: { default: true, label: 'include a number' },
+  includeNumber: boolean;
   /** Minimum entropy in bits, assuming the attacker knows exactly how this tool works. */
-  targetBits: { default: 40, label: 'strength target' },
+  targetBits: number;
   /**
    * The shortest sentence that still meets the target: each shape's length
    * window is cut from the top to the fewest characters at which its count
    * reaches 2^targetBits (at a target the first length already reaches, one
    * length). Off, the whole range counts and the strongest short plan wins.
    */
-  shortest: { default: false, label: 'shortest that meets the target' },
-  comfort: { default: 'balanced' as Comfort, label: 'typing comfort' },
+  shortest: boolean;
+  comfort: Comfort;
   /** Minimum swaps (symbol swaps or misspellings) per password, 0-3, applied whenever the letters allow. */
-  twists: { default: 2, label: 'minimum swaps' },
+  twists: number;
   /** Words typed as a single capital letter ("brings" -> "B"), 0-3. */
-  initials: { default: 0, label: 'capital initials' },
+  initials: number;
   /** Words typed as two letters, first and last consonant ("gently" -> "gy"), 0-3. */
-  shorthand: { default: 0, label: 'two-letter words' },
+  shorthand: number;
   /** Nouns replaced by made-up words of at most two key rolls ("ertdfg"), 0-3. */
-  madeUp: { default: 0, label: 'made-up nouns' },
+  madeUp: number;
   /** Attach numbers and small-word initials to the next word ("5ls", "Fp33z"). */
-  glue: { default: false, label: 'glue' },
+  glue: boolean;
   /**
    * Never pick a symbol the pinky must stretch more than one key to reach
    * ("! - _ = + ) | ~" ...) for twists, closing marks or the automatic
    * separator. A separator the user picks explicitly is still honoured.
    */
-  avoidPinkyStretch: { default: true, label: 'avoid pinky stretches' },
+  avoidPinkyStretch: boolean;
   /**
    * Keep every Shift stroke within one hand's reach: never pick a shifted
    * symbol more than four keys from both Shift keys ("$ % ^ & *") for
@@ -123,7 +91,7 @@ const FIELDS = {
    * capital on a word whose first letter is in reach (not T G B Y H N U J I)
    * when the sentence has one.
    */
-  shiftReach: { default: false, label: 'keep Shift within reach' },
+  shiftReach: boolean;
   /**
    * Deliberate swaps for typing ease: a word with a same-finger jump or a
    * long reach is typed with one fixed misspelling that removes it ("wise"
@@ -132,16 +100,42 @@ const FIELDS = {
    * defaults it makes passwords a little easier to type and costs nothing
    * on strength or memorability (docs/decisions.md has the figures).
    */
-  easeSwaps: { default: true, label: 'deliberate swaps' },
-  count: { default: 5, label: 'number of suggestions' },
-};
+  easeSwaps: boolean;
+  count: number;
+}
 
-export type Requirements = { [K in keyof typeof FIELDS]: (typeof FIELDS)[K]['default'] };
+/** Symbols as presets.json writes them: as they are, or the layout's (every symbol on it, or those a site is taken to accept when it says nothing). */
+export const symbolsIn = (c: Catalog, symbols: string | { readonly layout: 'allSymbols' | 'defaultAllowedSymbols' }): string => (typeof symbols === 'string' ? symbols : c.layout.typing[symbols.layout]);
 
-const column = (of: 'default' | 'label') => Object.fromEntries(Object.entries(FIELDS).map(([key, field]) => [key, field[of]]));
-export const DEFAULT_REQUIREMENTS = column('default') as Requirements;
+/**
+ * The most digits a rule may require: the most a number the tool draws has
+ * (grammar.json's maxDigits), since every number that long is built.
+ */
+export const maxDigits = () => catalog().language.grammar.maxDigits;
+
+/**
+ * The longest hint the engine makes, and so the longest any part of the
+ * tool takes back (the library's scorePassword, the stored cards): the
+ * sentence at its cap and what fitting adds to it. Without padding that is
+ * a leading number, a number for the digit rule (maxDigits and a space
+ * each) and made-up nouns longer than the nouns they stand for, a few dozen
+ * characters. Padding comes only when every word is typed whole, and then
+ * all it adds is typed in the password too (at most maxLength characters,
+ * one at least a piece) with a space before each piece in the hint: at most
+ * twice maxLength. A 512-character sentence of one word and punctuation,
+ * padded to 128, makes a hint of some 655.
+ */
+export const maxMadeHintLength = () => limits().maxHintLength + 2 * limits().maxLength;
+
+/** Every requirement at its default (presets.json), the default allowed symbols the layout's. */
+export const defaultRequirements = (): Readonly<Requirements> =>
+  derived('validation.defaultRequirements', (c) =>
+    Object.freeze(Object.fromEntries(Object.entries(c.shared.presets.requirementFields).map(([key, f]) => [key, key === 'allowedSymbols' ? symbolsIn(c, f.default as never) : f.default])) as unknown as Requirements),
+  );
+
 /** How each field is named in messages. */
-export const FIELD_LABELS = column('label') as Record<keyof Requirements, string>;
+export const fieldLabels = (): Readonly<Record<keyof Requirements, string>> =>
+  derived('validation.fieldLabels', (c) => Object.fromEntries(Object.entries(c.shared.presets.requirementFields).map(([key, f]) => [key, f.label])) as Record<keyof Requirements, string>);
 
 export class RequirementsError extends Error {}
 
@@ -179,13 +173,27 @@ export const countSymbols = (text: string) => [...text].filter(isSymbol).length;
 
 export type CountKey = 'minUppercase' | 'minLowercase' | 'minDigits' | 'minSymbols';
 
+export interface MustContain {
+  key: CountKey;
+  label: string;
+  /** One of what it counts: "uppercase letter". */
+  one: string;
+  max: number;
+  count: (text: string) => number;
+}
+
 /** The "must contain" counts, in form order: the field, its label, one of what it counts, its most, and the count in a text. */
-export const MUST_CONTAIN: readonly { key: CountKey; label: string; one: string; max: number; count: (text: string) => number }[] = [
-  { key: 'minUppercase', label: capitalise(FIELD_LABELS.minUppercase), one: 'uppercase letter', max: MAX_UPPERCASE, count: countUpper },
-  { key: 'minLowercase', label: capitalise(FIELD_LABELS.minLowercase), one: 'lowercase letter', max: MAX_LOWERCASE, count: countLower },
-  { key: 'minDigits', label: capitalise(FIELD_LABELS.minDigits), one: 'digit', max: MAX_DIGITS, count: countDigits },
-  { key: 'minSymbols', label: capitalise(FIELD_LABELS.minSymbols), one: 'symbol', max: MAX_SYMBOLS, count: countSymbols },
-];
+export const mustContain = (): readonly MustContain[] =>
+  derived('validation.mustContain', (c) => {
+    const labels = fieldLabels();
+    const { maxUppercase, maxLowercase, maxSymbols } = c.shared.limits;
+    return [
+      { key: 'minUppercase', label: capitalise(labels.minUppercase), one: 'uppercase letter', max: maxUppercase, count: countUpper },
+      { key: 'minLowercase', label: capitalise(labels.minLowercase), one: 'lowercase letter', max: maxLowercase, count: countLower },
+      { key: 'minDigits', label: capitalise(labels.minDigits), one: 'digit', max: c.language.grammar.maxDigits, count: countDigits },
+      { key: 'minSymbols', label: capitalise(labels.minSymbols), one: 'symbol', max: maxSymbols, count: countSymbols },
+    ];
+  });
 
 /**
  * Which kind of contradiction, so a front end can word it its own way (the
@@ -218,24 +226,27 @@ const whole = (n: unknown, lo: number, hi: number) => typeof n === 'number' && N
 /** Every contradiction in these requirements, in form order. Empty when they can be submitted. */
 export function ruleProblems(req: Requirements): RuleProblem[] {
   const out: RuleProblem[] = [];
+  const L = limits();
+  const labels = fieldLabels();
+  const must = mustContain();
   const add = (code: RuleProblemCode, message: string, ...fields: (keyof Requirements)[]) => out.push({ code, fields, message });
   /** Whether a field is a whole number in its range; when not, the problem that says so, the field named as `subject`. */
-  const inRange = (key: keyof Requirements, lo: number, hi: number, subject = capitalise(FIELD_LABELS[key])) => {
+  const inRange = (key: keyof Requirements, lo: number, hi: number, subject = capitalise(labels[key])) => {
     const ok = whole(req[key], lo, hi);
     if (!ok) add('range', `${subject} must be a whole number from ${lo} to ${hi}.`, key);
     return ok;
   };
 
   // Length.
-  const minOk = inRange('minLength', MIN_LENGTH, MAX_LENGTH, `The ${FIELD_LABELS.minLength}`);
-  const maxOk = inRange('maxLength', MIN_LENGTH, MAX_LENGTH, `The ${FIELD_LABELS.maxLength}`);
+  const minOk = inRange('minLength', L.minLength, L.maxLength, `The ${labels.minLength}`);
+  const maxOk = inRange('maxLength', L.minLength, L.maxLength, `The ${labels.maxLength}`);
   if (minOk && maxOk && req.minLength > req.maxLength) {
     add('min-above-max', `The minimum length (${req.minLength}) is above the maximum (${req.maxLength}).`, 'minLength', 'maxLength');
   }
 
   // Must contain: each count in range (the first that is not is the one named), and together within the maximum (one character can meet only one of them).
-  if (MUST_CONTAIN.every(({ key, max }) => inRange(key, 0, max)) && maxOk) {
-    const needed = MUST_CONTAIN.filter(({ key }) => req[key] > 0);
+  if (must.every(({ key, max }) => inRange(key, 0, max)) && maxOk) {
+    const needed = must.filter(({ key }) => req[key] > 0);
     const sum = needed.reduce((n, { key }) => n + req[key], 0);
     if (sum > req.maxLength) {
       add('counts-exceed-max', `${needed.map(({ key, one }) => plural(req[key], one)).join(' + ')} need at least ${sum} characters, more than the maximum of ${req.maxLength}.`, 'maxLength', ...needed.map(({ key }) => key));
@@ -243,33 +254,33 @@ export function ruleProblems(req: Requirements): RuleProblem[] {
   }
 
   // Site allows: required symbols need at least one the tool can type.
-  if (typeof req.allowedSymbols !== 'string') add('range', `The ${FIELD_LABELS.allowedSymbols} must be text.`, 'allowedSymbols');
-  else if (whole(req.minSymbols, 1, MAX_SYMBOLS) && allowedSymbolSet(req).length === 0) {
+  if (typeof req.allowedSymbols !== 'string') add('range', `The ${labels.allowedSymbols} must be text.`, 'allowedSymbols');
+  else if (whole(req.minSymbols, 1, L.maxSymbols) && allowedSymbolSet(req).length === 0) {
     const listed = req.allowedSymbols.trim() ? ` (none of ${req.allowedSymbols.trim()} is a keyboard symbol)` : '';
     add(
       'symbols-none-allowed',
       `${req.minSymbols === 1 ? 'A symbol is' : `${req.minSymbols} symbols are`} required, but no symbols are allowed${listed}. ` +
-        `List the symbols the site accepts, or untick ${capitalise(FIELD_LABELS.minSymbols)} under Must contain.`,
+        `List the symbols the site accepts, or untick ${capitalise(labels.minSymbols)} under Must contain.`,
       'allowedSymbols',
       'minSymbols',
     );
   }
 
   // Strength and comfort.
-  if (!(typeof req.targetBits === 'number' && req.targetBits >= 0 && req.targetBits <= MAX_TARGET_BITS)) {
-    add('range', `The ${FIELD_LABELS.targetBits} must be from 0 to ${MAX_TARGET_BITS} bits.`, 'targetBits');
+  if (!(typeof req.targetBits === 'number' && req.targetBits >= 0 && req.targetBits <= L.maxTargetBits)) {
+    add('range', `The ${labels.targetBits} must be from 0 to ${L.maxTargetBits} bits.`, 'targetBits');
   }
-  if (!comforts().includes(req.comfort)) add('range', `${capitalise(FIELD_LABELS.comfort)} must be ${wordList(comforts())}.`, 'comfort');
+  if (!comforts().includes(req.comfort)) add('range', `${capitalise(labels.comfort)} must be ${wordList(comforts())}.`, 'comfort');
 
   // Style.
-  if (typeof req.separator !== 'string') add('separator-invalid', `The ${FIELD_LABELS.separator} must be text.`, 'separator');
+  if (typeof req.separator !== 'string') add('separator-invalid', `The ${labels.separator} must be text.`, 'separator');
   else if (typeof req.allowedSymbols === 'string') {
     const problem = separatorProblem(req.separator, req);
     const notAllowed = /not allowed|not an allowed/.test(problem ?? '');
     if (problem) add(notAllowed ? 'separator-not-allowed' : 'separator-invalid', notAllowed ? `${problem} Choose Auto to use one the site allows.` : problem, 'separator');
   }
-  for (const [key, max] of [['initials', MAX_INITIALS], ['shorthand', MAX_SHORTHAND], ['madeUp', MAX_MADE_UP], ['twists', MAX_TWISTS]] as const) inRange(key, 0, max);
-  inRange('count', MIN_COUNT, MAX_COUNT, `The ${FIELD_LABELS.count}`);
+  for (const [key, max] of [['initials', L.maxInitials], ['shorthand', L.maxShorthand], ['madeUp', L.maxMadeUp], ['twists', L.maxTwists]] as const) inRange(key, 0, max);
+  inRange('count', L.minCount, L.maxCount, `The ${labels.count}`);
   return out;
 }
 
@@ -308,7 +319,7 @@ export function checkRequirements(password: string, req: Requirements, ctx?: Che
       met: symbols.every((c) => allowed.has(c)) && (req.allowSpaces || !password.includes(' ')),
       how: symbols.length ? `uses ${[...new Set(symbols)].map((c) => `"${c}"`).join(' ')}` : 'no symbols used',
     },
-    ...MUST_CONTAIN.filter(({ key }) => req[key] > 0).map(({ key, one, count }) => {
+    ...mustContain().filter(({ key }) => req[key] > 0).map(({ key, one, count }) => {
       const n = count(password);
       return { rule: req[key] === 1 ? capitalise(one) : `At least ${req[key]} ${one}s`, met: n >= req[key], how: how[key](n) };
     }),

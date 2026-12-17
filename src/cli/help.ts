@@ -3,7 +3,7 @@
 
 import { CONFIG_VERSION } from '../lib/config/json';
 import { EXIT_MEANINGS } from './errors';
-import { APP_MODE_NAMES, FIELDS, fieldsIn, META_FLAGS, MODE_NAMES, SEPARATOR_NAMES, SHORT_SETTINGS, type CliField, type FieldGroup, type FieldKind } from './fields';
+import { appModeNames, cliFields, fieldsIn, META_FLAGS, modeNames, separatorNames, SHORT_SETTINGS, type CliField, type FieldGroup, type FieldKind } from './fields';
 
 /** "a, b or c"; one name alone, as it is. */
 const orList = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' or $1');
@@ -12,7 +12,7 @@ const pad = (s: string, width: number) => (s.length >= width ? `${s}  ` : s.padE
 
 /** What a setting's flag takes, as help writes it: "<8-128>", "<auto|space|none|symbol>". An on/off setting takes nothing. */
 export const valueHint = (k: FieldKind) =>
-  `<${k.type === 'int' ? `${k.min}-${k.max}` : k.type === 'choice' ? k.choices.map((c) => c.value).join('|') : k.type === 'symbols' ? 'symbols' : k.type === 'separator' ? [...SEPARATOR_NAMES.map((s) => s.name), 'symbol'].join('|') : k.type === 'strength' ? 'preset|bits' : 'n|none'}>`;
+  `<${k.type === 'int' ? `${k.min}-${k.max}` : k.type === 'choice' ? k.choices.map((c) => c.value).join('|') : k.type === 'symbols' ? 'symbols' : k.type === 'separator' ? [...separatorNames().map((s) => s.name), 'symbol'].join('|') : k.type === 'strength' ? 'preset|bits' : 'n|none'}>`;
 
 function fieldFlag(f: CliField): string {
   const short = SHORT_SETTINGS[f.name] ? `-${SHORT_SETTINGS[f.name]}, ` : '    ';
@@ -47,7 +47,7 @@ Exit codes: ${EXIT_MEANINGS.map((e) => `${e.code} ${e.short}`).join(', ')}.
 `;
 
 export function generateHelp(): string {
-  const width = Math.max(...FIELDS.map((f) => fieldFlag(f).length), ...META_FLAGS.map((m) => m.name.length + m.value.length + 8)) + 2;
+  const width = Math.max(...cliFields().map((f) => fieldFlag(f).length), ...META_FLAGS.map((m) => m.name.length + m.value.length + 8)) + 2;
   const lines = ['Usage: tep g [flags]', '', 'Settings come from the defaults, then the config file (./tep.yml, or -c), then these flags.', ''];
   lines.push('Flags');
   for (const m of META_FLAGS) {
@@ -62,7 +62,7 @@ export function generateHelp(): string {
   return `${lines.join('\n')}\n`;
 }
 
-export const CONFIG_HELP = `Usage: tep config [file]
+export const configHelp = () => `Usage: tep config [file]
 
 Asks the questions that make a config file, then shows every answer with a
 line number: pick a line to change it, s to save, q to quit without saving.
@@ -75,8 +75,8 @@ picked, with the reason. Needs a terminal.
 The file, which can also be written by hand (YAML; every key is optional
 except version; the keys are tep g's flags without their dashes):
   version: ${CONFIG_VERSION}
-  app-mode: sentences       # ${orList(APP_MODE_NAMES.map((m) => m.name))}
-  typing-mode: two-finger   # ${orList(MODE_NAMES.map((m) => m.name))}
+  app-mode: sentences       # ${orList(appModeNames().map((m) => m.name))}
+  typing-mode: two-finger   # ${orList(modeNames().map((m) => m.name))}
   site: typical-site        # a site preset, or rules: with min-length, max-length, ...
   rules:
     symbols: "!@#$%"        # symbols are quoted, as YAML gives many a meaning

@@ -14,29 +14,344 @@ const id = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'an id is lowercase lett
 
 // ---------------------------------------------------------------- shared/
 
-/** shared/limits.json: every limit a user can meet, and every work budget (spec §5.7). Empty until phase 5. */
-export const limitsSchema = z.strictObject({});
+/** A whole number above zero. */
+const positive = z.number().int().positive();
+/** A whole number, zero or more. */
+const whole = z.number().int().nonnegative();
+/** A range of whole numbers (load.ts checks min <= max). */
+const range = z.strictObject({ min: whole, max: whole });
+
+/**
+ * shared/limits.json: every limit a user can meet, and every work budget
+ * (spec §5.7). Cache sizes are implementation tuning and stay code.
+ */
+export const limitsSchema = z.strictObject({
+  /** The shortest a length rule may be. */
+  minLength: positive,
+  /** The longest password the tool makes, and so the longest any length rule may be. */
+  maxLength: positive,
+  /** The fewest and the most suggestions one batch may ask for. */
+  minCount: positive,
+  maxCount: positive,
+  /** The highest strength target, in bits. */
+  maxTargetBits: positive,
+  /** The most of each option a user may ask for: minimum swaps, capital initials, two-letter words, made-up nouns. */
+  maxTwists: whole,
+  maxInitials: whole,
+  maxShorthand: whole,
+  maxMadeUp: whole,
+  /** The most of each class a rule may require (the most digits is the grammar's maxDigits: every number that long is built). */
+  maxUppercase: whole,
+  maxLowercase: whole,
+  maxSymbols: whole,
+  /**
+   * The longest sentence or hint either front end takes, in UTF-16 units (the user's limit, 2026-10-21). Scoring a
+   * text is quadratic in places (the alignment, the twist count), so the length is capped rather than left open; at
+   * 512 the longest permitted batch answers in about a quarter of a second on a desktop (docs/decisions.md, "The
+   * engine's budget"). A made hint may be longer: what fitting adds (maxMadeHintLength in src/lib/validation.ts).
+   */
+  maxHintLength: positive,
+  /**
+   * The longest rules text either front end reads, in UTF-16 units. A sign-up form's rules with the labels and advice
+   * copied round them fit several times over; a longer text is refused, never cut, so no rule past the cut is dropped
+   * unseen. At 2,000 the worst text measured reads in about 3 ms on a desktop (docs/decisions.md, "Limits and caches").
+   */
+  maxRulesTextLength: positive,
+  /**
+   * The largest configuration text, in bytes, a reader takes. A configuration is a few hundred bytes; anything this big
+   * is the wrong file. tep checks a file's size before reading it, configFromYaml a text's before parsing it.
+   */
+  maxConfigBytes: positive,
+  /** The most letters a custom swap replaces, and the most characters it puts in their place. */
+  maxMappingLength: positive,
+  /** The range of "Shrink words of N+ letters". */
+  shrinkFrom: range,
+  /** The range of "Compress toward N characters": up to the longest password the tool makes. */
+  targetLength: range,
+  /** The fitting work one batch may spend (src/lib/fromSentence.ts): about a second on a desktop. */
+  fitBudget: positive,
+  /**
+   * The fitting work one search for fixes may spend over all its tries (src/lib/fitFixes.ts): what one batch may. A try
+   * of an ordinary sentence spends a few thousand units; a long sentence under rules nothing meets could spend a
+   * batch's whole budget on every try. When it is spent the tries left make nothing, so the search ends with the fixes
+   * found so far.
+   */
+  fitFixesWork: positive,
+  /** The characters one word's spellings may take, written out (src/lib/twists.ts). */
+  spellingBudget: positive,
+  /** The fitting work a batch that came up short spends walking its versions (src/lib/fromSentence.ts): an eighth of fitBudget, some tens of milliseconds. */
+  versionWalkWork: positive,
+  /** The most sentences one batch draws, the first included, while fitting each one fails: then the last one's error stands. */
+  maxSentenceDraws: positive,
+  /**
+   * The most sentences one batch draws, the first included, while the plan reaches the target but fitting takes every
+   * card below it: a shortened sentence can read as fewer bits than its plan counted on. At the defaults about one
+   * draw in 600 does, so a third all but never; and no more, since under fitting options that miss every time each
+   * draw is one more fitting.
+   */
+  maxTargetDraws: positive,
+  /**
+   * Longer than this, in milliseconds, one piece of work is a failure (the user's line, 2026-10-21): the web app shows
+   * its slow-work notice, and `pnpm measure:wizard` fails a tep config question.
+   */
+  slowMs: positive,
+});
 
 /** A share of a word pool: more than none, at most all of it. */
 const share = z.number().gt(0).max(1);
 
+/** The requirement fields, in the form's order: the code reads each one. */
+export const REQUIREMENT_KEYS = [
+  'minLength', 'maxLength', 'minUppercase', 'minLowercase', 'minDigits', 'minSymbols', 'allowedSymbols', 'allowSpaces', 'separator', 'includeNumber',
+  'targetBits', 'shortest', 'comfort', 'twists', 'initials', 'shorthand', 'madeUp', 'glue', 'avoidPinkyStretch', 'shiftReach', 'easeSwaps', 'count',
+] as const;
+/** The site's rules among them: what a site preset sets. */
+export const RULE_KEYS = ['minLength', 'maxLength', 'minUppercase', 'minLowercase', 'minDigits', 'minSymbols', 'allowedSymbols', 'allowSpaces'] as const;
+/** The options a typing mode sets, in the order the Scoring page lists them. */
+export const PROFILE_KEYS = ['targetBits', 'shortest', 'comfort', 'avoidPinkyStretch', 'shiftReach', 'easeSwaps', 'separator', 'includeNumber', 'twists', 'initials', 'shorthand', 'madeUp', 'glue'] as const;
+/** The typing modes: the code types each its own way (difficulty.ts). */
+export const TYPING_MODE_IDS = ['two-finger', 'ten-finger', 'one-handed', 'quick'] as const;
+/** The comforts, strictest first. */
+export const COMFORTS = ['strict', 'balanced', 'relaxed'] as const;
+/** The orders suggestions can be shown in. */
+export const SORT_ORDERS = ['memorability', 'difficulty', 'strength'] as const;
+/** How fitting shrinks long words. */
+export const SHRINK_STYLES = ['none', 'vowels', 'ends'] as const;
+/** The tags that end padding. */
+export const LENGTH_TAGS = ['total', 'factor', 'none'] as const;
+/** The app modes. */
+export const APP_MODE_IDS = ['sentences'] as const;
+/** The difficulty rubric's criteria: the code measures each one (difficulty.ts's measure). */
+export const CRITERION_IDS = ['characters', 'seconds', 'averageReach', 'rowJumpShare', 'rollShare', 'sameFingerPer10', 'shiftAndCase', 'farShifts', 'offLetterKeys', 'pinkyStretches', 'chunks'] as const;
+/** What stops planning, by code (generate.ts's planProblem). */
+export const PLAN_PROBLEM_CODES = ['no-fit', 'too-few-letters', 'no-closing', 'rules'] as const;
+/** The colour bands a reading falls in. */
+export const BANDS = ['high', 'mid', 'low'] as const;
+/** zxcvbn's four words, weakest first, as src/lib/zxcvbnReading.ts reads its crack time. */
+export const ZXCVBN_LABELS = ['very weak', 'weak', 'good', 'strong'] as const;
+
+/** A short text (a label, a hint) shown as it is until messages move into the catalogue (EP-M2.1 phase 7). `{name}` is filled in by the code. */
+const text = z.string().min(1);
+/** A list of other names something is also taken by. */
+const aliases = z.array(id);
+/** Symbols as one string, or the layout's: every symbol on it, or the ones a site is taken to accept when it says nothing. */
+const symbols = z.union([z.string(), z.strictObject({ layout: z.enum(['allSymbols', 'defaultAllowedSymbols']) })]);
+/** A strength in bits, or a strength preset by id. */
+const bitsOrPreset = z.union([z.number().nonnegative(), id]);
+
+/** A requirement field: its default, and how messages name it. */
+const field = <T extends z.ZodType>(value: T) => z.strictObject({ default: value, label: text, heading: text.optional() });
+
+/** The site's rules a preset states: each a value of its field; a rule left out keeps the default. */
+const ruleValues = z.strictObject({
+  minLength: positive.optional(),
+  maxLength: positive.optional(),
+  minUppercase: whole.optional(),
+  minLowercase: whole.optional(),
+  minDigits: whole.optional(),
+  minSymbols: whole.optional(),
+  allowedSymbols: symbols.optional(),
+  allowSpaces: z.boolean().optional(),
+});
+
+/** The options a typing mode sets, each a value of its field; one left out is the defaults'. */
+const profileValues = z.strictObject({
+  targetBits: bitsOrPreset.optional(),
+  shortest: z.boolean().optional(),
+  comfort: z.enum(COMFORTS).optional(),
+  avoidPinkyStretch: z.boolean().optional(),
+  shiftReach: z.boolean().optional(),
+  easeSwaps: z.boolean().optional(),
+  /** Automatic, or a space where the site allows one (else Automatic). */
+  separator: z.enum(['auto', 'space-if-allowed']).optional(),
+  includeNumber: z.boolean().optional(),
+  twists: whole.optional(),
+  initials: whole.optional(),
+  shorthand: whole.optional(),
+  madeUp: whole.optional(),
+  glue: z.boolean().optional(),
+});
+
+/** A choice from a list the code knows: its id (its name in a configuration), other names, its label and a sentence about it. */
+const choice = <T extends readonly [string, ...string[]]>(ids: T) => z.strictObject({ id: z.enum(ids), aliases, label: text, hint: text });
+/** One of each of the code's choices, in the order they are shown (load.ts checks each is there once). */
+const choices = <T extends readonly [string, ...string[]]>(ids: T) => z.array(choice(ids)).min(1);
+
+/** One mode's profile: its options, and why an option has no meaning in it. */
+const modeProfile = z.strictObject({ values: profileValues, unused: z.array(z.strictObject({ key: z.enum(PROFILE_KEYS), reason: text })) });
+
 /**
- * shared/presets.json: the presets and the choices' values (spec §5.7). Today
- * the comfort shares; the rest comes in phase 5.
+ * shared/presets.json: the requirement fields' defaults, the presets, the
+ * typing modes and their profiles, the choices and their values, the
+ * default sentence options, the sort orders and tep's own defaults (spec
+ * §5.7). Labels and hints are English until phase 7 makes them message ids.
  */
 export const presetsSchema = z.strictObject({
+  /** Every requirement field, in the form's order: its default and how messages name it (and, where it differs, its heading). */
+  requirementFields: z.strictObject({
+    minLength: field(positive),
+    maxLength: field(positive),
+    minUppercase: field(whole),
+    minLowercase: field(whole),
+    minDigits: field(whole),
+    minSymbols: field(whole),
+    allowedSymbols: field(symbols),
+    allowSpaces: field(z.boolean()),
+    separator: field(z.string()),
+    includeNumber: field(z.boolean()),
+    targetBits: field(z.number().nonnegative()),
+    shortest: field(z.boolean()),
+    comfort: field(z.enum(COMFORTS)),
+    twists: field(whole),
+    initials: field(whole),
+    shorthand: field(whole),
+    madeUp: field(whole),
+    glue: field(z.boolean()),
+    avoidPinkyStretch: field(z.boolean()),
+    shiftReach: field(z.boolean()),
+    easeSwaps: field(z.boolean()),
+    count: field(positive),
+  }),
+  /** The strength presets, weakest first: a target in bits each. */
+  strengthPresets: z.array(z.strictObject({ id, aliases, label: text, bits: z.number().nonnegative(), hint: text })).min(1),
+  /**
+   * The site presets, the first the defaults (it states no rules: what tep's
+   * questions and pasted rules start from). A rule a preset leaves out is the
+   * default's. `{lengths}` in a note or hint is the preset's length range.
+   */
+  sitePresets: z.array(z.strictObject({ id, aliases, label: text, note: text, hint: text, rules: ruleValues })).min(1),
+  /** The typing modes, in the order they are shown. `{oneHandShiftReach}` in a hint is the layout's. */
+  typingModes: z.array(z.strictObject({ id: z.enum(TYPING_MODE_IDS), aliases, label: text, hint: text })).min(1),
+  /** The mode a score is for when none is named (and a score stored before modes existed was). */
+  defaultTypingMode: z.enum(TYPING_MODE_IDS),
+  /** Each typing mode's options, over the requirement defaults with the Automatic separator. */
+  modeProfiles: z.strictObject({ 'ten-finger': modeProfile, 'two-finger': modeProfile, 'one-handed': modeProfile, quick: modeProfile }),
+  /** The lists a user picks from, in the order they are shown. */
+  choices: z.strictObject({
+    appModes: choices(APP_MODE_IDS),
+    defaultAppMode: z.enum(APP_MODE_IDS),
+    /** `{share}` in a hint is the share of words the comfort keeps, `{dropped}` the share it drops. */
+    comforts: choices(COMFORTS),
+    /** The separators that are not one symbol: Automatic, a space, none. */
+    separators: z.array(z.strictObject({ id, aliases, value: z.enum(['auto', ' ', '']), label: text, hint: text })).min(1),
+    /** The symbol offered as an example of a separator of your own. */
+    separatorExample: z.string().length(1, 'one character'),
+    sorts: choices(SORT_ORDERS),
+    shrinks: choices(SHRINK_STYLES),
+    lengthTags: choices(LENGTH_TAGS),
+  }),
+  /** How a sentence is fitted until the user changes it. */
+  defaultSentenceOptions: z.strictObject({
+    shrink: z.enum(SHRINK_STYLES),
+    shrinkFrom: positive,
+    allowDropping: z.boolean(),
+    smallWordInitials: z.boolean(),
+    /** Compress toward this many characters; null for only the site's maximum. */
+    targetLength: positive.nullable(),
+    padding: z.boolean(),
+    lengthTag: z.enum(LENGTH_TAGS),
+  }),
+  /** The order suggestions are shown in by default, and the keys that break each order's ties, in turn. */
+  sortOrders: z.strictObject({
+    default: z.enum(SORT_ORDERS),
+    then: z.strictObject({ memorability: z.array(z.enum(SORT_ORDERS)), difficulty: z.array(z.enum(SORT_ORDERS)), strength: z.array(z.enum(SORT_ORDERS)) }),
+  }),
   /**
    * The share of each word pool a typing comfort keeps, easiest-to-type words
-   * first, strictest comfort first (load.ts checks they rise). The comforts
-   * are the code's: a configuration names them.
+   * first, strictest comfort first (load.ts checks they rise).
    */
   comfortShares: z.strictObject({ strict: share, balanced: share, relaxed: share }),
+  /** tep's own defaults. */
+  cli: z.strictObject({
+    /** How many passwords tep g makes when the count is not set: at a terminal, and when its output is piped. */
+    countAtTerminal: positive,
+    countPiped: positive,
+    wizard: z.strictObject({
+      /** The order tep config asks the rules in, one by one, by field name: each limits the next. */
+      ruleOrder: z.array(z.string().min(1)).min(1),
+      /** The values an unanswered question is checked with where the loosest is not the least a count can be or a switch off, by field name. */
+      loosest: z.record(z.string().min(1), z.union([z.string(), z.number(), z.boolean()])),
+      /** Values with no single loosest one (glue, the separator), each way an unanswered one is tried. */
+      variants: z.array(z.record(z.string().min(1), z.union([z.string(), z.number(), z.boolean()]))).min(1),
+    }),
+    /** The values in examples of flags: a number, by the kind of value a setting takes, by what a flag that is not a setting takes, and any other text. */
+    examples: z.strictObject({ int: whole, kinds: z.record(z.string().min(1), z.string().min(1)), meta: z.record(z.string().min(1), z.string().min(1)), text: z.string().min(1) }),
+  }),
+});
+
+/** A criterion's cut-points: the values at which it reaches levels 1 to 4. */
+const cutPoints = z.tuple([z.number(), z.number(), z.number(), z.number()]);
+/** How a criterion's value reads: as a percentage, or with so many digits after the point and a unit. */
+const format = z.union([z.literal('percent'), z.strictObject({ digits: whole, unit: z.string().optional() })]);
+/** Bits, or a score out of 100, at which a reading turns green and yellow. */
+const band = z.strictObject({ green: z.number(), yellow: z.number() });
+/** A criterion: its name, what it measures, whether a lower value is harder, how its value reads, and its cut-points. */
+const criterion = z.strictObject({ name: text, measures: text, higherIsEasier: z.boolean().optional(), format, cutPoints });
+/** A rubric: each criterion's weight (they add up to 100), in display order, and where the mode reads one its own way. */
+const rubric = z.strictObject({
+  weights: z.partialRecord(z.enum(CRITERION_IDS), positive),
+  own: z.partialRecord(z.enum(CRITERION_IDS), z.strictObject({ cutPoints: cutPoints.optional(), measures: text.optional() })),
+});
+
+/** shared/scoring.json: the difficulty rubric, the memorability weights, the bands and the strength model's figures. */
+export const scoringSchema = z.strictObject({
+  /** The difficulty levels' names, easiest first: a criterion's level is how many cut-points it reached. */
+  levels: z.array(text).length(5, 'five levels, Effortless to Hard'),
+  /** The points each level spans: 0-20, 21-40 and so on. */
+  levelWidth: positive,
+  /** Each criterion: its name, what it measures, how its value reads and its standard (ten-finger) cut-points. `{oneHandShiftReach}` is the layout's. */
+  criteria: z.strictObject(Object.fromEntries(CRITERION_IDS.map((c) => [c, criterion])) as Record<(typeof CRITERION_IDS)[number], typeof criterion>),
+  /** Each typing mode's rubric. */
+  rubrics: z.strictObject({ 'two-finger': rubric, 'ten-finger': rubric, 'one-handed': rubric, quick: rubric }),
+  /** Memorability: the weights of fidelity and brevity, the lengths brevity falls between, and the points a random swap costs. */
+  memorability: z.strictObject({ fidelityWeight: z.number().min(0).max(1), brevityWeight: z.number().min(0).max(1), shortAt: whole, longAt: whole, swapPenalty: whole, maxSwapPenalty: whole }),
+  /** The badges' colour bands: strength in bits (from), memorability out of 100 (above). */
+  bands: z.strictObject({ strength: band, memorability: band }),
+  /** The word for each strength band. */
+  strengthWords: z.strictObject({ high: text, mid: text, low: text }),
+  /** The attackers a time to crack is worked out for. */
+  attackScenarios: z.array(z.strictObject({ scenario: text, guessesPerSecond: z.number().positive() })).min(1),
+  /** zxcvbn's words: each one's colour band, and the crack times it covers (in the order the Scoring page lists them). */
+  zxcvbn: z.strictObject({
+    bands: z.strictObject({ strong: z.enum(BANDS), good: z.enum(BANDS), weak: z.enum(BANDS), 'very weak': z.enum(BANDS) }),
+    levels: z.strictObject({ 'very weak': text, weak: text, good: text, strong: text }),
+  }),
+  /** Strength's figures (src/lib/strength.ts): bits per letter of text, the picks a memorable digit run, a symbol and a walk count as, and the shortest walks. */
+  strength: z.strictObject({ bitsPerLetter: z.number().positive(), memorableDigitsChoices: positive, symbolChoices: positive, keyWalkChoices: positive, minKeyWalk: positive, minConsonantWalk: positive }),
+  /** The requirement fields each planning problem comes down to, for naming where their values came from. */
+  planProblemFields: z.strictObject({
+    'no-fit': z.array(z.enum(REQUIREMENT_KEYS)),
+    'too-few-letters': z.array(z.enum(REQUIREMENT_KEYS)),
+    'no-closing': z.array(z.enum(REQUIREMENT_KEYS)),
+    rules: z.array(z.enum(REQUIREMENT_KEYS)),
+  }),
+});
+
+/** One mode's measured means. */
+const modeMeasure = z.strictObject({ difficulty: z.number(), tenFinger: z.number(), bits: z.number(), memorability: z.number(), length: z.number() });
+/** A figure for each typing mode. */
+const byMode = <T extends z.ZodType>(value: T) => z.strictObject({ 'two-finger': value, 'ten-finger': value, 'one-handed': value, quick: value });
+
+/**
+ * shared/measures.json: what each typing mode's options measure at the
+ * Typical site rules, means over `n` suggestions a mode. `pnpm
+ * measure:modes` writes it; never edit it by hand.
+ */
+export const measuresSchema = z.strictObject({
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date: YYYY-MM-DD'),
+  n: positive,
+  rules: text,
+  /** The ten-finger options scored in each mode: the yardstick a profile has to beat. */
+  defaults: byMode(z.number()),
+  byMode: byMode(modeMeasure),
 });
 
 /** The part every language shares. */
 export const sharedSchema = z.strictObject({
   limits: limitsSchema,
   presets: presetsSchema,
+  scoring: scoringSchema,
+  measures: measuresSchema,
 });
 
 // ---------------------------------------------------------------- layouts/<id>/

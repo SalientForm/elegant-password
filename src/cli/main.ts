@@ -6,9 +6,9 @@ import { bundled, CatalogError, useCatalog, type Catalog } from '../lib/catalog'
 import { configCommand } from './config';
 import { CliError, configError, EXIT, ISSUES, usageError } from './errors';
 import { closest, meant } from './fields';
-import { ALL_FLAGS } from './flags';
+import { allFlags } from './flags';
 import { generateCommand } from './generate';
-import { CONFIG_HELP, generateHelp, OVERVIEW, UNINSTALL_HELP } from './help';
+import { configHelp, generateHelp, OVERVIEW, UNINSTALL_HELP } from './help';
 import { Cancelled, type Io } from './io';
 import { COLOR, PLAIN, renderError, useColor } from './output';
 import { uninstallCommand } from './uninstall';
@@ -18,7 +18,7 @@ export const VERSION: string = pkg.version;
 /** The commands: each name they answer to, how errors name them, what they run and their help. */
 const COMMANDS: { names: readonly string[]; label: string; run?: (rest: string[], io: Io) => Promise<number>; help: () => string }[] = [
   { names: ['g', 'generate'], label: 'tep g', run: generateCommand, help: generateHelp },
-  { names: ['config'], label: 'tep config', run: configCommand, help: () => CONFIG_HELP },
+  { names: ['config'], label: 'tep config', run: configCommand, help: () => configHelp() },
   { names: ['uninstall'], label: 'tep uninstall', run: uninstallCommand, help: () => UNINSTALL_HELP },
   { names: ['help'], label: 'tep help', help: () => OVERVIEW },
 ];
@@ -49,7 +49,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     // -v is almost always --version; a real tep g flag is a command left out; anything else is unknown.
     const version = closest(command, VERSION_FLAGS);
     if (version) throw usageError(`"${command}" is not a flag of tep. Did you mean ${version}?`, 'tep --version prints the version.');
-    if (ALL_FLAGS.includes(command)) throw usageError(`a command comes before the flags, as in: tep g ${argv.join(' ')}`, 'Run "tep help" for the commands.');
+    if (allFlags().includes(command)) throw usageError(`a command comes before the flags, as in: tep g ${argv.join(' ')}`, 'Run "tep help" for the commands.');
     throw usageError(`"${command}" is not a flag of tep.`, 'Run "tep help" for the commands, or "tep help g" for the flags of tep g.');
   }
   throw usageError(`"${command}" is not a tep command.${meant(command, COMMANDS.flatMap((x) => x.names))}`, COMMAND_LIST);

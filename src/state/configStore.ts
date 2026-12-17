@@ -18,24 +18,22 @@ import { checkConfig, type KeyPath } from '../lib/config/check';
 import { fieldNamed, fieldsIn } from '../lib/config/fields';
 import { configToJson, type Config } from '../lib/config/json';
 import { emptyLayer, configLayer, layerSettings } from '../lib/config/resolve';
-import { DEFAULT_APP_MODE, LENGTH_TAG_CHOICES, SHRINK_CHOICES } from '../lib/choices';
-import { DEFAULT_TYPING_MODE, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
+import { defaultAppMode, lengthTagChoices, shrinkChoices } from '../lib/choices';
+import { defaultTypingMode, typingModeIds, type TypingMode } from '../lib/difficulty';
 import type { LengthTag } from '../lib/fluff';
-import { DEFAULT_SENTENCE_OPTIONS, SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE, type SentenceOptions, type ShrinkStyle } from '../lib/fromSentence';
-import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
+import { defaultSentenceOptions, type SentenceOptions, type ShrinkStyle } from '../lib/fromSentence';
+import { defaultRequirements, type Requirements } from '../lib/generate';
 import { comforts, type Comfort } from '../lib/grammar';
 import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, isBuiltInKey, type MappingSettings } from '../lib/swaps';
-import { DEFAULT_SORT, SORT_ORDERS, type SortOrder } from '../lib/pipeline';
-import { allowedSymbolSet, FIELD_LABELS, MAX_COUNT, MIN_COUNT, ruleProblems } from '../lib/validation';
+import { defaultSort, sortOrders, type SortOrder } from '../lib/pipeline';
+import { allowedSymbolSet, fieldLabels, REQUIREMENT_KEYS, ruleProblems } from '../lib/validation';
 import { attempt, isBoolean, isFiniteNumber, isRecord, isString, readJson, removeKey, writeJson, type KeyValueStore } from './storage';
+import { limits } from '../lib/catalog';
 
 export const REQUIREMENTS_KEY = 'elegant-passwords:requirements:v1';
 export const SENTENCE_OPTIONS_KEY = 'elegant-passwords:sentence-options:v1';
 export const SORT_KEY = 'elegant-passwords:sort:v1';
 export const TYPING_MODE_KEY = 'elegant-passwords:typing-mode:v1';
-
-const SHRINK_STYLES: readonly ShrinkStyle[] = SHRINK_CHOICES.map((c) => c.value);
-const LENGTH_TAGS: readonly LengthTag[] = LENGTH_TAG_CHOICES.map((c) => c.value);
 
 /**
  * Saved with the requirements. Before version 2 there was no Automatic
@@ -63,21 +61,21 @@ export interface LoadedRequirements {
  * resetting as few fields as will do, never by discarding the rest.
  */
 export function readRequirements(raw: unknown): LoadedRequirements {
-  if (!isRecord(raw)) return { req: DEFAULT_REQUIREMENTS, reset: [] };
-  const out: Record<string, unknown> = { ...DEFAULT_REQUIREMENTS };
+  if (!isRecord(raw)) return { req: defaultRequirements(), reset: [] };
+  const out: Record<string, unknown> = { ...defaultRequirements() };
   const reset = new Set<keyof Requirements>();
   for (const key of KEYS) {
     if (!own(raw, key)) continue; // saved before the field existed: the default, and nothing to report
     const value = raw[key];
     // The default's own type; a comfort the core knows; never NaN or an infinity.
-    const ok = typeof value === typeof DEFAULT_REQUIREMENTS[key] && (key !== 'comfort' || comforts().includes(value as Comfort)) && (typeof value !== 'number' || Number.isFinite(value));
+    const ok = typeof value === typeof defaultRequirements()[key] && (key !== 'comfort' || comforts().includes(value as Comfort)) && (typeof value !== 'number' || Number.isFinite(value));
     if (ok) out[key] = value;
     else reset.add(key);
   }
   if (raw.version !== REQUIREMENTS_VERSION) {
     if (out.separator === ';') out.separator = 'auto';
     else if (out.separator === 'auto' && out.allowSpaces === true) out.separator = ' ';
-    if (out.easeSwaps === false) out.easeSwaps = DEFAULT_REQUIREMENTS.easeSwaps;
+    if (out.easeSwaps === false) out.easeSwaps = defaultRequirements().easeSwaps;
   }
   const req = out as unknown as Requirements;
   const fixed = repair(req);
@@ -85,7 +83,7 @@ export function readRequirements(raw: unknown): LoadedRequirements {
   return { req: fixed, reset: KEYS.filter((k) => reset.has(k)) };
 }
 
-const KEYS = Object.keys(DEFAULT_REQUIREMENTS) as (keyof Requirements)[];
+const KEYS: readonly (keyof Requirements)[] = REQUIREMENT_KEYS;
 // Style before rules: a separator the rules forbid goes back to Automatic rather than the rules being loosened.
 const REPAIR_ORDER: (keyof Requirements)[] = ['separator', ...KEYS.filter((k) => k !== 'separator')];
 const valid = (req: Requirements) => ruleProblems(req).length === 0;
@@ -99,16 +97,16 @@ function repair(req: Requirements): Requirements {
     ...REPAIR_ORDER.map((_, i) => REPAIR_ORDER.slice(0, i + 1)),
   ];
   for (const which of tries) {
-    const fixed = Object.assign({ ...req }, ...which.map((k) => ({ [k]: DEFAULT_REQUIREMENTS[k] }))) as Requirements;
+    const fixed = Object.assign({ ...req }, ...which.map((k) => ({ [k]: defaultRequirements()[k] }))) as Requirements;
     if (valid(fixed)) return fixed;
   }
-  return DEFAULT_REQUIREMENTS;
+  return defaultRequirements();
 }
 
 /** One line for the options column when saved settings had to be repaired on load, else null. */
 export function resetNotice(reset: readonly (keyof Requirements)[]): string | null {
   if (!reset.length) return null;
-  return `Some saved settings could not be used, so they are back to their defaults: ${reset.map((k) => FIELD_LABELS[k]).join(', ')}.`;
+  return `Some saved settings could not be used, so they are back to their defaults: ${reset.map((k) => fieldLabels()[k]).join(', ')}.`;
 }
 
 const own = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key); // never a prototype key such as "toString"
@@ -118,18 +116,18 @@ const inRange = (x: unknown, range: { min: number; max: number }): x is number =
 
 /** The stored sentence options, field by field: a value outside its field's range falls back to the default, like anything else odd. */
 export function parseSentenceOptions(raw: unknown): SentenceOptions {
-  if (!isRecord(raw)) return DEFAULT_SENTENCE_OPTIONS;
-  const d = DEFAULT_SENTENCE_OPTIONS;
-  const shrinkFrom = inRange(raw.shrinkFrom, SHRINK_FROM_RANGE) ? raw.shrinkFrom : d.shrinkFrom;
-  const targetLength = raw.targetLength === null ? null : inRange(raw.targetLength, TARGET_LENGTH_RANGE) ? raw.targetLength : d.targetLength;
+  if (!isRecord(raw)) return defaultSentenceOptions();
+  const d = defaultSentenceOptions();
+  const shrinkFrom = inRange(raw.shrinkFrom, limits().shrinkFrom) ? raw.shrinkFrom : d.shrinkFrom;
+  const targetLength = raw.targetLength === null ? null : inRange(raw.targetLength, limits().targetLength) ? raw.targetLength : d.targetLength;
   return {
-    shrink: isString(raw.shrink) && SHRINK_STYLES.includes(raw.shrink as ShrinkStyle) ? (raw.shrink as ShrinkStyle) : d.shrink,
+    shrink: isString(raw.shrink) && shrinkChoices().some((c) => c.value === raw.shrink) ? (raw.shrink as ShrinkStyle) : d.shrink,
     shrinkFrom,
     allowDropping: isBoolean(raw.allowDropping) ? raw.allowDropping : d.allowDropping,
     smallWordInitials: isBoolean(raw.smallWordInitials) ? raw.smallWordInitials : d.smallWordInitials,
     targetLength,
     padding: isBoolean(raw.padding) ? raw.padding : d.padding,
-    lengthTag: isString(raw.lengthTag) && LENGTH_TAGS.includes(raw.lengthTag as LengthTag) ? (raw.lengthTag as LengthTag) : d.lengthTag,
+    lengthTag: isString(raw.lengthTag) && lengthTagChoices().some((c) => c.value === raw.lengthTag) ? (raw.lengthTag as LengthTag) : d.lengthTag,
   };
 }
 
@@ -139,13 +137,13 @@ export const loadSentenceOptions = (store: KeyValueStore | undefined) => parseSe
 const EARLIER_SORTS: Record<string, SortOrder> = { easiest: 'difficulty', strongest: 'strength' };
 export function parseSort(raw: unknown): SortOrder {
   const sort = isString(raw) && own(EARLIER_SORTS, raw) ? EARLIER_SORTS[raw] : raw;
-  return SORT_ORDERS.includes(sort as SortOrder) ? (sort as SortOrder) : DEFAULT_SORT;
+  return sortOrders().includes(sort as SortOrder) ? (sort as SortOrder) : defaultSort();
 }
 
 export const loadSort = (store: KeyValueStore | undefined) => parseSort(readJson(store, SORT_KEY));
 export const saveSort = (store: KeyValueStore | undefined, sort: SortOrder) => writeJson(store, SORT_KEY, sort);
 
-export const parseTypingMode = (raw: unknown): TypingMode => (TYPING_MODE_IDS.includes(raw as TypingMode) ? (raw as TypingMode) : DEFAULT_TYPING_MODE);
+export const parseTypingMode = (raw: unknown): TypingMode => (typingModeIds().includes(raw as TypingMode) ? (raw as TypingMode) : defaultTypingMode());
 export const loadTypingMode = (store: KeyValueStore | undefined) => parseTypingMode(readJson(store, TYPING_MODE_KEY));
 
 export const MAPPINGS_KEY = 'elegant-passwords:mappings:v1';
@@ -186,13 +184,13 @@ export interface LoadedSettings extends StoredSettings {
   reset: (keyof Requirements)[];
 }
 
-const DEFAULTS: LoadedSettings = {
-  req: DEFAULT_REQUIREMENTS,
-  sentenceOptions: DEFAULT_SENTENCE_OPTIONS,
+const defaults = (): LoadedSettings => ({
+  req: defaultRequirements(),
+  sentenceOptions: defaultSentenceOptions(),
   mappingSettings: DEFAULT_MAPPING_SETTINGS,
-  typingMode: DEFAULT_TYPING_MODE,
+  typingMode: defaultTypingMode(),
   reset: [],
-};
+});
 
 /**
  * The symbols field as a configuration holds it: the keyboard symbols in it,
@@ -210,7 +208,7 @@ export function configOf(s: Omit<StoredSettings, 'req'> & { req: Omit<Requiremen
       fieldsIn(group).map((f) => [f.name, f.target.kind === 'req' ? req[f.target.key] : s.sentenceOptions[f.target.key]]),
     );
   return configToJson({
-    appMode: DEFAULT_APP_MODE,
+    appMode: defaultAppMode(),
     typingMode: s.typingMode,
     rules: values('rules'),
     options: values('options'),
@@ -255,22 +253,22 @@ function withUsedSymbols<T>(raw: T): T {
  * defaults are named in `reset`. The count is not here: the caller adds it.
  */
 export function readConfig(raw: unknown): LoadedSettings {
-  if (!isRecord(raw)) return DEFAULTS;
+  if (!isRecord(raw)) return defaults();
   let data = withUsedSymbols(raw);
   const dropped: KeyPath[] = [];
   let checked = checkConfig(data);
   for (let tries = 0; !checked.ok && tries < 4; tries++) {
     // A problem with the whole or its version: not a configuration this release wrote.
-    if (checked.problems.some((p) => p.path.length === 0 || p.path[0] === 'version')) return DEFAULTS;
+    if (checked.problems.some((p) => p.path.length === 0 || p.path[0] === 'version')) return defaults();
     const paths = checked.problems.map((p) => droppable(p.path));
     dropped.push(...paths);
     data = without(data, paths);
     checked = checkConfig(data);
   }
-  if (!checked.ok) return DEFAULTS;
+  if (!checked.ok) return defaults();
 
   const layered = layerSettings(configLayer(checked.config, () => null), emptyLayer());
-  if (!layered.ok) return DEFAULTS; // never: a configuration holds no rules text
+  if (!layered.ok) return defaults(); // never: a configuration holds no rules text
   const repaired = readRequirements({ ...layered.req, version: REQUIREMENTS_VERSION });
   const reset = new Set(repaired.reset);
   for (const path of dropped) {
@@ -282,13 +280,13 @@ export function readConfig(raw: unknown): LoadedSettings {
     sentenceOptions: layered.sentenceOptions,
     mappingSettings: layered.mappingSettings,
     typingMode: layered.typingMode,
-    reset: (Object.keys(DEFAULT_REQUIREMENTS) as (keyof Requirements)[]).filter((k) => reset.has(k)),
+    reset: (Object.keys(defaultRequirements()) as (keyof Requirements)[]).filter((k) => reset.has(k)),
   };
 }
 
 /** A stored count, or the default. */
 export function readCount(raw: unknown): number {
-  return typeof raw === 'number' && Number.isInteger(raw) && raw >= MIN_COUNT && raw <= MAX_COUNT ? raw : DEFAULT_REQUIREMENTS.count;
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= limits().minCount && raw <= limits().maxCount ? raw : defaultRequirements().count;
 }
 
 const has = (store: KeyValueStore | undefined, key: string) => attempt(() => !!store && store.getItem(key) !== null, false);

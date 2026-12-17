@@ -5,8 +5,8 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseRule, parseRules } from '../catalog/swapRules';
-import { bundled, BUNDLED_PARTS, loadCatalog, useCatalog } from './catalog';
-import { SLOW_MS } from './pipeline';
+import { bundled, BUNDLED_PARTS, loadCatalog, useCatalog, limits } from './catalog';
+
 import {
   activeMappings,
   builtInMappings,
@@ -156,7 +156,7 @@ describe('mapping settings', () => {
     const custom = Array.from({ length: 30_000 }, (_, i) => (i % 100 === 99 ? { from: letters(i - 50), to: 'x9' } : i % 1000 === 7 ? { from: 'a', to: '@' } : i % 1000 === 8 ? { from: 'A', to: '1' } : { from: letters(i), to: 'x9' }));
     const start = performance.now();
     const problems = mappingSettingsProblems({ disabled: [], custom });
-    expect(performance.now() - start).toBeLessThan(SLOW_MS);
+    expect(performance.now() - start).toBeLessThan(limits().slowMs);
     // The same problems as asking customMappingProblem of each entry against those before it, as the panel does.
     const naive = (list: typeof custom) => list.flatMap((m, i) => { const p = customMappingProblem(m, list.slice(0, i)); return p ? [{ i, ...p }] : []; });
     const head = custom.slice(0, 3000);
@@ -182,7 +182,7 @@ describe('customMappingProblem', () => {
       const m = { from: letters(i % 20_000), to: 'x9' }; // the last 10,000 are listed again
       if (!customMappingProblem(m, kept)) kept.push(m);
     }
-    expect(performance.now() - start).toBeLessThan(SLOW_MS);
+    expect(performance.now() - start).toBeLessThan(limits().slowMs);
     expect(kept).toHaveLength(20_000);
     expect(customMappingProblem({ from: 'xb', to: 'x9' }, kept)).toEqual({ kind: 'duplicate', message: 'xb>x9 is listed twice.', duplicateOf: 49 });
     // A list that shrank, or another list, is read afresh.

@@ -5,12 +5,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bundled, BUNDLED_PARTS, catalog, derived, loadCatalog, useCatalog, type Catalog } from './catalog';
 import { commonPasswordCount, commonRank } from './common';
+import { fieldNamed } from './config/fields';
+import { typingModes } from './difficulty';
 import { easedText } from './ease';
+import { defaultRequirements } from './generate';
 import { comforts, isListWord, isMadeUpNoun, keyRolls, madeUpNouns, pools, shapes, templates } from './grammar';
 import { isFarShift, letterRows, lookupKey, rollRows } from './keyboard';
 import { rawBits } from './strength';
 import { twoLetter } from './language';
 import { normalizeSentence, smallWords } from './text';
+import { fieldLabels } from './validation';
 
 const { files } = BUNDLED_PARTS.language;
 
@@ -140,7 +144,7 @@ describe('the core\'s tables from the catalogue', () => {
     const noun = pools('relaxed').noun.length;
     const changed = loadCatalog({
       ...BUNDLED_PARTS,
-      shared: { folder: 'shared', files: { ...BUNDLED_PARTS.shared.files, presets: { comfortShares: { strict: 0.2, balanced: 0.5, relaxed: 1 } } } },
+      shared: { folder: 'shared', files: { ...BUNDLED_PARTS.shared.files, presets: { ...(BUNDLED_PARTS.shared.files.presets as object), comfortShares: { strict: 0.2, balanced: 0.5, relaxed: 1 } } } },
       language: {
         folder: 'languages/xx',
         files: {
@@ -176,5 +180,40 @@ describe('the core\'s tables from the catalogue', () => {
     expect(normalizeSentence('Die Straße, 3 Mal')).toEqual(['die', 'stra', 'e', '3', 'mal']);
     useCatalog(modified({ alphabet: 'abcdefghijklmnopqrstuvwxyzß' }));
     expect(normalizeSentence('Die Straße, 3 Mal')).toEqual(['die', 'straße', '3', 'mal']);
+  });
+
+  it('follow other presets and limits: the defaults, the field table, the labels and the typing modes, and come back with the bundled ones', () => {
+    const presets = BUNDLED_PARTS.shared.files.presets as Catalog['shared']['presets'];
+    const limits = BUNDLED_PARTS.shared.files.limits as Catalog['shared']['limits'];
+    const fields = presets.requirementFields;
+    const before = { defaults: defaultRequirements(), labels: fieldLabels(), maxLength: fieldNamed('max-length')!.kind, modes: typingModes().map((m) => m.label) };
+    useCatalog(
+      loadCatalog({
+        ...BUNDLED_PARTS,
+        shared: {
+          ...BUNDLED_PARTS.shared,
+          files: {
+            ...BUNDLED_PARTS.shared.files,
+            limits: { ...limits, maxLength: 64, targetLength: { min: 1, max: 64 } },
+            presets: {
+              ...presets,
+              requirementFields: { ...fields, maxLength: { ...fields.maxLength, default: 40 }, glue: { ...fields.glue, label: 'joined words' } },
+              typingModes: presets.typingModes.map((m) => (m.id === 'quick' ? { ...m, label: 'Fast' } : m)),
+            },
+          },
+        },
+      }),
+    );
+    expect(defaultRequirements().maxLength).toBe(40);
+    expect(fieldLabels().glue).toBe('joined words');
+    expect(fieldNamed('max-length')!.kind).toMatchObject({ type: 'int', max: 64 });
+    expect(fieldNamed('glue')!.label).toBe('joined words');
+    expect(typingModes().find((m) => m.id === 'quick')!.label).toBe('Fast');
+
+    useCatalog(bundled());
+    expect(defaultRequirements()).toEqual(before.defaults);
+    expect(fieldLabels()).toEqual(before.labels);
+    expect(fieldNamed('max-length')!.kind).toEqual(before.maxLength);
+    expect(typingModes().map((m) => m.label)).toEqual(before.modes);
   });
 });

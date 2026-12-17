@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
+import { defaultRequirements, type Requirements } from './generate';
 import { generate } from './engine';
 import { fromSentence } from './fromSentence';
 import { clearScoreCaches, difficultyAlone, editMatch, editsToTry, inferredHint, scoreCold, twistsToTry, wordBitsFromText } from './score';
@@ -9,7 +9,7 @@ import { initialsOf, pools } from './grammar';
 import { seeded } from './testRandom';
 import { lookupKey, offModelPress, pressFor } from './keyboard';
 
-const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, ...over });
+const req = (over: Partial<Requirements>): Requirements => ({ ...defaultRequirements(), ...over });
 
 describe('scoreCold', () => {
   it('is a pure function of the password and hint', () => {
@@ -136,7 +136,7 @@ describe('scoreCold', () => {
   });
 
   it('counts which words became random initials for one of the tool\'s sentences too, since fitting draws them', () => {
-    const r = generate({ ...DEFAULT_REQUIREMENTS, initials: 1, twists: 0, count: 5, maxLength: 64 }, { rng: seeded(3) });
+    const r = generate({ ...defaultRequirements(), initials: 1, twists: 0, count: 5, maxLength: 64 }, { rng: seeded(3) });
     const withInitial = r.suggestions.map((s) => scoreCold(s.password, s.hint)).filter((c) => c.words.some((w) => w.form === 'initial'));
     expect(withInitial.length).toBeGreaterThan(0);
     for (const c of withInitial) {

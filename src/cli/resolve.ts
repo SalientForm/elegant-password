@@ -12,9 +12,9 @@
 
 import { emptyLayer as coreEmptyLayer, layerSettings, unusedNote, type Layer as CoreLayer, type Origin, type RulesTextRefusal } from '../lib/config/resolve';
 import type { TypingMode } from '../lib/difficulty';
-import { DEFAULT_SORT, type GenerationSettings, type SortOrder } from '../lib/pipeline';
+import { defaultSort, type GenerationSettings, type SortOrder } from '../lib/pipeline';
 import { usageError } from './errors';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, keyPath, modeName, type CliField } from './fields';
+import { countAtTerminal, countPiped, keyPath, modeName, type CliField } from './fields';
 
 /** Where tep was told a value: the core's layering (src/lib/config/resolve.ts) adds the defaults and presets. */
 export type Given =
@@ -101,8 +101,8 @@ export function resolve(file: Layer | undefined, flags: Layer, env: ResolveEnv):
   const { req, typingMode } = layered;
   // Output: what the flags state, else what the file does, else the default.
   const stated = (name: 'count' | 'sort') => flags.values[name] ?? file?.values[name];
-  req.count = (stated('count')?.value as number | undefined) ?? (env.tty ? COUNT_AT_TERMINAL : COUNT_PIPED);
-  const sort = (stated('sort')?.value as SortOrder | undefined) ?? DEFAULT_SORT;
+  req.count = (stated('count')?.value as number | undefined) ?? (env.tty ? countAtTerminal() : countPiped());
+  const sort = (stated('sort')?.value as SortOrder | undefined) ?? defaultSort();
   const sources: Record<string, Source> = { ...layered.sources, count: stated('count')?.source ?? { kind: 'terminal', tty: env.tty }, sort: stated('sort')?.source ?? { kind: 'default' } };
 
   const notes = layered.rulesRead.map((r) => `Read the rules text (${describeSource(r.source)}) as: ${r.understood.join('; ')}.`);

@@ -11,10 +11,11 @@ import { describeFix, type FitFix } from '../lib/fitFixes';
 import { plan, type Requirements } from '../lib/generate';
 import { inputsFor } from '../lib/pipeline';
 import { capitalise, lowerFirst, plural, wordList } from '../lib/text';
-import { allowedSymbolSet, MAX_LENGTH, MIN_LENGTH } from '../lib/validation';
+import { allowedSymbolSet } from '../lib/validation';
 import { CliError, EXIT } from './errors';
-import { describeValue, FIELDS, reqField, type CliField, type ConfigField } from './fields';
+import { describeValue, cliFields, reqField, type CliField, type ConfigField } from './fields';
 import { describeSource, howToChange, type Resolved, type Source } from './resolve';
+import { limits } from '../lib/catalog';
 
 export interface Explained {
   /** What is wrong, in one sentence. */
@@ -45,10 +46,10 @@ export function bound(lo: number, hi: number, works: (n: number) => boolean, lar
 }
 
 /** The smallest maximum length above the current one at which the requirements work (by default: a sentence can be drawn), holding the rest; undefined when none does. */
-export const smallestWorkingMax = (req: Requirements, ok = drawable) => bound(req.maxLength + 1, MAX_LENGTH, (maxLength) => ok({ ...req, maxLength }));
+export const smallestWorkingMax = (req: Requirements, ok = drawable) => bound(req.maxLength + 1, limits().maxLength, (maxLength) => ok({ ...req, maxLength }));
 
 /** The largest minimum length below the current one at which the requirements work (by default: a sentence can be drawn); undefined when none does. */
-export const largestWorkingMin = (req: Requirements, ok = drawable) => bound(MIN_LENGTH, req.minLength - 1, (minLength) => ok({ ...req, minLength }), true);
+export const largestWorkingMin = (req: Requirements, ok = drawable) => bound(limits().minLength, req.minLength - 1, (minLength) => ok({ ...req, minLength }), true);
 
 /** The largest value below the current one of a count field at which the requirements work; undefined when none does. */
 export function largestWorkingCount(req: Requirements, key: 'minUppercase' | 'minLowercase' | 'minDigits' | 'minSymbols' | 'initials' | 'shorthand' | 'madeUp'): number | undefined {
@@ -58,7 +59,7 @@ export function largestWorkingCount(req: Requirements, key: 'minUppercase' | 'mi
 
 /** The smallest maximum length at which the strength target is reached, holding the rest; undefined when none reaches it. */
 export const smallestMaxForTarget = (req: Requirements) =>
-  bound(Math.max(req.minLength, req.maxLength + 1), MAX_LENGTH, (maxLength) => drawable({ ...req, maxLength }) && plan({ ...req, maxLength }).plan.meetsTarget);
+  bound(Math.max(req.minLength, req.maxLength + 1), limits().maxLength, (maxLength) => drawable({ ...req, maxLength }) && plan({ ...req, maxLength }).plan.meetsTarget);
 
 function valueLine(req: Requirements, f: CliField, refer: Refer): string {
   return `${f.label}: ${describeValue(f, f.target.kind === 'req' ? req[f.target.key] : undefined)} (from ${describeSource(refer(f))})`;
@@ -229,7 +230,7 @@ export function drawingWarning(problems: Problem[], r: Resolved): string[] {
 
 /** The setting a fit fix changes. */
 export const fixField = (fix: FitFix): CliField | undefined =>
-  fix.kind === 'req' ? reqField(fix.key) : FIELDS.find((f) => f.target.kind === 'sentence' && f.target.key === fix.key);
+  fix.kind === 'req' ? reqField(fix.key) : cliFields().find((f) => f.target.kind === 'sentence' && f.target.key === fix.key);
 
 /**
  * The ways to make passwords where none could be made (lib/fitFixes.ts),

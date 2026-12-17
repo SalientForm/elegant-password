@@ -11,9 +11,11 @@ import words from './languages/en/words.json';
 import layout from './layouts/us-qwerty/layout.json';
 import typing from './layouts/us-qwerty/typing.json';
 import swaps from './languages/en/swaps.json';
-import { PART_SCHEMAS, WORD_LISTS, type Catalog, type PartName } from './schema';
+import { APP_MODE_IDS, COMFORTS, LENGTH_TAGS, PART_SCHEMAS, SHRINK_STYLES, SORT_ORDERS, TYPING_MODE_IDS, WORD_LISTS, type Catalog, type PartName } from './schema';
 import limits from './shared/limits.json';
+import measures from './shared/measures.json';
 import presets from './shared/presets.json';
+import scoring from './shared/scoring.json';
 import { hasPosition, parseRule, ruleTokens } from './swapRules';
 
 /** One part as read from its folder: the folder, for messages, and each file's contents by its name without ".json". */
@@ -205,14 +207,150 @@ function grammarProblems({ language, grammar }: Catalog['language'], folder: str
   return problems;
 }
 
-/** The shared presets checked: the comfort shares rise from the strictest comfort to the most relaxed. */
+/** Each entry's id and aliases, across the list, name only it: a name in a configuration picks one entry. */
+function namesOnce(entries: readonly { id: string; aliases?: readonly string[] }[], path: string, at: (path: string, message: string) => void): void {
+  const named = new Map<string, number>();
+  entries.forEach((entry, i) => {
+    for (const name of [entry.id, ...(entry.aliases ?? [])]) {
+      const before = named.get(name);
+      if (before !== undefined) at(`${path}[${i}]`, `"${name}" names ${path}[${before}] too: an id or alias names one entry`);
+      else named.set(name, i);
+    }
+  });
+}
+
+/** A list the code knows every id of: each of them there, once (namesOnce finds a second). */
+function everyId(entries: readonly { id: string }[], ids: readonly string[], path: string, at: (path: string, message: string) => void): void {
+  const listed = new Set(entries.map((e) => e.id));
+  for (const id of ids) if (!listed.has(id)) at(path, `"${id}" is missing: the code knows it, so the list has it`);
+}
+
+/**
+ * shared/limits.json against itself: each least at most its most, the
+ * ranges and the defaults within the limits.
+ */
+function limitProblems({ limits, presets }: Catalog['shared'], folder: string): CatalogProblem[] {
+  const problems: CatalogProblem[] = [];
+  const at = (key: string, path: string, message: string) => problems.push({ file: fileOf(folder, key), path, message });
+  const atMost = (lowName: string, low: number, highName: string, high: number) => {
+    if (low > high) at('limits', lowName, `${low} is above ${highName}, ${high}`);
+  };
+  atMost('minLength', limits.minLength, 'maxLength', limits.maxLength);
+  atMost('minCount', limits.minCount, 'maxCount', limits.maxCount);
+  atMost('shrinkFrom.min', limits.shrinkFrom.min, 'shrinkFrom.max', limits.shrinkFrom.max);
+  atMost('targetLength.min', limits.targetLength.min, 'targetLength.max', limits.targetLength.max);
+  atMost('targetLength.max', limits.targetLength.max, 'maxLength', limits.maxLength);
+  atMost('versionWalkWork', limits.versionWalkWork, 'fitBudget', limits.fitBudget);
+  const within = (path: string, value: number, min: number, max: number) => {
+    if (value < min || value > max) at('presets', path, `${value} is not from ${min} to ${max}, as limits.json allows`);
+  };
+  const d = presets.requirementFields;
+  within('requirementFields.minLength.default', d.minLength.default, limits.minLength, d.maxLength.default);
+  within('requirementFields.maxLength.default', d.maxLength.default, limits.minLength, limits.maxLength);
+  within('requirementFields.count.default', d.count.default, limits.minCount, limits.maxCount);
+  within('requirementFields.targetBits.default', d.targetBits.default, 0, limits.maxTargetBits);
+  within('requirementFields.twists.default', d.twists.default, 0, limits.maxTwists);
+  within('requirementFields.initials.default', d.initials.default, 0, limits.maxInitials);
+  within('requirementFields.shorthand.default', d.shorthand.default, 0, limits.maxShorthand);
+  within('requirementFields.madeUp.default', d.madeUp.default, 0, limits.maxMadeUp);
+  const o = presets.defaultSentenceOptions;
+  within('defaultSentenceOptions.shrinkFrom', o.shrinkFrom, limits.shrinkFrom.min, limits.shrinkFrom.max);
+  if (o.targetLength !== null) within('defaultSentenceOptions.targetLength', o.targetLength, limits.targetLength.min, limits.targetLength.max);
+  presets.strengthPresets.forEach((preset, i) => {
+    if (preset.bits > limits.maxTargetBits) at('presets', `strengthPresets[${i}].bits`, `${preset.bits} is above maxTargetBits, ${limits.maxTargetBits}`);
+  });
+  return problems;
+}
+
+/**
+ * shared/presets.json against itself: each list's ids and aliases name one
+ * entry, every id the code knows listed, the defaults among them; the
+ * strength presets weakest first and the first site preset the defaults;
+ * a profile's strength an existing preset; each sort order's tie-breakers
+ * the other orders, once; the comfort shares rising.
+ */
 function presetProblems({ presets }: Catalog['shared'], folder: string): CatalogProblem[] {
+  const problems: CatalogProblem[] = [];
+  const at = (path: string, message: string) => problems.push({ file: fileOf(folder, 'presets'), path, message });
+  const { choices } = presets;
+  namesOnce(presets.strengthPresets, 'strengthPresets', at);
+  namesOnce(presets.sitePresets, 'sitePresets', at);
+  namesOnce(presets.typingModes, 'typingModes', at);
+  everyId(presets.typingModes, TYPING_MODE_IDS, 'typingModes', at);
+  for (const [key, ids] of [['appModes', APP_MODE_IDS], ['comforts', COMFORTS], ['sorts', SORT_ORDERS], ['shrinks', SHRINK_STYLES], ['lengthTags', LENGTH_TAGS]] as const) {
+    namesOnce(choices[key], `choices.${key}`, at);
+    everyId(choices[key], ids, `choices.${key}`, at);
+  }
+  namesOnce(choices.separators, 'choices.separators', at);
+  const values = choices.separators.map((c) => c.value);
+  for (const value of ['auto', ' ', ''] as const) if (values.filter((v) => v === value).length !== 1) at('choices.separators', `the value ${JSON.stringify(value)} is not there once: Automatic, a space and none each have one entry`);
+  presets.strengthPresets.forEach((p, i) => {
+    if (i > 0 && p.bits <= presets.strengthPresets[i - 1]!.bits) at(`strengthPresets[${i}].bits`, `${p.bits} is not above the weaker preset's ${presets.strengthPresets[i - 1]!.bits}: the presets go weakest first`);
+  });
+  if (Object.keys(presets.sitePresets[0]!.rules).length) at('sitePresets[0].rules', 'the first site preset is the defaults: it states no rules');
+  const strengths = new Set(presets.strengthPresets.map((p) => p.id));
+  for (const [mode, profile] of Object.entries(presets.modeProfiles)) {
+    const bits = profile.values.targetBits;
+    if (typeof bits === 'string' && !strengths.has(bits)) at(`modeProfiles.${mode}.values.targetBits`, `"${bits}" is not a strength preset`);
+    const unused = profile.unused.map((u) => u.key);
+    unused.forEach((key, i) => {
+      if (unused.indexOf(key) !== i) at(`modeProfiles.${mode}.unused[${i}]`, `${key} is named twice`);
+    });
+  }
+  for (const [order, then] of Object.entries(presets.sortOrders.then)) {
+    const others = SORT_ORDERS.filter((o) => o !== order);
+    if (then.length !== others.length || !others.every((o) => then.includes(o))) at(`sortOrders.then.${order}`, `the ties are broken by the other orders, each once: ${others.join(' and ')}`);
+  }
   const shares = Object.entries(presets.comfortShares);
-  return shares.flatMap(([comfort, share], i) =>
-    i > 0 && share <= shares[i - 1]![1]
-      ? [{ file: fileOf(folder, 'presets'), path: `comfortShares.${comfort}`, message: `${share} is not above the stricter comfort's ${shares[i - 1]![1]}: each comfort keeps more words than the one before` }]
-      : [],
-  );
+  shares.forEach(([comfort, share], i) => {
+    if (i > 0 && share <= shares[i - 1]![1]) at(`comfortShares.${comfort}`, `${share} is not above the stricter comfort's ${shares[i - 1]![1]}: each comfort keeps more words than the one before`);
+  });
+  return problems;
+}
+
+/**
+ * shared/scoring.json against itself: each rubric's weights adding up to
+ * 100 and its own readings of criteria it weighs; every criterion's
+ * cut-points in order, rising (falling where a higher value is easier);
+ * the bands' green above their yellow; memorability's weights adding up
+ * to 1 and its lengths in order.
+ */
+function scoringProblems({ scoring }: Catalog['shared'], folder: string): CatalogProblem[] {
+  const problems: CatalogProblem[] = [];
+  const at = (path: string, message: string) => problems.push({ file: fileOf(folder, 'scoring'), path, message });
+  const inOrder = (cuts: readonly number[], easier: boolean | undefined, path: string) => {
+    if (!cuts.every((c, i) => i === 0 || (easier ? c < cuts[i - 1]! : c > cuts[i - 1]!))) at(path, `the cut-points ${easier ? 'fall' : 'rise'} from level 1 to 4${easier ? ': a higher value is easier' : ''}`);
+  };
+  for (const [id, c] of Object.entries(scoring.criteria)) inOrder(c.cutPoints, c.higherIsEasier, `criteria.${id}.cutPoints`);
+  for (const [mode, rubric] of Object.entries(scoring.rubrics)) {
+    const weights = Object.values(rubric.weights) as number[];
+    const total = weights.reduce((a, b) => a + b, 0);
+    if (total !== 100) at(`rubrics.${mode}.weights`, `the weights add up to ${total}, not 100`);
+    for (const [id, own] of Object.entries(rubric.own)) {
+      if (!(id in rubric.weights)) at(`rubrics.${mode}.own.${id}`, `${mode} does not weigh ${id}`);
+      if (own?.cutPoints) inOrder(own.cutPoints, scoring.criteria[id as keyof typeof scoring.criteria].higherIsEasier, `rubrics.${mode}.own.${id}.cutPoints`);
+    }
+  }
+  for (const [kind, band] of Object.entries(scoring.bands)) if (band.green <= band.yellow) at(`bands.${kind}`, `green, ${band.green}, is not above yellow, ${band.yellow}`);
+  const m = scoring.memorability;
+  if (Math.abs(m.fidelityWeight + m.brevityWeight - 1) > 1e-9) at('memorability', `fidelityWeight and brevityWeight add up to ${m.fidelityWeight + m.brevityWeight}, not 1`);
+  if (m.shortAt >= m.longAt) at('memorability.shortAt', `${m.shortAt} is not below longAt, ${m.longAt}`);
+  if (m.swapPenalty > m.maxSwapPenalty) at('memorability.swapPenalty', `${m.swapPenalty} is above maxSwapPenalty, ${m.maxSwapPenalty}`);
+  return problems;
+}
+
+/** The symbols the presets state on the layout: the default allowed symbols and each site preset's. */
+function presetsOnLayout(catalog: Catalog, parts: CatalogParts): CatalogProblem[] {
+  const all = new Set(catalog.layout.typing.allSymbols);
+  const { requirementFields, sitePresets } = catalog.shared.presets;
+  const stated: [string, string | { readonly layout: string }][] = [
+    ['requirementFields.allowedSymbols.default', requirementFields.allowedSymbols.default],
+    ...sitePresets.map((p, i): [string, string | { readonly layout: string }] => [`sitePresets[${i}].rules.allowedSymbols`, p.rules.allowedSymbols ?? '']),
+  ];
+  return stated.flatMap(([path, symbols]) => {
+    const off = typeof symbols === 'string' ? [...new Set(symbols)].filter((c) => !all.has(c)) : [];
+    return off.length ? [{ file: fileOf(parts.shared.folder, 'presets'), path, message: `${off.map((c) => `"${c}"`).join(' ')} ${off.length === 1 ? 'is not one of' : 'are not among'} ${parts.layout.folder}'s symbols` }] : [];
+  });
 }
 
 /** Every character a layout's keys type: each row's base and shifted characters, and the space bar's. */
@@ -308,15 +446,19 @@ function swapsOnLayout(catalog: Catalog, parts: CatalogParts): CatalogProblem[] 
 /**
  * The parts checked against each other, and the files of a part against
  * each other. As more data moves in, the checks of spec §5.1 join them:
- * every message id the data names exists, every preset's typing mode
- * exists.
+ * every message id the data names exists. The presets' symbols are checked
+ * against a layout only once the layout passes its own check.
  */
 function crossProblems(catalog: Catalog, parts: CatalogParts): CatalogProblem[] {
+  const layoutFound = layoutProblems(catalog.layout, parts.layout.folder);
   return [
-    ...layoutProblems(catalog.layout, parts.layout.folder),
+    ...layoutFound,
     ...languageProblems(catalog.language, parts.language.folder),
     ...grammarProblems(catalog.language, parts.language.folder),
+    ...limitProblems(catalog.shared, parts.shared.folder),
     ...presetProblems(catalog.shared, parts.shared.folder),
+    ...scoringProblems(catalog.shared, parts.shared.folder),
+    ...(layoutFound.length ? [] : presetsOnLayout(catalog, parts)),
     ...swapProblems(catalog.language, parts.language.folder),
     ...swapsOnLayout(catalog, parts),
   ];
@@ -349,7 +491,7 @@ export function loadCatalog(parts: CatalogParts): Catalog {
 
 /** The files of the bundled catalogue: the shared part, us-qwerty and English. */
 export const BUNDLED_PARTS: CatalogParts = {
-  shared: { folder: 'shared', files: { limits, presets } },
+  shared: { folder: 'shared', files: { limits, presets, scoring, measures } },
   layout: { folder: 'layouts/us-qwerty', files: { layout, typing } },
   language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords } },
 };

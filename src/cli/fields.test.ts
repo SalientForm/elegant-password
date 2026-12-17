@@ -1,27 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { COMFORT_CHOICES } from '../lib/choices';
-import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
-import { DEFAULT_REQUIREMENTS, STRENGTH_PRESETS } from '../lib/generate';
+import { comfortChoices } from '../lib/choices';
+import { defaultSentenceOptions } from '../lib/fromSentence';
+import { defaultRequirements, strengthPresets } from '../lib/generate';
 import { PROFILE_KEYS } from '../lib/modeProfiles';
 import { RULE_KEYS } from '../lib/sitePresets';
-import { describeValue, fieldNamed, FIELDS, fieldsIn, formatValue, keyPath, parseValue, shownValue, STRENGTH_NAMES, symbolProblem, type CliField } from './fields';
+import { describeValue, fieldNamed, cliFields, fieldsIn, formatValue, keyPath, parseValue, shownValue, strengthNames, symbolProblem, type CliField } from './fields';
 
 const F = (name: string): CliField => fieldNamed(name)!;
 const ok = (name: string, raw: unknown) => parseValue(F(name), raw);
 
 describe('the field table', () => {
   it('covers every rule, every option a mode fills in, every sentence option, the count and the order, once each', () => {
-    const req = FIELDS.filter((f) => f.target.kind === 'req').map((f) => f.target.key);
+    const req = cliFields().filter((f) => f.target.kind === 'req').map((f) => f.target.key);
     expect(fieldsIn('rules').map((f) => f.target.key)).toEqual([...RULE_KEYS]);
     expect(fieldsIn('options').map((f) => f.target.key)).toEqual([...PROFILE_KEYS]);
-    expect(new Set(req)).toEqual(new Set(Object.keys(DEFAULT_REQUIREMENTS).filter((k) => k !== 'count')));
-    expect(new Set(fieldsIn('sentence').map((f) => f.target.key))).toEqual(new Set(Object.keys(DEFAULT_SENTENCE_OPTIONS)));
+    expect(new Set(req)).toEqual(new Set(Object.keys(defaultRequirements()).filter((k) => k !== 'count')));
+    expect(new Set(fieldsIn('sentence').map((f) => f.target.key))).toEqual(new Set(Object.keys(defaultSentenceOptions())));
     expect(fieldsIn('output').map((f) => f.target.key)).toEqual(['count', 'sort']);
-    expect(new Set(FIELDS.map((f) => f.name)).size).toBe(FIELDS.length);
+    expect(new Set(cliFields().map((f) => f.name)).size).toBe(cliFields().length);
   });
 
   it('gives every field a label and a description, and a config key under its group', () => {
-    for (const f of FIELDS) {
+    for (const f of cliFields()) {
       expect(f.label, f.name).toMatch(/^[a-z]/);
       expect(f.description.length, f.name).toBeGreaterThan(5);
     }
@@ -30,8 +30,8 @@ describe('the field table', () => {
   });
 
   it('names the strength presets as the spec lists them', () => {
-    expect(STRENGTH_NAMES.map((s) => s.name)).toEqual(['minimal', 'everyday', 'strong', 'very-strong', 'master-password']);
-    expect(STRENGTH_NAMES.map((s) => s.bits)).toEqual(STRENGTH_PRESETS.map((p) => p.bits));
+    expect(strengthNames().map((s) => s.name)).toEqual(['minimal', 'everyday', 'strong', 'very-strong', 'master-password']);
+    expect(strengthNames().map((s) => s.bits)).toEqual(strengthPresets().map((p) => p.bits));
   });
 });
 
@@ -130,7 +130,7 @@ describe('formatValue and describeValue', () => {
     expect(describeValue(F('symbols'), '!@')).toBe('"!@"');
     expect(describeValue(F('strength'), 50)).toBe('Strong (50 bits)');
     expect(describeValue(F('strength'), 45)).toBe('45 bits');
-    expect(describeValue(F('comfort'), 'relaxed')).toBe(COMFORT_CHOICES[2]!.label);
+    expect(describeValue(F('comfort'), 'relaxed')).toBe(comfortChoices()[2]!.label);
     expect(describeValue(F('max-length'), 20)).toBe('20');
   });
 
@@ -140,7 +140,7 @@ describe('formatValue and describeValue', () => {
       strength: [4, 40, 45, 72],
       'target-length': [null, 12],
     };
-    for (const f of FIELDS) {
+    for (const f of cliFields()) {
       const values =
         samples[f.name] ??
         (f.kind.type === 'bool' ? [true, false] : f.kind.type === 'int' ? [f.kind.min, f.kind.max] : f.kind.type === 'choice' ? f.kind.choices.map((c) => c.value) : ['!@#', '']);

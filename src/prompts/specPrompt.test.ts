@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildSpecPrompt } from './specPrompt';
 import { builtInMappings } from '../lib/swaps';
-import { RUBRIC } from '../lib/difficulty';
+import { rubric } from '../lib/difficulty';
 
 describe('spec prompt', () => {
   const prompt = buildSpecPrompt();
@@ -14,7 +14,7 @@ describe('spec prompt', () => {
 
   it('lists every mapping and rubric criterion from the live constants', () => {
     for (const m of builtInMappings()) expect(prompt).toContain(`\`${m.from}→${m.to}\``);
-    for (const c of RUBRIC) expect(prompt).toContain(`| ${c.name} |`);
+    for (const c of rubric()) expect(prompt).toContain(`| ${c.name} |`);
   });
 
   it("states Strength's reading of a run with no vowel from the core", () => {

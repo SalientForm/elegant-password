@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { capitalise, lowerFirst, MAX_HINT_LENGTH, normalizeSentence, plural, sentenceLengthProblem, wordSpans } from './text';
+import { capitalise, lowerFirst, normalizeSentence, plural, sentenceLengthProblem, wordSpans } from './text';
+import { limits } from './catalog';
 
 describe('the wording helpers', () => {
   it('pairs a count with the noun that agrees with it, the plural given when it is not an s', () => {
@@ -32,7 +33,7 @@ describe('wordSpans', () => {
 
 describe('sentenceLengthProblem', () => {
   it('takes a sentence up to the cap and refuses one past it, naming both lengths', () => {
-    expect(MAX_HINT_LENGTH).toBe(512);
+    expect(limits().maxHintLength).toBe(512);
     expect(sentenceLengthProblem('')).toBeUndefined();
     expect(sentenceLengthProblem('a'.repeat(512))).toBeUndefined();
     expect(sentenceLengthProblem('a'.repeat(513))).toBe('The sentence is 513 characters; 512 is the most this tool takes. Use a shorter sentence.');

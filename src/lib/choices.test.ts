@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { COMFORT_CHOICES, comfortLabel, isSymbolSeparator, SEPARATOR_KINDS, separatorChoices, separatorNote, SORT_CHOICES } from './choices';
-import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
+import { comfortChoices, comfortLabel, isSymbolSeparator, separatorKinds, separatorChoices, separatorNote, sortChoices } from './choices';
+import { defaultRequirements, type Requirements } from './generate';
 import { comforts } from './grammar';
-import { SORT_ORDERS } from './pipeline';
+import { sortOrders } from './pipeline';
 
-const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, ...over });
+const req = (over: Partial<Requirements>): Requirements => ({ ...defaultRequirements(), ...over });
 
 describe('choice lists', () => {
   it('cover every comfort level and every order, in the order the form shows them', () => {
-    expect(COMFORT_CHOICES.map((c) => c.value)).toEqual(comforts());
-    expect(SORT_CHOICES.map((c) => c.value).sort()).toEqual([...SORT_ORDERS].sort());
+    expect(comfortChoices().map((c) => c.value)).toEqual(comforts());
+    expect(sortChoices().map((c) => c.value).sort()).toEqual([...sortOrders()].sort());
     expect(comfortLabel('balanced')).toBe('Balanced');
   });
 
   it('tell a symbol separator from Auto, Space and None', () => {
-    expect(SEPARATOR_KINDS.map((c) => c.value)).toEqual(['auto', ' ', '']);
+    expect(separatorKinds().map((c) => c.value)).toEqual(['auto', ' ', '']);
     expect(['auto', ' ', ''].map(isSymbolSeparator)).toEqual([false, false, false]);
     expect(isSymbolSeparator(';')).toBe(true);
   });

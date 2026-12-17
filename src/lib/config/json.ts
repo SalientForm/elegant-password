@@ -11,11 +11,11 @@
 // output). Pure: the readers, tep's wizard and the Fun page's CLI prompt
 // share it.
 
-import { DEFAULT_APP_MODE, type AppMode } from '../choices';
-import { DEFAULT_TYPING_MODE, type TypingMode } from '../difficulty';
+import { defaultAppMode, type AppMode } from '../choices';
+import { defaultTypingMode, type TypingMode } from '../difficulty';
 import type { MappingSettings } from '../swaps';
 import { modeLabel } from '../modeProfiles';
-import { APP_MODE_NAMES, appModeName, fieldsIn, formatValue, MODE_NAMES, modeName, SITE_NAMES, type FieldGroup, type FieldOf } from './fields';
+import { appModeNames, appModeName, fieldsIn, formatValue, modeNames, modeName, siteNames, type FieldGroup, type FieldOf } from './fields';
 
 // The configuration format's version: a configuration says which it is.
 // Version 2 renamed version 1's mode to typing-mode and added app-mode; both
@@ -25,8 +25,6 @@ export const CONFIG_VERSION = 2;
 export const READ_VERSIONS: readonly number[] = [1, 2];
 /** The versions read, as a message says them: "versions 1 and 2". */
 export const VERSIONS_READ = READ_VERSIONS.length === 1 ? `version ${READ_VERSIONS[0]}` : `versions ${READ_VERSIONS.slice(0, -1).join(', ')} and ${READ_VERSIONS.at(-1)}`;
-/** A configuration is a few hundred bytes; anything this big is the wrong file. tep checks a file's size before reading it, configFromYaml a text's before parsing it. */
-export const MAX_CONFIG_BYTES = 64 * 1024;
 
 /** A configuration's contents in the engine's terms. Only what it states. */
 export interface ConfigModel {
@@ -124,15 +122,15 @@ const pad = (s: string, width = 28) => (s.length >= width ? `${s} ` : s.padEnd(w
 /** The configuration's text: header, then each section with a comment saying what it is. Sections the model does not state are left out. */
 export function configToText(model: ConfigModel, wording: TextWording = DEFAULT_WORDING): string {
   const out: string[] = [...wording.header.map((line) => `# ${line}`), `version: ${CONFIG_VERSION}`];
-  const mode = model.typingMode ?? DEFAULT_TYPING_MODE;
+  const mode = model.typingMode ?? defaultTypingMode();
   out.push(
-    `${pad(`app-mode: ${scalar(appModeName(model.appMode ?? DEFAULT_APP_MODE))}`)}# ${APP_MODE_NAMES.map((m) => m.name).join(' | ')}`,
-    `${pad(`typing-mode: ${scalar(modeName(mode))}`)}# ${MODE_NAMES.map((m) => m.name).join(' | ')}`,
+    `${pad(`app-mode: ${scalar(appModeName(model.appMode ?? defaultAppMode()))}`)}# ${appModeNames().map((m) => m.name).join(' | ')}`,
+    `${pad(`typing-mode: ${scalar(modeName(mode))}`)}# ${modeNames().map((m) => m.name).join(' | ')}`,
     '',
   );
 
   if (model.site) {
-    const preset = SITE_NAMES.find((s) => s.name === model.site)!.value;
+    const preset = siteNames().find((s) => s.name === model.site)!.value;
     out.push(`${pad(`site: ${scalar(model.site)}`)}# ${preset.note}${Object.keys(model.rules).length ? '; rules below replace its values' : ''}`);
   }
   out.push(...sectionLines('rules', fieldsIn('rules'), model.rules, model.site ? undefined : 'the site\'s rules'));

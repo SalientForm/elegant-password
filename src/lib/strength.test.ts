@@ -3,26 +3,23 @@ import { commonRank } from './common';
 import { randomInt } from './random';
 import { seeded } from './testRandom';
 import {
-  BITS_PER_ENGLISH_LETTER,
+  strengthFigures,
   collapseBlocks,
   collapseRuns,
   consonantChoices,
   isMemorableDigits,
   isNotEnglish,
-  KEY_WALK_CHOICES,
   keyWalks,
   letterBits,
-  MEMORABLE_DIGITS_CHOICES,
   rawBits,
   strengthBits,
   strengthParts,
-  SYMBOL_CHOICES,
 } from './strength';
 
-const L = (n: number) => n * BITS_PER_ENGLISH_LETTER;
-const S = Math.log2(SYMBOL_CHOICES);
+const L = (n: number) => n * strengthFigures().bitsPerLetter;
+const S = Math.log2(strengthFigures().symbolChoices);
 const D = Math.log2(10);
-const W = Math.log2(KEY_WALK_CHOICES);
+const W = Math.log2(strengthFigures().keyWalkChoices);
 const C = Math.log2(consonantChoices());
 /** An English word of n letters with one letter changed: which letter, and what it was. */
 const edited = (n: number) => L(n) + Math.log2(n) + Math.log2(26);
@@ -78,7 +75,7 @@ describe('strengthBits: an attacker who knows English and the usual habits, not 
     expect(strengthBits('7')).toBeCloseTo(D, 9);
     // "7777" and "1234" alone are common passwords; after a letter they are read as digits.
     expect(strengthBits('x7777')).toBeCloseTo(Math.log2(26) + D, 9); // collapsed to one digit first
-    expect(strengthBits('x1234')).toBeCloseTo(Math.log2(26) + Math.log2(MEMORABLE_DIGITS_CHOICES), 9);
+    expect(strengthBits('x1234')).toBeCloseTo(Math.log2(26) + Math.log2(strengthFigures().memorableDigitsChoices), 9);
     expect(strengthBits('8402')).toBeCloseTo(4 * D, 9);
     expect(strengthBits('cat1')).toBeCloseTo(L(3) + D, 9); // a digit against a word is its own run
   });

@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fromSentence } from '../lib/fromSentence';
-import { DEFAULT_REQUIREMENTS, type Requirements, type Suggestion } from '../lib/generate';
+import { defaultRequirements, type Requirements, type Suggestion } from '../lib/generate';
 import { generate } from '../lib/engine';
 import { seeded } from '../lib/testRandom';
 import { needsStack, SuggestionCard, type CardContext } from './SuggestionCard';
@@ -10,7 +10,7 @@ import { needsStack, SuggestionCard, type CardContext } from './SuggestionCard';
 afterEach(cleanup);
 
 const first = (over: Partial<Requirements>, seed = 1) => {
-  const r = generate({ ...DEFAULT_REQUIREMENTS, count: 1, ...over }, { rng: seeded(seed) });
+  const r = generate({ ...defaultRequirements(), count: 1, ...over }, { rng: seeded(seed) });
   return { s: r.suggestions[0]!, context: { source: 'drawn' as const, targetBits: 0 } };
 };
 const show = (s: Suggestion, context: CardContext, index = 0, extra: Partial<React.ComponentProps<typeof SuggestionCard>> = {}) =>
@@ -67,7 +67,7 @@ describe('SuggestionCard', () => {
   });
 
   it('shows the user\'s own sentence with its change steps and the random bits', async () => {
-    const r = fromSentence('jupiter brings 5 leds for piece', { ...DEFAULT_REQUIREMENTS, separator: ';', glue: true, initials: 1, twists: 1, minLength: 8, count: 1 }, undefined, { rng: seeded(12) });
+    const r = fromSentence('jupiter brings 5 leds for piece', { ...defaultRequirements(), separator: ';', glue: true, initials: 1, twists: 1, minLength: 8, count: 1 }, undefined, { rng: seeded(12) });
     const s = r.suggestions[0]!;
     show(s, { source: 'own', targetBits: 0 });
     fireEvent.click(screen.getByRole('button', { name: 'Why?' }));

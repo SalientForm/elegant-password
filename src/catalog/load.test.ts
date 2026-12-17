@@ -9,7 +9,9 @@ import language from './languages/en/language.json';
 import swaps from './languages/en/swaps.json';
 import layout from './layouts/us-qwerty/layout.json';
 import typing from './layouts/us-qwerty/typing.json';
+import limits from './shared/limits.json';
 import presets from './shared/presets.json';
+import scoring from './shared/scoring.json';
 import { bundled, BUNDLED_PARTS, CatalogError, loadCatalog, type CatalogParts } from './load';
 
 /** The bundled parts with one file's contents replaced. */
@@ -75,6 +77,8 @@ describe('a catalogue that fails its check', () => {
     expect(failure({ ...BUNDLED_PARTS, shared: { folder: 'shared', files: {} } }).problems).toEqual([
       { file: 'shared/limits.json', path: '', message: 'the file is missing' },
       { file: 'shared/presets.json', path: '', message: 'the file is missing' },
+      { file: 'shared/scoring.json', path: '', message: 'the file is missing' },
+      { file: 'shared/measures.json', path: '', message: 'the file is missing' },
     ]);
     expect(failure(withFile('shared', 'limts', {})).problems).toEqual([{ file: 'shared/limts.json', path: '', message: 'a file the catalogue does not know' }]);
   });
@@ -234,6 +238,69 @@ describe('a catalogue that fails its check', () => {
     const e = failure(withFile('shared', 'presets', { ...presets, comfortShares: { strict: 0.7, balanced: 0.7, relaxed: 1 } }));
     expect(e.problems).toEqual([{ file: 'shared/presets.json', path: 'comfortShares.balanced', message: '0.7 is not above the stricter comfort\'s 0.7: each comfort keeps more words than the one before' }]);
     expect(failure(withFile('shared', 'presets', { ...presets, comfortShares: { ...presets.comfortShares, relaxed: 1.5 } })).problems[0]).toMatchObject({ path: 'comfortShares.relaxed' });
+  });
+
+  it('names presets that name one entry twice, leave out an id the code knows, or name what is not there', () => {
+    const [minimal, everyday, ...rest] = presets.strengthPresets;
+    const [typical, ...sites] = presets.sitePresets;
+    const [, ...modes] = presets.typingModes;
+    const e = failure(
+      withFile('shared', 'presets', {
+        ...presets,
+        strengthPresets: [minimal, { ...everyday!, bits: 4, aliases: ['minimal'] }, ...rest],
+        sitePresets: [{ ...typical!, rules: { minLength: 8 } }, ...sites],
+        typingModes: modes,
+        modeProfiles: { ...presets.modeProfiles, quick: { ...presets.modeProfiles.quick, values: { ...presets.modeProfiles.quick.values, targetBits: 'tiny' } } },
+        choices: { ...presets.choices, separators: presets.choices.separators.map((c) => ({ ...c, value: c.value === '' ? ' ' : c.value })) },
+        sortOrders: { ...presets.sortOrders, then: { ...presets.sortOrders.then, strength: ['difficulty', 'difficulty'] } },
+      }),
+    );
+    expect(e.problems.map((p) => `${p.path}: ${p.message}`)).toEqual([
+      'strengthPresets[1]: "minimal" names strengthPresets[0] too: an id or alias names one entry',
+      'typingModes: "two-finger" is missing: the code knows it, so the list has it',
+      'choices.separators: the value " " is not there once: Automatic, a space and none each have one entry',
+      'choices.separators: the value "" is not there once: Automatic, a space and none each have one entry',
+      'strengthPresets[1].bits: 4 is not above the weaker preset\'s 4: the presets go weakest first',
+      'sitePresets[0].rules: the first site preset is the defaults: it states no rules',
+      'modeProfiles.quick.values.targetBits: "tiny" is not a strength preset',
+      'sortOrders.then.strength: the ties are broken by the other orders, each once: memorability and difficulty',
+    ]);
+  });
+
+  it('names limits out of order, and defaults or presets past them', () => {
+    const e = failure(withFile('shared', 'limits', { ...limits, minCount: 6, shrinkFrom: { min: 9, max: 3 }, targetLength: { min: 1, max: 200 }, maxTargetBits: 64 }));
+    expect(e.problems.map((p) => `${p.file} ${p.path}: ${p.message}`)).toEqual([
+      'shared/limits.json shrinkFrom.min: 9 is above shrinkFrom.max, 3',
+      'shared/limits.json targetLength.max: 200 is above maxLength, 128',
+      'shared/presets.json requirementFields.count.default: 5 is not from 6 to 20, as limits.json allows',
+      `shared/presets.json defaultSentenceOptions.shrinkFrom: ${presets.defaultSentenceOptions.shrinkFrom} is not from 9 to 3, as limits.json allows`,
+      'shared/presets.json strengthPresets[4].bits: 72 is above maxTargetBits, 64',
+    ]);
+  });
+
+  it('names a rubric whose weights do not add up to 100, cut-points out of order, and bands or weights that disagree', () => {
+    const tenFinger = scoring.rubrics['ten-finger'];
+    const e = failure(
+      withFile('shared', 'scoring', {
+        ...scoring,
+        criteria: { ...scoring.criteria, rollShare: { ...scoring.criteria.rollShare, cutPoints: [0.05, 0.12, 0.2, 0.3] } },
+        rubrics: { ...scoring.rubrics, 'ten-finger': { weights: { ...tenFinger.weights, characters: tenFinger.weights.characters + 1 }, own: { chunks: { measures: 'chunks' } } } },
+        bands: { ...scoring.bands, strength: { green: 40, yellow: 40 } },
+        memorability: { ...scoring.memorability, brevityWeight: 0.5 },
+      }),
+    );
+    expect(e.problems.map((p) => `${p.path}: ${p.message}`)).toEqual([
+      'criteria.rollShare.cutPoints: the cut-points fall from level 1 to 4: a higher value is easier',
+      'rubrics.ten-finger.weights: the weights add up to 101, not 100',
+      ...(tenFinger.weights.chunks === undefined ? ['rubrics.ten-finger.own.chunks: ten-finger does not weigh chunks'] : []),
+      'bands.strength: green, 40, is not above yellow, 40',
+      'memorability: fidelityWeight and brevityWeight add up to 1.1, not 1',
+    ]);
+  });
+
+  it('names preset symbols the layout has no key for', () => {
+    const e = failure(withFile('shared', 'presets', { ...presets, requirementFields: { ...presets.requirementFields, allowedSymbols: { ...presets.requirementFields.allowedSymbols, default: '!@€' } } }));
+    expect(e.problems).toEqual([{ file: 'shared/presets.json', path: 'requirementFields.allowedSymbols.default', message: '"€" is not one of layouts/us-qwerty\'s symbols' }]);
   });
 
   it('names a part that is missing', () => {

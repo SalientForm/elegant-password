@@ -43,7 +43,7 @@
 // A batch makes at most MAX_ATTEMPTS_PER_SUGGESTION attempts per password
 // asked for; a sentence with less variety than that returns fewer, with a
 // warning, rather than spending the attempts on repeats. Its fitting is
-// also bounded by work (FIT_BUDGET), which only a long sentence under rules
+// also bounded by work (limits.json's fitBudget), which only a long sentence under rules
 // no state of it meets comes near.
 //
 // Strength: every card's figure is scored cold from the password and the
@@ -51,6 +51,7 @@
 // sentence and a typed one are measured the same way.
 
 import { Capped, memo } from './cache';
+import { catalog, limits } from './catalog';
 import { commonPasswordProblem, commonRank } from './common';
 import { easedText } from './ease';
 import { applyRepeat, describeFluff, planFluff, type FluffPlan, type LengthTag } from './fluff';
@@ -69,8 +70,6 @@ import {
   fewerSwapsWarning,
   isSymbol,
   joinTokens,
-  MAX_LENGTH,
-  MAX_TWISTS,
   noClosingProblem,
   RequirementsError,
   separatorBits,
@@ -99,28 +98,26 @@ import { applyTwists, type AppliedTwist } from './twists';
 
 export type ShrinkStyle = 'none' | 'vowels' | 'ends';
 
-/** How a sentence is fitted to the rules, and what each option is until the user changes it. */
-export const DEFAULT_SENTENCE_OPTIONS = {
+/** How a sentence is fitted to the rules: every option applies to every sentence. */
+export interface SentenceOptions {
   /** How long words are shrunk: kept, vowels dropped, or first + last consonant. */
-  shrink: 'vowels' as ShrinkStyle,
+  shrink: ShrinkStyle;
   /** Shrink words this long or longer. */
-  shrinkFrom: 6,
+  shrinkFrom: number;
   /** When compressing toward the target, words may be dropped entirely. */
-  allowDropping: true,
+  allowDropping: boolean;
   /** Small words like "for", "the", "of" become one capital letter. */
-  smallWordInitials: true,
+  smallWordInitials: boolean;
   /** Compress toward this many characters (null = only the site maximum). */
-  targetLength: null as number | null,
+  targetLength: number | null;
   /** Pad a sentence that is under the site's minimum, after every word has been kept whole. */
-  padding: true,
+  padding: boolean;
   /** The self-describing tag that ends the padding: "%50" (total length), "@3" (a factor of the length before it), or none. */
-  lengthTag: 'total' as LengthTag,
-};
-export type SentenceOptions = typeof DEFAULT_SENTENCE_OPTIONS;
+  lengthTag: LengthTag;
+}
 
-/** The range of "Shrink words of N+ letters" and of "Compress toward N characters" (up to the longest password the tool makes), for every front end. */
-export const SHRINK_FROM_RANGE = { min: 2, max: 20 } as const;
-export const TARGET_LENGTH_RANGE = { min: 1, max: MAX_LENGTH } as const;
+/** What each fitting option is until the user changes it (presets.json). The ranges of shrinkFrom and targetLength are limits.json's. */
+export const defaultSentenceOptions = (): Readonly<SentenceOptions> => catalog().shared.presets.defaultSentenceOptions;
 
 export interface SentenceResult {
   /**
@@ -185,7 +182,7 @@ function contextsFor(sentence: ReturnType<typeof sentenceLevel>, own: boolean, r
       rng,
       /** The compression ladders, shared across attempts. */
       ladders,
-      /** What is left of the batch's fitting work (FIT_BUDGET). */
+      /** What is left of the batch's fitting work (limits.json's fitBudget). */
       work,
     };
   });
@@ -292,14 +289,13 @@ export const MAX_ATTEMPTS_PER_SUGGESTION = 3;
 /**
  * How far a batch that came up short walks the outcomes of an attempt to
  * find every version of its sentence: this many outcomes, and this much
- * fitting work (an eighth of FIT_BUDGET, some tens of milliseconds). A short
+ * fitting work (limits.json's versionWalkWork, an eighth of its fitBudget: some tens of milliseconds). A short
  * sentence with little to vary has from one outcome to a few hundred (one
  * per separator, times the draws of the states the search tried on its
  * way); past either limit the batch says how many versions came up, not how
  * many there are.
  */
 export const MAX_VERSION_WALK = 512;
-const VERSION_WALK_WORK = 500_000;
 
 /**
  * A finished candidate before scoring: everything a Suggestion carries that
@@ -405,7 +401,7 @@ export function* compressions(start: Token[], req: Requirements, opts: SentenceO
 
 /**
  * Fitting is bounded by work, counted and never timed: a batch may spend
- * FIT_BUDGET units, and when they are spent the attempt in hand goes
+ * limits.json's fitBudget units, and when they are spent the attempt in hand goes
  * straight to the last step of backing off and no other is made: the batch
  * ends with the passwords it has, or with that attempt's problem. A
  * compression step costs a unit per token of its state, a rung walked one
@@ -417,7 +413,6 @@ export function* compressions(start: Token[], req: Requirements, opts: SentenceO
  * two-letter words and of words kept whole, in every attempt, and fifty
  * words took a minute.
  */
-export const FIT_BUDGET = 4_000_000;
 const FINISH_WORK = 64;
 
 /**
@@ -519,7 +514,7 @@ function attempt(ctx: Context): Fitted {
       for (let keepWhole = 0; keepWhole <= shrinkable; keepWhole++) {
         if (backOff(formed, keepWhole, count, short)) return result;
         if (ctx.work.left > 0) continue;
-        // Out of work (FIT_BUDGET): straight to the last step of backing off, the sentence as typed with every word whole.
+        // Out of work (limits.json's fitBudget): straight to the last step of backing off, the sentence as typed with every word whole.
         const last = count === 0 && short === 0 && keepWhole === shrinkable;
         return !last && backOff(start, shrinkableOf(start).length, 0, 0) ? result : padded();
       }
@@ -682,7 +677,7 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
   // 5. The user's random twists, kept inside the length limits (and the target).
   const current = joinTokens(texts(), glue, separator).length + endSymbol.length;
   // The minimum, or half the time one more, never above the maximum.
-  const twists = twist(Math.min(MAX_TWISTS, req.twists + (req.twists > 0 ? randomInt(2, rng) : 0)), mappings.all, req.minLength - current, Math.max(limit, current) - current);
+  const twists = twist(Math.min(limits().maxTwists, req.twists + (req.twists > 0 ? randomInt(2, rng) : 0)), mappings.all, req.minLength - current, Math.max(limit, current) - current);
 
   // 6. Case, join, closing marks.
   let ending = endSymbol;
@@ -807,7 +802,7 @@ function scored({ password, hint, words, steps, twists, ...how }: Draft, ctx: Co
 }
 
 /** A typed sentence: the user's own, or a drawn one they edited. */
-export function fromSentence(sentence: string, req: Requirements, opts: SentenceOptions = DEFAULT_SENTENCE_OPTIONS, options: GenerateOptions = {}): SentenceResult {
+export function fromSentence(sentence: string, req: Requirements, opts: SentenceOptions = defaultSentenceOptions(), options: GenerateOptions = {}): SentenceResult {
   validate(req);
   // The cap the fields and tep enforce, enforced here too: a sentence restored from storage or passed by any other caller is not left to run for seconds.
   const tooLong = sentenceLengthProblem(sentence);
@@ -824,7 +819,7 @@ export function fromSentence(sentence: string, req: Requirements, opts: Sentence
 }
 
 /** A sentence the tool drew (generate.ts's drawSentence), as drawn: its words are already the tool's, with their parts of speech. */
-export function fitDrawn(sentence: GeneratedSentence, req: Requirements, opts: SentenceOptions = DEFAULT_SENTENCE_OPTIONS, options: GenerateOptions = {}): SentenceResult {
+export function fitDrawn(sentence: GeneratedSentence, req: Requirements, opts: SentenceOptions = defaultSentenceOptions(), options: GenerateOptions = {}): SentenceResult {
   validate(req);
   return fit(sentence.words, sentence.slots, sentence.words.join(' '), false, req, opts, options, []);
 }
@@ -891,7 +886,7 @@ function fit(
   const sentence = sentenceLevel(sentenceWords, sentenceRoles, sentenceHint, req, rng, warnings);
   const { words, roles } = sentence;
   // The batch's fitting work: its budget, or what is left of the caller's allowance when that is less.
-  const budget = Math.min(FIT_BUDGET, options.work?.left ?? Infinity);
+  const budget = Math.min(limits().fitBudget, options.work?.left ?? Infinity);
   const work: FitWork = { left: budget };
   const contexts = contextsFor(sentence, own, req, opts, mappings, rng, work);
   const separators = contexts.map((c) => c.separator);
@@ -933,7 +928,7 @@ function fit(
   let everyVersion = false;
   if (suggestions.length > 0 && suggestions.length < req.count) {
     const walk = { left: MAX_VERSION_WALK };
-    const floor = work.left - VERSION_WALK_WORK;
+    const floor = work.left - limits().versionWalkWork;
     const versions = contexts.map((ctx) => everyOutcome((choices) => attempt({ ...ctx, rng: choices }), walk, () => work.left > floor));
     everyVersion = work.left > floor && versions.every((found) => found);
     if (everyVersion) for (const [i, found] of versions.entries()) for (const a of found!) if (suggestions.length < req.count) keep(a, contexts[i]!);

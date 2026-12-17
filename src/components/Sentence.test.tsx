@@ -2,17 +2,18 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { DEFAULT_SENTENCE_OPTIONS, fromSentence, type SentenceOptions } from '../lib/fromSentence';
-import { DEFAULT_REQUIREMENTS } from '../lib/generate';
+import { defaultSentenceOptions, fromSentence, type SentenceOptions } from '../lib/fromSentence';
+import { defaultRequirements } from '../lib/generate';
 import { seeded } from '../lib/testRandom';
 import { FittingOptions, SentenceField } from './Sentence';
 import { SentenceStrength } from './StrengthPanel';
-import { MAX_HINT_LENGTH } from '../lib/text';
+import { limits } from '../lib/catalog';
+
 
 afterEach(cleanup);
 
 function Harness() {
-  const [options, setOptions] = useState<SentenceOptions>(DEFAULT_SENTENCE_OPTIONS);
+  const [options, setOptions] = useState<SentenceOptions>(defaultSentenceOptions());
   return (
     <>
       <FittingOptions options={options} onOptionsChange={setOptions} />
@@ -57,7 +58,7 @@ describe('FittingOptions', () => {
     expect(onSubmit).toHaveBeenCalledOnce();
     fireEvent.change(field, { target: { value: 'sleepy\n otters' } });
     expect(onChange).toHaveBeenCalledWith('sleepy otters');
-    expect(field.maxLength).toBe(MAX_HINT_LENGTH);
+    expect(field.maxLength).toBe(limits().maxHintLength);
   });
 
   it('controls padding and its length tag', () => {
@@ -72,7 +73,7 @@ describe('FittingOptions', () => {
 
   it('says when the site allows none of the length tag\'s symbols, so padding goes untagged', () => {
     const show = (lengthTag: SentenceOptions['lengthTag'], allowedSymbols: string, padding = true) =>
-      render(<FittingOptions options={{ ...DEFAULT_SENTENCE_OPTIONS, lengthTag, padding }} onOptionsChange={() => {}} req={{ ...DEFAULT_REQUIREMENTS, allowedSymbols }} />);
+      render(<FittingOptions options={{ ...defaultSentenceOptions(), lengthTag, padding }} onOptionsChange={() => {}} req={{ ...defaultRequirements(), allowedSymbols }} />);
     const note = () => screen.queryByText(/so padding goes without a tag here/);
     show('total', '!@#$%');
     expect(note()).toBeNull();
@@ -91,7 +92,7 @@ describe('FittingOptions', () => {
   });
 
   it('summarises the random bits across the batch', () => {
-    const r = fromSentence('the otters eat their salad at noon', { ...DEFAULT_REQUIREMENTS, twists: 2, count: 4 }, undefined, { rng: seeded(6) });
+    const r = fromSentence('the otters eat their salad at noon', { ...defaultRequirements(), twists: 2, count: 4 }, undefined, { rng: seeded(6) });
     render(<SentenceStrength suggestions={r.suggestions} sentence="the otters eat their salad at noon" />);
     const heading = screen.getByRole('heading', { name: 'Bits for your sentence' });
     const shown = screen.getByTestId('sentence-in-question');
@@ -102,7 +103,7 @@ describe('FittingOptions', () => {
   });
 
   it('speaks of a drawn sentence the rules no longer draw as the tool\'s, not the user\'s', () => {
-    const r = fromSentence('the otters eat their salad at noon', { ...DEFAULT_REQUIREMENTS, count: 2 }, undefined, { rng: seeded(6) });
+    const r = fromSentence('the otters eat their salad at noon', { ...defaultRequirements(), count: 2 }, undefined, { rng: seeded(6) });
     render(<SentenceStrength suggestions={r.suggestions} sentence="the otters eat their salad at noon" drawn />);
     expect(screen.getByRole('heading', { name: 'Bits for this sentence' })).toBeTruthy();
     expect(screen.getByText(/these rules would not draw its shape/)).toBeTruthy();

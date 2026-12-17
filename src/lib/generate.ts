@@ -4,7 +4,7 @@
 // the sentence; generate() puts the two together.
 
 import { memo } from './cache';
-import { catalog, derived } from './catalog';
+import { catalog, derived, limits } from './catalog';
 import type { Difficulty } from './difficulty';
 import { easedText, plainOf } from './ease';
 import { formsOf, grammar, initialsOf, isListWord, isMadeUpNoun, madeUpNouns, numberPlacements, pools, shapes as allShapes, templates, twoLettersOf, type Form, type Slot, type Template } from './grammar';
@@ -15,19 +15,22 @@ import { cryptoRandom, randomInt, weightedIndex, type RandomSource } from './ran
 import { letterCount, plural, wordList } from './text';
 import { endPreference, type Mapping } from './swaps';
 import type { AppliedTwist } from './twists';
-import { allowedSymbolSet, countUpper, isSymbol, MAX_LENGTH, MUST_CONTAIN, RequirementsError, separatorProblem, validate, type RequirementCheck, type Requirements } from './validation';
+import { allowedSymbolSet, countUpper, isSymbol, mustContain, RequirementsError, separatorProblem, validate, type RequirementCheck, type Requirements } from './validation';
 
 // The requirements, their rule checks and the checks every password must pass live in validation.ts; re-exported so callers keep one import for requirements.
 export * from './validation';
 
-/** A strength preset: `id` is its name in a configuration (`options.strength`), `aliases` its other names. */
-export const STRENGTH_PRESETS: readonly { id: string; aliases: readonly string[]; label: string; bits: number; hint: string }[] = [
-  { id: 'minimal', aliases: [], label: 'Minimal', bits: 4, hint: "Just the site's rules: for Minimal-quick typing or a throwaway account" },
-  { id: 'everyday', aliases: [], label: 'Everyday', bits: 40, hint: 'Accounts with login rate limits' },
-  { id: 'strong', aliases: [], label: 'Strong', bits: 50, hint: 'Email, banking, most important accounts' },
-  { id: 'very-strong', aliases: [], label: 'Very strong', bits: 60, hint: 'Accounts worth a dedicated offline attack' },
-  { id: 'master-password', aliases: ['master'], label: 'Master password', bits: 72, hint: 'Password manager or disk encryption' },
-];
+/** A strength preset: a target in bits. `id` is its name in a configuration (`options.strength`), `aliases` its other names. */
+export interface StrengthPreset {
+  id: string;
+  aliases: readonly string[];
+  label: string;
+  bits: number;
+  hint: string;
+}
+
+/** The strength presets, weakest first (presets.json). */
+export const strengthPresets = (): readonly StrengthPreset[] => catalog().shared.presets.strengthPresets;
 
 export interface Plan {
   /** The sentence shape, without the number. */
@@ -123,8 +126,8 @@ export interface GeneratedSentence {
   words: string[];
 }
 
-/** The symbol the form and the config's messages offer as an example of a separator of your own. */
-export const SEPARATOR_EXAMPLE = ';';
+/** The symbol the form and the config's messages offer as an example of a separator of your own (presets.json). */
+export const separatorExample = () => catalog().shared.presets.choices.separatorExample;
 
 /** The typing rules that keep a symbol from being picked by the tool, and how each says why. */
 export const COMFORT_RULES = [
@@ -444,7 +447,7 @@ function planning(req: Requirements, firstFit = false): Candidate | PlanProblem 
     return { code: 'too-few-letters', message: `No sentence between ${minLength} and ${maxLength} characters has ${letters}. Raise the maximum length or use fewer initials, two-letter words and made-up nouns.` };
   }
   // "with 8 uppercase letters and a digit": the required characters that take room in the window.
-  const counts = MUST_CONTAIN.filter(({ key }) => req[key] > 0).map(({ key, one }) => (req[key] === 1 ? `${one === 'uppercase letter' ? 'an' : 'a'} ${one}` : plural(req[key], one)));
+  const counts = mustContain().filter(({ key }) => req[key] > 0).map(({ key, one }) => (req[key] === 1 ? `${one === 'uppercase letter' ? 'an' : 'a'} ${one}` : plural(req[key], one)));
   return { code: 'no-fit', message: `No sentence fits between ${minLength} and ${maxLength} characters${counts.length ? ` with ${wordList(counts, 'and')}` : ''}. Try widening the length range${counts.length ? ' or requiring fewer characters' : ''}.` };
 }
 
@@ -526,7 +529,7 @@ export function applyUppercase(
   return out;
 }
 
-/** What is left of an allowance of fitting work (FIT_BUDGET in fromSentence.ts), counted down as the work is done. */
+/** What is left of an allowance of fitting work (limits.json's fitBudget), counted down as the work is done. */
 export interface FitWork {
   left: number;
 }
@@ -603,7 +606,7 @@ export interface Draw {
  */
 function nearestRules(req: Requirements): Requirements | undefined {
   const counts = { ...req, minUppercase: 0, minLowercase: 0, minSymbols: 0 };
-  return [counts, { ...counts, minLength: 1, maxLength: MAX_LENGTH, shortest: true, targetBits: 0 }].find((r) => !planProblem(r));
+  return [counts, { ...counts, minLength: 1, maxLength: limits().maxLength, shortest: true, targetBits: 0 }].find((r) => !planProblem(r));
 }
 
 /** A draw as it is reported. A plan made under the nearest rules is judged against the user's target: the shortest-sentence rule drops the target to draw at all. */
@@ -671,21 +674,6 @@ export function keptDraw(sentence: GeneratedSentence, req: Requirements): Draw {
 
 /** The warning when no sentence the tool draws fits the rules. */
 export const NEAREST_WARNING = 'No sentence the tool draws fits these rules, so the nearest was drawn and fitted to them.';
-
-/**
- * The most sentences one batch draws, the first included, while fitting
- * each one fails: then the last one's error stands.
- */
-export const MAX_SENTENCE_DRAWS = 8;
-
-/**
- * The most sentences one batch draws, the first included, while the plan
- * reaches the target but fitting takes every card below it: a shortened
- * sentence can read as fewer bits than its plan counted on. At the defaults
- * about one draw in 600 does, so a third all but never; and no more, since
- * under fitting options that miss every time each draw is one more fitting.
- */
-export const MAX_TARGET_DRAWS = 3;
 
 /** Bits short of the target as a warning says them: one decimal, or more where one would round up to the target ("39.97", never "40.0 bits, below the 40-bit target"). */
 const bitsBelow = (bits: number, target: number) => [1, 2, 3].map((d) => bits.toFixed(d)).find((text) => Number(text) < target) ?? (Math.floor(bits * 1000) / 1000).toFixed(3);

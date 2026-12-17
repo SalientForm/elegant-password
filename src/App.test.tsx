@@ -5,8 +5,8 @@ import { App } from './App';
 import { relevantTo } from './components/TwistsPanel';
 import { dismissSlow, reportSlow } from './state/slow';
 import { CONFIG_KEY, loadSettings, saveSettings } from './state/configStore';
-import { DEFAULT_REQUIREMENTS } from './lib/generate';
-import { DEFAULT_SENTENCE_OPTIONS } from './lib/fromSentence';
+import { defaultRequirements } from './lib/generate';
+import { defaultSentenceOptions } from './lib/fromSentence';
 import { DEFAULT_MAPPING_SETTINGS } from './lib/swaps';
 import { profileValues } from './lib/modeProfiles';
 import { MEDIUM, NARROW, PHONE } from './components/hooks';
@@ -332,7 +332,7 @@ describe('App: order and pages', () => {
     const swaps = screen.getAllByRole('button', { name: /^[a-z]+→/ }) as HTMLButtonElement[];
     const greyed = swaps.filter((b) => b.disabled);
     expect(greyed.length).toBeGreaterThan(0); // a few words never hold every swap's letters
-    const canApply = relevantTo(words.split(' '), DEFAULT_REQUIREMENTS.easeSwaps);
+    const canApply = relevantTo(words.split(' '), defaultRequirements().easeSwaps);
     for (const b of swaps) {
       const from = b.textContent!.split('→')[0]!;
       expect(b.disabled).toBe(!canApply({ from })); // greyed exactly when its letters cannot come together in a word as fitting types it
@@ -343,8 +343,8 @@ describe('App: order and pages', () => {
 
   it('when no passwords can be made, says why and lists the changes that would make some', { timeout: 30_000 }, async () => {
     // 4 uppercase letters and 4 digits fit in 10 characters on paper; even the nearest sentence, compressed, makes 11.
-    const tight = { ...DEFAULT_REQUIREMENTS, minLength: 8, maxLength: 10, minUppercase: 4, minDigits: 4, minSymbols: 0, allowSpaces: false };
-    saveSettings(window.localStorage, { req: { ...tight, ...profileValues('ten-finger', tight) }, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappingSettings: DEFAULT_MAPPING_SETTINGS, typingMode: 'ten-finger' });
+    const tight = { ...defaultRequirements(), minLength: 8, maxLength: 10, minUppercase: 4, minDigits: 4, minSymbols: 0, allowSpaces: false };
+    saveSettings(window.localStorage, { req: { ...tight, ...profileValues('ten-finger', tight) }, sentenceOptions: defaultSentenceOptions(), mappingSettings: DEFAULT_MAPPING_SETTINGS, typingMode: 'ten-finger' });
     render(<App />);
     const error = await screen.findByText(/^Even compressed, the sentence makes 11 characters, over the 10 maximum\./, {}, { timeout: 10_000 });
     const box = error.closest('[role="alert"]') as HTMLElement;

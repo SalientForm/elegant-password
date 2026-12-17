@@ -1,12 +1,13 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
-import { LENGTH_TAG_CHOICES, SHRINK_CHOICES } from '../lib/choices';
+import { lengthTagChoices, shrinkChoices } from '../lib/choices';
 import { MIN_WORD, totalTagNumber, type LengthTag } from '../lib/fluff';
-import { lengthTagSymbol, SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE, type SentenceOptions } from '../lib/fromSentence';
+import { lengthTagSymbol, type SentenceOptions } from '../lib/fromSentence';
 import { comfortableSymbols, type Requirements } from '../lib/generate';
 import { tagSymbols } from '../lib/swaps';
-import { MAX_HINT_LENGTH } from '../lib/text';
+
 import { Check, NumberField, Segmented } from './controls';
 import { observeResize, onEnter, PLAIN_TEXT } from './hooks';
+import { limits } from '../lib/catalog';
 
 interface FittingProps {
   options: SentenceOptions;
@@ -39,21 +40,21 @@ export function FittingOptions({ options, onOptionsChange, req }: FittingProps) 
         <NumberField
           id="shrink-from"
           value={options.shrinkFrom}
-          min={SHRINK_FROM_RANGE.min}
-          max={SHRINK_FROM_RANGE.max}
+          min={limits().shrinkFrom.min}
+          max={limits().shrinkFrom.max}
           onCommit={(n) => n !== null && onOptionsChange({ ...options, shrinkFrom: n })}
         />
         <span className="field-label">+ letters</span>
-        <Segmented options={SHRINK_CHOICES} value={options.shrink} onPick={(shrink) => onOptionsChange({ ...options, shrink })} titles />
+        <Segmented options={shrinkChoices()} value={options.shrink} onPick={(shrink) => onOptionsChange({ ...options, shrink })} titles />
       </div>
-      <p className="hint">{SHRINK_CHOICES.find((s) => s.value === options.shrink)?.hint}</p>
+      <p className="hint">{shrinkChoices().find((s) => s.value === options.shrink)?.hint}</p>
       <Check label="Small words become a capital letter (for → F, the → T)" checked={options.smallWordInitials} onChange={(smallWordInitials) => onOptionsChange({ ...options, smallWordInitials })} />
       <Check label="Short targets may drop words entirely (small words first)" checked={options.allowDropping} onChange={(allowDropping) => onOptionsChange({ ...options, allowDropping })} />
       <Check label="Pad a sentence that is under the minimum length" checked={options.padding} onChange={(padding) => onOptionsChange({ ...options, padding })} />
       <label className="field">
         <span>Length tag at the end of the padding</span>
         <select value={options.lengthTag} disabled={!options.padding} onChange={(e) => onOptionsChange({ ...options, lengthTag: e.target.value as LengthTag })}>
-          {LENGTH_TAG_CHOICES.map((t) => (
+          {lengthTagChoices().map((t) => (
             <option key={t.value} value={t.value}>
               {t.label}
             </option>
@@ -75,8 +76,8 @@ export function FittingOptions({ options, onOptionsChange, req }: FittingProps) 
         <span>Compress toward (characters)</span>
         <NumberField
           value={options.targetLength}
-          min={TARGET_LENGTH_RANGE.min}
-          max={TARGET_LENGTH_RANGE.max}
+          min={limits().targetLength.min}
+          max={limits().targetLength.max}
           allowEmpty
           placeholder="max"
           onCommit={(n) => onOptionsChange({ ...options, targetLength: n })}
@@ -143,7 +144,7 @@ export function SentenceField({ value, onChange, onSubmit, describedBy, ref }: S
       aria-describedby={describedBy}
       value={value}
       onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, ' '))}
-      maxLength={MAX_HINT_LENGTH}
+      maxLength={limits().maxHintLength}
       onKeyDown={onEnter(() => onSubmit?.())}
     />
   );

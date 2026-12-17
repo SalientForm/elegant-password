@@ -1,14 +1,16 @@
 import { memo, useMemo, useRef, useState } from 'react';
-import { TYPING_MODES } from '../lib/difficulty';
+import { typingModes } from '../lib/difficulty';
 import type { Requirements } from '../lib/generate';
 import { changedFromProfile } from '../lib/modeProfiles';
-import { applyParsedRules, MAX_RULES_TEXT_LENGTH, parseRuleText, rulesTextLengthProblem, type ParsedRules } from '../lib/ruleText';
-import { applyPreset, matchingPreset, SITE_PRESETS } from '../lib/sitePresets';
+import { applyParsedRules, parseRuleText, rulesTextLengthProblem, type ParsedRules } from '../lib/ruleText';
+import { applyPreset, matchingPreset, sitePresets } from '../lib/sitePresets';
 import { usePasswords } from '../state/PasswordsProvider';
 import { timed } from '../state/slow';
 import { Segmented, titled } from './controls';
+import { derived, limits } from '../lib/catalog';
 
-const PRESETS = SITE_PRESETS.map((p) => ({ value: p, hint: p.hint, label: titled(p.label, p.note) }));
+/** The site presets as the buttons show them, for the installed catalogue. */
+const presetOptions = () => derived('siteRules.presets', () => sitePresets().map((p) => ({ value: p, hint: p.hint, label: titled(p.label, p.note) })));
 
 /**
  * The last text read and what it said. A paste fills in and then previews
@@ -50,7 +52,7 @@ interface PresetNote {
  * said (beside the presets, or in the paste box's message). A pasted rule
  * the tool cannot keep (a length past 128, "no digits") is never applied
  * cut down: it is listed under "Not kept", with why. The box holds at most
- * MAX_RULES_TEXT_LENGTH characters; a paste that would pass it is refused
+ * limits.json's maxRulesTextLength characters; a paste that would pass it is refused
  * whole, and said, rather than cut.
  */
 export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
@@ -108,7 +110,7 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
       <Segmented
         className="presets"
         buttonClass="preset"
-        options={PRESETS}
+        options={presetOptions()}
         value={active}
         titles
         onPick={(p) => {
@@ -130,7 +132,7 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
           spellCheck={false}
           placeholder="Must be 8-20 characters and include at least one number and one of !@#$%"
           value={text}
-          maxLength={MAX_RULES_TEXT_LENGTH}
+          maxLength={limits().maxRulesTextLength}
           onPaste={(e) => {
             // The text as it would be once pasted, the selection replaced; past the cap, nothing is pasted.
             const box = e.currentTarget;
@@ -153,7 +155,7 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
             <p className={(shown && !shown.found) || refusal ? 'field-error' : 'hint'} role="status">
               {status}
             </p>
-            {text.length >= MAX_RULES_TEXT_LENGTH && !refusal && <p className="hint">The box is full: it holds at most {MAX_RULES_TEXT_LENGTH} characters.</p>}
+            {text.length >= limits().maxRulesTextLength && !refusal && <p className="hint">The box is full: it holds at most {limits().maxRulesTextLength} characters.</p>}
             {notKept.length > 0 && (
               <p className="field-error" role="alert" data-testid="rules-not-kept">
                 Not kept: {notKept.join('; ')}.
@@ -186,9 +188,9 @@ export function TypingMode() {
   return (
     <section className="typing-mode" aria-labelledby="typing-mode-heading">
       <h3 id="typing-mode-heading">Typing mode</h3>
-      <Segmented className="segmented two" labelledBy="typing-mode-heading" options={TYPING_MODES.map((m) => ({ value: m.id, label: typingMode === m.id && changed ? `${m.label} (changed)` : m.label }))} value={typingMode} onPick={setTypingMode} />
+      <Segmented className="segmented two" labelledBy="typing-mode-heading" options={typingModes().map((m) => ({ value: m.id, label: typingMode === m.id && changed ? `${m.label} (changed)` : m.label }))} value={typingMode} onPick={setTypingMode} />
       <p className="hint">
-        {TYPING_MODES.find((m) => m.id === typingMode)!.hint} Difficulty scores are for this mode. Picking a mode fills in its options under Requirement
+        {typingModes().find((m) => m.id === typingMode)!.hint} Difficulty scores are for this mode. Picking a mode fills in its options under Requirement
         options; Submit applies them and generates a new sentence (a custom one stays).
         {changed && ' Some options differ from this mode\'s: each says so beside it.'}
       </p>

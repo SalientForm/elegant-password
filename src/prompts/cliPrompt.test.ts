@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXIT_MEANINGS } from '../cli/errors';
-import { FIELDS, keyPath, META_FLAGS } from '../cli/fields';
+import { cliFields, keyPath, META_FLAGS } from '../cli/fields';
 import { main } from '../cli/main';
 import { fakeIo } from '../cli/testing';
 import { catalog } from '../lib/catalog';
@@ -37,7 +37,7 @@ describe('the CLI prompt', () => {
   });
 
   it('covers every flag, config key and exit code from the live definitions', () => {
-    for (const f of FIELDS) {
+    for (const f of cliFields()) {
       expect(prompt, f.name).toContain(`\`${keyPath(f)}\``);
       expect(prompt, f.name).toContain(`--${f.name}`);
     }

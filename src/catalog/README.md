@@ -7,7 +7,7 @@ which say *which* preset or swap a user chose; the catalogue says what the prese
 
 The data moves in phase by phase (EP-M2.1, `docs/plans/2026-12-17-configuration-library-plan.md`). Today it holds the
 schema, the loader and the three parts: the language's words and lexicons, its grammar, its swap sets and its common
-passwords, the keyboard layout with its typing figures, and the comfort shares.
+passwords, the keyboard layout with its typing figures, and the shared presets, scoring tables, measures and limits.
 
 ## Parts
 
@@ -16,15 +16,44 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
 
 | Folder | Holds | Files today |
 | --- | --- | --- |
-| `shared/` | Data that is the same in every language: limits, presets, scoring tables, measures | `limits.json` (empty), `presets.json` (below) |
+| `shared/` | Data that is the same in every language: limits, presets, scoring tables, measures | `limits.json`, `presets.json`, `scoring.json`, `measures.json` (below) |
 | `layouts/<id>/` | A keyboard layout | `layout.json`, `typing.json` (below) |
 | `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `grammar.json`, `swaps.json`, `common-passwords.json` (below) |
 
 ### shared/
 
-- `presets.json`: the presets and the choices' values. Today `comfortShares`, the share of each word pool a typing
-  comfort keeps, easiest-to-type words first: `strict` 0.4, `balanced` 0.7, `relaxed` 1. The comforts are the
-  code's (a configuration names them); their shares rise from the strictest.
+- `limits.json`: every limit a user can meet and every work budget: the length and count ranges (`minLength` 1,
+  `maxLength` 128, `minCount` 1, `maxCount` 20), `maxTargetBits` (256), the most of each option and class
+  (`maxTwists`, `maxInitials`, `maxUppercase`...), `maxHintLength` (512) and `maxRulesTextLength` (2,000),
+  `maxConfigBytes` and `maxMappingLength`, the `shrinkFrom` and `targetLength` ranges, the fitting budgets
+  (`fitBudget`, `fitFixesWork`, `versionWalkWork`, `spellingBudget`), the draws (`maxSentenceDraws` 8,
+  `maxTargetDraws` 3) and `slowMs` (2,000), the line past which one piece of work is a failure. Why each is what it is
+  is in `schema.ts`. Cache sizes are tuning and stay code. The core reads them through `limits()`.
+- `presets.json`: what a user starts from and picks from:
+  - `requirementFields`: every requirement field in the form's order, with its default, its label (how messages name
+    it) and, where it differs, its heading (`DEFAULT_REQUIREMENTS` and `FIELD_LABELS` in the package);
+  - `strengthPresets` (weakest first), `sitePresets` (the first, Typical, the defaults: it states no rules; a rule
+    another leaves out is the default's; `{lengths}` in a note or hint is its length range, and its symbols may be
+    the layout's, `{ "layout": "allSymbols" }`), `typingModes` and `defaultTypingMode`;
+  - `modeProfiles`: each typing mode's options over the defaults, its strength a preset's id, and why an option has
+    no use in it;
+  - `choices`: the app modes, comforts, separators, sort orders, shrink styles and length tags, each with its id,
+    aliases, label and hint, in the order they are shown, and the separator example;
+  - `defaultSentenceOptions`, `sortOrders` (the default and each order's tie-breakers) and `comfortShares`, the share
+    of each word pool a typing comfort keeps, easiest-to-type words first: `strict` 0.4, `balanced` 0.7, `relaxed` 1;
+  - `cli`: `tep`'s own defaults: the count at a terminal (5) and piped (1), the order `tep config` asks the rules in,
+    the loosest values and variants its questions are checked with, and the values in examples of flags.
+
+  Every id and alias is a name a configuration may use (decision 5): `options.strength: master` is Master password.
+  The ids the code acts on (the typing modes, comforts, sort orders...) are the code's, listed in `schema.ts`; the
+  labels stay English until messages come into the catalogue (phase 7).
+- `scoring.json`: the difficulty rubric and the scores' tables: the `levels` and `levelWidth`, each criterion's name,
+  what it measures, how its value reads and its standard (ten-finger) cut-points, each typing mode's `rubrics`
+  (weights adding up to 100, in display order, and the criteria it reads its own way), the `memorability` weights,
+  the badges' `bands`, `strengthWords`, the `attackScenarios`, zxcvbn's words' bands and crack times, Strength's
+  figures and the fields each planning problem comes down to.
+- `measures.json`: what each typing mode's options measure at the Typical site rules. `pnpm measure:modes` writes it;
+  never edit it by hand.
 
 ### layouts/us-qwerty/
 
@@ -163,18 +192,24 @@ ease swaps go to the rule listed first.
     character on the board once and none of the rows' white space, as many shifted characters as base ones in each
     row, every base key under exactly one finger, its home keys under their own hand and pinky, its off-model press
     on the board, its symbols on the board, symbols and each once (the default allowed ones among them), and a name
-    for each row and the space bar. Across the parts, every swap's `to` is on the layout;
+    for each row and the space bar. The shared files: each least limit at most its most, the defaults and strength
+    presets within the limits; each preset list's ids and aliases naming one entry, every id the code knows listed,
+    the strength presets weakest first, the first site preset stating no rules, a profile's strength an existing
+    preset, each order's tie-breakers the other orders; each rubric's weights adding up to 100 and its own readings
+    of criteria it weighs, cut-points in order, green above yellow, memorability's weights adding up to 1. Across the
+    parts, every swap's `to` is on the layout, and so are the presets' symbols;
   - a failure throws a `CatalogError` naming each problem's file and path (`languages/en/language.json at locale`);
   - `bundled()` is the English catalogue, built once.
 - `load.test.ts`: the bundled catalogue passes; broken ones fail with their file and path, the swap sets', the
-  layout's, the grammar's and the comfort shares' included.
+  layout's, the grammar's, the presets', the limits' and the scoring tables' included.
 - `words.test.ts`: the English word lists hold only lowercase words of 3-8 letters, once each, and a broken list fails.
 
 ## How it is read
 
 - The core reads only through `src/lib/catalog.ts`:
   - `catalog()` is the installed catalogue, or the bundled one when none was installed;
-  - `derived(key, build)` is a table built from it, once for each catalogue.
+  - `derived(key, build)` is a table built from it, once for each catalogue;
+  - `limits()` is its `limits.json`, read often enough to have an accessor of its own.
 - Each entry point installs the catalogue with `useCatalog` before anything else:
   - the web app's `src/main.tsx`, which shows the error page when the check fails;
   - `tep`'s `main` (from `src/cli/bin.ts`), which exits with code 4;
@@ -182,10 +217,9 @@ ease swaps go to the rule listed first.
 - A table built from the data is never a module-level constant: a constant is computed when its module is imported,
   before startup installs anything. It goes through `derived`, which also rebuilds it when another catalogue is
   installed.
-- Until the presets come into the catalogue (phase 5), the preset tables built when their module loads read the
-  bundled catalogue's figures they name: the one-hand Shift reach in the typing modes' and rubric's words, the
-  default allowed symbols, every symbol for the NIST preset and `tep`'s loosest answers, the comfort shares in the
-  comfort choices' hints, and `maxDigits` as `MAX_DIGITS`, the most digits a rule may require.
+- The one exception is the package's constants (`src/lib/index.ts`: `FIELDS`, `TYPING_MODES`, `SITE_PRESETS`...):
+  they keep their names and values (decision 9), so they describe the bundled catalogue, built when the package
+  loads. Everything the package's functions do reads the installed catalogue.
 
 ## Rules
 

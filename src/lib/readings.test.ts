@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scoreDifficulty } from './difficulty';
-import { STRENGTH_PRESETS } from './generate';
-import { andList, difficultyBand, largeNumber, memorabilityLevel, numberWord, READING_LABELS, READING_ORDER, scoreReadings, STRENGTH_WORDS, strengthLevel, strengthWord } from './readings';
+import { strengthPresets } from './generate';
+import { andList, difficultyBand, largeNumber, memorabilityLevel, numberWord, READING_LABELS, READING_ORDER, scoreReadings, strengthWords, strengthLevel, strengthWord } from './readings';
 
 describe('memorability badge colours', () => {
   it('is green above 75, yellow above 45, red at or below 45', () => {
@@ -31,9 +31,9 @@ describe('strength badge', () => {
   });
 
   it('names its band and never a preset, at every figure from 0 to 256', () => {
-    const presets = STRENGTH_PRESETS.map((p) => p.label.toLowerCase());
+    const presets = strengthPresets().map((p) => p.label.toLowerCase());
     for (let n = 0; n <= 256; n++) {
-      expect(strengthWord(n)).toBe(STRENGTH_WORDS[strengthLevel(n)]);
+      expect(strengthWord(n)).toBe(strengthWords()[strengthLevel(n)]);
       expect(presets).not.toContain(strengthWord(n));
     }
   });

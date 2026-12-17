@@ -1,12 +1,12 @@
 import { Fragment, memo, useEffect, useReducer, useRef, type ReactNode } from 'react';
-import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
-import { COMFORT_CHOICES, isSymbolSeparator, SEPARATOR_KINDS, separatorChoices, separatorNote } from '../lib/choices';
-import { MAX_INITIALS, MAX_MADE_UP, MAX_SHORTHAND, MUST_CONTAIN, SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../lib/generate';
+import { defaultTypingMode, type TypingMode } from '../lib/difficulty';
+import { comfortChoices, isSymbolSeparator, separatorKinds, separatorChoices, separatorNote } from '../lib/choices';
+import { mustContain, separatorExample, strengthPresets, type Requirements } from '../lib/generate';
 import { madeUpNouns, pools } from '../lib/grammar';
-import { catalog } from '../lib/catalog';
+import { catalog, derived, limits } from '../lib/catalog';
 import { farShiftLetters, farShiftSymbols, pinkyStretchSymbols } from '../lib/keyboard';
-import { MINIMAL_BITS, modeLabel, optionValueText, PROFILE_LABELS, profileValues, unusedIn, type ProfileKey } from '../lib/modeProfiles';
-import { ignoredSymbols, MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT, MIN_LENGTH, ruleProblems, type RuleProblem } from '../lib/validation';
+import { minimalBits, modeLabel, optionValueText, profileLabels, profileValues, unusedIn, type ProfileKey } from '../lib/modeProfiles';
+import { ignoredSymbols, ruleProblems, type RuleProblem } from '../lib/validation';
 import { Check, countOptions, NumberField, Segmented, titled } from './controls';
 import { listen } from './hooks';
 
@@ -86,7 +86,7 @@ export function ModeChanged({ option, req, typingMode, onChange }: ModeChangedPr
       <span>
         {mode} sets this to {optionValueText(option, own)}.
       </span>
-      <button type="button" className="ghost" aria-label={`Put back ${PROFILE_LABELS[option]} to ${mode}'s`} onClick={() => onChange({ ...req, [option]: own })}>
+      <button type="button" className="ghost" aria-label={`Put back ${profileLabels()[option]} to ${mode}'s`} onClick={() => onChange({ ...req, [option]: own })}>
         Put back
       </button>
     </p>
@@ -101,20 +101,23 @@ interface Props {
 }
 
 /** Where in the form a problem shows: beside the first field it names, under these fields' part of the form; any other field's above them all. */
-const ANCHORS = {
+const anchors = () => ({
   length: ['minLength', 'maxLength'],
-  must: MUST_CONTAIN.map((c) => c.key),
+  must: mustContain().map((c) => c.key),
   allows: ['allowedSymbols', 'allowSpaces'],
   strength: ['targetBits'],
   separator: ['separator'],
   style: ['initials', 'shorthand', 'madeUp', 'count'],
-} satisfies Record<string, (keyof Requirements)[]>;
-type Anchor = keyof typeof ANCHORS | 'other';
-const anchorOf = (p: RuleProblem): Anchor => (Object.keys(ANCHORS) as (keyof typeof ANCHORS)[]).find((a) => (ANCHORS[a] as (keyof Requirements)[]).includes(p.fields[0]!)) ?? 'other';
+}) satisfies Record<string, (keyof Requirements)[]>;
+type Anchor = keyof ReturnType<typeof anchors> | 'other';
+const anchorOf = (p: RuleProblem): Anchor => {
+  const all = anchors();
+  return (Object.keys(all) as (keyof typeof all)[]).find((a) => (all[a] as (keyof Requirements)[]).includes(p.fields[0]!)) ?? 'other';
+};
 
 /** The strength preset that is just the site's rules. */
-const MINIMAL_LABEL = STRENGTH_PRESETS.find((p) => p.bits === MINIMAL_BITS)!.label;
-const STRENGTHS = STRENGTH_PRESETS.map((p) => ({ value: p.bits, hint: p.hint, label: titled(p.label, `${p.bits} bits`) }));
+const minimalLabel = () => strengthPresets().find((p) => p.bits === minimalBits())!.label;
+const strengthOptions = () => derived('requirementsForm.strengths', () => strengthPresets().map((p) => ({ value: p.bits, hint: p.hint, label: titled(p.label, `${p.bits} bits`) })));
 
 type ComfortOption = 'avoidPinkyStretch' | 'shiftReach' | 'easeSwaps';
 
@@ -146,13 +149,13 @@ const comfortOptions = (): { key: ComfortOption; hint: ReactNode }[] => [
 ];
 
 /** How many words take each shape, each with what the shape is. A made-up noun is worth one pick from every made-up noun. */
-const SHAPES: { key: 'initials' | 'shorthand' | 'madeUp'; max: number; hint: () => string }[] = [
-  { key: 'initials', max: MAX_INITIALS, hint: () => 'Words typed as one capital letter: “brings” → B. Shorter, but each counts for less.' },
-  { key: 'shorthand', max: MAX_SHORTHAND, hint: () => 'First letter and last consonant: “gently” → gy, “jupiter” → jr.' },
-  { key: 'madeUp', max: MAX_MADE_UP, hint: () => `Nouns made of up to two key rolls, all lowercase or ALL CAPS: “ert” + “dfg” → ertdfg. Fast, and each is worth about ${Math.round(Math.log2(madeUpNouns().length))} bits.` },
+const shapes = (): { key: 'initials' | 'shorthand' | 'madeUp'; max: number; hint: () => string }[] => [
+  { key: 'initials', max: limits().maxInitials, hint: () => 'Words typed as one capital letter: “brings” → B. Shorter, but each counts for less.' },
+  { key: 'shorthand', max: limits().maxShorthand, hint: () => 'First letter and last consonant: “gently” → gy, “jupiter” → jr.' },
+  { key: 'madeUp', max: limits().maxMadeUp, hint: () => `Nouns made of up to two key rolls, all lowercase or ALL CAPS: “ert” + “dfg” → ertdfg. Fast, and each is worth about ${Math.round(Math.log2(madeUpNouns().length))} bits.` },
 ];
 
-export const RequirementsForm = memo(function RequirementsForm({ value, onChange, typingMode = DEFAULT_TYPING_MODE }: Props) {
+export const RequirementsForm = memo(function RequirementsForm({ value, onChange, typingMode = defaultTypingMode() }: Props) {
   const set = <K extends keyof Requirements>(key: K, v: Requirements[K]) => onChange({ ...value, [key]: v });
   /** Beside an option that differs from the typing mode's own: the mode's value and a button that puts it back. */
   const changed = (option: ProfileKey) => <ModeChanged option={option} req={value} typingMode={typingMode} onChange={onChange} />;
@@ -198,15 +201,15 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
       <fieldset>
         <legend>Length</legend>
         <div className="row">
-          {number('Minimum', 'minLength', MIN_LENGTH, MAX_LENGTH)}
-          {number('Maximum', 'maxLength', MIN_LENGTH, MAX_LENGTH)}
+          {number('Minimum', 'minLength', limits().minLength, limits().maxLength)}
+          {number('Maximum', 'maxLength', limits().minLength, limits().maxLength)}
         </div>
         {problemsAt('length')}
       </fieldset>
 
       <fieldset>
         <legend>Must contain</legend>
-        {MUST_CONTAIN.map(({ key, label, max }) => (
+        {mustContain().map(({ key, label, max }) => (
           <div className="must" key={key}>
             <Check label={label} checked={value[key] > 0} onChange={(on) => set(key, on ? 1 : 0)} />
             <label className="at-least">
@@ -251,30 +254,30 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
 
       <fieldset>
         <legend>Strength</legend>
-        <Segmented className="presets" buttonClass="preset" options={STRENGTHS} value={value.targetBits} onPick={(bits) => set('targetBits', bits)} titles />
-        {number(`${PROFILE_LABELS.targetBits} in bits`, 'targetBits', 0, MAX_TARGET_BITS, 'field inline')}
+        <Segmented className="presets" buttonClass="preset" options={strengthOptions()} value={value.targetBits} onPick={(bits) => set('targetBits', bits)} titles />
+        {number(`${profileLabels().targetBits} in bits`, 'targetBits', 0, limits().maxTargetBits, 'field inline')}
         {changed('targetBits')}
-        {tick('shortest', PROFILE_LABELS.shortest)}
+        {tick('shortest', profileLabels().shortest)}
         {changed('shortest')}
         <p className="hint">
           Draws the shortest sentence that still reaches the target, then types any sentence, drawn or your own, as
-          short as it can while it still does, so the password is as short as the target allows. At {MINIMAL_LABEL} it is
+          short as it can while it still does, so the password is as short as the target allows. At {minimalLabel()} it is
           the shortest password the site's rules allow.
         </p>
         {problemsAt('strength')}
       </fieldset>
 
       <fieldset>
-        <legend>{PROFILE_LABELS.comfort}</legend>
-        <Segmented options={COMFORT_CHOICES} value={value.comfort} onPick={(comfort) => set('comfort', comfort)} />
-        <p className="hint">{COMFORT_CHOICES.find((c) => c.value === value.comfort)?.hint}</p>
+        <legend>{profileLabels().comfort}</legend>
+        <Segmented options={comfortChoices()} value={value.comfort} onPick={(comfort) => set('comfort', comfort)} />
+        <p className="hint">{comfortChoices().find((c) => c.value === value.comfort)?.hint}</p>
         {changed('comfort')}
         {comfortOptions().map(({ key, hint }) => {
           // Why the option has no meaning in the typing mode, when it has none: its box is disabled and the hint says why.
           const unused = unusedIn(typingMode).find((u) => u.key === key)?.reason;
           return (
             <Fragment key={key}>
-              {tick(key, PROFILE_LABELS[key], !!unused)}
+              {tick(key, profileLabels()[key], !!unused)}
               <p className="hint">{unused ?? hint}</p>
               {changed(key)}
             </Fragment>
@@ -290,7 +293,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
         <div className="separator-row">
           {/* A space the site forbids cannot be picked; one picked before spaces were ruled out stays, with the error below. */}
           <Segmented
-            options={SEPARATOR_KINDS}
+            options={separatorKinds()}
             value={value.separator}
             onPick={(separator) => set('separator', separator)}
             labelledBy="separator-label"
@@ -303,7 +306,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
             maxLength={1}
             spellCheck={false}
             autoComplete="off"
-            placeholder={`or ${SEPARATOR_EXAMPLE}`}
+            placeholder={`or ${separatorExample()}`}
             aria-label="Separator symbol"
             value={symbolSeparator ? value.separator : ''}
             onChange={(e) => {
@@ -322,16 +325,16 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
         )}
         {changed('separator')}
         <Check
-          label={`${PROFILE_LABELS.includeNumber}: placed at random in a drawn sentence (about ${numberBits} bits for two keystrokes, plus its place), put in front of your own`}
+          label={`${profileLabels().includeNumber}: placed at random in a drawn sentence (about ${numberBits} bits for two keystrokes, plus its place), put in front of your own`}
           checked={value.includeNumber || value.minDigits > 0}
           disabled={value.minDigits > 0}
           onChange={(on) => set('includeNumber', on)}
         />
         {value.minDigits > 0 && <p className="hint">Always on while digits are required under Must contain.</p>}
         {changed('includeNumber')}
-        {SHAPES.map(({ key, max, hint }) => (
+        {shapes().map(({ key, max, hint }) => (
           <Fragment key={key}>
-            <span className="field-label">{PROFILE_LABELS[key]}</span>
+            <span className="field-label">{profileLabels()[key]}</span>
             <Segmented className="segmented four" options={countOptions(max)} value={value[key]} onPick={(n) => set(key, n)} />
             <p className="hint">{hint()}</p>
             {changed(key)}
@@ -339,7 +342,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
         ))}
         {tick('glue', 'Glue numbers and small words to the next word (5ls, Fp33z)')}
         {changed('glue')}
-        {number('Suggestions', 'count', MIN_COUNT, MAX_COUNT, 'field inline')}
+        {number('Suggestions', 'count', limits().minCount, limits().maxCount, 'field inline')}
         {problemsAt('style')}
       </fieldset>
     </form>

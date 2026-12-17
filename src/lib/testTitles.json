@@ -2126,6 +2126,22 @@
       },
       {
         "kind": "test",
+        "title": "names presets that name one entry twice, leave out an id the code knows, or name what is not there"
+      },
+      {
+        "kind": "test",
+        "title": "names limits out of order, and defaults or presets past them"
+      },
+      {
+        "kind": "test",
+        "title": "names a rubric whose weights do not add up to 100, cut-points out of order, and bands or weights that disagree"
+      },
+      {
+        "kind": "test",
+        "title": "names preset symbols the layout has no key for"
+      },
+      {
+        "kind": "test",
         "title": "names a part that is missing"
       }
     ]
@@ -4315,6 +4331,10 @@
       {
         "kind": "test",
         "title": "split a sentence into words of the installed alphabet"
+      },
+      {
+        "kind": "test",
+        "title": "follow other presets and limits: the defaults, the field table, the labels and the typing modes, and come back with the bundled ones"
       }
     ]
   },
@@ -5024,7 +5044,7 @@
       },
       {
         "kind": "test",
-        "title": "makes no hint longer than MAX_MADE_HINT_LENGTH: the sentence at its cap, and what fitting adds to it"
+        "title": "makes no hint longer than maxMadeHintLength(): the sentence at its cap, and what fitting adds to it"
       },
       {
         "kind": "test",
@@ -6802,7 +6822,7 @@
       },
       {
         "kind": "test",
-        "title": "gives a word every spelling of up to three swaps while writing them out is within SPELLING_BUDGET"
+        "title": "gives a word every spelling of up to three swaps while writing them out is within the spelling budget (limits.json)"
       },
       {
         "kind": "test",

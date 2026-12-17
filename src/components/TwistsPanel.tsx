@@ -1,14 +1,15 @@
 import { memo, useState } from 'react';
-import { mappingBlock, MAX_TWISTS, type Requirements, separatorsFor } from '../lib/generate';
+import { mappingBlock, type Requirements, separatorsFor } from '../lib/generate';
 import { easedText } from '../lib/ease';
 import { isListWord } from '../lib/grammar';
 import { normalizeSentence } from '../lib/text';
-import { PROFILE_LABELS } from '../lib/modeProfiles';
+import { profileLabels } from '../lib/modeProfiles';
 import { builtInMappings, builtInSets, customMappingProblem, DEFAULT_MAPPING_SETTINGS, kindLabel, type Mapping, mappingKey, mappingsOf, type MappingSettings } from '../lib/swaps';
-import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
+import { defaultTypingMode, type TypingMode } from '../lib/difficulty';
 import { attempt } from '../state/storage';
 import { countOptions, Segmented } from './controls';
 import { ModeChanged } from './RequirementsForm';
+import { limits } from '../lib/catalog';
 
 interface Props {
   req: Requirements;
@@ -77,7 +78,7 @@ function separatorInUse(req: Requirements): string {
   return choices.length === 1 ? choices[0]! : '';
 }
 
-export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, settings, onSettingsChange, relevant, typingMode = DEFAULT_TYPING_MODE }: Props) {
+export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, settings, onSettingsChange, relevant, typingMode = defaultTypingMode() }: Props) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [error, setError] = useState<string>();
@@ -127,8 +128,8 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
       </p>
 
       <fieldset>
-        <legend>{PROFILE_LABELS.twists}</legend>
-        <Segmented className="segmented four" options={countOptions(MAX_TWISTS)} value={req.twists} onPick={(twists) => onReqChange({ ...req, twists })} />
+        <legend>{profileLabels().twists}</legend>
+        <Segmented className="segmented four" options={countOptions(limits().maxTwists)} value={req.twists} onPick={(twists) => onReqChange({ ...req, twists })} />
         <ModeChanged option="twists" req={req} typingMode={typingMode} onChange={onReqChange} />
       </fieldset>
 

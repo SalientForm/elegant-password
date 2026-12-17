@@ -8,15 +8,15 @@
 // to report, in full. A front end's own settings (tep's count and order)
 // are its own to layer.
 
-import { DEFAULT_TYPING_MODE, type TypingMode } from '../difficulty';
-import { DEFAULT_SENTENCE_OPTIONS, type SentenceOptions } from '../fromSentence';
-import { DEFAULT_REQUIREMENTS, type Requirements } from '../generate';
+import { defaultTypingMode, type TypingMode } from '../difficulty';
+import { defaultSentenceOptions, type SentenceOptions } from '../fromSentence';
+import { defaultRequirements, type Requirements } from '../generate';
 import { DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../swaps';
 import { changedFromProfile, modeLabel, profileValues, PROFILE_KEYS, unusedIn } from '../modeProfiles';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../ruleText';
 import { RULE_KEYS, type SitePreset } from '../sitePresets';
 import { lowerFirst } from '../text';
-import { describeValue, fieldsIn, reqField, SITE_NAMES, siteName, type ConfigField, type FieldGroup } from './fields';
+import { describeValue, fieldsIn, reqField, siteNames, siteName, type ConfigField, type FieldGroup } from './fields';
 import type { ConfigModel } from './json';
 
 /**
@@ -47,7 +47,7 @@ export const emptyLayer = <S>(): Layer<S> => ({ values: {} });
 export function configLayer<S>(model: ConfigModel, at: (key: string) => S): Layer<S> {
   const layer = emptyLayer<S>();
   if (model.typingMode) layer.mode = { value: model.typingMode, source: at('typing-mode') };
-  if (model.site) layer.site = { value: SITE_NAMES.find((s) => s.name === model.site)!.value, source: at('site') };
+  if (model.site) layer.site = { value: siteNames().find((s) => s.name === model.site)!.value, source: at('site') };
   const put = (section: string, values: Record<string, unknown>) => {
     for (const [name, value] of Object.entries(values)) layer.values[name] = { value, source: at(`${section}.${name}`) };
   };
@@ -99,8 +99,8 @@ export type LayerResult<S> = Layered<S> | { ok: false; refused: RulesTextRefusal
  */
 export function layerSettings<G>(lower: Layer<Origin<G>> | undefined, upper: Layer<Origin<G>>): LayerResult<Origin<G>> {
   type S = Origin<G>;
-  const req: Requirements = { ...DEFAULT_REQUIREMENTS };
-  const sentenceOptions: SentenceOptions = { ...DEFAULT_SENTENCE_OPTIONS };
+  const req: Requirements = { ...defaultRequirements() };
+  const sentenceOptions: SentenceOptions = { ...defaultSentenceOptions() };
   const sources: Record<string, S> = {};
   const rulesRead: { source: S; understood: string[] }[] = [];
   for (const group of ['rules', 'options', 'sentence'] as const) for (const f of fieldsIn(group)) sources[f.name] = { kind: 'default' };
@@ -143,7 +143,7 @@ export function layerSettings<G>(lower: Layer<Origin<G>> | undefined, upper: Lay
 
   // The typing mode, and the options its preset fills in.
   const modeFrom = upper.mode ?? lower?.mode;
-  const typingMode = modeFrom?.value ?? DEFAULT_TYPING_MODE;
+  const typingMode = modeFrom?.value ?? defaultTypingMode();
   sources.mode = modeFrom?.source ?? { kind: 'default' };
   const profile = profileValues(typingMode, req);
   for (const key of PROFILE_KEYS) set(reqField(key)!, profile[key], { kind: 'mode', mode: typingMode, via: sources.mode });

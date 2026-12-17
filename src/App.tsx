@@ -12,7 +12,7 @@ import { SentenceStrength, StrengthPanel } from './components/StrengthPanel';
 import { SuggestionCard, type CardContext } from './components/SuggestionCard';
 import { relevantTo, swapWords, TwistsPanel } from './components/TwistsPanel';
 import { TypingTest } from './components/TypingTest';
-import { SORT_CHOICES } from './lib/choices';
+import { sortChoices } from './lib/choices';
 import { presentSuggestions } from './lib/pipeline';
 import { describeFix } from './lib/fitFixes';
 import { capitalise, normalizeSentence } from './lib/text';
@@ -385,7 +385,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
           <span className="field-label" id="order-by">
             Order by
           </span>
-          <Segmented className="segmented sort" labelledBy="order-by" options={SORT_CHOICES} value={p.sort} onPick={p.setSort} titles />
+          <Segmented className="segmented sort" labelledBy="order-by" options={sortChoices()} value={p.sort} onPick={p.setSort} titles />
           <div className="actions">
             {p.busy && (
               <span className="working" role="status">

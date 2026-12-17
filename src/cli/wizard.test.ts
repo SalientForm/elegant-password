@@ -1,17 +1,18 @@
-import {existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { drawProblems } from '../lib/consistency';
-import { DEFAULT_REQUIREMENTS } from '../lib/generate';
-import { MAX_RULES_TEXT_LENGTH, rulesTextLengthProblem } from '../lib/ruleText';
+import { defaultRequirements } from '../lib/generate';
+import { rulesTextLengthProblem } from '../lib/ruleText';
 import { configCommand, layerOf, parseConfig } from './config';
 import { fieldShape, type SelectShape } from './constraints';
 import { EXIT } from './errors';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, serializeConfig } from './fields';
+import { countAtTerminal, countPiped, serializeConfig } from './fields';
 import { main } from './main';
 import { resolve } from './resolve';
 import { fakeIo, flagsLayer, scratch, type Step } from './testing';
 import { answersOf, modelOf, reviewLines } from './wizard';
+import { limits } from '../lib/catalog';
 
 const dir = () => scratch('tep-config-');
 
@@ -38,7 +39,7 @@ describe('tep config: a new file', () => {
       'How will you type it?',
       'The site\'s rules',
       'Options',
-      `Output: ${COUNT_AT_TERMINAL} passwords at a terminal (${COUNT_PIPED} when piped), easiest to type first`,
+      `Output: ${countAtTerminal()} passwords at a terminal (${countPiped()} when piped), easiest to type first`,
       'Change a line (1-5), s to save, q to quit without saving',
     ]);
     expect(io.prompts.said[0]).toEqual({ kind: 'info', message: 'Writing tep.yml. Ctrl+C stops at any point without writing anything.' });
@@ -71,7 +72,7 @@ describe('tep config: a new file', () => {
       '1  Typing mode  Two-finger',
       '2  Site rules   Typical site (12-32, A + 1 + #)',
       expect.stringMatching(/^3 {2}Options {6}the Two-finger preset: strength target Everyday \(40 bits\), shortest that meets the target off, typing comfort Balanced, keep Shift within reach off, separator a space, include a number on, minimum swaps 1, capital initials 0, two-letter words 1, made-up nouns 0, glue on$/),
-      `4  Count        ${COUNT_AT_TERMINAL} at a terminal, ${COUNT_PIPED} when piped`,
+      `4  Count        ${countAtTerminal()} at a terminal, ${countPiped()} when piped`,
       '5  Order        Difficulty',
       '',
       expect.stringMatching(/^Sample: .+ {3}Strength \d+ {2}Raw \d+ {2}Difficulty \d+ {2}Memorability \d+$/),
@@ -260,7 +261,7 @@ describe('tep config: pasted rules', () => {
     const paste = asked(io, 'Paste the site\'s rules (one line)')[0]!;
     expect(paste.refused!.map((r) => r.reason)).toEqual(['Paste the rules, or press Ctrl+C to stop.', expect.stringMatching(/^No password rules found in that\./)]);
     expect(io.prompts.said).toContainEqual({ kind: 'info', message: expect.stringMatching(/^Read as: 8-20 characters/) });
-    expect(parseConfig(text!, 'x').model.rules).toMatchObject({ 'min-length': 8, 'max-length': 20, 'min-uppercase': 1, symbols: DEFAULT_REQUIREMENTS.allowedSymbols });
+    expect(parseConfig(text!, 'x').model.rules).toMatchObject({ 'min-length': 8, 'max-length': 20, 'min-uppercase': 1, symbols: defaultRequirements().allowedSymbols });
   });
 
   it('names what it cannot keep, drops it, and refuses text with nothing it can keep', async () => {
@@ -273,7 +274,7 @@ describe('tep config: pasted rules', () => {
   });
 
   it('refuses a paste past the core\'s cap whole and asks again; keeps "3 of 4" as three named kinds', async () => {
-    const long = `8-20 characters ${'x'.repeat(MAX_RULES_TEXT_LENGTH)}`;
+    const long = `8-20 characters ${'x'.repeat(limits().maxRulesTextLength)}`;
     const { io, text } = await wizard([{ select: 'Ten-finger' }, { select: 'Paste' }, { text: long }, { text: '8-20 characters, at least 3 of: uppercase, lowercase, numbers, symbols' }, { select: 'Use the' }, { select: 'Keep' }, { text: 's' }]);
     const paste = asked(io, 'Paste the site\'s rules (one line)')[0]!;
     expect(paste.refused!.map((r) => r.reason)).toEqual([rulesTextLengthProblem(long)]);
@@ -301,7 +302,7 @@ describe('tep config: pasted rules', () => {
 describe('tep config: answers tep g can make no passwords from', () => {
   it('says why on the review, with the lines that would fix it, and does not save', async () => {
     // 4 uppercase letters and 4 digits fit in 10 characters on paper, but even the nearest sentence, compressed, makes 11.
-    const steps: Step[] = [{ select: 'Ten-finger' }, { select: 'Set each rule' }, { text: '8' }, { text: '10' }, { text: DEFAULT_REQUIREMENTS.allowedSymbols }, { select: 'Not allowed' }, { select: '4' }, { select: '4' }, { select: '0' }, { select: 'Use the' }, { select: 'Keep' }, { text: 's' }, { text: 'q' }];
+    const steps: Step[] = [{ select: 'Ten-finger' }, { select: 'Set each rule' }, { text: '8' }, { text: '10' }, { text: defaultRequirements().allowedSymbols }, { select: 'Not allowed' }, { select: '4' }, { select: '4' }, { select: '0' }, { select: 'Use the' }, { select: 'Keep' }, { text: 's' }, { text: 'q' }];
     const { code, io, text } = await wizard(steps);
     expect(code).toBe(EXIT.ok);
     expect(text).toBeUndefined();

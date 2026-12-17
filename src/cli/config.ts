@@ -9,17 +9,18 @@
 
 import * as nodeFs from 'node:fs';
 import { basename, dirname, join, resolve as resolvePath } from 'node:path';
-import { CONFIG_VERSION, MAX_CONFIG_BYTES, VERSIONS_READ } from '../lib/config/json';
+import { CONFIG_VERSION, VERSIONS_READ } from '../lib/config/json';
 import { configLayer } from '../lib/config/resolve';
 import { configFromYaml, type YamlProblem } from '../lib/config/yaml';
 import { plural } from '../lib/text';
 import { CliError, configError, EXIT, usageError } from './errors';
 import { fieldsIn, serializeConfig, type ConfigModel } from './fields';
 import { parseCommandArgs } from './flags';
-import { CONFIG_HELP } from './help';
+import { configHelp } from './help';
 import type { Io } from './io';
 import type { Layer, Source } from './resolve';
 import { answersOf, modelOf, runHint, Wizard, type WizardHooks } from './wizard';
+import { limits } from '../lib/catalog';
 
 export const DEFAULT_CONFIG_FILE = 'tep.yml';
 
@@ -88,7 +89,7 @@ export function readConfigFile(path: string, display = path): string {
   try {
     const st = nodeFs.statSync(path);
     if (st.isDirectory()) throw configError(`${display} is a directory, not a config file.`, `Name the file itself, as in -c ${join(display, DEFAULT_CONFIG_FILE)}.`);
-    if (st.size > MAX_CONFIG_BYTES) throw tooBig(display, st.size);
+    if (st.size > limits().maxConfigBytes) throw tooBig(display, st.size);
     return nodeFs.readFileSync(path, 'utf8');
   } catch (e) {
     throw e instanceof CliError ? e : fsError(e, display);
@@ -168,7 +169,7 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 export async function configCommand(argv: string[], io: Io, hooks?: WizardHooks): Promise<number> {
   const parsed = parseCommandArgs(argv, { help: { type: 'boolean', short: 'h' } }, 'tep config', 'tep config takes a file name and nothing else: tep config bank.yml', true);
   if (parsed.values.help) {
-    io.stdout.write(CONFIG_HELP);
+    io.stdout.write(configHelp());
     return EXIT.ok;
   }
   if (parsed.positionals.length > 1) {

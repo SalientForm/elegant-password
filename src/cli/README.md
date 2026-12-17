@@ -107,7 +107,8 @@ Imports only the shared core, Node, `yaml`, `zod` and `@clack/prompts`.
 
 - `fields.ts`: every setting once (flag, config key, label, values), the flags that are not settings, and the config
   file's model and text with tep's output section; the names and "did you mean" are the core's
-  (`src/lib/config/fields.ts`)
+  (`src/lib/config/fields.ts`). tep's own defaults, the count at a terminal (5) and piped (1), are the catalogue's
+  (`cli` in `src/catalog/shared/presets.json`), as are the values in examples of flags (`flags.ts`)
 - `resolve.ts`: settings layered from defaults, file and flags, each with where it came from and how to change it
 - `messages.ts`, `errors.ts`: contradictions and warnings worded with sources and fixes; the exit codes and the one
   error type
@@ -116,7 +117,8 @@ Imports only the shared core, Node, `yaml`, `zod` and `@clack/prompts`.
 - `flags.ts`, `generate.ts`, `output.ts`, `clipboard.ts`, `clipboardTools.ts`: `tep g` (its flags and the small
   commands' parser, the output formats and how errors and notes print, the clipboard)
 - `constraints.ts`, `wizard.ts`, `prompter.ts`: `tep config`'s questions (what each may offer, asking and the
-  review, the real prompts)
+  review, the real prompts); the order the rules are asked in and the loosest values an unanswered question is
+  checked with are the catalogue's (`cli.wizard` in `presets.json`)
 - `uninstall.ts`, `tepLink.ts`: `tep uninstall`, and what a link to a built tep is (shared with `scripts/linkCli.mjs`)
 - `main.ts`, `bin.ts`, `help.ts`, `io.ts`: the command table, the executable, help, and the terminal behind an
   interface, with wrapping for its boxes (`testing.ts` fakes it). `main` installs the catalogue (`src/catalog/`)

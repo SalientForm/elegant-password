@@ -1,10 +1,10 @@
 import { memo } from 'react';
 import type { Plan, Suggestion } from '../lib/generate';
-import { andList, ATTACK_SCENARIOS, crackEstimates, formatDuration, largeNumber } from '../lib/readings';
+import { andList, attackScenarios, crackEstimates, formatDuration, largeNumber } from '../lib/readings';
 import { StackTable } from './controls';
 
 /** The attackers' speeds as they read: "10, 100,000 and 100 billion". */
-const SPEEDS = andList(ATTACK_SCENARIOS.map((a) => largeNumber(a.guessesPerSecond)));
+const speeds = () => andList(attackScenarios().map((a) => largeNumber(a.guessesPerSecond)));
 
 /**
  * The bits: the exact entropy of the current plan, for an attacker who knows
@@ -70,7 +70,7 @@ export const StrengthPanel = memo(function StrengthPanel({ plan, target }: { pla
           </div>
         ))}
       </dl>
-      <p className="hint">Average time to guess, for an attacker who knows the tool, at {SPEEDS} guesses per second.</p>
+      <p className="hint">Average time to guess, for an attacker who knows the tool, at {speeds()} guesses per second.</p>
     </section>
   );
 });

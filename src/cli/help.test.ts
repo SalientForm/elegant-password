@@ -1,24 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { CliError } from './errors';
-import { FIELDS, fieldsIn } from './fields';
+import { cliFields, fieldsIn } from './fields';
 import { parseGenerateArgs } from './flags';
-import { CONFIG_HELP, generateHelp, OVERVIEW } from './help';
-import { APP_MODE_NAMES, lookup, MODE_NAMES, SITE_NAMES } from '../lib/config/fields';
+import { configHelp, generateHelp, OVERVIEW } from './help';
+import { appModeNames, lookup, modeNames, siteNames } from '../lib/config/fields';
 
 describe('help and examples', () => {
   it('name only app modes, typing modes and site presets that exist', () => {
     const commands = [OVERVIEW, generateHelp()].join('\n').split('\n').filter((l) => /^\s+tep /.test(l)).join('\n');
-    const named = [...commands.matchAll(/--(typing-mode|site) (\S+)/g), ...CONFIG_HELP.matchAll(/^\s+(app-mode|typing-mode|site): (\S+)/gm)];
+    const named = [...commands.matchAll(/--(typing-mode|site) (\S+)/g), ...configHelp().matchAll(/^\s+(app-mode|typing-mode|site): (\S+)/gm)];
     expect(named.length).toBeGreaterThanOrEqual(5);
     for (const [, what, name] of named) {
-      const names = what === 'app-mode' ? APP_MODE_NAMES : what === 'typing-mode' ? MODE_NAMES : SITE_NAMES;
-      const found = lookup(what!, names as typeof SITE_NAMES, name!).ok;
+      const names = what === 'app-mode' ? appModeNames() : what === 'typing-mode' ? modeNames() : siteNames();
+      const found = lookup(what!, names as ReturnType<typeof siteNames>, name!).ok;
       expect(found, `${what} ${name}`).toBe(true);
     }
   });
 
   it('give, with each refused value, an example that parses', () => {
-    const flags = ['typing-mode', 'site', 'format', ...FIELDS.filter((f) => f.kind.type !== 'bool').map((f) => f.name)];
+    const flags = ['typing-mode', 'site', 'format', ...cliFields().filter((f) => f.kind.type !== 'bool').map((f) => f.name)];
     const sentence = new Set(fieldsIn('sentence').map((f) => f.name));
     for (const flag of flags) {
       let details: readonly string[] = [];

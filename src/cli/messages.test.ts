@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drawProblems, warningsOf } from '../lib/consistency';
-import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
+import { defaultRequirements, type Requirements } from '../lib/generate';
 import { explainProblem, explainWarning, largestWorkingCount, largestWorkingMin, renderExplained, smallestMaxForTarget, smallestWorkingMax } from './messages';
 import { describeSource, howToChange, resolve, type Layer } from './resolve';
 import { fieldNamed } from './fields';
@@ -73,7 +73,7 @@ describe('every contradiction, explained', () => {
   });
 
   it('separator-invalid: the core\'s reason, and what a separator can be', () => {
-    const req = { ...DEFAULT_REQUIREMENTS, separator: 'ab' };
+    const req = { ...defaultRequirements(), separator: 'ab' };
     const [p] = drawProblems(req);
     const e = explainProblem(p!, req, () => flag('separator'));
     expect(e.title).toBe('The separator must be a single character.');
@@ -82,7 +82,7 @@ describe('every contradiction, explained', () => {
 
   it('no-fit: the length window, and the nearest window that works, found by the engine', () => {
     const e = explainOne(undefined, flagsLayer({ 'min-length': 4, 'max-length': 6, 'min-uppercase': 0, 'min-digits': 0, 'min-symbols': 0 }));
-    const req = { ...DEFAULT_REQUIREMENTS, minLength: 4, maxLength: 6, minUppercase: 0, minDigits: 0, minSymbols: 0 };
+    const req = { ...defaultRequirements(), minLength: 4, maxLength: 6, minUppercase: 0, minDigits: 0, minSymbols: 0 };
     const max = smallestWorkingMax(req)!;
     expect(e.title).toBe('No made-up sentence fits between 4 and 6 characters.');
     expect(e.values).toEqual(['minimum length: 4 (from --min-length)', 'maximum length: 6 (from --max-length)']);
@@ -103,7 +103,7 @@ describe('every contradiction, explained', () => {
   });
 
   it('range: a value out of range, named with where it came from', () => {
-    const req = { ...DEFAULT_REQUIREMENTS, minLength: 0 };
+    const req = { ...defaultRequirements(), minLength: 0 };
     const [p] = drawProblems(req);
     const e = explainProblem(p!, req, () => fileAt(4, 'rules.min-length'));
     expect(e.title).toBe('The minimum length must be a whole number from 1 to 128.');
@@ -146,14 +146,14 @@ describe('the searches behind the fixes', () => {
       { minLength: 30, maxLength: 31, madeUp: 3, comfort: 'strict' as const },
       { minLength: 12, maxLength: 12, minUppercase: 6 },
     ]) {
-      const req = { ...DEFAULT_REQUIREMENTS, ...over };
+      const req = { ...defaultRequirements(), ...over };
       expect(smallestWorkingMax(req), JSON.stringify(over)).toBe(brute(req.maxLength + 1, 128, (n) => ok({ ...req, maxLength: n })));
       expect(largestWorkingMin(req), JSON.stringify(over)).toBe(brute(req.minLength - 1, 1, (n) => ok({ ...req, minLength: n })));
     }
   });
 
   it('largestWorkingCount steps down to the first count that works', () => {
-    const req = { ...DEFAULT_REQUIREMENTS, minUppercase: 8, maxLength: 12, initials: 3, shorthand: 3, madeUp: 3 };
+    const req = { ...defaultRequirements(), minUppercase: 8, maxLength: 12, initials: 3, shorthand: 3, madeUp: 3 };
     const n = largestWorkingCount(req, 'minUppercase');
     expect(n).toBe(brute(7, 0, (k) => ok({ ...req, minUppercase: k })));
   });

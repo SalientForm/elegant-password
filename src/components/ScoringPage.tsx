@@ -1,22 +1,17 @@
 import { useState } from 'react';
-import { DEFAULT_TYPING_MODE, LEVELS, levelRange, MAX_LEVEL, RUBRIC, RUBRICS, TYPING_MODES, typingModeLabel, type Criterion, type Level } from '../lib/difficulty';
-import { STRENGTH_PRESETS } from '../lib/generate';
+import { defaultTypingMode, levels, levelRange, MAX_LEVEL, rubric, rubrics, typingModes, typingModeLabel, type Criterion, type Level } from '../lib/difficulty';
+import { strengthPresets } from '../lib/generate';
 import { LONG_REACH } from '../lib/ease';
-import { formatProfileValue, MODE_MEASURES, MODE_PROFILES, PROFILE_KEYS, PROFILE_LABELS, unusedIn } from '../lib/modeProfiles';
-import { MEMORABILITY, MEMORABILITY_BANDS, STRENGTH_BANDS } from '../lib/score';
-import { andList, ATTACK_SCENARIOS, crackEstimates, formatDuration, largeNumber, numberWord, STRENGTH_WORDS } from '../lib/readings';
+import { formatProfileValue, modeMeasures, modeProfiles, PROFILE_KEYS, profileLabels, unusedIn } from '../lib/modeProfiles';
+import { memorabilityWeights, bands } from '../lib/score';
+import { andList, attackScenarios, crackEstimates, formatDuration, largeNumber, numberWord, strengthWords, ZXCVBN_LABELS, zxcvbnLevels } from '../lib/readings';
 import { builtInMappings } from '../lib/swaps';
-import { ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LABELS, ZXCVBN_LEVELS, ZXCVBN_URL, ZXCVBN_VERSION } from '../lib/zxcvbnReading';
+import { ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_URL, ZXCVBN_VERSION } from '../lib/zxcvbnReading';
 import { catalog } from '../lib/catalog';
 import { commonPasswordCount } from '../lib/common';
 import {
-  BITS_PER_ENGLISH_LETTER,
+  strengthFigures,
   consonantChoices,
-  KEY_WALK_CHOICES,
-  MEMORABLE_DIGITS_CHOICES,
-  MIN_CONSONANT_WALK,
-  MIN_KEY_WALK,
-  SYMBOL_CHOICES,
 } from '../lib/strength';
 import { Segmented, StackTable, titled } from './controls';
 
@@ -33,12 +28,12 @@ const band = (c: Criterion, level: number) => {
 
 /** The whole rubric for one typing mode at a time: what each criterion measures and where its levels start. */
 function RubricTable() {
-  const [mode, setMode] = useState(DEFAULT_TYPING_MODE);
+  const [mode, setMode] = useState(defaultTypingMode());
   return (
     <>
-      <Segmented className="segmented two rubric-modes" label="Typing mode" options={TYPING_MODES.map((m) => ({ value: m.id, label: m.label }))} value={mode} onPick={setMode} />
-      <p className="hint">{TYPING_MODES.find((m) => m.id === mode)!.hint}</p>
-      <StackTable scroll head={['Criterion', 'Weight', ...LEVELS]} rows={RUBRICS[mode].map((c) => ({ cells: [titled(c.name, c.measures), c.weight, ...LEVELS.map((_, level) => band(c, level))] }))} />
+      <Segmented className="segmented two rubric-modes" label="Typing mode" options={typingModes().map((m) => ({ value: m.id, label: m.label }))} value={mode} onPick={setMode} />
+      <p className="hint">{typingModes().find((m) => m.id === mode)!.hint}</p>
+      <StackTable scroll head={['Criterion', 'Weight', ...levels()]} rows={rubrics()[mode].map((c) => ({ cells: [titled(c.name, c.measures), c.weight, ...levels().map((_, level) => band(c, level))] }))} />
     </>
   );
 }
@@ -50,9 +45,9 @@ function RubricTable() {
  */
 function ModeOptionsTable() {
   // Each distinct reason gets one footnote number, in column order.
-  const footnotes = [...new Set(TYPING_MODES.flatMap((m) => unusedIn(m.id).map((u) => u.reason)))];
-  const cell = (key: (typeof PROFILE_KEYS)[number], mode: (typeof TYPING_MODES)[number]['id']) => {
-    const unused = MODE_PROFILES[mode].unused.find((u) => u.key === key);
+  const footnotes = [...new Set(typingModes().flatMap((m) => unusedIn(m.id).map((u) => u.reason)))];
+  const cell = (key: (typeof PROFILE_KEYS)[number], mode: (ReturnType<typeof typingModes>)[number]['id']) => {
+    const unused = modeProfiles()[mode].unused.find((u) => u.key === key);
     // One child beside the stacked label, so the footnote mark stays on the value's line on a phone.
     return (
       <span>
@@ -63,7 +58,7 @@ function ModeOptionsTable() {
   };
   return (
     <>
-      <StackTable scroll label="Options by mode" head={['Option', ...TYPING_MODES.map((m) => m.label)]} rows={PROFILE_KEYS.map((key) => ({ cells: [PROFILE_LABELS[key], ...TYPING_MODES.map((m) => cell(key, m.id))] }))} />
+      <StackTable scroll label="Options by mode" head={['Option', ...typingModes().map((m) => m.label)]} rows={PROFILE_KEYS.map((key) => ({ cells: [profileLabels()[key], ...typingModes().map((m) => cell(key, m.id))] }))} />
       {footnotes.length > 0 && (
         <ol className="footnotes">
           {footnotes.map((reason) => (
@@ -77,7 +72,7 @@ function ModeOptionsTable() {
 
 /** What each mode's options measure at the Typical site rules, from the committed measurement. */
 function ModeMeasuresTable() {
-  const { asOf, n, rules, byMode, defaults } = MODE_MEASURES;
+  const { asOf, n, rules, byMode, defaults } = modeMeasures();
   return (
     <>
       <p className="hint">
@@ -89,19 +84,22 @@ function ModeMeasuresTable() {
         scroll
         label="Measured by mode"
         head={['Mode', 'Difficulty', 'Defaults, in this mode', 'Bits', 'Memorability', 'Length']}
-        rows={TYPING_MODES.map((m) => ({ cells: [m.label, ...[byMode[m.id].difficulty, defaults[m.id], byMode[m.id].bits, byMode[m.id].memorability, byMode[m.id].length].map((x) => x.toFixed(1))] }))}
+        rows={typingModes().map((m) => ({ cells: [m.label, ...[byMode[m.id].difficulty, defaults[m.id], byMode[m.id].bits, byMode[m.id].memorability, byMode[m.id].length].map((x) => x.toFixed(1))] }))}
       />
     </>
   );
 }
 
 /** How many criteria the modes use between them. */
-const CRITERIA_COUNT = new Set(Object.values(RUBRICS).flatMap((r) => r.map((c) => c.id))).size;
+const criteriaCount = () => new Set(Object.values(rubrics()).flatMap((r) => r.map((c) => c.id))).size;
 /** The totals each difficulty level covers: "0–20 effortless, 21–40 easy, …". */
-const LEVEL_TOTALS = LEVELS.map((label, level) => {
-  const { min, max } = levelRange(level as Level);
-  return `${min}–${max} ${label.toLowerCase()}`;
-}).join(', ');
+const levelTotals = () =>
+  levels()
+    .map((label, level) => {
+      const { min, max } = levelRange(level as Level);
+      return `${min}–${max} ${label.toLowerCase()}`;
+    })
+    .join(', ');
 
 /** The Scoring page: how difficulty and strength are scored, in one place. */
 export function ScoringPage() {
@@ -126,11 +124,11 @@ export function ScoringPage() {
         </p>
         <h3>Strength: the attacker knows English and the usual habits, not this tool</h3>
         <p>
-          The "Strength" badge. A run of letters is English-like text at {BITS_PER_ENGLISH_LETTER} bits a letter (never
+          The "Strength" badge. A run of letters is English-like text at {strengthFigures().bitsPerLetter} bits a letter (never
           less than one letter's pick, a repeated letter counted once, one more bit when the run has a capital; a
           capital after a lower-case letter starts a new run). A run of digits is its digits at {Math.log2(classSizes.digit).toFixed(1)} bits each, a
-          memorable run like 123 or 2468 one pick of {MEMORABLE_DIGITS_CHOICES}. Each distinct symbol, the space among
-          them, is one pick of {SYMBOL_CHOICES}, however often it appears: a separator typed three times is one choice.
+          memorable run like 123 or 2468 one pick of {strengthFigures().memorableDigitsChoices}. Each distinct symbol, the space among
+          them, is one pick of {strengthFigures().symbolChoices}, however often it appears: a separator typed three times is one choice.
           No word lists, no sentence patterns, no swap table and no hint go in, so a swap changes a word's strength
           only through what the text shows: <code>Rqmote</code> is six letters whether or not <code>e → q</code> is
           anyone's mapping.
@@ -138,7 +136,7 @@ export function ScoringPage() {
         <p>
           English words have a vowel ({andList([...language.strengthVowels])}). A run of two letters or more with none is not English
           (<code>bvsd</code>, <code>HJK</code>): each letter is one pick of the {consonantChoices()} consonants and a
-          walk of {numberWord(MIN_CONSONANT_WALK)} letters or more in it one pick of {KEY_WALK_CHOICES.toLocaleString('en')},
+          walk of {numberWord(strengthFigures().minConsonantWalk)} letters or more in it one pick of {strengthFigures().keyWalkChoices.toLocaleString('en')},
           but never more than an English word with one letter changed (which letter, and which of {classSizes.lower} it
           was), and never less than it would read as English. A run beside a digit, beside{' '}
           <code>{[...language.vowelStandIns].join(' ')}</code>, or beside a symbol typed once between letters keeps the English
@@ -155,10 +153,10 @@ export function ScoringPage() {
           and the typing test says so. Only an exact match counts, so <code>Dragon</code> is not <code>dragon</code>. A
           block typed again and again counts once, plus log2 of the times (<code>Password1!</code> three times is{' '}
           <code>Password1!</code> and 1.6 bits; two letters count only from three times, so <code>banana</code> stays a
-          word). A walk of {MIN_KEY_WALK} letters or more along a keyboard row or the alphabet (<code>asdf</code>,{' '}
-          <code>poiu</code>, <code>abcd</code>) is one pick of {KEY_WALK_CHOICES.toLocaleString('en')}. The badge
-          is green from {STRENGTH_BANDS.green} bits, yellow from {STRENGTH_BANDS.yellow} and red below, judged on the figure
-          as shown; its tip says {STRENGTH_WORDS.high}, {STRENGTH_WORDS.mid} or {STRENGTH_WORDS.low}. The presets below
+          word). A walk of {strengthFigures().minKeyWalk} letters or more along a keyboard row or the alphabet (<code>asdf</code>,{' '}
+          <code>poiu</code>, <code>abcd</code>) is one pick of {strengthFigures().keyWalkChoices.toLocaleString('en')}. The badge
+          is green from {bands().strength.green} bits, yellow from {bands().strength.yellow} and red below, judged on the figure
+          as shown; its tip says {strengthWords().high}, {strengthWords().mid} or {strengthWords().low}. The presets below
           are targets for the bits, not Strength readings.
         </p>
         <h3>zxcvbn: a second opinion</h3>
@@ -169,7 +167,7 @@ export function ScoringPage() {
           </a>{' '}
           library (Dropbox's password strength estimator, {ZXCVBN_VERSION}) says about it, run here in your browser. Its crack time
           for an offline attack on a slow hash ({largeNumber(ZXCVBN_GUESSES_PER_SECOND)} guesses a second) reads as one of {numberWord(ZXCVBN_LABELS.length)} words:{' '}
-          {Object.entries(ZXCVBN_LEVELS).map(([word, time]) => `${word} (${time})`).join(', ')}. It is the fourth badge,
+          {Object.entries(zxcvbnLevels()).map(([word, time]) => `${word} (${time})`).join(', ')}. It is the fourth badge,
           "zxcvbn strong". On a card or in the typing test it is worked out as the password appears; for My list it is
           worked out once, when the password is added, and saved with it. It is not one of this app's scores and sorts
           nothing.
@@ -220,20 +218,20 @@ export function ScoringPage() {
           find likeable. The figures do not discount for that. Take the first one you can live with.
         </p>
         <h3>Time to guess</h3>
-        <p className="hint">Average time to find the password at the bits of each target, half the space, at {numberWord(ATTACK_SCENARIOS.length)} attacker speeds; for an attacker who knows the tool.</p>
+        <p className="hint">Average time to find the password at the bits of each target, half the space, at {numberWord(attackScenarios().length)} attacker speeds; for an attacker who knows the tool.</p>
         <StackTable
           scroll
-          head={['Target', ...ATTACK_SCENARIOS.map((a) => a.scenario)]}
-          rows={STRENGTH_PRESETS.map((p) => ({ cells: [titled(<>{p.label}, {p.bits} bits</>, p.hint), ...crackEstimates(p.bits).map((e) => formatDuration(e.seconds))] }))}
+          head={['Target', ...attackScenarios().map((a) => a.scenario)]}
+          rows={strengthPresets().map((p) => ({ cells: [titled(<>{p.label}, {p.bits} bits</>, p.hint), ...crackEstimates(p.bits).map((e) => formatDuration(e.seconds))] }))}
         />
       </section>
 
       <section className="panel">
         <h2>Difficulty, 0 to 100</h2>
         <p>
-          How hard a password is to type and to carry in your head. {CRITERIA_COUNT} criteria in all, up to {RUBRIC.length} in one mode, each measured on the password alone,
-          each landing on a level from {LEVELS[0]} (0) to {LEVELS[MAX_LEVEL]} ({MAX_LEVEL}) by fixed cut-points. A criterion earns weight × level
-          ÷ {MAX_LEVEL} points; the weights add up to 100. Totals: {LEVEL_TOTALS}. Each card shows its own table; this is the whole rubric.
+          How hard a password is to type and to carry in your head. {criteriaCount()} criteria in all, up to {rubric().length} in one mode, each measured on the password alone,
+          each landing on a level from {levels()[0]} (0) to {levels()[MAX_LEVEL]} ({MAX_LEVEL}) by fixed cut-points. A criterion earns weight × level
+          ÷ {MAX_LEVEL} points; the weights add up to 100. Totals: {levelTotals()}. Each card shows its own table; this is the whole rubric.
         </p>
         <p>
           The rubric depends on how the password will be typed, chosen under Typing mode in the Presets card on the Passwords page: with ten
@@ -248,8 +246,8 @@ export function ScoringPage() {
           Picking a mode fills in the strength, comfort and style options that suit it, in the Requirement options, as a
           draft: Submit applies them and generates a new sentence (a custom one stays), Discard puts them back. The site's rules, the number of
           suggestions and the swap mappings are never touched, and any option can still be changed by hand afterwards.
-          Two options exist for the modes: "{PROFILE_LABELS.shortest}" gives {typingModeLabel('quick')} the shortest sentence the
-          site's rules allow, and "{PROFILE_LABELS.shiftReach}" keeps every {typingModeLabel('one-handed')} Shift stroke within reach of the
+          Two options exist for the modes: "{profileLabels().shortest}" gives {typingModeLabel('quick')} the shortest sentence the
+          site's rules allow, and "{profileLabels().shiftReach}" keeps every {typingModeLabel('one-handed')} Shift stroke within reach of the
           hand holding Shift. Strength and memorability never depend on the mode: they are scored from the password
           and its hint alone.
         </p>
@@ -268,11 +266,11 @@ export function ScoringPage() {
           one sixth), 0 when it was dropped. A word is found by the app's fixed shortening rules and swap table, and
           failing those by its letters: a spelling within a few edits is the word, each edit one step away, so a word
           reached through a swap of your own is not a dropped word. Nothing about the session goes in. The mean of those credits is fidelity,
-          worth {MEMORABILITY.fidelityWeight * 100}% of the score. Brevity is worth the other{' '}
-          {MEMORABILITY.brevityWeight * 100}%: 1 at {MEMORABILITY.shortAt} characters or fewer, falling to 0 at{' '}
-          {MEMORABILITY.longAt} or more. Each word with a random swap then costs {MEMORABILITY.swapPenalty} points, up to{' '}
-          {MEMORABILITY.maxSwapPenalty}; a deliberate swap costs nothing. The badge is green above {MEMORABILITY_BANDS.green}, yellow above{' '}
-          {MEMORABILITY_BANDS.yellow}, and red at {MEMORABILITY_BANDS.yellow} or below.
+          worth {memorabilityWeights().fidelityWeight * 100}% of the score. Brevity is worth the other{' '}
+          {memorabilityWeights().brevityWeight * 100}%: 1 at {memorabilityWeights().shortAt} characters or fewer, falling to 0 at{' '}
+          {memorabilityWeights().longAt} or more. Each word with a random swap then costs {memorabilityWeights().swapPenalty} points, up to{' '}
+          {memorabilityWeights().maxSwapPenalty}; a deliberate swap costs nothing. The badge is green above {bands().memorability.green}, yellow above{' '}
+          {bands().memorability.yellow}, and red at {bands().memorability.yellow} or below.
         </p>
       </section>
     </main>

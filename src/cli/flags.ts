@@ -7,9 +7,10 @@
 // few flags (tep config, tep uninstall).
 
 import { parseArgs } from 'node:util';
-import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
+import { catalog, derived } from '../lib/catalog';
+import { defaultSitePreset } from '../lib/sitePresets';
 import { punctuated, usageError } from './errors';
-import { FIELDS, fieldNamed, lookup, meant, META_FLAGS, MODE_NAMES, parseValue, SHORT_SETTINGS as SHORT, SITE_NAMES, siteName, type Named } from './fields';
+import { cliFields, fieldNamed, lookup, meant, META_FLAGS, modeNames, parseValue, SHORT_SETTINGS as SHORT, siteNames, siteName, type Named } from './fields';
 import { FORMATS, type Format } from './output';
 import { emptyLayer, type Layer, type Source } from './resolve';
 
@@ -37,7 +38,7 @@ function flagNamed(message: string): string | undefined {
 
 function options(): Options {
   const out: Record<string, { type: 'string' | 'boolean'; short?: string }> = {};
-  for (const f of FIELDS) {
+  for (const f of cliFields()) {
     const boolean = f.kind.type === 'bool';
     out[f.name] = { type: boolean ? 'boolean' : 'string', ...(SHORT[f.name] ? { short: SHORT[f.name] } : {}) };
     if (boolean) out[`no-${f.name}`] = { type: 'boolean' };
@@ -49,22 +50,23 @@ function options(): Options {
 }
 
 /** Every flag tep g takes, as typed, for "did you mean". */
-export const ALL_FLAGS = [...FIELDS.flatMap((f) => (f.kind.type === 'bool' ? [`--${f.name}`, `--no-${f.name}`] : [`--${f.name}`])), ...META_FLAGS.map((m) => `--${m.name}`)];
+export const allFlags = (): readonly string[] =>
+  derived('cli.allFlags', () => [...cliFields().flatMap((f) => (f.kind.type === 'bool' ? [`--${f.name}`, `--no-${f.name}`] : [`--${f.name}`])), ...META_FLAGS.map((m) => `--${m.name}`)]);
 
-/** The value in an example of a flag that is not a setting, by what the flag takes; anything else takes the rules' wording. */
-const META_EXAMPLES: Record<string, string> = { '<file>': 'bank.yml', '<mode>': 'two-finger', '<preset>': siteName(DEFAULT_SITE_PRESET), '<format>': 'json', '-': '-' };
-/** The value in an example of a setting whose kind has one to show whatever the setting. */
-const KIND_EXAMPLES: Record<string, string> = { symbols: "'!@#$%'", separator: 'space', strength: 'strong', 'target-length': '16' };
-
-/** An example of a flag with a value, for messages. */
+/**
+ * An example of a flag with a value, for messages, from presets.json's cli.examples: a count near `int`, a choice's
+ * first value, the example of a kind that has one to show whatever the setting, and for a flag that is not a
+ * setting the example of what it takes (the default site preset for a preset), else the rules' wording, `text`.
+ */
 function example(name: string): string {
   const k = fieldNamed(name)?.kind;
   const takes = META_FLAGS.find((m) => m.name === name)?.value;
+  const examples = catalog().shared.presets.cli.examples;
   let value: unknown;
-  if (k?.type === 'int') value = Math.min(k.max, Math.max(k.min, 12));
+  if (k?.type === 'int') value = Math.min(k.max, Math.max(k.min, examples.int));
   else if (k?.type === 'choice') value = k.choices[0]!.value;
-  else if (k) value = KIND_EXAMPLES[k.type];
-  else if (takes) value = META_EXAMPLES[takes] ?? '"8-20 characters"';
+  else if (k) value = examples.kinds[k.type];
+  else if (takes) value = takes === '<preset>' ? siteName(defaultSitePreset()) : (examples.meta[takes] ?? examples.text);
   return value === undefined ? `--${name}` : `--${name} ${value}`;
 }
 
@@ -82,7 +84,7 @@ function reword(e: unknown, args: string[]): never {
       if (flag.startsWith('--no-') && META_FLAGS.some((m) => m.name === positive && !m.value)) {
         throw usageError(`unknown flag ${flag}.`, `${positive} is off unless --${positive} is given; there is no ${flag}.`);
       }
-      throw usageError(`unknown flag ${flag}.${meant(flag, ALL_FLAGS)}`, 'Run "tep help g" for every flag.');
+      throw usageError(`unknown flag ${flag}.${meant(flag, allFlags())}`, 'Run "tep help g" for every flag.');
     }
     case 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE': {
       const flag = named ?? '?';
@@ -164,7 +166,7 @@ export function parseGenerateArgs(argv: string[]): GenerateFlags {
     return { kind: 'flag', flag: t && t.kind === 'option' ? (t.rawName.startsWith('--') ? t.rawName : `${t.rawName} (--${name})`) : `--${name}` };
   };
 
-  for (const f of FIELDS) {
+  for (const f of cliFields()) {
     const raw = values[f.name];
     if (raw === undefined) continue;
     const r = parseValue(f, raw);
@@ -180,9 +182,9 @@ export function parseGenerateArgs(argv: string[]): GenerateFlags {
     if (!r.ok) throw usageError(`--${flag} ${r.error}`, `For example: ${example(flag)}`);
     return { value: r.value, source: flagSource(flag) };
   };
-  const mode = named('typing-mode', 'typing mode', MODE_NAMES);
+  const mode = named('typing-mode', 'typing mode', modeNames());
   if (mode) layer.mode = mode;
-  const site = named('site', 'site preset', SITE_NAMES);
+  const site = named('site', 'site preset', siteNames());
   if (site) layer.site = site;
   if (typeof values.rules === 'string') layer.rulesText = { value: values.rules, source: flagSource('rules') };
 

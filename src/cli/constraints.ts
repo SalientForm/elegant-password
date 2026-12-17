@@ -8,23 +8,23 @@
 // warning: tep draws the nearest sentence and fits it.
 // Pure: the wizard asks, this decides.
 
-import { DEFAULT_SORT, SLOW_MS } from '../lib/pipeline';
+import { defaultSort } from '../lib/pipeline';
 import { configProblems, drawProblems, reachableBits, type Problem } from '../lib/consistency';
-import { DEFAULT_TYPING_MODE, TYPING_MODES, type TypingMode } from '../lib/difficulty';
+import { defaultTypingMode, typingModes, type TypingMode } from '../lib/difficulty';
 import { separatorChoices } from '../lib/choices';
-import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
-import { MINIMAL_BITS, modeLabel, profileValues, PROFILE_KEYS, unusedIn } from '../lib/modeProfiles';
-import { bundled } from '../lib/catalog';
+import { defaultRequirements, type Requirements } from '../lib/generate';
+import { minimalBits, modeLabel, profileValues, PROFILE_KEYS, unusedIn } from '../lib/modeProfiles';
+import { catalog, derived, limits } from '../lib/catalog';
 import { RULE_KEYS } from '../lib/sitePresets';
 import { capitalise } from '../lib/text';
-import { MAX_LENGTH, MAX_TARGET_BITS } from '../lib/validation';
+
 import { bound, explainProblem } from './messages';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, fieldNamed, fieldsIn, MODE_NAMES, parseValue, reqField, SITE_NAMES, STRENGTH_NAMES, type CliField, type ConfigField, type ConfigModel } from './fields';
+import { countAtTerminal, countPiped, defaultSortHint, describeValue, fieldNamed, fieldsIn, modeNames, parseValue, reqField, siteNames, strengthNames, type CliField, type ConfigField, type ConfigModel } from './fields';
 
 /** How long working out one question's choices may take, in milliseconds on a typical laptop (user decision, 2026-10-20). src/cli/walk.test.ts asserts it as work; pnpm measure:wizard times it, naming the questions over it. */
 export const QUESTION_BUDGET_MS = 750;
-/** The time past which pnpm measure:wizard fails a question: the core's line for slow work (user decision, 2026-10-21). The budget is the target, this is the failure. */
-export const QUESTION_FAIL_MS = SLOW_MS;
+/** The time past which pnpm measure:wizard fails a question: the core's line for slow work, limits.json's slowMs (user decision, 2026-10-21). The budget is the target, this is the failure. */
+export const questionFailMs = () => limits().slowMs;
 
 /**
  * What the wizard has been told: a config file's contents as far as they
@@ -51,46 +51,43 @@ export const optionsSet = (a: Answers): Record<string, unknown> => (typeof a.opt
 
 /**
  * The value a question not yet answered is checked with, the one that rules out least: for a count the least it
- * can be and for a switch off, but for those named here.
+ * can be and for a switch off, but for those named here and in presets.json's cli.wizard.loosest.
  */
-export const LOOSEST: Record<string, unknown> = {
-  ...Object.fromEntries([...fieldsIn('rules'), ...fieldsIn('options')].map((f) => [f.name, f.kind.type === 'int' ? f.kind.min : false])),
-  'max-length': MAX_LENGTH,
-  // Every symbol of the bundled layout: this table is built when the module loads, until the CLI's defaults come into
-  // the catalogue (EP-M2.1 phase 5).
-  symbols: bundled().layout.typing.allSymbols,
-  spaces: true,
-  strength: MINIMAL_BITS,
-  comfort: 'relaxed',
-  'ease-swaps': DEFAULT_REQUIREMENTS.easeSwaps,
-  separator: 'auto',
-};
+export const loosestValues = (): Readonly<Record<string, unknown>> =>
+  derived('cli.loosest', (c) => ({
+    ...Object.fromEntries([...fieldsIn('rules'), ...fieldsIn('options')].map((f) => [f.name, f.kind.type === 'int' ? f.kind.min : false])),
+    'max-length': c.shared.limits.maxLength,
+    symbols: c.layout.typing.allSymbols,
+    strength: minimalBits(),
+    'ease-swaps': defaultRequirements().easeSwaps,
+    ...c.shared.presets.cli.wizard.loosest,
+  }));
 
 /**
  * No single value is loosest for glue (joining words shortens a sentence,
  * which helps a short maximum and hurts a long minimum) or the separator:
- * an unanswered one is tried both ways, and a choice is allowed when any
- * way works.
+ * an unanswered one is tried each way presets.json's cli.wizard.variants
+ * lists, and a choice is allowed when any way works.
  */
-const VARIANTS: Record<string, unknown>[] = [{}, { glue: true }, { separator: '' }, { glue: true, separator: '' }];
+const variants = (): readonly Readonly<Record<string, unknown>>[] => catalog().shared.presets.cli.wizard.variants;
 
-const presetRules = (site: string) => SITE_NAMES.find((s) => s.name === site)!.value.rules;
+const presetRules = (site: string) => siteNames().find((s) => s.name === site)!.value.rules;
 
 /** The requirements these answers stand for, with `fill` for anything unanswered. */
-export function reqOf(a: Answers, fill: Record<string, unknown> = LOOSEST): Requirements {
-  const req = { ...DEFAULT_REQUIREMENTS } as unknown as Record<string, unknown>;
+export function reqOf(a: Answers, fill: Readonly<Record<string, unknown>> = loosestValues()): Requirements {
+  const req = { ...defaultRequirements() } as unknown as Record<string, unknown>;
   const preset = a.site ? presetRules(a.site) : undefined;
   for (const key of RULE_KEYS) {
     const f = reqField(key)!;
     req[key] = f.name in a.rules ? a.rules[f.name] : preset ? preset[key] : fill[f.name];
   }
-  const profile = profileValues(a.typingMode ?? DEFAULT_TYPING_MODE, req as unknown as Requirements) as unknown as Record<string, unknown>;
+  const profile = profileValues(a.typingMode ?? defaultTypingMode(), req as unknown as Requirements) as unknown as Record<string, unknown>;
   const options = optionsSet(a);
   for (const key of PROFILE_KEYS) {
     const f = reqField(key)!;
     req[key] = a.options === 'preset' ? profile[key] : f.name in options ? options[f.name] : fill[f.name];
   }
-  req.count = (a.output.count as number | undefined) ?? COUNT_AT_TERMINAL;
+  req.count = (a.output.count as number | undefined) ?? countAtTerminal();
   return req as unknown as Requirements;
 }
 
@@ -101,7 +98,7 @@ export const valuesOf = (fields: readonly CliField[], req: Requirements): Record
 export const presetReq = (a: Answers) => reqOf({ ...a, options: 'preset' });
 
 /** The options the answers' typing mode has no use for, by field name. */
-export const unusedOptions = (a: Answers) => new Set(unusedIn(a.typingMode ?? DEFAULT_TYPING_MODE).map((u) => reqField(u.key)!.name));
+export const unusedOptions = (a: Answers) => new Set(unusedIn(a.typingMode ?? defaultTypingMode()).map((u) => reqField(u.key)!.name));
 
 /** Whether a rule or an option has been answered, itself or by the site preset or the mode's preset. */
 const isAnswered = (a: Answers, f: CliField) => (f.group === 'rules' ? a.site !== undefined || f.name in a.rules : a.options === 'preset' || f.name in optionsSet(a));
@@ -126,10 +123,10 @@ export const drawingWith = (a: Answers) => loosest(a, drawingFor);
 function loosest(a: Answers, problemsFor: (req: Requirements) => Problem[]): Problem[] {
   const open = unanswered(a);
   let first: Problem[] | undefined;
-  for (const variant of VARIANTS) {
+  for (const variant of variants()) {
     const keys = Object.keys(variant);
     if (keys.length && !keys.every((k) => open.has(k))) continue; // only vary what is unanswered
-    const problems = problemsFor(reqOf(a, { ...LOOSEST, ...variant }));
+    const problems = problemsFor(reqOf(a, { ...loosestValues(), ...variant }));
     if (!problems.length) return [];
     first ??= problems;
     // Glue and the separator cannot mend the rules themselves (only a separator the rules forbid, which a variant changes).
@@ -172,8 +169,8 @@ export function withField(a: Answers, f: CliField, value: unknown): Answers {
 
 /** A field's value under these answers (answered or filled in). */
 export const valueIn = (a: Answers, f: CliField) => {
-  if (f.target.kind === 'req') return reqOf(a, LOOSEST)[f.target.key];
-  if (f.target.kind === 'output') return f.target.key === 'count' ? ((a.output.count as number | undefined) ?? COUNT_AT_TERMINAL) : (a.output.sort ?? DEFAULT_SORT);
+  if (f.target.kind === 'req') return reqOf(a, loosestValues())[f.target.key];
+  if (f.target.kind === 'output') return f.target.key === 'count' ? ((a.output.count as number | undefined) ?? countAtTerminal()) : (a.output.sort ?? defaultSort());
   return a.sentence[f.name];
 };
 
@@ -266,12 +263,12 @@ function check<T>(a: Answers, choices: Omit<Choice<T>, 'blocked'>[], apply: (a: 
 /** The typing mode question. With options following the preset, a mode whose preset contradicts the rules is not allowed. */
 export function modeShape(a: Answers, where: Where): SelectShape<TypingMode> {
   const apply = (x: Answers, typingMode: TypingMode) => ({ ...x, typingMode });
-  const modes = MODE_NAMES.map((m) => ({ value: m.value, label: m.label, hint: TYPING_MODES.find((t) => t.id === m.value)!.hint }));
+  const modes = modeNames().map((m) => ({ value: m.value, label: m.label, hint: typingModes().find((t) => t.id === m.value)!.hint }));
   return {
     kind: 'select',
     message: 'How will you type it?',
     choices: check(a, modes, apply, ['mode'], where),
-    initial: a.typingMode ?? DEFAULT_TYPING_MODE,
+    initial: a.typingMode ?? defaultTypingMode(),
     apply,
   };
 }
@@ -282,7 +279,7 @@ export type RulesHow = { kind: 'site'; site: string } | { kind: 'paste' } | { ki
 export function rulesHowShape(a: Answers, where: Where): SelectShape<RulesHow> {
   const apply = (x: Answers, how: RulesHow): Answers =>
     how.kind === 'site' ? { ...x, site: how.site, rules: {} } : how.kind === 'each' && x.site ? { ...x, site: undefined, rules: { ...rulesOf(x) } } : x;
-  const presets = SITE_NAMES.map((s) => ({ value: { kind: 'site' as const, site: s.name }, label: s.label, hint: s.value.note }));
+  const presets = siteNames().map((s) => ({ value: { kind: 'site' as const, site: s.name }, label: s.label, hint: s.value.note }));
   const own = fieldsIn('rules').map((f) => f.name);
   return {
     kind: 'select',
@@ -313,7 +310,7 @@ export function optionsHowShape(a: Answers, where: Where, prefill = false): Sele
     const unused = unusedOptions(x);
     return { ...x, options: valuesOf(fieldsIn('options').filter((f) => prefill || unused.has(f.name)), presetReq(x)) };
   };
-  const mode = modeLabel(a.typingMode ?? DEFAULT_TYPING_MODE);
+  const mode = modeLabel(a.typingMode ?? defaultTypingMode());
   return {
     kind: 'select',
     message: 'Options',
@@ -333,7 +330,7 @@ export function fieldShape(f: CliField, a: Answers, where: Where, defaults: Reco
   // What the question starts on: the answer it has, else the suggestion, else the mode's preset for an option and, for a rule, the site preset's or the Typical site's.
   const preset = () => {
     if (f.target.kind !== 'req') return valueIn(a, f);
-    const req = f.group === 'options' ? presetReq(a) : reqOf(a, DEFAULT_RULE_FILL);
+    const req = f.group === 'options' ? presetReq(a) : reqOf(a, defaultRuleFill());
     return req[f.target.key];
   };
   const answered = f.name in kept(a, f) ? valueIn(a, f) : undefined;
@@ -359,15 +356,15 @@ export function fieldShape(f: CliField, a: Answers, where: Where, defaults: Reco
       break;
     case 'strength': {
       // What the rules reach with the answers so far and, for options not yet asked, the mode's preset: the values they start from.
-      const reach = reachFor(reqOf(apply(a, MINIMAL_BITS), { ...LOOSEST, ...valuesOf(fieldsIn('options'), presetReq(a)) }));
-      const rest = unanswered(apply(a, MINIMAL_BITS)).size ? ` with your answers so far and the ${modeLabel(a.typingMode ?? DEFAULT_TYPING_MODE)} preset for the rest` : '';
-      options = STRENGTH_NAMES.map((s) => ({
+      const reach = reachFor(reqOf(apply(a, minimalBits()), { ...loosestValues(), ...valuesOf(fieldsIn('options'), presetReq(a)) }));
+      const rest = unanswered(apply(a, minimalBits())).size ? ` with your answers so far and the ${modeLabel(a.typingMode ?? defaultTypingMode())} preset for the rest` : '';
+      options = strengthNames().map((s) => ({
         value: s.bits,
         label: `${s.label} (${s.bits} bits)`,
         ...(reach !== undefined && s.bits > reach ? { warning: `these rules reach at most ${reach.toFixed(1)} bits${rest}, so you would get the strongest they allow` } : {}),
       }));
-      if (typeof fallback === 'number' && !STRENGTH_NAMES.some((s) => s.bits === fallback)) options.push({ value: fallback, label: `${fallback} bits` });
-      options.push({ value: OTHER_BITS, label: 'Another number of bits', hint: `0 to ${MAX_TARGET_BITS}` });
+      if (typeof fallback === 'number' && !strengthNames().some((s) => s.bits === fallback)) options.push({ value: fallback, label: `${fallback} bits` });
+      options.push({ value: OTHER_BITS, label: 'Another number of bits', hint: `0 to ${limits().maxTargetBits}` });
       break;
     }
     case 'symbols':
@@ -386,7 +383,7 @@ export function fieldShape(f: CliField, a: Answers, where: Where, defaults: Reco
 }
 
 /** Rules set one by one start from the Typical site rules, not from the loosest. */
-const DEFAULT_RULE_FILL = valuesOf(fieldsIn('rules'), DEFAULT_REQUIREMENTS);
+const defaultRuleFill = () => derived('cli.defaultRuleFill', () => valuesOf(fieldsIn('rules'), defaultRequirements()));
 
 /** A number in a range, found by trying values: binary search where the field is monotonic (lengths), every value otherwise. */
 function numberShape(f: CliField, a: Answers, where: Where, message: string, fallback: number): NumberShape {
@@ -438,17 +435,17 @@ function symbolsShape(f: CliField, a: Answers, where: Where, message: string, fa
 /** The strength choice that asks for a number of bits instead. */
 export const OTHER_BITS = -1;
 
-/** A number of bits for the strength target: any from 0 to MAX_TARGET_BITS (a target out of reach is a warning, not a contradiction). */
+/** A number of bits for the strength target: any from 0 to limits.json's maxTargetBits (a target out of reach is a warning, not a contradiction). */
 export function bitsShape(initial: number): NumberShape {
   const f = fieldNamed('strength')!;
-  return { kind: 'number', own: [f.name], message: 'Strength target, in bits', min: 0, max: MAX_TARGET_BITS, initial, limits: { min: 0, max: MAX_TARGET_BITS }, apply: (x, n) => withField(x, f, n) };
+  return { kind: 'number', own: [f.name], message: 'Strength target, in bits', min: 0, max: limits().maxTargetBits, initial, limits: { min: 0, max: limits().maxTargetBits }, apply: (x, n) => withField(x, f, n) };
 }
 
 /** Change the count and order from their defaults? */
 export function outputHowShape(): SelectShape<boolean> {
   return {
     kind: 'select',
-    message: `Output: ${COUNT_AT_TERMINAL} passwords at a terminal (${COUNT_PIPED} when piped), ${DEFAULT_SORT_HINT}`,
+    message: `Output: ${countAtTerminal()} passwords at a terminal (${countPiped()} when piped), ${defaultSortHint()}`,
     choices: [
       { value: false, label: 'Keep these' },
       { value: true, label: 'Change them' },
