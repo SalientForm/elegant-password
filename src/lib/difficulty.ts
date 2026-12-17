@@ -13,7 +13,7 @@
 // scores differently in each; a score is a pure function of the password,
 // its memory load and the mode.
 
-import { isFarShift, isPinkyStretch, isRoll, ONE_HAND_SHIFT_REACH, pressFor, transitionCost, type Key } from './keyboard';
+import { distance, isFarShift, isPinkyStretch, isRoll, movesOf, ONE_HAND_SHIFT_REACH, pressFor, transitionCost, type Key } from './keyboard';
 
 export const LEVELS = ['Effortless', 'Easy', 'Moderate', 'Demanding', 'Hard'] as const;
 export type Level = 0 | 1 | 2 | 3 | 4;
@@ -176,7 +176,12 @@ export const TWO_FINGER_SECONDS = { keystroke: 0.3, perKey: 0.08, shift: 0.35 } 
  */
 export const ONE_HAND_SECONDS = { keystroke: 0.2, perKey: 0.07, shift: 0.25, farShift: 0.8 } as const;
 
-const hypot = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Seconds to type the keys in turn with ten fingers, before any Shift: the base time per key plus each move's share of its cost. */
+export function keySeconds(keys: readonly Key[]): number {
+  let seconds = keys.length * SECONDS.keystroke;
+  for (let i = 1; i < keys.length; i++) seconds += transitionCost(keys[i - 1]!, keys[i]!) * SECONDS.perCost;
+  return seconds;
+}
 
 /** Seconds to type the presses in a mode, on that mode's time model. */
 function secondsFor(presses: readonly { key: Key; shifted: boolean; char: string }[], mode: TypingMode): number {
@@ -190,40 +195,24 @@ function secondsFor(presses: readonly { key: Key; shifted: boolean; char: string
       if (shifted) seconds += one && isFarShift(char) ? ONE_HAND_SECONDS.farShift : model.shift;
       if (key.finger === 8) continue; // a thumb, or either finger, takes the space bar without moving off its keys
       const hand = one || key.finger <= 3 ? 'L' : 'R';
-      seconds += (one && isRoll(at[hand], key) ? 0.5 : hypot(at[hand], key)) * model.perKey;
+      seconds += (one && isRoll(at[hand], key) ? 0.5 : distance(at[hand], key)) * model.perKey;
       at[hand] = key;
     }
     return seconds;
   }
-  let seconds = presses.length * SECONDS.keystroke;
-  for (let i = 1; i < presses.length; i++) seconds += transitionCost(presses[i - 1]!.key, presses[i]!.key) * SECONDS.perCost;
-  return seconds + presses.filter((p) => p.shifted).length * SECONDS.shift;
+  return keySeconds(presses.map((p) => p.key)) + presses.filter((p) => p.shifted).length * SECONDS.shift;
 }
 
 export function measure(password: string, chunks: number, mode: TypingMode = DEFAULT_TYPING_MODE): Measurements {
   const presses = [...password].map((char) => ({ ...pressFor(char), char }));
-  let reach = 0;
-  let moves = 0;
-  let rowJumps = 0;
-  let sameFinger = 0;
-  let rolls = 0;
-  for (let i = 1; i < presses.length; i++) {
-    const a = presses[i - 1]!.key;
-    const b = presses[i]!.key;
-    if (a.finger === 8 || b.finger === 8) continue; // thumb on space
-    moves++;
-    reach += hypot(a, b);
-    if (a.y !== b.y) rowJumps++;
-    if (isRoll(a, b)) rolls++;
-    else if (a !== b && a.finger === b.finger) sameFinger++;
-  }
+  const { travel, moves, sameRow, sameFinger, rolls } = movesOf(presses.map((p) => p.key));
   // A case flip: a letter whose case differs from the letter before it, whatever lies between them.
   const caseFlips = password.replace(/[^a-z]/gi, '').match(/[a-z](?=[A-Z])|[A-Z](?=[a-z])/g)?.length ?? 0;
   return {
     characters: presses.length,
     seconds: secondsFor(presses, mode),
-    averageReach: moves ? reach / moves : 0,
-    rowJumpShare: moves ? rowJumps / moves : 0,
+    averageReach: moves ? travel / moves : 0,
+    rowJumpShare: moves ? (moves - sameRow) / moves : 0,
     sameFingerPer10: presses.length ? (sameFinger * 10) / presses.length : 0,
     rollShare: moves ? rolls / moves : 0,
     shiftAndCase: presses.filter((p) => p.shifted).length + 2 * caseFlips,

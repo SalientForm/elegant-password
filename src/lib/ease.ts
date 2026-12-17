@@ -26,8 +26,8 @@
 // scorer can recognise it from the hint alone.
 
 import { Capped } from './cache';
-import { SECONDS } from './difficulty';
-import { isRoll, lookupKey, pressFor, transitionCost } from './keyboard';
+import { keySeconds } from './difficulty';
+import { distance, isRoll, lookupKey, pressFor } from './keyboard';
 import { pairsOf } from './text';
 import { ADJECTIVES, ADVERBS, ENDINGS, NOUNS, PREPOSITIONS, VERBS } from './words';
 
@@ -78,17 +78,13 @@ export function awkwardMoves(text: string): AwkwardMove[] {
     if (!a || !b || a === b || a.finger === 8 || b.finger === 8) continue;
     const keys = text[i - 1]! + text[i]!;
     if (a.finger === b.finger && !isRoll(a, b)) out.push({ at: i, keys, kind: 'same finger' });
-    else if (Math.hypot(a.x - b.x, a.y - b.y) >= LONG_REACH) out.push({ at: i, keys, kind: 'long reach' });
+    else if (distance(a, b) >= LONG_REACH) out.push({ at: i, keys, kind: 'long reach' });
   }
   return out;
 }
 
 /** Seconds to type a run of lowercase text on the difficulty rubric's time model (no Shift). */
-export function typingSeconds(text: string): number {
-  let seconds = text.length * SECONDS.keystroke;
-  for (let i = 1; i < text.length; i++) seconds += transitionCost(pressFor(text[i - 1]!).key, pressFor(text[i]!).key) * SECONDS.perCost;
-  return seconds;
-}
+export const typingSeconds = (text: string): number => keySeconds(text.split('').map((c) => pressFor(c).key));
 
 export interface Ease {
   /** The word as written in the hint. */
