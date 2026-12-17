@@ -257,9 +257,8 @@ export function strengthParts(password: string): StrengthPart[] {
   const seenSymbols = new Set<string>();
   const read: StrengthPart[] = parts.map(({ text, kind }, i) => {
     if (kind === 'letters') return { text, kind, bits: letterBits(text, swappedIn(i - 1, i - 2) || swappedIn(i + 1, i + 2)) };
-    if (kind === 'digits') {
-      return { text, kind, bits: text.length === 1 ? Math.log2(CLASS_SIZES.digit) : isMemorableDigits(text) ? Math.log2(MEMORABLE_DIGITS_CHOICES) : text.length * Math.log2(CLASS_SIZES.digit) };
-    }
+    // A memorable run of two digits or more is one pick; any other run its digits, a single digit its own.
+    if (kind === 'digits') return { text, kind, bits: text.length > 1 && isMemorableDigits(text) ? Math.log2(MEMORABLE_DIGITS_CHOICES) : text.length * Math.log2(CLASS_SIZES.digit) };
     const first = !seenSymbols.has(text);
     seenSymbols.add(text);
     return { text, kind, bits: first ? Math.log2(SYMBOL_CHOICES) : 0 };

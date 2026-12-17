@@ -418,17 +418,13 @@ export function parseRuleText(input: string): ParsedRules {
     for (const [i, m] of mentions.entries()) {
       const before = clause.slice(i ? mentions[i - 1]!.end : 0, m.start);
       const after = clause.slice(m.end, mentions[i + 1]?.start ?? clause.length);
-      if (m.kind === 'space' && (EDGE.test(before.slice(-40)) || EDGE.test(after.slice(0, 40)))) {
-        m.skip = true; // "no leading or trailing spaces": passwords here never start or end with one anyway
-        continue;
-      }
-      if (m.kind === 'list' && EXCEPT.test(before)) {
+      // "no leading or trailing spaces": passwords here never start or end with one anyway
+      if (m.kind === 'space' && (EDGE.test(before.slice(-40)) || EDGE.test(after.slice(0, 40)))) m.skip = true;
+      else if (m.kind === 'list' && EXCEPT.test(before)) {
         // "no symbols other than !@#" allows the list; "any symbol except < >" rules it out.
         const rest = clause.slice(0, m.start).replace(EXCEPT, ' ') + ' ' + clause.slice(m.end);
         m.pol = cuesIn(rest).some((p) => p.kind === 'neg') ? { kind: 'allow' } : { kind: 'neg' };
-        continue;
-      }
-      m.pol = ownPolarity(before, after);
+      } else m.pol = ownPolarity(before, after);
     }
     // Mentions with no words of their own take their neighbours' ("uppercase, lowercase and numbers are required").
     const live = mentions.filter((m) => !m.skip);

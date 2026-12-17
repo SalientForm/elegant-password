@@ -64,7 +64,6 @@ export interface SeparatorNote {
 
 /** What the chosen separator means under these rules: the form's hint under the separator, and the wizard's. */
 export function separatorNote(req: Requirements): SeparatorNote {
-  const symbol = isSymbolSeparator(req.separator);
   if (req.separator === 'auto') {
     const choices = separatorsFor(req);
     const drawable = autoSymbols(req);
@@ -77,8 +76,9 @@ export function separatorNote(req: Requirements): SeparatorNote {
   }
   if (req.separator === ' ') return { text: 'A space: typed with the thumb.', kind: 'space' };
   if (req.separator === '') return { text: 'None: the words run together.', kind: 'none' };
-  if (symbol && req.avoidPinkyStretch && isPinkyStretch(req.separator)) return { text: `"${req.separator}" is a pinky stretch; kept because you chose it.`, kind: 'stretch' };
-  if (symbol && req.shiftReach && isFarShift(req.separator)) return { text: `"${req.separator}" needs a Shift key out of one hand's reach; kept because you chose it.`, kind: 'far' };
+  // Anything else is a symbol.
+  if (req.avoidPinkyStretch && isPinkyStretch(req.separator)) return { text: `"${req.separator}" is a pinky stretch; kept because you chose it.`, kind: 'stretch' };
+  if (req.shiftReach && isFarShift(req.separator)) return { text: `"${req.separator}" needs a Shift key out of one hand's reach; kept because you chose it.`, kind: 'far' };
   return { text: `Words are joined with "${req.separator}".`, kind: 'symbol' };
 }
 
