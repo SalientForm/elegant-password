@@ -380,7 +380,6 @@ interface CopyProps {
   /** Element whose text is selected when the clipboard is unavailable. */
   fallback?: React.RefObject<Element | null>;
   label?: string;
-  className?: string;
   /** Show an icon instead of the label; the label becomes the accessible name and tooltip. */
   icon?: boolean;
 }
@@ -405,7 +404,7 @@ function selectText(el: Element): void {
  * `fallback` is selected instead, so one keystroke finishes the job, and the
  * button says so.
  */
-export function CopyButton({ text, fallback, label = 'Copy', className, icon = false }: CopyProps) {
+export function CopyButton({ text, fallback, label = 'Copy', icon = false }: CopyProps) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -426,7 +425,7 @@ export function CopyButton({ text, fallback, label = 'Copy', className, icon = f
   const name = state === 'copied' ? 'Copied' : label;
   return (
     <>
-      <button type="button" className={icon ? `icon-button${className ? ` ${className}` : ''}` : className} onClick={copy} aria-label={icon ? name : undefined} title={icon ? name : undefined}>
+      <button type="button" className={icon ? 'icon-button' : undefined} onClick={copy} aria-label={icon ? name : undefined} title={icon ? name : undefined}>
         {icon ? state === 'copied' ? <CheckIcon /> : <CopyIcon /> : name}
       </button>
       <span role="status" className={state === 'failed' ? 'copy-status failed' : state === 'copied' ? 'copy-status sr-only' : 'copy-status'}>
