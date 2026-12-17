@@ -328,7 +328,13 @@ export function fieldShape(f: CliField, a: Answers, where: Where, defaults: Reco
   // "Another number of bits" sets nothing yet: the number asked next does.
   const apply = (x: Answers, v: unknown) => (v === OTHER_BITS ? x : withField(x, f, v));
   // What the question starts on: the answer it has, else the suggestion, else the mode's preset for an option and, for a rule, the site preset's or the Typical site's.
-  const fallback = (f.name in kept(a, f) ? valueIn(a, f) : undefined) ?? defaults[f.name] ?? (f.target.kind === 'req' ? (f.group === 'options' ? presetReq(a) : reqOf(a, DEFAULT_RULE_FILL))[f.target.key] : valueIn(a, f));
+  const preset = () => {
+    if (f.target.kind !== 'req') return valueIn(a, f);
+    const req = f.group === 'options' ? presetReq(a) : reqOf(a, DEFAULT_RULE_FILL);
+    return req[f.target.key];
+  };
+  const answered = f.name in kept(a, f) ? valueIn(a, f) : undefined;
+  const fallback = answered ?? defaults[f.name] ?? preset();
   const message = capitalise(f.label);
   const k = f.kind;
 

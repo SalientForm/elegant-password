@@ -517,7 +517,10 @@ export class Wizard {
     }
     if (line.edit === 'options-how') return (await this.select(a, optionsHowShape(a, where, true), where, true)).answers;
     const shape = this.shapeField(line.edit, a, where);
-    const why = shape.kind === 'select' ? blocked(shape, shape.initial) : shape.kind === 'number' && shape.min === shape.max ? (shape.above ?? shape.below ?? 'Nothing else fits') : undefined;
+    // A line whose value cannot change is held, with why, instead of asked.
+    let why: string | undefined;
+    if (shape.kind === 'select') why = blocked(shape, shape.initial);
+    else if (shape.kind === 'number' && shape.min === shape.max) why = shape.above ?? shape.below ?? 'Nothing else fits';
     return why ? holdIt(why) : this.field(a, line.edit, where, {}, true);
   }
 }

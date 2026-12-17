@@ -60,7 +60,11 @@ const KIND_EXAMPLES: Record<string, string> = { symbols: "'!@#$%'", separator: '
 function example(name: string): string {
   const k = fieldNamed(name)?.kind;
   const takes = META_FLAGS.find((m) => m.name === name)?.value;
-  const value = k?.type === 'int' ? Math.min(k.max, Math.max(k.min, 12)) : k?.type === 'choice' ? k.choices[0]!.value : k ? KIND_EXAMPLES[k.type] : takes ? (META_EXAMPLES[takes] ?? '"8-20 characters"') : undefined;
+  let value: unknown;
+  if (k?.type === 'int') value = Math.min(k.max, Math.max(k.min, 12));
+  else if (k?.type === 'choice') value = k.choices[0]!.value;
+  else if (k) value = KIND_EXAMPLES[k.type];
+  else if (takes) value = META_EXAMPLES[takes] ?? '"8-20 characters"';
   return value === undefined ? `--${name}` : `--${name} ${value}`;
 }
 
