@@ -2041,7 +2041,8 @@ test.describe('this session', () => {
     await expect(crashed.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
     await expect(crashed.locator('p.error')).toHaveText(CRASH_MESSAGE); // the error's own message
     await expect(crashed.locator('p.hint')).toHaveText('This is a bug in the app, not a problem with your settings. Nothing has been sent anywhere. Starting again forgets the passwords on screen and the sentences in this tab; My list and your settings stay.');
-    await expect(page.locator('header, main, article.card')).toHaveCount(0); // the message is the whole page, never a blank one
+    await expect(page.locator('header, article.card')).toHaveCount(0); // the message is the whole page, never a blank one
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible(); // the page's one landmark holds it
     // A reload alone would only meet the same record again.
     expect((await storedSession(page)).round).toBe(CRASH_ROUND);
 

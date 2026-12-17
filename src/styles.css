@@ -448,7 +448,7 @@ textarea.sentence-text { display: block; font-family: inherit; color: var(--ink)
 .prose h2 { font-size: 1.6rem; letter-spacing: -0.02em; margin: 0 0 0.75rem; }
 .prose h3 { font-size: 1.2rem; margin: 1.6rem 0 0.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .prose h4 { font-size: 1rem; line-height: 1.2; margin: 1.1rem 0 0.4rem; }
-.prose p { margin: 0.5rem 0; }
+.prose p { margin: 0.5rem 0; overflow-wrap: anywhere; } /* a test file's path, in bold over its tests, is one long word */
 .prose ul, .prose ol { padding-left: 1.4rem; margin: 0.4rem 0; }
 .prose li { margin: 0.2rem 0; }
 .prose code { font-size: 0.85em; background: var(--key); padding: 0.05rem 0.3rem; border-radius: 4px; }
