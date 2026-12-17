@@ -151,6 +151,13 @@ describe('audit fixes', () => {
     // Spellings are memoised per mapping list: the same array gives the same objects back.
     expect(spellingsOf('salad', o.mappings, 1)).toBe(spellingsOf('salad', o.mappings, 1));
   });
+
+  it('ignores a swap that replaces nothing, which is at every place in a word and after its end', () => {
+    // Item 5: an empty "Replace" was found at every index for ever, the end of the word included.
+    const mappings = [{ from: '', to: 'x', kind: 'custom' as const }, m('a', '@')];
+    expect(spellingsOf('salad', mappings, 1).map((s) => s.text).sort()).toEqual(['s@lad', 'sal@d', 'salad']);
+    expect(applyTwists(['salad'], opts({ mappings }), seeded()).options).toBe(2);
+  });
 });
 
 describe('the spelling cache', () => {

@@ -6302,6 +6302,10 @@
         "title": "counts outcomes exactly the way it samples them"
       },
       {
+        "kind": "test",
+        "title": "ignores a swap that replaces nothing, which is at every place in a word and after its end"
+      },
+      {
         "kind": "group",
         "title": "the spelling cache"
       },

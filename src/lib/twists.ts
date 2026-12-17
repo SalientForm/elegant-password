@@ -126,7 +126,8 @@ function candidatesFor(word: string, mappings: readonly Mapping[], protectStart:
   const seen = new Set<string>();
   for (const mapping of mappings) {
     const key = mappingKey(mapping);
-    if (seen.has(key)) continue;
+    // A swap that replaces nothing is no swap, and "" is found at every index, the end included, for ever.
+    if (!mapping.from || seen.has(key)) continue;
     seen.add(key);
     for (let start = word.indexOf(mapping.from); start >= 0; start = word.indexOf(mapping.from, start + 1)) {
       if (protectStart && start === 0 && !/^[a-z]/.test(mapping.to)) continue;
