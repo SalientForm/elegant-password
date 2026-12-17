@@ -28,6 +28,23 @@ beforeEach(() => {
 
 const cards = () => screen.getAllByRole('article');
 
+/**
+ * Empties Symbols (a symbol is required, so the bar names a problem), presses Show as many times as asked, then
+ * types in the field Show put focus in: the page is drawn again, and focus has to stay where the typing is.
+ */
+async function typeAfterShow(times = 1) {
+  const symbols = screen.getByRole('textbox', { name: 'Symbols', hidden: true }); // its column may be the shrunken one
+  fireEvent.change(symbols, { target: { value: '' } });
+  for (let i = 0; i < times; i++) {
+    symbols.blur();
+    fireEvent.click(within(screen.getByRole('region', { name: 'Unapplied changes' })).getByRole('button', { name: 'Show' }));
+    await waitFor(() => expect(document.activeElement).toBe(symbols));
+  }
+  fireEvent.change(symbols, { target: { value: 'a' } });
+  await new Promise((r) => setTimeout(r, 50));
+  expect(document.activeElement, 'focus stays in the field being typed in').toBe(symbols);
+}
+
 describe('App', () => {
   it('shows suggestions, lets one be added to the list, and keeps both across a reload', { timeout: 30_000 }, async () => {
     const first = render(<App />);
@@ -240,6 +257,12 @@ describe('App: apply changes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit changes' }));
     await waitFor(() => expect(saved().req).toMatchObject({ allowedSymbols: '', minSymbols: 0 }));
     await waitFor(() => expect(passwordsShown()).not.toEqual(before), { timeout: 10_000 });
+  });
+
+  it('leaves focus in the field Show put it in while that field is typed in, however often Show was pressed', { timeout: 30_000 }, async () => {
+    render(<App />);
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    await typeAfterShow(2);
   });
 
   it('turns a typed sentence into passwords when applied, and keeps them across a reload', { timeout: 30_000 }, async () => {
@@ -505,6 +528,33 @@ describe('App in the medium range', () => {
   });
 });
 
+describe('App in the medium range: Show from the bar', () => {
+  beforeEach(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({ matches: query === MEDIUM, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }),
+    });
+  });
+  afterEach(() => {
+    delete (window as unknown as { matchMedia?: unknown }).matchMedia;
+  });
+
+  it('leaves focus in the field Show put it in while that field is typed in, when the options were open already', { timeout: 30_000 }, async () => {
+    render(<App />);
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    await typeAfterShow();
+  });
+
+  it('opens the options from Testing and puts focus in the field at fault, where typing keeps it', { timeout: 30_000 }, async () => {
+    render(<App />);
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Testing' }));
+    expect(document.getElementById('section-panel-options')!.hidden).toBe(true);
+    await typeAfterShow();
+    expect(document.getElementById('section-panel-options')!.hidden).toBe(false);
+  });
+});
+
 describe('App when too narrow for three columns', () => {
   const narrowScreen = () =>
     Object.defineProperty(window, 'matchMedia', {
@@ -556,6 +606,14 @@ describe('App when too narrow for three columns', () => {
     expect(stripLabels()).toEqual(['Options', 'Testing']);
     expect(screen.getByLabelText('Sentence')).toBeTruthy();
     expect(cards().length).toBeGreaterThan(0);
+  });
+
+  it('leaves focus in the field Show put it in while that field is typed in, when the options were the open column', { timeout: 30_000 }, async () => {
+    narrowScreen();
+    render(<App />);
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Options' }));
+    await typeAfterShow();
   });
 
   it('keeps a shrunken column mounted, so what was open in it is still open when it comes back', { timeout: 30_000 }, async () => {

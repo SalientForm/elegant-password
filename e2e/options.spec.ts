@@ -1740,6 +1740,27 @@ test.describe('number fields and contradictions', () => {
     expectObeys(made, rules);
   });
 
+  test('after Show, what is typed lands in the field at fault and focus stays there, on three columns, two and one', { tag: '@feature:site-rules' }, async ({ page }) => {
+    const show = applyBar(page).getByRole('button', { name: 'Show', exact: true });
+    for (const width of [1400, 1000, 760]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.reload();
+      await settledPasswords(page);
+      // One column fits at 760, and it is Suggestions: the options open from their strip.
+      if (width === 760) await page.getByRole('button', { name: 'Options', exact: true }).click();
+      await allowedSymbols(page).fill(''); // a symbol is required and none is allowed
+      await expect(show).toBeVisible();
+      // Show again finds the options open already, and all three columns are always open at 1400.
+      for (const [typed, held] of [['ab', 'ab'], ['cd', 'abcd']] as const) {
+        await show.click();
+        await expect(allowedSymbols(page), `${width}: Show puts focus in the field`).toBeFocused();
+        await page.keyboard.type(typed);
+        await expect(allowedSymbols(page), `${width}: every key typed lands in the field`).toHaveValue(held);
+        await expect(allowedSymbols(page), `${width}: and focus stays in it`).toBeFocused();
+      }
+    }
+  });
+
   test('Space kept as the separator when spaces are ruled out is a problem on the Space button, which Auto solves', { tag: '@feature:site-rules' }, async ({ page }) => {
     await settledPasswords(page);
     const space = pick(separator(page), 'Space');

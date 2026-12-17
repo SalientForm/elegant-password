@@ -236,7 +236,9 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
     columns.current?.querySelector<HTMLElement>(`#${columnId(id)}`)?.focus({ preventScroll: true });
   });
   const open = (id: Column) => {
-    opened.current = id;
+    // Only a column that was shut: for one already open nothing is drawn again now, and the focus would move to it on
+    // some later render, out of the field the user had started typing in.
+    if (!isOpen(id)) opened.current = id;
     if (medium) setOuter(id);
     else onColumn(id);
   };
