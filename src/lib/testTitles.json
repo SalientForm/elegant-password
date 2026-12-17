@@ -718,7 +718,7 @@
       },
       {
         "kind": "test",
-        "title": "\"Letters and numbers only\" takes the symbols away and leaves spaces allowed, unlike the No symbols preset"
+        "title": "\"Letters and numbers only\" takes the symbols and the spaces away, as the No symbols preset does"
       },
       {
         "kind": "test",
@@ -4544,6 +4544,14 @@
       {
         "kind": "test",
         "title": "warns when no password from the user's own sentence reaches the target, with advice for a sentence of their own"
+      },
+      {
+        "kind": "test",
+        "title": "draws another sentence when its plan reaches the target but fitting takes every card below it, a few times at most"
+      },
+      {
+        "kind": "test",
+        "title": "never says a figure short of the target as the target: one decimal, or more where one would round up to it"
       },
       {
         "kind": "test",

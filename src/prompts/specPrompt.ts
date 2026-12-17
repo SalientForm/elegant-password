@@ -22,6 +22,7 @@ import {
   MAX_SHORTHAND,
   MAX_MADE_UP,
   MAX_SENTENCE_DRAWS,
+  MAX_TARGET_DRAWS,
   MAX_SYMBOLS,
   MAX_TWISTS,
   MAX_UPPERCASE,
@@ -274,7 +275,7 @@ Plus every "clause + ${code('and')} + clause" whose first clause has at least 4 
 - **Capital initials**: fitting turns N random words into one capital letter (§8 step 2). The plan counts them by fixed priority ${INITIAL_PRIORITY.map((s) => SLOT_LABELS[s]).join(' > ')}, skipping made-up nouns, each slot's pool becoming its distinct initials, so the sentence is drawn long enough for them.
 - **Two-letter words**: fitting types N random words of four or more letters, never small words or initials, as first letter + last consonant (${code('gently → gy')}; §8 step 2), the hint keeping the word. The plan counts them by priority ${SHORTHAND_PRIORITY.map((s) => SLOT_LABELS[s]).join(' > ')}, each slot's pool becoming its distinct pairs.
 - **Glue**: the number and small-word initials (${SMALL_SLOTS.map((s) => SLOT_LABELS[s]).join(', ')}) attach to the next word without a separator.
-- **Warnings** (above the cards): the target is out of reach within the length limits (what to relax); swaps are on but every enabled mapping is unusable (naming the pinky rule or Shift reach when they are why); every allowed symbol is a pinky stretch, or out of one hand's reach, (the closing mark used); Automatic found no separator and there is no glue, so words run together (never when the user chose None); no drawn sentence fits the rules, so the nearest was drawn and fitted (said again while that sentence is kept, with the same plan, which never claims a target it misses); no password in the batch reaches the target though the plan does, or from the user's own sentence (what to change: the fitting options, the rules when the nearest was drawn, a longer sentence for the user's own; a card below the target is marked on its own bits figure); no word starts with a letter one hand can capitalise while holding Shift; some passwords got fewer swaps than the minimum.
+- **Warnings** (above the cards): the target is out of reach within the length limits (what to relax); swaps are on but every enabled mapping is unusable (naming the pinky rule or Shift reach when they are why); every allowed symbol is a pinky stretch, or out of one hand's reach, (the closing mark used); Automatic found no separator and there is no glue, so words run together (never when the user chose None); no drawn sentence fits the rules, so the nearest was drawn and fitted (said again while that sentence is kept, with the same plan, which never claims a target it misses); no password in the batch reaches the target though the plan does (after ${MAX_TARGET_DRAWS} sentences drawn in all, the first included, for a new draw), or from the user's own sentence (the figure to one decimal, or more where one would round up to the target: "39.97"; what to change: the fitting options, the rules when the nearest was drawn, a longer sentence for the user's own; a card below the target is marked on its own bits figure); no word starts with a letter one hand can capitalise while holding Shift; some passwords got fewer swaps than the minimum.
 
 ## 7. Swaps (twists)
 

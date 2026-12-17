@@ -850,7 +850,9 @@ undone).
   code (2026-10-22, audit L18): the number's `NUMBER_RANGE` (`grammar.ts`),
   `WORD_LENGTH_RANGE` (`words.ts`, which the made-up nouns are cut to as
   well), `MAX_SENTENCE_DRAWS` (`generate.ts`; the engine draws again when
-  fitting a new draw fails, eight sentences in all, the first included) and `MAX_MAPPING_LENGTH`
+  fitting a new draw fails, eight sentences in all, the first included), `MAX_TARGET_DRAWS` (`generate.ts`;
+  it draws again when a new draw's plan reaches the target and fitting takes every card below it, three sentences in
+  all) and `MAX_MAPPING_LENGTH`
   (`twists.ts`, for both sides of a custom swap). The README stays static
   text and states none of them.
 - **The three largest core modules are split only as a change needs it**

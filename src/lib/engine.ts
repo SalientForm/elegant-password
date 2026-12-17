@@ -9,6 +9,7 @@ import {
   fittedShortfallWarning,
   keptDraw,
   MAX_SENTENCE_DRAWS,
+  MAX_TARGET_DRAWS,
   NEAREST_WARNING,
   RequirementsError,
   shortfallWarning,
@@ -51,9 +52,13 @@ export function generate(req: Requirements, options: DrawnSentenceOptions = {}):
     const draw = kept ? keptDraw(kept, req) : drawSentence(req, rng);
     try {
       const fitted = fitDrawn(draw.sentence, req, sentenceOptions, options);
+      const planShort = draw.plan && !draw.plan.meetsTarget && !draw.nearest;
+      const fittedShort = planShort ? [] : fittedShortfall(fitted.suggestions, req, draw.nearest ? 'nearest' : 'fitting');
+      // The plan reached the target and fitting took every card below it: another sentence, a few times at most.
+      if (!kept && !planShort && !draw.nearest && fittedShort.length && i < MAX_TARGET_DRAWS) continue;
       const warnings = [
         ...(draw.nearest ? [NEAREST_WARNING] : []),
-        ...(draw.plan && !draw.plan.meetsTarget && !draw.nearest ? [shortfallWarning(draw.plan.bits, req)] : fittedShortfall(fitted.suggestions, req, draw.nearest ? 'nearest' : 'fitting')),
+        ...(planShort ? [shortfallWarning(draw.plan!.bits, req)] : fittedShort),
         ...fitted.warnings,
       ];
       return { ...(draw.plan ? { plan: draw.plan } : {}), separators: fitted.separators, suggestions: fitted.suggestions, warnings, sentence: draw.sentence, words: fitted.words };
