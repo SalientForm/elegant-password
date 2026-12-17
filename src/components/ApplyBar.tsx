@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { usePasswords } from '../state/PasswordsProvider';
 import { currentSlow, dismissSlow, SLOW_MS, subscribeSlow } from '../state/slow';
-import { listen } from './controls';
+import { listen } from './hooks';
 import { useShownProblems } from './RequirementsForm';
 
 /** Controls where Enter already means something else; the global shortcut leaves them alone. */

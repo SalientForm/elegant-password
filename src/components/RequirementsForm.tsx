@@ -6,7 +6,8 @@ import { MADE_UP_NOUNS, pools } from '../lib/grammar';
 import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
 import { MINIMAL_BITS, modeLabel, optionValueText, PROFILE_LABELS, profileValues, unusedIn, type ProfileKey } from '../lib/modeProfiles';
 import { ignoredSymbols, MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT, MIN_LENGTH, ruleProblems, type RuleProblem } from '../lib/validation';
-import { Check, countOptions, listen, NumberField, Segmented, titled } from './controls';
+import { Check, countOptions, NumberField, Segmented, titled } from './controls';
+import { listen } from './hooks';
 
 /** How long typing in a number field must pause before a new problem shows. */
 export const SETTLE_MS = 700;

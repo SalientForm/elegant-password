@@ -121,9 +121,12 @@
 ## Files
 
 - `src/App.tsx`: the pages, the header navigation, the three columns and the error page
-- `src/components/`: the React UI, a module for each part of the page; a test is named for the component it covers
-  - `controls.tsx`: what every card is built from: icons and icon buttons, the number field, rows of toggle buttons,
-    tick boxes, tables that stack, tabs, the Copy button, the instant tip, and the small hooks they share
+- `src/components/`: the React UI, a module for each part of the page; a test is named `<module>.<component>.test.tsx`
+  where the component it covers shares a module
+  - `controls.tsx`: what every card is built from: icon buttons, the number field, rows of toggle buttons, tick boxes,
+    tables that stack, tabs, the Copy button and the instant tip
+  - `icons.tsx` (the inline SVG icons), `hooks.ts` (listening for events, Enter in a field, the media queries, the
+    shared ResizeObserver, the press-twice confirm)
   - `SiteRules.tsx` (the Presets card: typing mode and site rules), `RequirementsForm.tsx` (with the line beside an
     option changed from its mode's, and the problems to show), `Sentence.tsx` (the fitting options and the sentence
     box), `TwistsPanel.tsx`: the Options column

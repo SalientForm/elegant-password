@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ZXCVBN_URL, zxcvbnLine } from '../lib/zxcvbnReading';
 import { usePasswords } from '../state/PasswordsProvider';
-import { useConfirm } from './controls';
+import { useConfirm } from './hooks';
 import { ListEntry } from './SuggestionCard';
 
 /** Where My list is, in words, for each way it can be kept. */

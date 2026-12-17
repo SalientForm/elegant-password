@@ -1,7 +1,9 @@
 import { Component, Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { ApplyBar, SlowNotice } from './components/ApplyBar';
 import { usePageFirstWheel } from './components/columnScroll';
-import { CopyButton, DiceIcon, IconButton, listen, MEDIUM, MenuIcon, NARROW, panelId, PHONE, RefreshIcon, Segmented, tabId, Tabs, useMediaQuery } from './components/controls';
+import { CopyButton, IconButton, panelId, Segmented, tabId, Tabs } from './components/controls';
+import { listen, MEDIUM, NARROW, PHONE, useMediaQuery } from './components/hooks';
+import { DiceIcon, MenuIcon, RefreshIcon } from './components/icons';
 import { RequirementsForm } from './components/RequirementsForm';
 import { SelectedList, SessionControls } from './components/SelectedList';
 import { FittingOptions, SentenceField } from './components/Sentence';

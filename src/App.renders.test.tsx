@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MEDIUM, NARROW } from './components/controls';
+import { MEDIUM, NARROW } from './components/hooks';
 
 // Each memoised component is swapped for a copy whose inner function counts its renders. The memo and its
 // comparison stay; only a render that gets past the memo is counted. Counts, never a clock.

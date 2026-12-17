@@ -4,7 +4,8 @@ import { MIN_WORD, totalTagNumber, type LengthTag } from '../lib/fluff';
 import { lengthTagSymbol, SHRINK_FROM_RANGE, TAG_SYMBOLS, TARGET_LENGTH_RANGE, type SentenceOptions } from '../lib/fromSentence';
 import { comfortableSymbols, type Requirements } from '../lib/generate';
 import { MAX_HINT_LENGTH } from '../lib/text';
-import { Check, NumberField, observeResize, onEnter, PLAIN_TEXT, Segmented } from './controls';
+import { Check, NumberField, Segmented } from './controls';
+import { observeResize, onEnter, PLAIN_TEXT } from './hooks';
 
 interface FittingProps {
   options: SentenceOptions;

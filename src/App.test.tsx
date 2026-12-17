@@ -10,7 +10,7 @@ import { DEFAULT_SENTENCE_OPTIONS } from './lib/fromSentence';
 import { DEFAULT_MAPPING_SETTINGS } from './lib/mappingSettings';
 import { profileValues } from './lib/modeProfiles';
 import { FIT_FIXES_DEFAULTS } from './lib/fitFixes';
-import { MEDIUM, NARROW, PHONE } from './components/controls';
+import { MEDIUM, NARROW, PHONE } from './components/hooks';
 
 /** The settings saved in this browser (one configuration, src/state/configStore.ts), in the engine's terms. */
 const saved = () => loadSettings(window.localStorage);

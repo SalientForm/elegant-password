@@ -10,7 +10,9 @@ import { MEMORABILITY, scoreCold } from '../lib/score';
 import { ZXCVBN_BAND, ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LEVELS, ZXCVBN_VERSION, zxcvbnLine } from '../lib/zxcvbnReading';
 import type { SelectedEntry } from '../state/selectedStore';
 import { useZxcvbn, type ZxcvbnState } from '../state/zxcvbnCheck';
-import { CheckIcon, ChevronUpIcon, CopyButton, IconButton, InfoIcon, InstantTip, KeyboardIcon, observeResize, PlusIcon, StackTable, TipGroup, TOUCH, TrashIcon, useMediaQuery } from './controls';
+import { CopyButton, IconButton, InstantTip, StackTable, TipGroup } from './controls';
+import { observeResize, TOUCH, useMediaQuery } from './hooks';
+import { CheckIcon, ChevronUpIcon, InfoIcon, KeyboardIcon, PlusIcon, TrashIcon } from './icons';
 
 interface BadgeProps {
   /** Strength: for an attacker who knows English and the usual habits, not this tool. */

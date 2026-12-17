@@ -8,7 +8,9 @@ import { finishAttempt, nextTarget, pastedTarget, recordChange, recordKey, start
 import { usePasswordsOptional } from '../state/PasswordsProvider';
 import { timed } from '../state/slow';
 import { useZxcvbn } from '../state/zxcvbnCheck';
-import { CancelIcon, Check, IconButton, onEnter, PLAIN_TEXT } from './controls';
+import { Check, IconButton } from './controls';
+import { onEnter, PLAIN_TEXT } from './hooks';
+import { CancelIcon } from './icons';
 import { PasswordText, ScoreBadges } from './SuggestionCard';
 
 /** What the slow-work notice names when scoring the password under test takes too long. */

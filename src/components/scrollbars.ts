@@ -12,7 +12,7 @@
 // back (see `repaint`): no layout changes, so no column loses its place or
 // its scroll in progress.
 
-import { listen } from './controls';
+import { listen } from './hooks';
 
 /** How long a scroll bar stays shown after its area stops scrolling. */
 export const SHOWN_AFTER_SCROLL_MS = 900;
