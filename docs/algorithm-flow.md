@@ -155,7 +155,7 @@ flowchart TD
   G --> H[finish a state, under the separator this attempt drew:\ndeliberate swaps on whole words;\ncapitalise the first word that can take it;\ndigits by swaps or a number in front or at the end;\nsymbols by separators, some swaps, a closing symbol drawn per password;\nrandom swaps in the length window; glue and join]
   H --> I{fits min…target?}
   I -- too long even when fully compressed --> J[explain: use fewer words or raise the maximum]
-  I -- too short at the start --> K[back off: keep long words whole,\nthen fewer two-letter words, then fewer random initials]
+  I -- too short at the start --> K[back off: keep long words whole,\nthen fewer two-letter words, then fewer random initials;\nout of work: straight to every word whole]
   K -- still short --> P[pad, planned once:\nword if > 3 short → repeated digit/symbol\n→ digit run → closing marks → length tag last\n%N = whole length, @N divides the length before it]
   P --> L
   I -- yes --> S{Shortest on, no compress-toward length,\nnot padded?}
@@ -174,6 +174,19 @@ length tag never use the password's own separator. A draw that repeats a passwor
 already in the batch is dropped, so a sentence with little to vary gives
 fewer cards. Messages say "your sentence" for the user's own and "the
 sentence" for a drawn one.
+
+Fitting a batch is bounded by work, counted and never timed (`FIT_BUDGET` in
+`fromSentence.ts`, 4,000,000 units: two per token of the state for a
+compression step, one for a rung walked, and 64, three per character and 24
+per token for a state finished; about a second on a desktop, a hundred
+times what an ordinary batch spends). The steps from a state depend on the
+state alone, so the ladders of one batch share every state they have in
+common. What reaches the budget is a long sentence under rules no state of
+it meets, where backing off searches again for every count of initials, of
+two-letter words and of words kept whole, in every attempt: the attempt in
+hand then goes straight to the last step of backing off (every word whole),
+no other attempt is made, and the batch ends with the passwords it has or
+with that attempt's problem.
 
 Padding is arithmetic, not trial: a total tag's number is the one N with
 N = length + 1 + digits(N), so 47 characters get `%50` and 48 get `%51`;

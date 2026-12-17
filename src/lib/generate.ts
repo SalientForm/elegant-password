@@ -517,10 +517,22 @@ export function applyUppercase(
   return out;
 }
 
+/** What is left of an allowance of fitting work (FIT_BUDGET in fromSentence.ts), counted down as the work is done. */
+export interface FitWork {
+  left: number;
+}
+
 export interface GenerateOptions {
   rng?: RandomSource;
   /** Mappings twists are drawn from. Defaults to all built-in mappings. */
   mappings?: readonly Mapping[];
+  /**
+   * An allowance of fitting work shared with other batches: a caller that
+   * makes many batches for one answer (fitFixes) hands each the same one,
+   * and a batch stops fitting when it is spent. Without one a batch has its
+   * own budget only.
+   */
+  work?: FitWork;
 }
 
 /**

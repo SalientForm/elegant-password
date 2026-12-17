@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runInputs, type GenerateInputs } from './engine';
-import { describeFix, FIT_FIX_TRIALS, FIT_FIXES_MAX_TRIALS, fitFixes, type FitFix } from './fitFixes';
-import { DEFAULT_SENTENCE_OPTIONS } from './fromSentence';
+import { describeFix, FIT_FIX_TRIALS, FIT_FIXES_MAX_TRIALS, FIT_FIXES_WORK, fitFixes, type FitFix } from './fitFixes';
+import { DEFAULT_SENTENCE_OPTIONS, FIT_BUDGET } from './fromSentence';
 import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
 import { profileValues } from './modeProfiles';
 import { BUILT_IN_MAPPINGS } from './twists';
@@ -86,6 +86,33 @@ describe('fitFixes', () => {
     const firsts = Object.values(drawn).map((numbers) => numbers[0]);
     expect(Object.values(drawn).every((numbers) => numbers.length === FIT_FIX_TRIALS && new Set(numbers).size === FIT_FIX_TRIALS)).toBe(true);
     expect(new Set(firsts).size).toBe(firsts.length);
+  });
+
+  it('spends on fitting, over all its tries, what one batch may: a long sentence under rules nothing meets does not take a budget per try', () => {
+    // 48 words into 6 to 16 characters with a lowercase letter the initials leave no room for: each try alone could
+    // spend most of a batch's budget (the search ran 12 s once its clock was gone). The tries share one allowance,
+    // and once it is spent the rest make nothing.
+    const sixteen = 'sleepy otters swimming daily around bigger lakes without getting tired because swimming makes otters happier';
+    const req = { ...DEFAULT_REQUIREMENTS, minLength: 6, maxLength: 16, minUppercase: 2, minLowercase: 1, minDigits: 1, minSymbols: 2, allowedSymbols: '-', separator: '-', twists: 1, initials: 3 };
+    const inputs: GenerateInputs = { req, sentenceOptions: { ...DEFAULT_SENTENCE_OPTIONS, shrinkFrom: 7 }, mappings: BUILT_IN_MAPPINGS, sentence: `${sixteen} ${sixteen} ${sixteen}` };
+    expect(FIT_FIXES_WORK).toBe(FIT_BUDGET);
+    const search = () => {
+      let least = Infinity;
+      const fixes = fitFixes(inputs, {
+        engine: (tried, rng, work) => {
+          const outcome = runInputs(tried, rng, work);
+          least = Math.min(least, work.left);
+          return outcome;
+        },
+      });
+      return { fixes, least };
+    };
+    const first = search();
+    // Spent, and little more: the try in hand when it ran out ends on its last step.
+    expect(first.least).toBeLessThanOrEqual(0);
+    expect(first.least).toBeGreaterThan(-0.25 * FIT_FIXES_WORK);
+    for (const fix of first.fixes) expect(runInputs(applied(inputs, fix)).ok, describeFix(fix)).toBe(true);
+    expect(search()).toEqual(first);
   });
 
   it('words each fix to follow "Any one of these makes passwords:"', () => {

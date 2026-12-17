@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SENTENCE_OPTIONS, fromSentence, type SentenceOptions } from './fromSentence';
-import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
+import { DEFAULT_SENTENCE_OPTIONS, FIT_BUDGET, fromSentence, type SentenceOptions } from './fromSentence';
+import { DEFAULT_REQUIREMENTS, RequirementsError, type Requirements } from './generate';
 import { SLOW_MS } from './pipeline';
 import { passwordScores } from './readings';
 import { clearScoreCaches } from './score';
@@ -15,6 +15,9 @@ import { MAX_LENGTH } from './validation';
 // Each case is one piece of work for the page, so each must end inside SLOW_MS, the line past which the app reports
 // slow work. That line is far above what they take (the slowest some 300 ms where this was written, most under 50),
 // so the clock fails only when the work is unbounded again; the bound itself is counted in twists.test.ts.
+//
+// A long sentence under rules no state of it meets is bounded by the fit budget, a count of work, and the count is
+// what is asserted for it: such a batch runs for most of a second by design, too near the line to time in a suite.
 
 /** How long the work took, from cold caches, and that what it kept is within the cache's cap. */
 function timed(work: () => unknown): number {
@@ -39,6 +42,19 @@ const fitting = (sentence: string, req: Partial<Requirements> = {}, opts: Partia
   const r = fromSentence(sentence, { ...DEFAULT_REQUIREMENTS, ...req }, { ...DEFAULT_SENTENCE_OPTIONS, ...opts }, { rng: seeded(7) });
   expect(r.suggestions.length).toBeGreaterThan(0);
   for (const s of r.suggestions) expect(s.checks.every((c) => c.met), s.password).toBe(true);
+};
+
+/** The fitting work a batch from the user's own sentence spends, whether it ends in passwords or in a problem, as a share of the budget. */
+const fittingWork = (sentence: string, req: Partial<Requirements>, opts: Partial<SentenceOptions> = {}) => {
+  expect(sentence.length).toBeLessThanOrEqual(MAX_HINT_LENGTH);
+  const work = { left: 100 * FIT_BUDGET };
+  try {
+    const r = fromSentence(sentence, { ...DEFAULT_REQUIREMENTS, ...req }, { ...DEFAULT_SENTENCE_OPTIONS, ...opts }, { rng: seeded(7), work });
+    for (const s of r.suggestions) expect(s.checks.every((c) => c.met), s.password).toBe(true);
+  } catch (e) {
+    expect(e).toBeInstanceOf(RequirementsError);
+  }
+  return (100 * FIT_BUDGET - work.left) / FIT_BUDGET;
 };
 
 /** Each swappable letter of a word swapped the first way that comes: a password that reads back with many swaps. */
@@ -103,6 +119,25 @@ describe('bounded work on any input: the adversarial sweep', () => {
       'two long real words': fitting('supercalifragilisticexpialidocious antidisestablishmentarianism', { maxLength: 128, twists: 3 }, { shrink: 'none' }),
     };
     for (const [name, work] of Object.entries(cases)) expect(timed(work), name).toBeLessThan(SLOW_MS);
+  });
+
+  it('fits or refuses a sentence of many words under rules no state of it meets within the fit budget, where it took a minute', { timeout: 30_000 }, () => {
+    const sixteen = 'sleepy otters swimming daily around bigger lakes without getting tired because swimming makes otters happier';
+    const sentences: Record<string, string> = {
+      '48 words': `${sixteen} ${sixteen} ${sixteen}`,
+      '46 ten-letter words of swap letters': Array.from({ length: 46 }, (_, i) => heavy(10, i)).join(' '),
+      '102 four-letter words': Array.from({ length: 102 }, (_, i) => heavy(4, i)).join(' '),
+      '256 one-letter words': Array.from({ length: 256 }, (_, i) => 'abcdefghijklmnopqrstuvwxyz'[i % 26]).join(' '),
+    };
+    // Initials leave no lowercase letter in 16 characters, and the only symbol is the separator; then no room for eight lowercase letters.
+    const rules: Partial<Requirements>[] = [
+      { minLength: 6, maxLength: 16, minUppercase: 2, minLowercase: 1, minDigits: 1, minSymbols: 2, allowedSymbols: '-', separator: '-', twists: 1, initials: 3, count: 20 },
+      { minLength: 16, maxLength: 16, minUppercase: 2, minLowercase: 8, initials: 3, shorthand: 3, count: 20 },
+    ];
+    // Each sentence under one of the two (fromSentence.test.ts has the other for the first and the last): a batch at the budget is most of a second.
+    for (const [i, [name, sentence]] of Object.entries(sentences).entries()) {
+      expect(fittingWork(sentence, rules[(i + 1) % 2]!, { shrinkFrom: 7 }), name).toBeLessThan(1.25);
+    }
   });
 
   it('reads and fits a number of any length without building every number that long (item 2)', () => {

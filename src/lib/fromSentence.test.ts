@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { compressions, DEFAULT_SENTENCE_OPTIONS, fitDrawn, fromSentence, MAX_ATTEMPTS_PER_SUGGESTION, type SentenceOptions, type ShrinkStyle } from './fromSentence';
+import { compressions, DEFAULT_SENTENCE_OPTIONS, FIT_BUDGET, fitDrawn, fromSentence, MAX_ATTEMPTS_PER_SUGGESTION, type SentenceOptions, type ShrinkStyle } from './fromSentence';
 import { DEFAULT_REQUIREMENTS, RequirementsError, type Requirements } from './generate';
 import { easedText } from './ease';
 import { scoreCold } from './score';
@@ -570,6 +570,78 @@ describe('the budget: what a batch may cost', () => {
     // Each attempt finishes the same candidates, so the twist step is called the same number of times per attempt.
     expect(MAX_ATTEMPTS_PER_SUGGESTION).toBe(3);
     expect(many.twistCalls).toBe(MAX_ATTEMPTS_PER_SUGGESTION * 20 * one.twistCalls);
+  });
+
+  // Rules no state of a sentence meets: 6 to 16 characters hold only initials, which leave no lowercase letter, and
+  // "-" as the only symbol leaves no closing mark. Every search ends too short, so backing off searches again for
+  // every count of initials and of words kept whole, in every attempt.
+  const unmeetable = req({ minLength: 6, maxLength: 16, minUppercase: 2, minLowercase: 1, minDigits: 1, minSymbols: 2, allowedSymbols: '-', separator: '-', twists: 1, initials: 3, count: 20 });
+  const sixteen = 'sleepy otters swimming daily around bigger lakes without getting tired because swimming makes otters happier';
+  /** The work a batch spent fitting, by the allowance a caller hands it, and how it ended. */
+  const spentOn = (sentence: string, rules: Requirements, opts: Partial<SentenceOptions> = {}) => {
+    const work = { left: 100 * FIT_BUDGET };
+    let ended: string;
+    try {
+      ended = `${fromSentence(sentence, rules, { ...DEFAULT_SENTENCE_OPTIONS, ...opts }, { rng: seeded(1), work }).suggestions.length} made`;
+    } catch (e) {
+      ended = (e as Error).message;
+    }
+    return { spent: 100 * FIT_BUDGET - work.left, ended };
+  };
+
+  it('spends a fixed budget of work on a long sentence under rules no state of it meets, where it took a minute', () => {
+    // Five passwords from sixteen words are searched to the end, inside the budget; twenty from 48 words (17 s
+    // before) or from 256 one-letter words stop at it, with the problem the last step of backing off found. The
+    // attempt in hand ends on that step, so a batch can run a little over, never far.
+    const short = spentOn(sixteen, { ...unmeetable, count: 5 }, { shrinkFrom: 7 });
+    expect(short.ended).toMatch(/does not leave 1 lowercase letter beside its 2 capitals/);
+    expect(short.spent).toBeLessThan(FIT_BUDGET / 2);
+    const letters = Array.from({ length: 256 }, (_, i) => 'abcdefghijklmnopqrstuvwxyz'[i % 26]).join(' ');
+    for (const [sentence, rules] of [[`${sixteen} ${sixteen} ${sixteen}`, unmeetable], [letters, req({ minLength: 16, maxLength: 16, minUppercase: 2, minLowercase: 8, initials: 3, shorthand: 3, count: 20 })]] as const) {
+      const long = spentOn(sentence, rules, { shrinkFrom: 7 });
+      expect(long.ended).toMatch(/does not leave \d lowercase letters? beside its 2 capitals/);
+      expect(long.spent).toBeGreaterThanOrEqual(FIT_BUDGET);
+      expect(long.spent).toBeLessThan(1.25 * FIT_BUDGET);
+    }
+  });
+
+  it('counts the same work for the same batch: steps, rungs and states finished, never time', () => {
+    const rules = req({ maxLength: 40, count: 8, twists: 1 });
+    const once = spentOn(long, rules);
+    expect(once.ended).toBe('8 made');
+    expect(once.spent).toBeGreaterThan(0);
+    expect(spentOn(long, rules)).toEqual(once);
+    // A batch of the defaults from an ordinary sentence is nowhere near the budget.
+    expect(spentOn('Sally eats sweets on Sundays', req({})).spent).toBeLessThan(FIT_BUDGET / 100);
+  });
+
+  it('out of work, ends the attempt on the last step of backing off: every word whole, padded when that is still short', () => {
+    const rules = req({ minLength: 22, maxLength: 30, initials: 2, twists: 0, minDigits: 0, minSymbols: 0, separator: '-', easeSwaps: false, count: 1 });
+    const whole = { ...DEFAULT_SENTENCE_OPTIONS, padding: false };
+    const run = (left: number, r = rules, opts = whole) => fromSentence('sleepy otters swim daily', r, opts, { rng: seeded(3), work: { left } });
+    // With work to spare the search backs off a step at a time, and stops at the first that reaches the minimum.
+    const searched = run(FIT_BUDGET).suggestions[0]!;
+    expect(searched.password.toLowerCase()).not.toBe('sleepy-otters-swim-daily');
+    expect(searched.password.length).toBeGreaterThanOrEqual(22);
+    // With one unit, the first search spends it: the next is the last step, no initials and every word whole.
+    const cut = run(1).suggestions[0]!;
+    expect(cut.password).toBe('Sleepy-otters-swim-daily');
+    expect(cut.steps).toEqual(expect.arrayContaining(['kept some long words whole to reach the minimum length', 'used fewer random initials to reach the minimum length']));
+    // Still short with every word whole, and padding on: padded, as at the end of backing off.
+    const padded = run(1, { ...rules, minLength: 40, maxLength: 48 }, DEFAULT_SENTENCE_OPTIONS).suggestions[0]!;
+    expect(padded.password.length).toBeGreaterThanOrEqual(40);
+    expect(padded.checks.every((c) => c.met)).toBe(true);
+    // A caller's allowance already spent: no attempt is made.
+    expect(() => run(0)).toThrow('Could not fit this sentence to the requirements.');
+  });
+
+  it('takes what a batch spent from the caller\'s allowance, so many batches share one', () => {
+    const work = { left: FIT_BUDGET };
+    fromSentence('Sally eats sweets on Sundays', req({}), undefined, { rng: seeded(1), work });
+    const afterOne = work.left;
+    expect(afterOne).toBeLessThan(FIT_BUDGET);
+    fromSentence('Sally eats sweets on Sundays', req({}), undefined, { rng: seeded(1), work });
+    expect(FIT_BUDGET - work.left).toBe(2 * (FIT_BUDGET - afterOne));
   });
 });
 

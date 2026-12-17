@@ -4061,6 +4061,10 @@
       },
       {
         "kind": "test",
+        "title": "fits or refuses a sentence of many words under rules no state of it meets within the fit budget, where it took a minute"
+      },
+      {
+        "kind": "test",
         "title": "reads and fits a number of any length without building every number that long (item 2)"
       }
     ]
@@ -4629,6 +4633,10 @@
       },
       {
         "kind": "test",
+        "title": "spends on fitting, over all its tries, what one batch may: a long sentence under rules nothing meets does not take a budget per try"
+      },
+      {
+        "kind": "test",
         "title": "words each fix to follow \"Any one of these makes passwords:\""
       }
     ]
@@ -4908,6 +4916,22 @@
       {
         "kind": "test",
         "title": "makes at most three attempts per password asked for, then settles for fewer with the variety warning"
+      },
+      {
+        "kind": "test",
+        "title": "spends a fixed budget of work on a long sentence under rules no state of it meets, where it took a minute"
+      },
+      {
+        "kind": "test",
+        "title": "counts the same work for the same batch: steps, rungs and states finished, never time"
+      },
+      {
+        "kind": "test",
+        "title": "out of work, ends the attempt on the last step of backing off: every word whole, padded when that is still short"
+      },
+      {
+        "kind": "test",
+        "title": "takes what a batch spent from the caller's allowance, so many batches share one"
       },
       {
         "kind": "group",

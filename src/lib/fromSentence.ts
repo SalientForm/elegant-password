@@ -42,12 +42,15 @@
 //
 // A batch makes at most MAX_ATTEMPTS_PER_SUGGESTION attempts per password
 // asked for; a sentence with less variety than that returns fewer, with a
-// warning, rather than spending the attempts on repeats.
+// warning, rather than spending the attempts on repeats. Its fitting is
+// also bounded by work (FIT_BUDGET), which only a long sentence under rules
+// no state of it meets comes near.
 //
 // Strength: every card's figure is scored cold from the password and the
 // sentence (score.ts), however the sentence came about, so a fitted drawn
 // sentence and a typed one are measured the same way.
 
+import { Capped, memo } from './cache';
 import { commonPasswordProblem, commonRank } from './common';
 import { easedText } from './ease';
 import { applyRepeat, describeFluff, planFluff, type FluffPlan, type LengthTag } from './fluff';
@@ -77,6 +80,7 @@ import {
   usableMappings,
   validate,
   type CheckContext,
+  type FitWork,
   type GenerateOptions,
   type GeneratedSentence,
   type Requirements,
@@ -145,11 +149,11 @@ interface Token {
 type Context = ReturnType<typeof contextsFor>[number];
 
 /** A context per separator an attempt may draw: the closing marks and the swaps never produce the separator. */
-function contextsFor(sentence: ReturnType<typeof sentenceLevel>, own: boolean, req: Requirements, opts: SentenceOptions, active: readonly Mapping[], rng: RandomSource) {
+function contextsFor(sentence: ReturnType<typeof sentenceLevel>, own: boolean, req: Requirements, opts: SentenceOptions, active: readonly Mapping[], rng: RandomSource, work: FitWork) {
   const allowed = allowedSymbolSet(req);
   const separators = separatorsFor(req);
   // Every separator Auto draws from is one symbol and takes the same room, so the attempts share one compression cache.
-  const ladderCache = new Map<string, Token[][]>();
+  const ladders = laddersFor(req, opts, separators[0]!.length, work);
   return separators.map((separator) => {
     const all = usableMappings(active, req, separator);
     return {
@@ -177,8 +181,10 @@ function contextsFor(sentence: ReturnType<typeof sentenceLevel>, own: boolean, r
       /** The whole list in force in this session, for counting where swaps could have landed. */
       active,
       rng,
-      /** Compression ladders by starting state, shared across attempts. */
-      ladderCache,
+      /** The compression ladders, shared across attempts. */
+      ladders,
+      /** What is left of the batch's fitting work (FIT_BUDGET). */
+      work,
     };
   });
 }
@@ -201,8 +207,9 @@ export const MAX_RULE_TWISTS = 3;
 const toInitial = (t: Token): Token => ({ ...t, text: t.original[0]!.toUpperCase(), kind: 'initial' });
 const isNumber = (w: string) => /^[0-9]+$/.test(w);
 const describeTwist = (t: AppliedTwist) => `${t.mapping.from} → ${t.mapping.to || '–'} in “${t.before}”`;
-/** Letters the uppercase rule can count on: a made-up noun is never recased, so only its capitals count. */
-const tokenLetters = (ts: readonly Token[]) => ts.reduce((n, t) => n + (t.kind === 'madeUp' ? countUpper(t.text) : letterCount(t.text)), 0);
+/** Letters the uppercase rule can count on: a made-up noun is never recased, so only its capitals count. Counted once per token, which is never changed: the ladder asks at every step. */
+const lettersOf = memo((t: Token) => (t.kind === 'madeUp' ? countUpper(t.text) : letterCount(t.text)));
+const tokenLetters = (ts: readonly Token[]) => ts.reduce((n, t) => n + lettersOf(t), 0);
 
 /** The positions of the tokens that pass, longest first. */
 const longestFirst = (tokens: readonly Token[], pass: (t: Token) => unknown): number[] =>
@@ -230,9 +237,11 @@ function drawSubset(positions: readonly number[], k: number, rng: RandomSource):
  */
 function easeWhole(state: readonly Token[], req: Requirements): readonly Token[] {
   if (!req.easeSwaps) return state;
-  const eased = state.map((t) => (t.kind === 'word' && t.text === t.original ? { ...t, text: easedText(t.original) } : t));
+  const eased = state.map(easedToken);
   return tokenLetters(eased) >= req.minUppercase ? eased : state;
 }
+/** A whole word with its deliberate swap, once per token: every rung of a ladder asks, and most of a rung's tokens are the rung above's. */
+const easedToken = memo((t: Token): Token => (t.kind === 'word' && t.text === t.original ? { ...t, text: easedText(t.original) } : t));
 
 /**
  * Make `count` of the words capital initials, drawn uniformly among the sets
@@ -304,21 +313,26 @@ interface Fitted {
 }
 
 /**
- * The compression ladder, one small change at a time, from least to most
- * compressed. Each state is a full token list. Stops when nothing more can
- * be done. Never removes the last letters the uppercase rule needs.
+ * One step down the compression ladder: the state after one small change,
+ * or nothing when no more can be done. Never removes the last letters the
+ * uppercase rule needs. The step depends on the state alone, which is what
+ * lets ladders that meet share what follows (fitLength).
  */
-export function* compressions(start: Token[], req: Requirements, opts: SentenceOptions): Generator<Token[]> {
+function compressor(req: Requirements, opts: SentenceOptions): (from: Token[]) => Token[] | undefined {
   const minLetters = Math.max(1, req.minUppercase);
-  let tokens = start;
+  let tokens: Token[] = [];
+  let letters = 0;
   const replace = (i: number, t: Token) => tokens.map((x, j) => (j === i ? t : x));
   const without = (i: number) => tokens.filter((_, j) => j !== i);
-  const lettersOk = (ts: Token[]) => tokenLetters(ts) >= minLetters;
+  /** The state keeps the letters it needs with this token taken out, or with another in its place: asked of the count, not of a state built to be counted, which made a step of a long sentence quadratic. */
+  const spares = (out: Token, put?: Token) => letters - lettersOf(out) + (put ? lettersOf(put) : 0) >= minLetters;
+  // The state's words, longest first: sorted once per step, for the three actions that ask.
+  let words: number[] | undefined;
   /** The longest word that `change` changes and that can spare the letters, changed. */
   const onLongestWord = (change: (t: Token) => Token | false) => () => {
-    for (const i of longestFirst(tokens, (t) => t.kind === 'word')) {
+    for (const i of (words ??= longestFirst(tokens, (t) => t.kind === 'word'))) {
       const to = change(tokens[i]!);
-      if (to && lettersOk(replace(i, to))) return replace(i, to);
+      if (to && spares(tokens[i]!, to)) return replace(i, to);
     }
     return undefined;
   };
@@ -337,7 +351,7 @@ export function* compressions(start: Token[], req: Requirements, opts: SentenceO
     // Small words carry the least meaning, so they go first.
     () => {
       const i = opts.allowDropping && tokens.length > 1 ? tokens.findIndex((t) => t.small) : -1;
-      return i >= 0 && lettersOk(without(i)) && without(i);
+      return i >= 0 && spares(tokens[i]!) && without(i);
     },
     // The longest word becomes a capital initial.
     onLongestWord((t) => t.text.length > 1 && toInitial(t)),
@@ -349,16 +363,96 @@ export function* compressions(start: Token[], req: Requirements, opts: SentenceO
       const spare = (t: Token) => Number(t.kind === 'number' && digits - t.text.length >= req.minDigits);
       const order = tokens
         .map((t, i) => [t, i] as const)
-        .filter(([, i]) => lettersOk(without(i)))
+        .filter(([t]) => spares(t))
         .sort((a, b) => a[0].text.length - b[0].text.length || spare(b[0]) - spare(a[0]));
       return order[0] && without(order[0][1]);
     },
   ];
 
-  for (let next: Token[] | false | undefined = start; next; next = actions.reduce<Token[] | false | undefined>((done, action) => done || action(), undefined)) {
-    tokens = next;
-    yield tokens;
-  }
+  return (from) => {
+    tokens = from;
+    letters = tokenLetters(from);
+    words = undefined;
+    return actions.reduce<Token[] | false | undefined>((done, action) => done || action(), undefined) || undefined;
+  };
+}
+
+/**
+ * The compression ladder, one small change at a time, from least to most
+ * compressed. Each state is a full token list. Stops when nothing more can
+ * be done.
+ */
+export function* compressions(start: Token[], req: Requirements, opts: SentenceOptions): Generator<Token[]> {
+  const step = compressor(req, opts);
+  for (let next: Token[] | undefined = start; next; next = step(next)) yield next;
+}
+
+/**
+ * Fitting is bounded by work, counted and never timed: a batch may spend
+ * FIT_BUDGET units, and when they are spent the attempt in hand goes
+ * straight to the last step of backing off and no other is made: the batch
+ * ends with the passwords it has, or with that attempt's problem. A
+ * compression step costs a unit per token of its state, a rung walked one
+ * unit, and a state finished FINISH_WORK and three per character: about a
+ * third of a microsecond a unit on a desktop, so a second at the most. A
+ * batch of twenty from a dozen words spends some tens of thousands. What
+ * reaches the budget is a long sentence under rules no state of it meets:
+ * backing off then searches again for every count of initials, of
+ * two-letter words and of words kept whole, in every attempt, and fifty
+ * words took a minute.
+ */
+export const FIT_BUDGET = 4_000_000;
+const FINISH_WORK = 64;
+
+/**
+ * One rung of a compression ladder: a state, the length it joins to before
+ * it is finished, and the rung under it once that has been asked for (null
+ * at the foot).
+ */
+interface Rung {
+  state: Token[];
+  bare: number;
+  below?: Rung | null;
+}
+
+/** Finishing can shorten a state by at most a few characters (digit twists like "for" -> "4"): the slack on a bare length. */
+const finishSlack = (req: Requirements) => 2 * (req.minDigits + req.minSymbols) + 4;
+
+/** The rungs one batch keeps; a full cache starts afresh, and the rungs in use stay linked. A ladder has a rung per letter or word taken out, so this is many ladders of the longest sentence. */
+const LADDER_CACHE_LIMIT = 8192;
+
+/**
+ * A batch's compression ladders. The step from a state depends on the state
+ * alone, so ladders from different starts that reach the same state are one
+ * ladder from there on: every state is a rung, kept by what its tokens are,
+ * and the rung under it is worked out once, when first asked for. Backing
+ * off keeps one more word whole each time, and each of those ladders joins
+ * the one before within a few steps; walked apart, each from its start, a
+ * sentence of fifty words took seconds per attempt.
+ */
+function laddersFor(req: Requirements, opts: SentenceOptions, separatorLength: number, work: FitWork) {
+  const step = compressor(req, opts);
+  const slack = finishSlack(req);
+  const rungs = new Capped<Rung>(LADDER_CACHE_LIMIT);
+  // A token as a small number, by what it is: equal tokens made on different paths are the same token.
+  const ids = new Map<string, number>();
+  const idOf = memo((t: Token) => {
+    const key = `${t.kind}:${t.small ? 1 : 0}:${t.role}:${t.text}:${t.original}`;
+    if (!ids.has(key)) ids.set(key, ids.size);
+    return ids.get(key)!;
+  });
+  const bare = (ts: readonly Token[]) => easeWhole(ts, req).reduce((n, t) => n + t.text.length, 0) + Math.max(0, ts.length - 1) * separatorLength;
+  const rungOf = (state: Token[]): Rung => rungs.take(state.map(idOf).join(), () => ({ state, bare: bare(state) }));
+  /** The rung under this one: none when the state is already clearly under the minimum (nothing shorter can be useful), or when no more can be done. */
+  const below = (rung: Rung): Rung | null => {
+    if (rung.below === undefined) {
+      const next = rung.bare < req.minLength - slack ? undefined : step(rung.state);
+      rung.below = next ? rungOf(next) : null;
+      work.left -= 2 * rung.state.length;
+    }
+    return rung.below;
+  };
+  return { rungOf, below };
 }
 
 /**
@@ -391,47 +485,49 @@ function attempt(ctx: Context): Fitted {
   const shaped = (whole: Token[], keepWhole: number) => changed(whole, shrinkableOf(whole), keepWhole, req.minUppercase, (t) => ({ ...t, text: shrink(t.text) }));
   const typedForms = (initials: number, shorthand: number) => randomShorthand(randomInitials(start, initials, minLetters, rng), shorthand, minLetters, rng);
   let result: Fitted = { problem: 'Could not fit this sentence to the requirements.' };
+  /** One step of backing off, fitted: these typed forms with the `keepWhole` longest words whole. True when it is not too short. */
+  const backOff = (formed: Token[], keepWhole: number, count: number, short: number) => {
+    result = fitLength(shaped(formed, keepWhole), ctx);
+    const backedOff = [keepWhole > 0 && 'kept some long words whole', short < req.shorthand && 'typed fewer words as two letters', count < req.initials && 'used fewer random initials'];
+    for (const what of backedOff) if (what) result.draft?.steps.push(`${what} to reach the minimum length`);
+    return !result.tooShort;
+  };
+  // 7. The sentence cannot supply the minimum on its own: keep every word
+  // whole, keep the chosen initials and shorthand, and pad the rest.
+  const padded = () => (result.tooShort && opts.padding ? fitLength(shaped(typedForms(req.initials, req.shorthand), Infinity), ctx, true) : result);
   for (let count = req.initials; count >= 0; count--) {
     for (let short = req.shorthand; short >= 0; short--) {
       const formed = typedForms(count, short);
-      const backedOff = [short < req.shorthand && 'typed fewer words as two letters', count < req.initials && 'used fewer random initials'];
       const shrinkable = shrinkableOf(formed).length;
       for (let keepWhole = 0; keepWhole <= shrinkable; keepWhole++) {
-        result = fitLength(shaped(formed, keepWhole), ctx);
-        for (const what of [keepWhole > 0 && 'kept some long words whole', ...backedOff]) if (what) result.draft?.steps.push(`${what} to reach the minimum length`);
-        if (!result.tooShort) return result;
+        if (backOff(formed, keepWhole, count, short)) return result;
+        if (ctx.work.left > 0) continue;
+        // Out of work (FIT_BUDGET): straight to the last step of backing off, the sentence as typed with every word whole.
+        const last = count === 0 && short === 0 && keepWhole === shrinkable;
+        return !last && backOff(start, shrinkableOf(start).length, 0, 0) ? result : padded();
       }
     }
   }
-  // 7. The sentence cannot supply the minimum on its own: keep every word
-  // whole, keep the chosen initials and shorthand, and pad the rest.
-  if (result.tooShort && opts.padding) result = fitLength(shaped(typedForms(req.initials, req.shorthand), Infinity), ctx, true);
-  return result;
+  return padded();
 }
 
 function fitLength(start: Token[], ctx: Context, pad = false): Fitted {
-  const { req, opts, separator, ladderCache } = ctx;
+  const { req, opts, ladders, work } = ctx;
   // Compress one step at a time and keep the least-compressed state whose
   // finished password fits. Finishing is exact, so there is no guessing.
   const limit = Math.max(req.minLength, Math.min(req.maxLength, opts.targetLength ?? req.maxLength));
   // Finishing is the costly part, so skip states whose bare joined length is
-  // still clearly too long. Finishing can shorten by at most a few
-  // characters (digit twists like "for" -> "4"), hence the slack.
-  const slack = 2 * (req.minDigits + req.minSymbols) + 4;
-  const bare = (ts: readonly Token[]) => easeWhole(ts, req).reduce((n, t) => n + t.text.length, 0) + Math.max(0, ts.length - 1) * separator.length;
-  const key = start.map((t) => `${t.kind}:${t.text}`).join(' ');
-  let states = ladderCache.get(key);
-  if (!states) {
-    states = [];
-    for (const state of compressions(start, req, opts)) {
-      states.push(state);
-      if (bare(state) < req.minLength - slack) break; // nothing shorter can be useful
-    }
-    ladderCache.set(key, states);
+  // still clearly too long.
+  const slack = finishSlack(req);
+  const candidates: Rung[] = [];
+  let foot = ladders.rungOf(start);
+  for (let rung: Rung | null = foot; rung; rung = ladders.below(rung)) {
+    foot = rung;
+    work.left--;
+    if (rung.bare <= limit + slack) candidates.push(rung);
   }
-  const candidates = states.filter((st) => bare(st) <= limit + slack);
   // If every state is far too long, finish the most compressed one for an exact message.
-  if (candidates.length === 0) candidates.push(states.at(-1)!);
+  if (candidates.length === 0) candidates.push(foot);
 
   // Binary search for the least-compressed state that fits. Each state is
   // finished at most once (finishing places swaps at random, so the result
@@ -445,7 +541,10 @@ function fitLength(start: Token[], ctx: Context, pad = false): Fitted {
   // every rule, so a sentence is refused only when no state does.
   const finished = new Map<number, Fitted>();
   const fin = (i: number): Fitted => {
-    if (!finished.has(i)) finished.set(i, finish(candidates[i]!, limit, ctx, pad));
+    if (!finished.has(i)) {
+      work.left -= FINISH_WORK + 3 * candidates[i]!.bare + 24 * candidates[i]!.state.length;
+      finished.set(i, finish(candidates[i]!.state, limit, ctx, pad));
+    }
     return finished.get(i)!;
   };
   const fits = (f: Fitted): f is Fitted & { draft: Draft; length: number } => !!f.draft && f.length! <= limit;
@@ -768,7 +867,10 @@ function fit(
   const { rng = cryptoRandom, mappings = BUILT_IN_MAPPINGS } = options;
   const sentence = sentenceLevel(sentenceWords, sentenceRoles, sentenceHint, req, rng, warnings);
   const { words, roles } = sentence;
-  const contexts = contextsFor(sentence, own, req, opts, mappings, rng);
+  // The batch's fitting work: its budget, or what is left of the caller's allowance when that is less.
+  const budget = Math.min(FIT_BUDGET, options.work?.left ?? Infinity);
+  const work: FitWork = { left: budget };
+  const contexts = contextsFor(sentence, own, req, opts, mappings, rng, work);
   const separators = contexts.map((c) => c.separator);
 
   if (req.twists > 0 && contexts.every((c) => c.mappings.all.length === 0)) {
@@ -787,7 +889,7 @@ function fit(
   let problem: string | undefined;
   let missedTarget = false;
   const endings = new Set<string>();
-  for (let attempts = 0; suggestions.length < req.count && attempts < req.count * MAX_ATTEMPTS_PER_SUGGESTION; attempts++) {
+  for (let attempts = 0; suggestions.length < req.count && attempts < req.count * MAX_ATTEMPTS_PER_SUGGESTION && work.left > 0; attempts++) {
     // One separator for the whole password, drawn before anything else about it.
     const ctx = contexts[separators.indexOf(drawSeparator(separators, rng))]!;
     const a = attempt(ctx);
@@ -798,6 +900,7 @@ function fit(
     if (a.draft.endSymbol) endings.add(a.draft.endSymbol[0]!);
     suggestions.push(scored(a.draft, ctx));
   }
+  if (options.work) options.work.left -= budget - work.left;
   if (suggestions.length === 0) throw new RequirementsError(problem ?? 'Could not fit this sentence to the requirements.');
   // A closing mark is drawn among the comfortable symbols; when none is comfortable, the one used says so.
   for (const end of endings) {
