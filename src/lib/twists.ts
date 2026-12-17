@@ -7,6 +7,7 @@
 // it added. The same table answers "how many ways were there" for a password
 // scored cold from its hint.
 
+import { Capped } from './cache';
 import { lookupKey } from './keyboard';
 import { weightedIndex, type RandomSource } from './random';
 import { letterCount, pairsOf } from './text';
@@ -176,21 +177,13 @@ function variantsFor(word: string, candidates: readonly Candidate[], max: number
 // list that is dropped takes its spellings with it; the built-in list lives
 // as long as the page, so each list's spellings are capped and start afresh
 // when full, like the scorer's caches.
-let variantCache = new WeakMap<readonly Mapping[], Map<string, Variant[]>>();
+let variantCache = new WeakMap<readonly Mapping[], Capped<Variant[]>>();
 /** The most spellings kept for one mapping list. */
 export const VARIANT_CACHE_LIMIT = 5000;
 
 function cachedVariants(word: string, mappings: readonly Mapping[], max: number, protectStart = false): Variant[] {
-  if (!variantCache.has(mappings)) variantCache.set(mappings, new Map());
-  const byKey = variantCache.get(mappings)!;
-  const key = `${max}:${protectStart ? 1 : 0}:${word}`;
-  let v = byKey.get(key);
-  if (!v) {
-    v = variantsFor(word, candidatesFor(word, mappings, protectStart), max);
-    if (byKey.size >= VARIANT_CACHE_LIMIT) byKey.clear();
-    byKey.set(key, v);
-  }
-  return v;
+  if (!variantCache.has(mappings)) variantCache.set(mappings, new Capped(VARIANT_CACHE_LIMIT));
+  return variantCache.get(mappings)!.take(`${max}:${protectStart ? 1 : 0}:${word}`, () => variantsFor(word, candidatesFor(word, mappings, protectStart), max));
 }
 
 /** How many spellings are cached for a mapping list; for tests of the cap. */

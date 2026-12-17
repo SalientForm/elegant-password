@@ -3,11 +3,12 @@
 // exactly, and draws the words. fromSentence.ts makes every password from
 // the sentence; generate() puts the two together.
 
+import { memo } from './cache';
 import type { Difficulty } from './difficulty';
 import { easedText, plainOf } from './ease';
 import { formsOf, initialsOf, isListWord, isMadeUpNoun, MADE_UP_NOUNS, numberPlacements, pools, SLOT_LABELS, SMALL_SLOTS, templates, twoLetter, twoLettersOf, type Form, type Slot, type Template } from './grammar';
 import { isFarShift, isPinkyStretch, type TypingProfile } from './keyboard';
-import { LengthModel, memo } from './lengthModel';
+import { LengthModel } from './lengthModel';
 import { cryptoRandom, randomInt, weightedIndex, type RandomSource } from './random';
 import { VOWEL_STAND_INS } from './strength';
 import { letterCount, plural, wordList } from './text';

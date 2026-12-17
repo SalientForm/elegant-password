@@ -6,16 +6,8 @@
 // count); sampling slot by slot, weighted by how many completions remain,
 // gives a uniform pick from exactly that set.
 
+import { memo } from './cache';
 import { randomInt, weightedIndex, type RandomSource } from './random';
-
-/** `f` worked out once per pool (or any object) and kept for as long as the pool lives. */
-export function memo<K extends object, V>(f: (key: K) => V): (key: K) => V {
-  const cache = new WeakMap<K, V>();
-  return (key) => {
-    if (!cache.has(key)) cache.set(key, f(key));
-    return cache.get(key)!;
-  };
-}
 
 /** A pool's words grouped by length, in pool order, built once per pool: every model over a pool shares its groups, so a model holds only its counts. */
 export const wordsByLength = memo((pool: readonly string[]): ReadonlyMap<number, readonly string[]> => {

@@ -25,6 +25,7 @@
 // of the word, adds no strength (it is counted as zero bits), and the cold
 // scorer can recognise it from the hint alone.
 
+import { Capped } from './cache';
 import { SECONDS } from './difficulty';
 import { isRoll, lookupKey, pressFor, transitionCost } from './keyboard';
 import { pairsOf } from './text';
@@ -146,22 +147,18 @@ function listEases() {
 }
 let tables: ReturnType<typeof listEases> | undefined;
 
-const cache = new Map<string, Ease | null>();
-const CACHE_LIMIT = 5000;
+const cache = new Capped<Ease | null>(5000);
 
 /** The deliberate swap for a word, or undefined when the word is fine as it is (or no swap fits the rule). */
 export function easeOf(word: string): Ease | undefined {
   const { eases, claims } = (tables ??= listEases());
   if (ALL_WORDS.has(word)) return eases.get(word);
-  let hit = cache.get(word);
-  if (hit === undefined) {
+  const own = cache.take(word, () => {
     const e = bestEase(word);
     // A word of your own never takes a spelling a list word already has.
-    hit = e && !claims.has(e.text) ? e : null;
-    if (cache.size >= CACHE_LIMIT) cache.clear();
-    cache.set(word, hit);
-  }
-  return hit ?? undefined;
+    return e && !claims.has(e.text) ? e : null;
+  });
+  return own ?? undefined;
 }
 
 /** A word as typed with its deliberate swap; the word itself when it has none. */

@@ -46,6 +46,7 @@
 // memorability. The scorer still has to recognise it, or it would read as
 // a random swap and be charged as one.
 
+import { Capped, memo } from './cache';
 import { scoreDifficulty, type Difficulty } from './difficulty';
 import {
   COMFORTS,
@@ -373,16 +374,7 @@ function align(password: string, words: readonly string[]): { scored: ScoredWord
   return { scored, leftover };
 }
 
-/** Remembers what `make` gave for an object (a swap list, a pool) for as long as the object lives. */
-function remembered<K extends object, V>(make: (key: K) => V): (key: K) => V {
-  const made = new WeakMap<K, V>();
-  return (key) => {
-    if (!made.has(key)) made.set(key, make(key));
-    return made.get(key)!;
-  };
-}
-
-const setOf = remembered((pool: readonly string[]) => new Set(pool));
+const setOf = memo((pool: readonly string[]) => new Set(pool));
 
 /** The tool's full word lists that hold a word, by part of speech. */
 const listSlots = (word: string) => POOL_SLOTS.filter((slot) => isListWord(slot, word));
@@ -495,10 +487,9 @@ const choose = (n: number, k: number) => {
 
 /** A short id for a mapping list, so caches can key on which list was used. */
 let listIds = 0;
-const listId = remembered((_mappings: readonly Mapping[]) => ++listIds);
+const listId = memo((_mappings: readonly Mapping[]) => ++listIds);
 
-const cache = new Map<string, ColdScore>();
-const CACHE_LIMIT = 400;
+const cache = new Capped<ColdScore>(400);
 
 /**
  * Score a password from its text and hint alone. Deterministic: the same
@@ -507,77 +498,72 @@ const CACHE_LIMIT = 400;
  * figures mean and what they leave out.
  */
 export function scoreCold(password: string, hint: string, mappings: readonly Mapping[] = BUILT_IN_MAPPINGS): ColdScore {
-  const key = `${listId(mappings)}\u0000${password}\u0000${hint}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
+  return cache.take(`${listId(mappings)}\u0000${password}\u0000${hint}`, () => {
+    const words = normalizeSentence(hint);
+    const { scored, leftover } = align(password, words);
+    const match = matchTemplate(words, scored);
+    if (match) {
+      scored.forEach((s, i) => {
+        s.slot = match.template[i]!;
+        s.poolSize = match.sizes[i]!;
+      });
+    }
 
-  const words = normalizeSentence(hint);
-  const { scored, leftover } = align(password, words);
-  const match = matchTemplate(words, scored);
-  if (match) {
-    scored.forEach((s, i) => {
-      s.slot = match.template[i]!;
-      s.poolSize = match.sizes[i]!;
-    });
-  }
+    // Twists: how many distinct ways the ones found could have landed.
+    const twistCount = scored.reduce((n, s) => n + s.twists, 0);
+    let twistOptions = 1;
+    if (twistCount > 0) {
+      const bases = scored.map((s) => s.base);
+      const twistable = (s: ScoredWord) => s.form === 'word' || s.form === 'eased' || s.form === 'short';
+      // The word with the opening capital kept its first letter through the swaps, wherever it is.
+      const capitalAt = scored.findIndex((s) => twistable(s) && /^[A-Z][a-z]/.test(s.text));
+      twistOptions = twistOutcomes(bases, {
+        count: twistCount,
+        mappings,
+        skip: (i) => !twistable(scored[i]!),
+        capitalAt,
+        minDelta: -Infinity,
+        maxDelta: Infinity,
+      }, twistCount);
+    }
+    const twistBits = Math.log2(Math.max(1, twistOptions));
 
-  // Twists: how many distinct ways the ones found could have landed.
-  const twistCount = scored.reduce((n, s) => n + s.twists, 0);
-  let twistOptions = 1;
-  if (twistCount > 0) {
-    const bases = scored.map((s) => s.base);
-    const twistable = (s: ScoredWord) => s.form === 'word' || s.form === 'eased' || s.form === 'short';
-    // The word with the opening capital kept its first letter through the swaps, wherever it is.
-    const capitalAt = scored.findIndex((s) => twistable(s) && /^[A-Z][a-z]/.test(s.text));
-    twistOptions = twistOutcomes(bases, {
-      count: twistCount,
-      mappings,
-      skip: (i) => !twistable(scored[i]!),
-      capitalAt,
-      minDelta: -Infinity,
-      maxDelta: Infinity,
-    }, twistCount);
-  }
-  const twistBits = Math.log2(Math.max(1, twistOptions));
+    // Which words became random initials is a choice too, for every sentence: fitting draws them, from the tool's
+    // sentences as from the user's own. A made-up noun in one of the tool's sentences is never one.
+    const eligible = words.filter((w) => !/^[0-9]+$/.test(w) && !SMALL_WORDS.has(w) && !(match && isMadeUpNoun(w)));
+    const chosen = scored.filter((s) => s.form === 'initial' && eligible.includes(s.word)).length;
+    const initialBits = Math.log2(choose(eligible.length, chosen)); // no initials is one way: no bits
 
-  // Which words became random initials is a choice too, for every sentence: fitting draws them, from the tool's
-  // sentences as from the user's own. A made-up noun in one of the tool's sentences is never one.
-  const eligible = words.filter((w) => !/^[0-9]+$/.test(w) && !SMALL_WORDS.has(w) && !(match && isMadeUpNoun(w)));
-  const chosen = scored.filter((s) => s.form === 'initial' && eligible.includes(s.word)).length;
-  const initialBits = Math.log2(choose(eligible.length, chosen)); // no initials is one way: no bits
-
-  // One rule for every password: the exact template figure when the hint is one of the tool's sentences, else each word from its text.
-  const sentenceBits = match ? match.bits : scored.reduce((sum, w) => sum + wordBitsFromText(w), 0);
-  // Letters and digits the hint does not account for are still part of the password: scored as text.
-  const leftoverBits = normalizeSentence(inferredHint(leftover, mappings)).reduce((sum, w) => sum + wordBitsFromText({ word: w, form: 'word', base: w, text: w, twists: 0 }), 0);
-  // A deliberate swap is a fixed function of its word: no bits, and no memory load, since the word brings it with it.
-  const easedCount = scored.filter((s) => s.form === 'eased').length;
-  // A hint can only help an attacker: the figure with it is never above the password's own text reading.
-  const own = inferredHint(password, mappings);
-  const uncapped = sentenceBits + twistBits + initialBits + leftoverBits;
-  const textBits = normalizeSentence(own).join(' ') === words.join(' ') ? uncapped : scoreCold(password, own, mappings).bits;
-  const result: ColdScore = {
-    bits: Math.min(uncapped, textBits),
-    textBits,
-    capped: uncapped > textBits,
-    leftoverBits,
-    sentenceBits,
-    twistBits,
-    initialBits,
-    twistCount,
-    twistOptions,
-    easedCount,
-    template: match?.template,
-    comfort: match?.comfort,
-    aligned: scored.every((s) => s.form !== 'dropped'),
-    words: scored,
-    difficulty: scoreDifficulty(password, words.length + twistCount),
-    typing: typingProfile(password),
-    memorability: memorabilityOf(password, scored),
-  };
-  if (cache.size >= CACHE_LIMIT) cache.clear();
-  cache.set(key, result);
-  return result;
+    // One rule for every password: the exact template figure when the hint is one of the tool's sentences, else each word from its text.
+    const sentenceBits = match ? match.bits : scored.reduce((sum, w) => sum + wordBitsFromText(w), 0);
+    // Letters and digits the hint does not account for are still part of the password: scored as text.
+    const leftoverBits = normalizeSentence(inferredHint(leftover, mappings)).reduce((sum, w) => sum + wordBitsFromText({ word: w, form: 'word', base: w, text: w, twists: 0 }), 0);
+    // A deliberate swap is a fixed function of its word: no bits, and no memory load, since the word brings it with it.
+    const easedCount = scored.filter((s) => s.form === 'eased').length;
+    // A hint can only help an attacker: the figure with it is never above the password's own text reading.
+    const own = inferredHint(password, mappings);
+    const uncapped = sentenceBits + twistBits + initialBits + leftoverBits;
+    const textBits = normalizeSentence(own).join(' ') === words.join(' ') ? uncapped : scoreCold(password, own, mappings).bits;
+    return {
+      bits: Math.min(uncapped, textBits),
+      textBits,
+      capped: uncapped > textBits,
+      leftoverBits,
+      sentenceBits,
+      twistBits,
+      initialBits,
+      twistCount,
+      twistOptions,
+      easedCount,
+      template: match?.template,
+      comfort: match?.comfort,
+      aligned: scored.every((s) => s.form !== 'dropped'),
+      words: scored,
+      difficulty: scoreDifficulty(password, words.length + twistCount),
+      typing: typingProfile(password),
+      memorability: memorabilityOf(password, scored),
+    };
+  });
 }
 
 /** The mapping table read backwards: a spelling fragment and the letters it may stand for, with the non-letter characters a twist can put into a word. */
@@ -585,7 +571,7 @@ interface Reverse {
   swaps: readonly { twisted: string; plain: string }[];
   chars: Set<string>;
 }
-const reverseOf = remembered((mappings: readonly Mapping[]): Reverse => ({
+const reverseOf = memo((mappings: readonly Mapping[]): Reverse => ({
   // Each swap once, where the list first has it.
   swaps: [...new Map(mappings.filter((m) => m.to).map((m) => [`${m.to}>${m.from}`, { twisted: m.to, plain: m.from }])).values()],
   chars: new Set(mappings.flatMap((m) => [...m.to].filter((c) => !/[A-Za-z0-9]/.test(c)))),
@@ -599,8 +585,7 @@ interface Recovered {
   list?: string;
   letters?: string;
 }
-const recoverCache = new Map<string, Recovered>();
-const RECOVER_CACHE_LIMIT = 5000;
+const recoverCache = new Capped<Recovered>(5000);
 const RECOVER_FRONTIER_LIMIT = 2000;
 
 /**
@@ -612,42 +597,39 @@ const RECOVER_FRONTIER_LIMIT = 2000;
 function recover(token: string, mappings: readonly Mapping[]): Recovered {
   if (!token || token.length > 24) return {};
   if (onLists(token)) return { list: token, letters: token };
-  const key = `${listId(mappings)}:${token}`;
-  const hit = recoverCache.get(key);
-  if (hit) return hit;
-  const { swaps } = reverseOf(mappings);
-  let frontier = new Set([token]);
-  const seen = new Set(frontier);
-  const found: Recovered = /^[a-z]+$/.test(token) ? { letters: token } : {};
-  const max = twistsToTry(token.length);
-  for (let depth = 1; depth <= max && !found.list; depth++) {
-    const next = new Set<string>();
-    const lists: string[] = [];
-    const letters: string[] = [];
-    for (const t of frontier) {
-      // Digits and symbols are undone first; a misspelling only once the spelling is all letters.
-      const plainLetters = /^[a-z]+$/.test(t);
-      for (let i = 0; i < t.length; i++) {
-        for (const { twisted, plain } of swaps) {
-          if (!t.startsWith(twisted, i) || (!plainLetters && /^[a-z]+$/.test(twisted))) continue;
-          const cand = t.slice(0, i) + plain + t.slice(i + twisted.length);
-          if (seen.has(cand)) continue;
-          seen.add(cand);
-          if (onLists(cand)) lists.push(cand);
-          else {
-            if (/^[a-z]+$/.test(cand)) letters.push(cand);
-            if (next.size < RECOVER_FRONTIER_LIMIT) next.add(cand);
+  return recoverCache.take(`${listId(mappings)}:${token}`, () => {
+    const { swaps } = reverseOf(mappings);
+    let frontier = new Set([token]);
+    const seen = new Set(frontier);
+    const found: Recovered = /^[a-z]+$/.test(token) ? { letters: token } : {};
+    const max = twistsToTry(token.length);
+    for (let depth = 1; depth <= max && !found.list; depth++) {
+      const next = new Set<string>();
+      const lists: string[] = [];
+      const letters: string[] = [];
+      for (const t of frontier) {
+        // Digits and symbols are undone first; a misspelling only once the spelling is all letters.
+        const plainLetters = /^[a-z]+$/.test(t);
+        for (let i = 0; i < t.length; i++) {
+          for (const { twisted, plain } of swaps) {
+            if (!t.startsWith(twisted, i) || (!plainLetters && /^[a-z]+$/.test(twisted))) continue;
+            const cand = t.slice(0, i) + plain + t.slice(i + twisted.length);
+            if (seen.has(cand)) continue;
+            seen.add(cand);
+            if (onLists(cand)) lists.push(cand);
+            else {
+              if (/^[a-z]+$/.test(cand)) letters.push(cand);
+              if (next.size < RECOVER_FRONTIER_LIMIT) next.add(cand);
+            }
           }
         }
       }
+      if (lists.length) found.list = lists.sort()[0];
+      if (!found.letters && letters.length) found.letters = letters.sort()[0];
+      frontier = next;
     }
-    if (lists.length) found.list = lists.sort()[0];
-    if (!found.letters && letters.length) found.letters = letters.sort()[0];
-    frontier = next;
-  }
-  if (recoverCache.size >= RECOVER_CACHE_LIMIT) recoverCache.clear();
-  recoverCache.set(key, found);
-  return found;
+    return found;
+  });
 }
 
 /** Pieces of a run between its non-letters that are list words of three or more letters, with the fewest swaps undone. */
@@ -690,8 +672,7 @@ function readRun(run: string, mappings: readonly Mapping[]): string[] {
   return around(pieces);
 }
 
-const inferredCache = new Map<string, string>();
-const INFERRED_CACHE_LIMIT = 1000;
+const inferredCache = new Capped<string>(1000);
 
 /**
  * The hint a password carries in its own text, read as this tool would have
@@ -710,24 +691,20 @@ const INFERRED_CACHE_LIMIT = 1000;
  * "naive".
  */
 export function inferredHint(password: string, mappings: readonly Mapping[] = BUILT_IN_MAPPINGS): string {
-  const key = `${listId(mappings)}:${password}`;
-  const hit = inferredCache.get(key);
-  if (hit !== undefined) return hit;
-  const { chars } = reverseOf(mappings);
-  const plain = password.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  // Runs of letters, digits and twist symbols; anything else separates. A capital after a lower-case letter starts a
-  // new run too: a swap never changes case, so "BlueTiger" is two words.
-  const hint = plain
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/[^A-Za-z0-9]/g, (c) => (chars.has(c) ? c : ' '))
-    .split(' ')
-    .filter(Boolean)
-    .flatMap((run) => readRun(run, mappings))
-    .join(' ')
-    .toLowerCase();
-  if (inferredCache.size >= INFERRED_CACHE_LIMIT) inferredCache.clear();
-  inferredCache.set(key, hint);
-  return hint;
+  return inferredCache.take(`${listId(mappings)}:${password}`, () => {
+    const { chars } = reverseOf(mappings);
+    const plain = password.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    // Runs of letters, digits and twist symbols; anything else separates. A capital after a lower-case letter starts a
+    // new run too: a swap never changes case, so "BlueTiger" is two words.
+    return plain
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/[^A-Za-z0-9]/g, (c) => (chars.has(c) ? c : ' '))
+      .split(' ')
+      .filter(Boolean)
+      .flatMap((run) => readRun(run, mappings))
+      .join(' ')
+      .toLowerCase();
+  });
 }
 
 /**
