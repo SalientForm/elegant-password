@@ -9,7 +9,8 @@
 
 import { defineConfig, devices } from '@playwright/test';
 
-export const E2E_PORTS = { built: 14272, dev: 14273 } as const;
+// E2E_BUILT_PORT and E2E_DEV_PORT move them, so two checkouts can run their tests at once.
+export const E2E_PORTS = { built: Number(process.env.E2E_BUILT_PORT ?? 14272), dev: Number(process.env.E2E_DEV_PORT ?? 14273) } as const;
 /** `E2E_REUSE=1 pnpm test:e2e` runs against servers already listening on the two ports, for quick repeat runs while writing a test. */
 const reuseExistingServer = process.env.E2E_REUSE === '1';
 
