@@ -5422,6 +5422,10 @@
       },
       {
         "kind": "test",
+        "title": "names the repository a clone is made from, in its package.json and in its README"
+      },
+      {
+        "kind": "test",
         "title": "lists its dependencies as the app pins them"
       }
     ]
@@ -6381,6 +6385,10 @@
       {
         "kind": "test",
         "title": "covers every flag, config key and exit code from the live definitions"
+      },
+      {
+        "kind": "test",
+        "title": "gives the JSON output the keys tep g writes: the top level's and each suggestion's, in their order"
       },
       {
         "kind": "test",

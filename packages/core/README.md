@@ -1,7 +1,7 @@
 # @salientform/elegant-passwords
 
 Memorable passwords made from sentences, fitted to a site's rules and scored. The core of
-[Elegant Passwords](https://github.com/SalientForm/elegant-passwords), the same engine its web app and its `tep`
+[Elegant Passwords](https://github.com/SalientForm/elegant-password), the same engine its web app and its `tep`
 command line run, as a library. ESM only, with type declarations; it uses no browser or Node global, so it runs in
 both.
 
