@@ -65,5 +65,7 @@ back as untrusted.
   swaps), read once with their repairs and moved into it
 - `storage.ts`, `sessionStore.ts`, `selectedStore.ts`: persistence with untrusted-input parsing; `storage.ts` also
   says whether the page is on the app's own origin, where secrets may be stored
-- `slow.ts`: work over 2 s reported as a failure, which `SlowNotice` shows until dismissed
+- `slow.ts`: work over 2 s reported as a failure, which `SlowNotice` shows until dismissed; what was slow is named by a
+  message (`web.slow.*`), as are the notices the provider and the settings store give (`web.batch.unfinished`,
+  `web.settings.reset`)
 - `zxcvbnCheck.ts`: the zxcvbn reading, loaded when first needed, and the hook that reads it for a password on screen

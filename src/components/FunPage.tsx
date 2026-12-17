@@ -87,7 +87,7 @@ function PromptPanel({ build, file, about }: { build: () => string; file: string
 }
 
 /** The date the statistics are as of, in the language's locale: "Dec 10, 2026". Made once for each catalogue. */
-const statsDate = () => derived('web.fun.statsDate', (c) => new Intl.DateTimeFormat(c.language.language.locale, { year: 'numeric', month: 'short', day: 'numeric' }));
+const statsDate = () => derived('funPage.statsDate', (c) => new Intl.DateTimeFormat(c.language.language.locale, { year: 'numeric', month: 'short', day: 'numeric' }));
 
 /** How the app itself was built: tokens, models, code, time and commits, as of the last `pnpm stats`. */
 function DevStatsPanel() {

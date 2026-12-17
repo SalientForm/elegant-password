@@ -64,7 +64,7 @@ function importsOf(file: string): Import[] {
 const LIB = filesUnder('src/lib');
 const CATALOG = filesUnder('src/catalog');
 const CLI = filesUnder('src/cli');
-const WEB = [...filesUnder('src/components'), ...filesUnder('src/state'), 'src/App.tsx', 'src/main.tsx'];
+const WEB = [...filesUnder('src/components'), ...filesUnder('src/state'), 'src/App.tsx', 'src/main.tsx', 'src/frameGuard.ts'];
 
 describe('src/lib, the shared core', () => {
   it('imports only from src/lib and the catalogue, yaml and zod in src/lib/config only, and zxcvbn in the package\'s zxcvbn entry only', () => {

@@ -3558,6 +3558,47 @@
     ]
   },
   {
+    "file": "src/components/Message.test.tsx",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "a message read into runs and tags"
+      },
+      {
+        "kind": "test",
+        "title": "holds each tag with what it encloses, and joins text next to text into one run"
+      },
+      {
+        "kind": "test",
+        "title": "keeps a value and an escaped tag as text, never a tag"
+      },
+      {
+        "kind": "test",
+        "title": "walks the plural case chosen, tags and all"
+      },
+      {
+        "kind": "test",
+        "title": "throws for a value it needs and was not given, as msg() does"
+      },
+      {
+        "kind": "group",
+        "title": "<Message>"
+      },
+      {
+        "kind": "test",
+        "title": "draws the tags as elements, the same markup as the JSX it stands in for"
+      },
+      {
+        "kind": "test",
+        "title": "opens a link in a new tab with no referrer, as every link to another site in the app does"
+      },
+      {
+        "kind": "test",
+        "title": "shows a value and an escaped tag as text"
+      }
+    ]
+  },
+  {
     "file": "src/components/RequirementsForm.ModeChanged.test.tsx",
     "titles": [
       {
@@ -6803,10 +6844,6 @@
       {
         "kind": "group",
         "title": "the wording helpers"
-      },
-      {
-        "kind": "test",
-        "title": "pairs a count with the noun that agrees with it, the plural given when it is not an s"
       },
       {
         "kind": "test",

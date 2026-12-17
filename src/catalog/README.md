@@ -18,7 +18,7 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
 | --- | --- | --- |
 | `shared/` | Data that is the same in every language: limits, presets, scoring tables, measures | `limits.json`, `presets.json`, `scoring.json`, `measures.json` (below) |
 | `layouts/<id>/` | A keyboard layout | `layout.json`, `typing.json` (below) |
-| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `grammar.json`, `swaps.json`, `common-passwords.json`, `rule-text.json`, `messages/core.json`, `messages/config.json`, `messages/cli.json` (below) |
+| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `grammar.json`, `swaps.json`, `common-passwords.json`, `rule-text.json`, `messages/core.json`, `messages/config.json`, `messages/cli.json`, `messages/web.json`, `messages/scoring-page.json` (below) |
 
 ### shared/
 
@@ -127,10 +127,13 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
   `pnpm common:passwords` (`scripts/commonPasswords.mjs`) from SecLists' `10k-most-common.txt`; never edit it by hand.
 - `rule-text.json`: the vocabulary the rules-text reader (`src/lib/ruleText.ts`) reads a site's pasted rules with
   (below).
-- `messages/core.json`, `messages/config.json`, `messages/cli.json`: every sentence the core, a configuration
-  (`src/lib/config/`: the settings' descriptions, value errors, the checker's and the YAML reader's problems, the
-  YAML text's comments) and tep (`src/cli/`: help, flags, errors, the wizard, output) say, by key (below).
-  `messages/` has one file a front end or area (`MESSAGE_FILES` in `schema.ts`).
+- `messages/core.json`, `messages/config.json`, `messages/cli.json`, `messages/web.json`,
+  `messages/scoring-page.json`: every sentence the core, a configuration (`src/lib/config/`: the settings'
+  descriptions, value errors, the checker's and the YAML reader's problems, the YAML text's comments), tep
+  (`src/cli/`: help, flags, errors, the wizard, output), the web app (`src/App.tsx`, `src/components/`, `src/state/`
+  and the frame guard: every heading, label, button, tooltip, hint and notice) and the Scoring page's prose say, by
+  key (below). `messages/` has one file a front end or area (`MESSAGE_FILES` in `schema.ts`); a file's name in
+  camelCase is its messages' first word (`scoring-page.json`'s are `scoringPage.*`).
 
 Seeded draws index into the lists, so their order is part of the data: a word moved changes every password drawn after
 it.
@@ -241,9 +244,12 @@ the bullets and list markers, and the punctuation that ends a clause.
 
 Every sentence, label, hint, warning, step and problem the core and tep give is a message: `messages/core.json` maps
 a key (`warning.noSwaps`) to its text, and the code names it by id, the file's name and the key
-(`core.warning.noSwaps`); `config.json` holds `config.*` and `cli.json` `cli.*`. tep formats with `plain`: a terminal
-shows no tags. A layout (help's columns, the review screen, the example config) stays code, and takes each paragraph,
-cell and comment from a message.
+(`core.warning.noSwaps`); `config.json` holds `config.*`, `cli.json` `cli.*`, `web.json` `web.*` and
+`scoring-page.json` `scoringPage.*`. tep formats with `plain`: a terminal shows no tags. The web app formats plain
+text (a text node or an attribute) with `plain` too, and text with tags with `<Message>` (`src/components/Message.tsx`),
+which draws each tag as its element from `msgNodes(id, params)`, the message read into runs of text and tags; a value
+is always text there, never a tag. A layout (help's columns, the review screen, the example config, a page's
+paragraphs, lists and tables) stays code, and takes each paragraph, cell and comment from a message.
 The data names messages the same way: a label in `presets.json` is `core.site.typical.label`. `src/lib/messages.ts`
 formats them: `msg(id, params)` keeps the tags, `plain(id, params)` drops them; a missing message or parameter
 throws.
@@ -276,8 +282,11 @@ messages. Anything a front end shows is: a returned problem, warning, step, note
 `RequirementsError`. Also left as they are: words the code only quotes from elsewhere (Node's and the YAML reader's
 error text, zod's for a shape problem its schema never makes), and in `tep`, the error when its catalogue fails the
 check (there is no catalogue to read it from) and the last-resort report of a bug (it must hold even when the bug is
-in reading a message). Command, flag and key names (`tep g`, `--max-length`, `rules.max-length`, the YAML in help's
-example config) are identifiers, not words.
+in reading a message). In the web app, the same goes for the error page (`src/App.tsx`'s boundary, which also shows a
+catalogue that failed its check), and for `index.html`'s title and description, which the browser shows before any
+script runs. Command, flag and key names (`tep g`, `--max-length`, `rules.max-length`, the YAML in help's example
+config) are identifiers, not words, as are class names, element ids and storage keys; notation (a range's `–`, a
+swap's `→`, `<` and `≥`) is not words either.
 
 ## Files
 
@@ -326,7 +335,7 @@ example config) are identifiers, not words.
   - `catalog()` is the installed catalogue, or the bundled one when none was installed;
   - `derived(key, build)` is a table built from it, once for each catalogue;
   - `limits()` is its `limits.json`, read often enough to have an accessor of its own;
-  - its messages are formatted by `src/lib/messages.ts` (`msg`, `plain`, `joinList`, `formatNumber`), which reads
+  - its messages are formatted by `src/lib/messages.ts` (`msg`, `plain`, `msgNodes`, `joinList`, `formatNumber`), which reads
     each message once for each catalogue, when it is first said.
 - Each entry point installs the catalogue with `useCatalog` before anything else:
   - the web app's `src/main.tsx`, which shows the error page when the check fails;
