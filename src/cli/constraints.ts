@@ -19,9 +19,9 @@ import { MINIMAL_BITS, modeLabel, profileValues, PROFILE_KEYS, unusedIn } from '
 import { ALL_SYMBOLS, RULE_KEYS } from '../lib/sitePresets';
 import { DEFAULT_SORT } from '../lib/sort';
 import { capitalise } from '../lib/text';
-import { MAX_LENGTH, MAX_TARGET_BITS, MIN_LENGTH } from '../lib/validation';
-import { explainProblem } from './messages';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, fieldNamed, fieldsIn, parseValue, reqField, STRENGTH_NAMES, type CliField } from './fields';
+import { MAX_LENGTH, MAX_TARGET_BITS } from '../lib/validation';
+import { bound, explainProblem } from './messages';
+import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, fieldNamed, fieldsIn, parseValue, reqField, STRENGTH_NAMES, type CliField } from './fields';
 import { MODE_NAMES, SITE_NAMES } from '../lib/config/names';
 import type { Source } from './sources';
 
@@ -58,29 +58,19 @@ export interface Answers {
 
 export const noAnswers = (): Answers => ({ rules: {}, rulesAnswered: false, options: {}, output: {}, sentence: {} });
 
-/** The value a question not yet answered is checked with: the one that rules out least. */
+/**
+ * The value a question not yet answered is checked with, the one that rules out least: for a count the least it
+ * can be and for a switch off, but for those named here.
+ */
 export const LOOSEST: Record<string, unknown> = {
-  'min-length': MIN_LENGTH,
+  ...Object.fromEntries([...fieldsIn('rules'), ...fieldsIn('options')].map((f) => [f.name, f.kind.type === 'int' ? f.kind.min : false])),
   'max-length': MAX_LENGTH,
-  'min-uppercase': 0,
-  'min-lowercase': 0,
-  'min-digits': 0,
-  'min-symbols': 0,
   symbols: ALL_SYMBOLS,
   spaces: true,
   strength: MINIMAL_BITS,
-  shortest: false,
   comfort: 'relaxed',
-  'avoid-pinky': false,
-  'shift-reach': false,
   'ease-swaps': DEFAULT_REQUIREMENTS.easeSwaps,
   separator: 'auto',
-  number: false,
-  swaps: 0,
-  initials: 0,
-  'two-letter': 0,
-  'made-up': 0,
-  glue: false,
 };
 
 /**
@@ -105,18 +95,20 @@ export function reqOf(a: Answers, fill: Record<string, unknown> = LOOSEST): Requ
   const profile = profileValues(mode, req as unknown as Requirements) as unknown as Record<string, unknown>;
   for (const key of PROFILE_KEYS) {
     const f = reqField(key)!;
-    req[key] =
-      a.optionsHow === 'preset' ? profile[key] : a.optionsHow === 'each' ? (f.name in a.options ? a.options[f.name] : fill[f.name]) : fill[f.name];
+    req[key] = a.optionsHow === 'preset' ? profile[key] : a.optionsHow === 'each' && f.name in a.options ? a.options[f.name] : fill[f.name];
   }
   req.count = (a.output.count as number | undefined) ?? COUNT_AT_TERMINAL;
   return req as unknown as Requirements;
 }
 
-/** The mode's preset value of every option, by field name: what an option not yet asked starts from. */
-function presetFill(a: Answers): Record<string, unknown> {
-  const req = reqOf({ ...a, optionsHow: 'preset' });
-  return Object.fromEntries(fieldsIn('options').map((f) => [f.name, req[f.target.key as keyof Requirements]]));
-}
+/** The values these fields hold in requirements, by field name. */
+export const valuesOf = (fields: readonly CliField[], req: Requirements): Record<string, unknown> => Object.fromEntries(fields.map((f) => [f.name, req[f.target.key as keyof Requirements]]));
+
+/** The requirements these answers stand for with the mode's preset for every option: what an option not yet asked starts from. */
+export const presetReq = (a: Answers) => reqOf({ ...a, optionsHow: 'preset' });
+
+/** The options the answers' typing mode has no use for, by field name. */
+export const unusedOptions = (a: Answers) => new Set(unusedIn(a.mode ?? DEFAULT_TYPING_MODE).map((u) => reqField(u.key)!.name));
 
 /** Fields that are still unanswered, by name. */
 function unanswered(a: Answers): Set<string> {
@@ -162,40 +154,33 @@ function loosest(a: Answers, problemsFor: (req: Requirements) => Problem[]): Pro
 /**
  * A check, remembered: the same requirements come up again and again (a
  * question's choices, the review, the next question), and planning a set
- * that cannot be drawn walks every sentence shape.
+ * that cannot be drawn walks every sentence shape. `same` gives the
+ * requirements a result is shared between.
  */
-function remembered(check: (req: Requirements) => Problem[]): (req: Requirements) => Problem[] {
-  const known = new Map<string, Problem[]>();
+function remembered<T>(check: (req: Requirements) => T, same = (req: Requirements) => req): (req: Requirements) => T {
+  const known = new Map<string, T>();
   return (req) => {
-    const key = keyOf(req);
-    let problems = known.get(key);
-    if (!problems) {
-      problems = check(req);
+    const key = JSON.stringify(same(req), Object.keys(req).sort());
+    if (!known.has(key)) {
+      const result = check(req);
       if (known.size > 5000) known.clear();
-      known.set(key, problems);
+      known.set(key, result);
     }
-    return problems;
+    return known.get(key) as T;
   };
 }
-const keyOf = (req: Requirements) => JSON.stringify(req, Object.keys(req).sort());
-/** configProblems, remembered. */
-export const problemsFor = remembered(configProblems);
-/** drawProblems, remembered. */
+const problemsFor = remembered(configProblems);
 const drawingFor = remembered(drawProblems);
+/** What the rules reach does not turn on the target, nor on stopping at the shortest that meets it. */
+const reachFor = remembered(reachableBits, (req) => ({ ...req, targetBits: 0, shortest: false }));
 
-const reaches = new Map<string, number | undefined>();
-/** reachableBits, remembered. */
-function reachFor(req: Requirements): number | undefined {
-  const key = keyOf({ ...req, targetBits: 0, shortest: false });
-  if (!reaches.has(key)) reaches.set(key, reachableBits(req));
-  return reaches.get(key);
-}
+/** The answers a field's answer is kept in: the rule values, the option values, or the output's. */
+export const kept = (a: Answers, f: CliField) => (f.group === 'rules' ? a.rules : f.group === 'options' ? a.options : a.output);
 
 /** These answers with one field set. */
 export function withField(a: Answers, f: CliField, value: unknown): Answers {
-  if (f.group === 'rules') return { ...a, rules: { ...a.rules, [f.name]: value } };
-  if (f.group === 'options') return { ...a, optionsHow: a.optionsHow ?? 'each', options: { ...a.options, [f.name]: value } };
-  return { ...a, output: { ...a.output, [f.name]: value } };
+  const group = f.group === 'rules' || f.group === 'options' ? f.group : 'output';
+  return { ...a, ...(group === 'options' ? { optionsHow: a.optionsHow ?? 'each' } : {}), [group]: { ...a[group], [f.name]: value } };
 }
 
 /** A field's value under these answers (answered or filled in). */
@@ -234,10 +219,13 @@ export function reasonFor(problems: Problem[], a: Answers, own: readonly string[
   return title;
 }
 
-function isAnswered(a: Answers, f: CliField): boolean {
-  if (f.group === 'rules') return a.site !== undefined || f.name in a.rules;
-  if (f.group === 'options') return a.optionsHow === 'preset' || (a.optionsHow === 'each' && f.name in a.options);
-  return f.name in a.output;
+/** Whether a rule or an option has been answered, itself or by the site preset or the mode's preset. */
+const isAnswered = (a: Answers, f: CliField) => (f.group === 'rules' ? a.site !== undefined || f.name in a.rules : a.optionsHow === 'preset' || (a.optionsHow === 'each' && f.name in a.options));
+
+/** Why these answers cannot stand, naming the answers that rule them out; undefined when they can. */
+export function whyNot(a: Answers, own: readonly string[], where: Where): string | undefined {
+  const problems = problemsWith(a);
+  return problems.length ? reasonFor(problems, a, own, where) : undefined;
 }
 
 // ---------------------------------------------------------------- shapes
@@ -269,7 +257,7 @@ export interface NumberShape {
   /** Every value from min to max is allowed. */
   min: number;
   max: number;
-  initial?: number;
+  initial: number;
   /** Why the value just outside each end is not allowed, for the refusal. */
   below?: string;
   above?: string;
@@ -299,8 +287,8 @@ function check<T>(a: Answers, choices: Omit<Choice<T>, 'blocked'>[], apply: (a: 
   return choices.map((c) => {
     if (c.value === OTHER_BITS) return c; // asks for a number next, checked then
     const next = apply(a, c.value);
-    const problems = problemsWith(next);
-    if (problems.length) return { ...c, blocked: reasonFor(problems, next, own, where) };
+    const blocked = whyNot(next, own, where);
+    if (blocked) return { ...c, blocked };
     return !c.warning && drawingWith(next).length ? { ...c, warning: DRAWING_WARNING } : c;
   });
 }
@@ -309,22 +297,9 @@ function check<T>(a: Answers, choices: Omit<Choice<T>, 'blocked'>[], apply: (a: 
 /** The typing mode question. With options following the preset, a mode whose preset contradicts the rules is not allowed. */
 export function modeShape(a: Answers, where: Where): SelectShape<TypingMode> {
   const apply = (x: Answers, mode: TypingMode) => ({ ...x, mode });
-  return {
-    kind: 'select',
-    message: 'How will you type it?',
-    choices: check(
-      a,
-      MODE_NAMES.map((m) => ({ value: m.value, label: m.label, hint: modeHint(m.value) })),
-      apply,
-      ['mode'],
-      where,
-    ),
-    ...(a.mode ? { initial: a.mode } : { initial: DEFAULT_TYPING_MODE }),
-    apply,
-  } as SelectShape<TypingMode>;
+  const modes = MODE_NAMES.map((m) => ({ value: m.value, label: m.label, hint: TYPING_MODES.find((t) => t.id === m.value)!.hint }));
+  return { kind: 'select', message: 'How will you type it?', choices: check(a, modes, apply, ['mode'], where), initial: a.mode ?? DEFAULT_TYPING_MODE, apply };
 }
-
-const modeHint = (mode: TypingMode) => TYPING_MODES.find((m) => m.id === mode)!.hint;
 
 export type RulesHow = { kind: 'site'; site: string } | { kind: 'paste' } | { kind: 'each' };
 
@@ -332,7 +307,7 @@ export type RulesHow = { kind: 'site'; site: string } | { kind: 'paste' } | { ki
 export function rulesHowShape(a: Answers, where: Where): SelectShape<RulesHow> {
   const apply = (x: Answers, how: RulesHow): Answers =>
     how.kind === 'site' ? { ...x, site: how.site, rules: {}, rulesAnswered: true } : how.kind === 'each' && x.site ? { ...x, site: undefined, rules: { ...rulesOf(x) }, rulesAnswered: true } : { ...x, rulesAnswered: true };
-  const presets = SITE_NAMES.map((s) => ({ value: { kind: 'site', site: s.name } as RulesHow, label: s.label, hint: s.value.note }));
+  const presets = SITE_NAMES.map((s) => ({ value: { kind: 'site' as const, site: s.name }, label: s.label, hint: s.value.note }));
   const own = fieldsIn('rules').map((f) => f.name);
   return {
     kind: 'select',
@@ -342,16 +317,13 @@ export function rulesHowShape(a: Answers, where: Where): SelectShape<RulesHow> {
       { value: { kind: 'paste' }, label: 'Paste the site\'s rules', hint: 'the wording from its sign-up form' },
       { value: { kind: 'each' }, label: 'Set each rule', hint: 'length, required characters, symbols, spaces' },
     ],
-    ...(a.site ? { initial: presets.find((p) => (p.value as { site: string }).site === a.site)!.value } : {}),
+    initial: presets.find((p) => p.value.site === a.site)?.value,
     apply,
-  } as SelectShape<RulesHow>;
+  };
 }
 
 /** Every rule value these answers stand for, by field name. */
-export function rulesOf(a: Answers): Record<string, unknown> {
-  const req = reqOf(a);
-  return Object.fromEntries(fieldsIn('rules').map((f) => [f.name, req[f.target.key as keyof Requirements]]));
-}
+export const rulesOf = (a: Answers) => valuesOf(fieldsIn('rules'), reqOf(a));
 
 /**
  * Use the mode's options as they are, or set each. Set each while asking
@@ -363,12 +335,10 @@ export function optionsHowShape(a: Answers, where: Where, prefill = false): Sele
   const apply = (x: Answers, how: 'preset' | 'each'): Answers => {
     if (how === 'preset') return { ...x, optionsHow: 'preset', options: {}, loadedOptions: undefined };
     if (x.optionsHow === 'each') return x;
-    const req = reqOf({ ...x, optionsHow: 'preset' });
-    const unused = new Set(unusedIn(x.mode ?? DEFAULT_TYPING_MODE).map((u) => reqField(u.key)!.name));
-    const fill = fieldsIn('options').filter((f) => prefill || unused.has(f.name));
-    return { ...x, optionsHow: 'each', options: Object.fromEntries(fill.map((f) => [f.name, req[f.target.key as keyof Requirements]])) };
+    const unused = unusedOptions(x);
+    return { ...x, optionsHow: 'each', options: valuesOf(fieldsIn('options').filter((f) => prefill || unused.has(f.name)), presetReq(x)) };
   };
-  const mode = MODE_NAMES.find((m) => m.value === (a.mode ?? DEFAULT_TYPING_MODE))!.label;
+  const mode = modeLabel(a.mode ?? DEFAULT_TYPING_MODE);
   return {
     kind: 'select',
     message: 'Options',
@@ -376,17 +346,17 @@ export function optionsHowShape(a: Answers, where: Where, prefill = false): Sele
       ...check(a, [{ value: 'preset' as const, label: `Use the ${mode} preset`, hint: 'the options that suit the mode, as tep measures them' }], (x) => apply(x, 'preset'), fieldsIn('options').map((f) => f.name), where),
       { value: 'each' as const, label: 'Set each option', hint: 'strength, comfort, separator, swaps and the rest' },
     ],
-    ...(a.optionsHow ? { initial: a.optionsHow } : {}),
+    initial: a.optionsHow,
     apply,
-  } as SelectShape<'preset' | 'each'>;
+  };
 }
 
 /** The question for one field, shaped by the answers. `defaults` suggests a starting value (a loaded file's, or pasted rules') where it is allowed. */
 export function fieldShape(f: CliField, a: Answers, where: Where, defaults: Record<string, unknown> = {}): Shape {
   // "Another number of bits" sets nothing yet: the number asked next does.
   const apply = (x: Answers, v: unknown) => (v === OTHER_BITS ? x : withField(x, f, v));
-  const current = f.name in (f.group === 'rules' ? a.rules : f.group === 'options' ? a.options : a.output) ? valueIn(a, f) : undefined;
-  const fallback = current ?? (f.name in defaults ? defaults[f.name] : undefined) ?? (f.group === 'options' ? reqOf({ ...a, optionsHow: 'preset' })[f.target.key as keyof Requirements] : f.group === 'rules' ? (a.site ? valueIn(a, f) : reqOf(a, DEFAULT_RULE_FILL)[f.target.key as keyof Requirements]) : valueIn(a, f));
+  // What the question starts on: the answer it has, else the suggestion, else the mode's preset for an option and, for a rule, the site preset's or the Typical site's.
+  const fallback = (f.name in kept(a, f) ? valueIn(a, f) : undefined) ?? defaults[f.name] ?? (f.target.kind === 'req' ? (f.group === 'options' ? presetReq(a) : reqOf(a, DEFAULT_RULE_FILL))[f.target.key] : valueIn(a, f));
   const message = capitalise(f.label);
   const k = f.kind;
 
@@ -398,13 +368,7 @@ export function fieldShape(f: CliField, a: Answers, where: Where, defaults: Reco
       options = Array.from({ length: k.max - k.min + 1 }, (_, i) => ({ value: k.min + i, label: String(k.min + i) }));
       break;
     case 'bool':
-      options = f.name === 'spaces' ? [
-        { value: true, label: 'Allowed' },
-        { value: false, label: 'Not allowed' },
-      ] : [
-        { value: true, label: 'On' },
-        { value: false, label: 'Off' },
-      ];
+      options = [true, false].map((value) => ({ value, label: capitalise(describeValue(f, value)) }));
       break;
     case 'choice':
       options = k.choices.map((c) => ({ value: c.value, label: c.label, hint: c.hint }));
@@ -414,7 +378,7 @@ export function fieldShape(f: CliField, a: Answers, where: Where, defaults: Reco
       break;
     case 'strength': {
       // What the rules reach with the answers so far and, for options not yet asked, the mode's preset: the values they start from.
-      const reach = reachFor(reqOf(apply(a, MINIMAL_BITS), { ...LOOSEST, ...presetFill(a) }));
+      const reach = reachFor(reqOf(apply(a, MINIMAL_BITS), { ...LOOSEST, ...valuesOf(fieldsIn('options'), presetReq(a)) }));
       const rest = unanswered(apply(a, MINIMAL_BITS)).size ? ` with your answers so far and the ${modeLabel(a.mode ?? DEFAULT_TYPING_MODE)} preset for the rest` : '';
       options = STRENGTH_NAMES.map((s) => ({
         value: s.bits,
@@ -430,18 +394,11 @@ export function fieldShape(f: CliField, a: Answers, where: Where, defaults: Reco
     default:
       throw new Error(`no question for ${f.name}`);
   }
-  return {
-    kind: 'select',
-    own: [f.name],
-    message,
-    choices: check(a, options, apply, [f.name], where),
-    initial: fallback,
-    apply,
-  } as SelectShape<unknown>;
+  return { kind: 'select', own: [f.name], message, choices: check(a, options, apply, [f.name], where), initial: fallback, apply };
 }
 
 /** Rules set one by one start from the Typical site rules, not from the loosest. */
-const DEFAULT_RULE_FILL = Object.fromEntries(fieldsIn('rules').map((f) => [f.name, DEFAULT_REQUIREMENTS[f.target.key as keyof Requirements]]));
+const DEFAULT_RULE_FILL = valuesOf(fieldsIn('rules'), DEFAULT_REQUIREMENTS);
 
 /** A number in a range, found by trying values: binary search where the field is monotonic (lengths), every value otherwise. */
 function numberShape(f: CliField, a: Answers, where: Where, message: string, fallback: number): NumberShape {
@@ -449,41 +406,15 @@ function numberShape(f: CliField, a: Answers, where: Where, message: string, fal
   const ok = (n: number) => problemsWith(withField(a, f, n)).length === 0;
   let min = k.min;
   let max = k.max;
-  if (f.name === 'max-length') {
-    // Allowed lengths run from the smallest that works up to the top.
-    if (!ok(max)) min = max + 1;
-    else {
-      let lo = k.min;
-      let hi = max;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (ok(mid)) hi = mid;
-        else lo = mid + 1;
-      }
-      min = lo;
-    }
-  } else if (f.name === 'min-length') {
-    // Allowed minimums run from the shortest a length can be up to the largest that works.
-    if (!ok(min)) max = min - 1;
-    else {
-      let lo = min;
-      let hi = k.max;
-      while (lo < hi) {
-        const mid = (lo + hi + 1) >> 1;
-        if (ok(mid)) lo = mid;
-        else hi = mid - 1;
-      }
-      max = lo;
-    }
-  } else {
+  // A length is found by halving: allowed maximums run from the smallest that works up to the top, allowed minimums from the bottom up to the largest that works.
+  if (f.name === 'max-length') min = bound(k.min, k.max, ok) ?? k.max + 1;
+  else if (f.name === 'min-length') max = bound(k.min, k.max, ok, true) ?? k.min - 1;
+  else {
     while (min <= max && !ok(min)) min++;
     while (max >= min && !ok(max)) max--;
   }
-  const why = (n: number) => {
-    if (n < k.min || n > k.max) return undefined;
-    const problems = problemsWith(withField(a, f, n));
-    return problems.length ? reasonFor(problems, withField(a, f, n), [f.name], where) : undefined;
-  };
+  // Just past either end of what is allowed there is always a reason.
+  const why = (n: number) => whyNot(withField(a, f, n), [f.name], where)!;
   const initial = fallback >= min && fallback <= max ? fallback : fallback < min ? min : max;
   return {
     kind: 'number',
@@ -492,8 +423,8 @@ function numberShape(f: CliField, a: Answers, where: Where, message: string, fal
     min,
     max,
     initial,
-    ...(min > k.min ? { below: why(min - 1)! } : {}),
-    ...(max < k.max ? { above: why(max + 1)! } : {}),
+    ...(min > k.min ? { below: why(min - 1) } : {}),
+    ...(max < k.max ? { above: why(max + 1) } : {}),
     limits: { min: k.min, max: k.max },
     apply: (x, n) => withField(x, f, n),
   };
@@ -510,8 +441,7 @@ function symbolsShape(f: CliField, a: Answers, where: Where, message: string, fa
     validate(value) {
       const parsed = parseValue(f, value);
       if (!parsed.ok) return `The symbols ${parsed.error.replace('with --spaces (spaces: true)', 'by the Spaces question')}.`;
-      const problems = problemsWith(apply(a, value));
-      return problems.length ? reasonFor(problems, apply(a, value), [f.name], where) : undefined;
+      return whyNot(apply(a, value), [f.name], where);
     },
     apply,
   };

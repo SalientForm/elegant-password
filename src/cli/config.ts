@@ -4,9 +4,10 @@
 // what is expected, in tep's words; written back with comments, atomically,
 // so a file is never left half-written.
 
-import { closeSync, fsyncSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import * as nodeFs from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { configFromYaml, type YamlProblem } from '../lib/config/yaml';
+import { plural } from '../lib/text';
 import { CliError, configError } from './errors';
 import { fieldsIn } from './fields';
 import { configLayer } from '../lib/config/resolve';
@@ -28,11 +29,6 @@ export interface LoadedConfig {
   file: string;
 }
 
-interface Issue {
-  line: number;
-  message: string;
-}
-
 /** Read and check a config file's text. Throws a config error (exit 4) listing every problem. */
 export function parseConfig(text: string, file: string): LoadedConfig {
   const read = configFromYaml(text, { output: fieldsIn('output') });
@@ -41,7 +37,12 @@ export function parseConfig(text: string, file: string): LoadedConfig {
     if (p.code === 'empty') throw configError(`${file} is empty.`, `A tep config starts with "version: ${CONFIG_VERSION}". Run tep config to write one, or delete ${file}.`);
     if (p.code === 'too-big') throw tooBig(file, p.bytes);
   }
-  throw invalid(file, read.problems.map((p) => ({ line: p.line, message: worded(p) })), text.split(/\r?\n/));
+  // Every problem, in line order as the core gives them, each with its line quoted.
+  const lines = text.split(/\r?\n/);
+  throw configError(
+    `${file} is not a valid tep config (${plural(read.problems.length, 'problem')}):`,
+    ...read.problems.flatMap((p) => [`${file}:${p.line}: ${worded(p)}`, `    ${String(p.line).padStart(3)} | ${lines[p.line - 1] ?? ''}`]),
+  );
 }
 
 /** A problem in tep's words: the core words the ones that would name tep for no front end, and gives a code instead. */
@@ -56,15 +57,6 @@ function worded(p: YamlProblem): string {
     default:
       return p.message;
   }
-}
-
-/** Every problem in a file, one per line, with the line quoted. */
-function invalid(file: string, issues: Issue[], lines: string[]) {
-  const sorted = [...issues].sort((a, b) => a.line - b.line);
-  return configError(
-    `${file} is not a valid tep config (${sorted.length === 1 ? '1 problem' : `${sorted.length} problems`}):`,
-    ...sorted.flatMap((i) => [`${file}:${i.line}: ${i.message}`, `    ${String(i.line).padStart(3)} | ${lines[i.line - 1] ?? ''}`]),
-  );
 }
 
 /** A file far too big to be a config, by its size in bytes. */
@@ -85,20 +77,13 @@ export function layerOf(loaded: LoadedConfig): Layer {
 
 /** Read a config file from disk. A missing file named by -c, an unreadable one or a far too large one is a config error that says which. */
 export function readConfigFile(path: string, display = path): string {
-  let size: number;
   try {
-    const st = statSync(path);
+    const st = nodeFs.statSync(path);
     if (st.isDirectory()) throw configError(`${display} is a directory, not a config file.`, `Name the file itself, as in -c ${join(display, DEFAULT_CONFIG_FILE)}.`);
-    size = st.size;
+    if (st.size > MAX_CONFIG_BYTES) throw tooBig(display, st.size);
+    return nodeFs.readFileSync(path, 'utf8');
   } catch (e) {
-    if (e instanceof CliError) throw e;
-    throw fsError(e, display);
-  }
-  if (size > MAX_CONFIG_BYTES) throw tooBig(display, size);
-  try {
-    return readFileSync(path, 'utf8');
-  } catch (e) {
-    throw fsError(e, display);
+    throw e instanceof CliError ? e : fsError(e, display);
   }
 }
 
@@ -114,18 +99,8 @@ export const loadConfig = (path: string, display = path): LoadedConfig => parseC
 
 // ---------------------------------------------------------------- writing (the text itself: configText.ts)
 
-export interface WriteFs {
-  openSync: typeof openSync;
-  writeFileSync: typeof writeFileSync;
-  fsyncSync: typeof fsyncSync;
-  closeSync: typeof closeSync;
-  renameSync: typeof renameSync;
-  unlinkSync: typeof unlinkSync;
-  realpathSync?: typeof realpathSync;
-  statSync?: typeof statSync;
-}
-
-const realFs: WriteFs = { openSync, writeFileSync, fsyncSync, closeSync, renameSync, unlinkSync, realpathSync, statSync };
+/** What writing needs of the file system, for a test to stand in for: without the last two, the path is written as given, as a new file. */
+export type WriteFs = Pick<typeof nodeFs, 'openSync' | 'writeFileSync' | 'fsyncSync' | 'closeSync' | 'renameSync' | 'unlinkSync'> & Partial<Pick<typeof nodeFs, 'realpathSync' | 'statSync'>>;
 
 /**
  * Write `text` to `path` atomically: to a temporary file beside it, flushed
@@ -135,7 +110,7 @@ const realFs: WriteFs = { openSync, writeFileSync, fsyncSync, closeSync, renameS
  * a new one is 0644 (a config holds no secret). Messages name `display`,
  * the path as the user wrote it.
  */
-export function writeAtomic(path: string, text: string, fs: WriteFs = realFs, display = path): void {
+export function writeAtomic(path: string, text: string, fs: WriteFs = nodeFs, display = path): void {
   let target = path;
   let mode = 0o644;
   try {

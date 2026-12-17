@@ -8,7 +8,7 @@ import { ALL_FLAGS } from './flags';
 import { generateCommand } from './generate';
 import { CONFIG_HELP, generateHelp, OVERVIEW, UNINSTALL_HELP } from './help';
 import { Cancelled, type Io } from './io';
-import { closest } from '../lib/config/names';
+import { closest, meant } from '../lib/config/names';
 import { COLOR, PLAIN, useColor } from './output';
 import { renderError } from './report';
 import { uninstallCommand } from './uninstall';
@@ -52,8 +52,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     if (ALL_FLAGS.includes(command)) throw usageError(`a command comes before the flags, as in: tep g ${argv.join(' ')}`, 'Run "tep help" for the commands.');
     throw usageError(`"${command}" is not a flag of tep.`, 'Run "tep help" for the commands, or "tep help g" for the flags of tep g.');
   }
-  const near = closest(command, COMMANDS.flatMap((x) => x.names));
-  throw usageError(`"${command}" is not a tep command.${near ? ` Did you mean ${near}?` : ''}`, COMMAND_LIST);
+  throw usageError(`"${command}" is not a tep command.${meant(command, COMMANDS.flatMap((x) => x.names))}`, COMMAND_LIST);
 }
 
 /** How errors name the command: "tep g", "tep config", "tep uninstall", "tep help", or "tep". */

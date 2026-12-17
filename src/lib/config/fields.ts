@@ -11,7 +11,7 @@ import { lookupKey } from '../keyboard';
 import { PROFILE_LABELS } from '../modeProfiles';
 import { lowerFirst } from '../text';
 import { FIELD_LABELS, isSymbol, MIN_LENGTH, MAX_DIGITS, MAX_INITIALS, MAX_LENGTH, MAX_MADE_UP, MAX_SHORTHAND, MAX_SYMBOLS, MAX_TARGET_BITS, MAX_TWISTS, MAX_LOWERCASE, MAX_UPPERCASE } from '../validation';
-import { closest, slugOf } from './names';
+import { meant, slugOf } from './names';
 
 /** Where a setting lives in a configuration. */
 export type FieldGroup = 'rules' | 'options' | 'sentence';
@@ -158,32 +158,33 @@ export function shownValue(raw: unknown): string {
  */
 export function parseValue(f: FieldOf, raw: unknown): Parsed<unknown> {
   const shown = shownValue(raw);
+  const fail = (error: string): Parsed<unknown> => ({ ok: false, error });
+  /** The number written: a number as it is, or text that is all `digits`. */
+  const numberAs = (digits: RegExp) => (typeof raw === 'number' ? raw : typeof raw === 'string' && digits.test(raw.trim()) ? Number(raw.trim()) : Number.NaN);
   const k = f.kind;
   switch (k.type) {
     case 'int': {
-      const n = typeof raw === 'number' ? raw : typeof raw === 'string' && /^-?\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN;
-      if (!Number.isInteger(n)) return { ok: false, error: `must be a whole number from ${k.min} to ${k.max}; found ${shown}` };
-      if (n < k.min || n > k.max) return { ok: false, error: `must be from ${k.min} to ${k.max}; found ${n}` };
+      const n = numberAs(/^-?\d+$/);
+      if (!Number.isInteger(n)) return fail(`must be a whole number from ${k.min} to ${k.max}; found ${shown}`);
+      if (n < k.min || n > k.max) return fail(`must be from ${k.min} to ${k.max}; found ${n}`);
       return { ok: true, value: n };
     }
     case 'bool':
-      if (typeof raw === 'boolean') return { ok: true, value: raw };
-      return { ok: false, error: `must be true or false; found ${shown}` };
+      return typeof raw === 'boolean' ? { ok: true, value: raw } : fail(`must be true or false; found ${shown}`);
     case 'choice': {
       const values = k.choices.map((c) => c.value);
-      const typed = typeof raw === 'string' ? raw.trim().toLowerCase() : undefined;
-      if (typed !== undefined && values.includes(typed)) return { ok: true, value: typed };
-      if (typed !== undefined && f.name === 'shrink' && typed === KEEP_NAME) return { ok: true, value: KEEP.value }; // the app's word for it
-      const near = typed !== undefined ? closest(typed, values) : undefined;
-      return { ok: false, error: `must be one of ${values.join(', ')}; found ${shown}${near ? `. Did you mean ${near}?` : ''}` };
+      const typed = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+      if (values.includes(typed)) return { ok: true, value: typed };
+      if (f.name === 'shrink' && typed === KEEP_NAME) return { ok: true, value: KEEP.value }; // the app's word for it
+      return fail(`must be one of ${values.join(', ')}; found ${shown}${meant(typed, values, '. ')}`);
     }
     case 'symbols': {
-      if (typeof raw !== 'string') return { ok: false, error: `must be a string of symbols, such as "!@#$%"; found ${shown}` };
+      if (typeof raw !== 'string') return fail(`must be a string of symbols, such as "!@#$%"; found ${shown}`);
       const seen = new Set<string>();
       for (const c of raw) {
         const problem = symbolProblem(c);
-        if (problem) return { ok: false, error: `cannot include ${describeChar(c)}: ${problem}` };
-        if (seen.has(c)) return { ok: false, error: `lists "${c}" twice` };
+        if (problem) return fail(`cannot include ${describeChar(c)}: ${problem}`);
+        if (seen.has(c)) return fail(`lists "${c}" twice`);
         seen.add(c);
       }
       return { ok: true, value: raw };
@@ -191,34 +192,25 @@ export function parseValue(f: FieldOf, raw: unknown): Parsed<unknown> {
     case 'separator': {
       const named = SEPARATOR_NAMES.find((s) => s.name === raw);
       if (named) return { ok: true, value: named.value };
-      if (typeof raw !== 'string' || [...raw].length !== 1) {
-        const near = typeof raw === 'string' ? closest(raw, separatorNames) : undefined;
-        return { ok: false, error: `must be ${separatorNames.join(', ')}, or one symbol such as "${SEPARATOR_EXAMPLE}"; found ${shown}${near ? `. Did you mean ${near}?` : ''}` };
-      }
+      if (typeof raw !== 'string' || [...raw].length !== 1) return fail(`must be ${separatorNames.join(', ')}, or one symbol such as "${SEPARATOR_EXAMPLE}"; found ${shown}${meant(typeof raw === 'string' ? raw : '', separatorNames, '. ')}`);
       const problem = symbolProblem(raw);
-      if (problem) return { ok: false, error: `must be ${separatorNames.join(', ')}, or one symbol; ${problem}` };
-      return { ok: true, value: raw };
+      return problem ? fail(`must be ${separatorNames.join(', ')}, or one symbol; ${problem}`) : { ok: true, value: raw };
     }
     case 'strength': {
-      const names = STRENGTH_NAMES.map((s) => s.name);
-      if (typeof raw === 'string') {
-        const named = STRENGTH_NAMES.find((s) => s.name === raw)?.bits ?? STRENGTH_ALIASES.get(raw);
-        if (named !== undefined) return { ok: true, value: named };
-        if (!/^\d+(\.\d+)?$/.test(raw.trim())) {
-          const near = closest(raw, STRENGTH_INPUTS);
-          return { ok: false, error: `must be ${names.join(', ')}, or a number of bits from 0 to ${MAX_TARGET_BITS}; found ${shown}${near ? `. Did you mean ${near}?` : ''}` };
-        }
-      }
-      const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.trim()) : Number.NaN;
-      if (!Number.isFinite(n)) return { ok: false, error: `must be ${names.join(', ')}, or a number of bits from 0 to ${MAX_TARGET_BITS}; found ${shown}` };
-      if (n < 0 || n > MAX_TARGET_BITS) return { ok: false, error: `must be from 0 to ${MAX_TARGET_BITS} bits; found ${n}` };
+      const expected = `must be ${STRENGTH_NAMES.map((s) => s.name).join(', ')}, or a number of bits from 0 to ${MAX_TARGET_BITS}; found ${shown}`;
+      const named = typeof raw === 'string' ? (STRENGTH_NAMES.find((s) => s.name === raw)?.bits ?? STRENGTH_ALIASES.get(raw)) : undefined;
+      if (named !== undefined) return { ok: true, value: named };
+      const n = numberAs(/^\d+(\.\d+)?$/);
+      if (typeof raw === 'string' && Number.isNaN(n)) return fail(`${expected}${meant(raw, STRENGTH_INPUTS, '. ')}`);
+      if (!Number.isFinite(n)) return fail(expected);
+      if (n < 0 || n > MAX_TARGET_BITS) return fail(`must be from 0 to ${MAX_TARGET_BITS} bits; found ${n}`);
       return { ok: true, value: n };
     }
     case 'target-length': {
       if (raw === 'none' || raw === 'max' || raw === null) return { ok: true, value: null }; // none: toward the maximum length, as the app's "max" says
       const { min, max } = TARGET_LENGTH_RANGE;
-      const n = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN;
-      if (!Number.isInteger(n) || n < min || n > max) return { ok: false, error: `must be none or a whole number from ${min} to ${max}; found ${shown}` };
+      const n = numberAs(/^\d+$/);
+      if (!Number.isInteger(n) || n < min || n > max) return fail(`must be none or a whole number from ${min} to ${max}; found ${shown}`);
       return { ok: true, value: n };
     }
   }
