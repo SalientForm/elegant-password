@@ -2330,7 +2330,7 @@ test.describe('tep config', () => {
     expect(breakers(report.suggestions.map((s) => s.password), TYPICAL)).toEqual([]);
   });
 
-  test('tep config with other answers writes them to the file named, and tep g -c makes passwords from it', { tag: '@feature:tep-cli' }, async () => {
+  test('tep config with other answers writes them to the file named, tep g -c makes passwords from it, and the library reads it', { tag: ['@feature:tep-cli', '@feature:library'] }, async () => {
     test.skip(!PTY, NEEDS_PTY);
     const cwd = tmp();
     const t = terminal(['config', 'bank.yml'], { cwd });
@@ -2377,6 +2377,8 @@ test.describe('tep config', () => {
     const report = json(['g', '-c', 'bank.yml', '-q'], { cwd });
     expect({ typingMode: report.typingMode, sort: report.sort, count: report.suggestions.length }).toEqual({ typingMode: 'two-finger', sort: 'strength', count: 3 });
     expect(breakers(report.suggestions.map((s) => s.password), SITES['short-max-16']!)).toEqual([]);
+    // The library reads the same file: the output section is the command line's, so the configuration is the rest.
+    expect(lib.configFromYaml(fs.readFileSync(path.join(cwd, 'bank.yml'), 'utf8'))).toEqual({ ok: true, config: { version: 2, 'app-mode': 'sentences', 'typing-mode': 'two-finger', site: 'short-max-16' } });
   });
 
   test('tep config asks each rule and each option one by one when told to, and writes every one of them', { tag: '@feature:tep-cli' }, async () => {
@@ -3358,10 +3360,18 @@ test.describe('the library', () => {
     expect(lib.configFromYaml('version: 2\nrules: [\n')).toEqual({ ok: false, problems: [{ line: 3, message: 'Flow sequence in block collection must be sufficiently indented and end with a ]' }] });
     // A pair half written, or a value that is not plain, is a problem with its line, as it is for tep.
     for (const [content, problems] of HALF_WRITTEN) {
-      expect({ content, ...lib.configFromYaml(content) }).toMatchObject({ content, ok: false, problems: problems.map(([line, message]) => ({ line, message: message.replace(TOP_LEVEL_KEYS, LIBRARY_KEYS) })) });
+      expect({ content, ...lib.configFromYaml(content) }).toMatchObject({ content, ok: false, problems: problems.map(([line, message]) => ({ line, message })) });
     }
-    // A tep.yml with the command line's output section is not a configuration for the library.
-    expect(lib.configFromYaml(BANK)).toEqual({ ok: false, problems: [{ path: 'output', line: 4, message: `unknown key "output" in the top level. ${LIBRARY_KEYS}` }] });
+    // A tep.yml may hold the command line's output section: it is checked as tep checks it, and is no part of the configuration.
+    expect(lib.configFromYaml(BANK)).toEqual({ ok: true, config: { version: 2, 'typing-mode': 'two-finger', site: 'short-max-16' } });
+    expect(lib.configFromYaml('version: 2\noutput:\n  count: 99\n  sort: random\n')).toEqual({
+      ok: false,
+      problems: [
+        { path: 'output.count', line: 3, message: 'output.count must be from 1 to 20; found 99.' },
+        { path: 'output.sort', line: 4, message: 'output.sort must be one of memorability, difficulty, strength; found "random".' },
+      ],
+    });
+    expect(lib.configFromYaml('version: 2\noutput:\n  order: strength\n')).toEqual({ ok: false, problems: [{ path: 'output.order', line: 3, message: 'unknown key "order" in output. The keys there are: count, sort.' }] });
   });
 
   test('configToYaml writes a configuration as tep.yml text with comments, which configFromYaml reads back', { tag: '@feature:library' }, () => {

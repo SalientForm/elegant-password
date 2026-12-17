@@ -86,8 +86,9 @@ threads.
   - `settings` is opaque: pass it to `generate`.
 - `readRulesText(text)` reads pasted sign-up text ("8 to 20 characters, one symbol") as `rules` values in config keys,
   ready to merge into a configuration, with what it `understood` and what is `unsupported`.
-- `configFromYaml(text)` reads `tep.yml` text: the configuration, or every problem with its line and key path.
-  `configToYaml(config)` writes it, with comments, as `tep config` does.
+- `configFromYaml(text)` reads `tep.yml` text: the configuration, or every problem with its line and key path. A file
+  `tep config` wrote may have an `output` section, the command line's own: it is checked as `tep` checks it and left
+  out of the configuration. `configToYaml(config)` writes a configuration, with comments, as `tep config` does.
 
 ### Generating
 

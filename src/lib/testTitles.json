@@ -372,7 +372,7 @@
       },
       {
         "kind": "test",
-        "title": "tep config with other answers writes them to the file named, and tep g -c makes passwords from it"
+        "title": "tep config with other answers writes them to the file named, tep g -c makes passwords from it, and the library reads it"
       },
       {
         "kind": "test",
@@ -5206,6 +5206,10 @@
       {
         "kind": "test",
         "title": "read a version 1 file as version 2"
+      },
+      {
+        "kind": "test",
+        "title": "read a tep.yml with tep's own output section: checked as tep checks it, and left out of the configuration"
       },
       {
         "kind": "test",

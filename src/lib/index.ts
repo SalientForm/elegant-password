@@ -19,7 +19,7 @@
 import { APP_MODES as APP_MODE_LIST } from './appModes';
 import { SEPARATOR_KINDS } from './choices';
 import { checkConfig } from './config/check';
-import { APP_MODE_NAMES, fieldsIn, FIELDS as CONFIG_FIELDS, formatValue, keyPath, lookup, MODE_NAMES, reqField, SEPARATOR_NAMES, SITE_NAMES, slugOf, STRENGTH_NAMES, type ConfigField } from './config/fields';
+import { APP_MODE_NAMES, fieldsIn, FIELDS as CONFIG_FIELDS, formatValue, keyPath, lookup, MODE_NAMES, OUTPUT_KINDS, reqField, SEPARATOR_NAMES, SITE_NAMES, slugOf, STRENGTH_NAMES, type ConfigField } from './config/fields';
 import { CONFIG_VERSION, configToJson, configToText, type Config, type ConfigValue } from './config/json';
 import { changedOptions, configLayer, emptyLayer, layerSettings, unusedNote } from './config/resolve';
 import { configFromYaml as readYaml } from './config/yaml';
@@ -250,9 +250,17 @@ export function configToYaml(config: Config): string {
   return configToText(checked.config);
 }
 
-/** A configuration read from YAML text, as its JSON form at the current version, or every problem with its line. */
+/** tep's own section of a tep.yml, by name with its fields, as the reader takes a front end's sections. */
+const TEP_SECTIONS = { output: Object.entries(OUTPUT_KINDS).map(([name, kind]) => ({ name, kind })) };
+
+/**
+ * A configuration read from YAML text, as its JSON form at the current
+ * version, or every problem with its line. The text may be a tep.yml as
+ * tep config writes it: its `output` section, tep's own, is checked as tep
+ * checks it and left out, since a configuration has none.
+ */
 export function configFromYaml(text: string): { ok: true; config: Config } | { ok: false; problems: { path?: string; line: number; message: string }[] } {
-  const read = readYaml(text);
+  const read = readYaml(text, TEP_SECTIONS);
   if (read.ok) return { ok: true, config: configToJson(read.config) };
   return { ok: false, problems: read.problems.map((p) => ({ ...(p.path ? { path: p.path } : {}), line: p.line, message: p.message })) };
 }

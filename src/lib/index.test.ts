@@ -268,6 +268,21 @@ describe('configToYaml and configFromYaml', () => {
     expect(configFromYaml('version: 1\nmode: quick\nrules:\n  max-length: 20\n')).toEqual({ ok: true, config: { version: 2, 'typing-mode': 'quick', rules: { 'max-length': 20 } } });
   });
 
+  it('read a tep.yml with tep\'s own output section: checked as tep checks it, and left out of the configuration', () => {
+    expect(configFromYaml('version: 2\ntyping-mode: two-finger\noutput:\n  count: 3\n  sort: strength\n')).toEqual({ ok: true, config: { version: 2, 'typing-mode': 'two-finger' } });
+    expect(configFromYaml('version: 2\noutput:\n')).toEqual({ ok: true, config: { version: 2 } });
+    expect(configFromYaml('version: 2\noutput:\n  count: 99\n  sort: random\n')).toEqual({
+      ok: false,
+      problems: [
+        { path: 'output.count', line: 3, message: 'output.count must be from 1 to 20; found 99.' },
+        { path: 'output.sort', line: 4, message: 'output.sort must be one of memorability, difficulty, strength; found "random".' },
+      ],
+    });
+    expect(configFromYaml('version: 2\noutput:\n  order: strength\n')).toEqual({ ok: false, problems: [{ path: 'output.order', line: 3, message: 'unknown key "order" in output. The keys there are: count, sort.' }] });
+    // As plain data a configuration has no output: the section is the file's, not the configuration's.
+    expect(resolveConfig({ version: 2, output: { count: 3 } })).toMatchObject({ ok: false, problems: [{ keys: ['output'] }] });
+  });
+
   it('give every problem with its line and key path', () => {
     const r = configFromYaml('version: 2\nrules:\n  max-length: 999\n  min-digits: lots\n');
     expect(r.ok).toBe(false);
