@@ -234,13 +234,13 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 ## Files
 
 - `words.ts`: word pools per part of speech
-- `keyboard.ts`: QWERTY model and typing cost
+- `keyboard.ts`: QWERTY model, typing cost, and the one walk over a text's key moves
 - `ease.ts`: deliberate swaps for typing ease
-- `grammar.ts`: sentence templates and comfort-filtered pools
+- `grammar.ts`: sentence templates, every shape a sentence is drawn in, and comfort-filtered pools
 - `lengthModel.ts`: exact counting and uniform sampling under length limits
-- `requirements.ts`: the plain types a site's requirements are written with (a separator, one rule's check)
 - `generate.ts`: drawing a sentence: plan selection, exact counting of the draw
-- `validation.ts`: the shape of a site's requirements, the defaults and labels, every contradiction in a set of them, each with a code, and the checks a finished password must pass
+- `validation.ts`: the shape of a site's requirements and the plain types they are written with, the defaults and
+  labels, every contradiction in a set of them, each with a code, and the checks a finished password must pass
 - `consistency.ts`: contradictions including what only planning finds, and the unreachable-target warning
 - `twists.ts`, `mappingSettings.ts`: the 64 mappings, exact twist counting, and which are on
 - `fromSentence.ts`: fitting, the one engine that makes every password from a sentence, drawn or the user's own
@@ -249,15 +249,18 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 - `difficulty.ts`: the difficulty rubric
 - `score.ts`: cold scoring of a password from its hint: memorability, difficulty, and the session's bits
 - `strength.ts`: the Strength and Raw scores, from the password alone
+- `common.ts`, `commonPasswords.ts`: a password's rank among the most common passwords, and the list
 - `engine.ts`: generation as one pure function of plain inputs: draw when there is no sentence, then fit
 - `fitFixes.ts`: when no password can be made, the single changes that would make some, each tried twice with the
   engine
-- `pipeline.ts`: settings to engine inputs, and suggestions as shown (rescored for the typing mode, ordered)
-- `readings.ts`: how the four scores read (badge label, figure, band, sentence)
-- `choices.ts`: the choice lists and their words (comfort, separators, sort orders)
+- `pipeline.ts`: settings to engine inputs, and suggestions as shown (rescored for the typing mode, put in one of the
+  sort orders); how long one piece of work may take before it is a failure (2 s), for both front ends
+- `readings.ts`: a password's four scores and how they read (badge label, figure, band, sentence), and how long an
+  attacker needs for the bits
+- `choices.ts`: the choice lists and their words (app modes, comfort, separators, sort orders)
 - `explain.ts`: the card's "Why?" sentences, shared with `tep g --explain`
-- `budget.ts`: how long one piece of work may take before it is a failure (2 s), for both front ends
-- `random.ts`, `text.ts`, `sort.ts`, `typingTest.ts`, `fluff.ts`: randomness, text helpers, the sort orders, the typing
-  test's maths, padding
+- `zxcvbnReading.ts`: the zxcvbn library's crack time read as one of four words
+- `cache.ts`: the one memo (per object) and the one capped cache (per text) the modules share
+- `random.ts`, `text.ts`, `typingTest.ts`, `fluff.ts`: randomness, text helpers, the typing test's maths, padding
 - `devStats.ts`, `testRandom.ts`: measurement and seeded randomness for the tests and `pnpm stats`
 - `index.ts`, `config/`, `zxcvbnEntry.ts`: the library's entry (its whole API) and its config format

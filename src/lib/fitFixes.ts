@@ -30,7 +30,7 @@ export interface FitFixOptions {
   budgetMs?: number;
 }
 
-/** How long the search may take by default: half the core's line for slow work (budget.ts's SLOW_MS), on a typical laptop. */
+/** How long the search may take by default: half the core's line for slow work (pipeline.ts's SLOW_MS), on a typical laptop. */
 export const FIT_FIXES_BUDGET_MS = 1000;
 
 /**
