@@ -241,6 +241,16 @@ away, not a dropped word. Only the bits see the session's list, when they
 count where the swaps could have landed (one custom swap makes the count
 run over 65 mappings, not 64).
 
+The count, like the draw it mirrors, writes out one word's swapped spellings
+only within a fixed budget (`SPELLING_BUDGET` in `twists.ts`: spellings ×
+the word's letters, 524,288 characters). A word past it takes one swap fewer
+until it fits: three swaps on any word up to some 20 letters, two up to some
+40, one beyond, none on a word of several hundred swap letters. What is left
+out are the placements with more swaps on that one word, in the draw and in
+the count alike, so the bits stay exact for what the tool can draw and are
+never above what no limit would give, and the work for one password or one
+batch is bounded whatever the text.
+
 What the bits deliberately leave out: the length limits (not knowable cold,
 so a card's figure can sit above the plan's exact figure), whether
 deliberate swaps were on (both comfort rankings are tried and the lower

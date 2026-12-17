@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_SENTENCE_OPTIONS, fromSentence, type SentenceOptions } from './fromSentence';
+import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
+import { SLOW_MS } from './pipeline';
+import { passwordScores } from './readings';
+import { clearScoreCaches } from './score';
+import { seeded } from './testRandom';
+import { MAX_HINT_LENGTH } from './text';
+import { cachedSpellingCount, VARIANT_CACHE_LIMIT } from './twists';
+import { MAX_LENGTH } from './validation';
+
+// The adversarial sweep. Every input here is within what the fields hold (a password of MAX_LENGTH characters, a
+// sentence of MAX_HINT_LENGTH) and once ran for seconds, for ever, or out of memory: the work grew with the length of
+// one word to the power of the swaps found (items 1, N2, N3).
+// Each case is one piece of work for the page, so each must end inside SLOW_MS, the line past which the app reports
+// slow work. That line is far above what they take (the slowest some 300 ms where this was written, most under 50),
+// so the clock fails only when the work is unbounded again; the bound itself is counted in twists.test.ts.
+
+/** How long the work took, from cold caches, and that what it kept is within the cache's cap. */
+function timed(work: () => unknown): number {
+  clearScoreCaches();
+  const started = performance.now();
+  work();
+  const ms = performance.now() - started;
+  expect(cachedSpellingCount()).toBeLessThanOrEqual(VARIANT_CACHE_LIMIT);
+  return ms;
+}
+
+/** The tester's reading of a password, with its hint or from its text alone. */
+const scoring = (password: string, hint?: string) => () => {
+  expect(password.length).toBeLessThanOrEqual(MAX_LENGTH);
+  const scores = passwordScores(password, hint, 'ten-finger');
+  expect(Number.isFinite(scores.strength) && scores.difficulty.score >= 0).toBe(true);
+};
+
+/** A batch from the user's own sentence. */
+const fitting = (sentence: string, req: Partial<Requirements> = {}, opts: Partial<SentenceOptions> = {}) => () => {
+  expect(sentence.length).toBeLessThanOrEqual(MAX_HINT_LENGTH);
+  const r = fromSentence(sentence, { ...DEFAULT_REQUIREMENTS, ...req }, { ...DEFAULT_SENTENCE_OPTIONS, ...opts }, { rng: seeded(7) });
+  expect(r.suggestions.length).toBeGreaterThan(0);
+  for (const s of r.suggestions) expect(s.checks.every((c) => c.met), s.password).toBe(true);
+};
+
+/** Each swappable letter of a word swapped the first way that comes: a password that reads back with many swaps. */
+const swapped = (word: string) => word.replace(/a/g, '@').replace(/s/g, '$').replace(/i/g, '1').replace(/e/g, '3').replace(/o/g, '0').replace(/t/g, '+').replace(/l/g, '!');
+/** `n` letters, every one with swaps, no two words alike. */
+const heavy = (n: number, salt = 0) => Array.from({ length: n }, (_, i) => 'sailteogbzchx'[(i * 7 + salt * 3 + ((i * i) % 5)) % 13]).join('');
+
+describe('bounded work on any input: the adversarial sweep', () => {
+  it('reads the triaged passwords that froze or killed the tab (items 1 and N2), each inside the line for slow work', () => {
+    const cases: Record<string, () => void> = {
+      'long passphrase after three swapped words': scoring('P@ssw0rd-T!g3r-M0nk3y-thisismyverylongpassphrasethatnobodywilleverguess'),
+      'a 20-letter word after four swapped words': scoring('c0rr3ct-h0rs3-b@tt3ry-st@pl3-internationalization'),
+      'the same with its hint': scoring('c0rr3ct-h0rs3-b@tt3ry-st@pl3-internationalization', 'correct horse battery staple internationalization'),
+      'a swapped word nine times': scoring('Ass@ss1nates-'.repeat(9)),
+      'a swapped word six times': scoring('M1ss!ssippi '.repeat(6)),
+      "item 1's password, words run together to 128 characters": scoring('2990spacedOsentenzherestickersgarlandstomatoesmanateesmammothstrophiestrolleyswarriorstouristsvulturesthimblesbranchesbuttonspre'),
+    };
+    for (const [name, work] of Object.entries(cases)) expect(timed(work), name).toBeLessThan(SLOW_MS);
+  });
+
+  it('fits the triaged sentences that ran out of memory (items 1 and N3), each inside the line for slow work', () => {
+    const cases: Record<string, () => void> = {
+      'one letter 60 times': fitting(`${'a'.repeat(60)} hmm`, { maxLength: 128 }, { shrink: 'none' }),
+      'a word of swap letters eight times over, as one word': fitting(`${'sassiest'.repeat(8)} is one word`, { maxLength: 128 }, { shrink: 'none' }),
+      'one letter 126 times': fitting(`${'a'.repeat(126)} bb`, { maxLength: 128 }, { shrink: 'none' }),
+      'the same at the most swaps and the most passwords': fitting(`${'a'.repeat(126)} bb`, { maxLength: 128, twists: 3, count: 20 }, { shrink: 'none' }),
+      "item 1's rules: 128 characters exactly, four digits, three swaps, no spaces": fitting('spaced out sentence here', { minLength: 128, maxLength: 128, minDigits: 4, allowedSymbols: '@', allowSpaces: false, twists: 3 }),
+    };
+    for (const [name, work] of Object.entries(cases)) expect(timed(work), name).toBeLessThan(SLOW_MS);
+  });
+
+  it('reads a word of nothing but swap letters at any length to 128, plain or swapped, with its hint or without', () => {
+    for (const n of [1, 2, 3, 5, 8, 10, 11, 13, 16, 17, 21, 26, 34, 55, 89, 128]) {
+      const word = heavy(n);
+      expect(timed(scoring(word)), `${n} letters`).toBeLessThan(SLOW_MS);
+      expect(timed(scoring(swapped(word))), `${n} letters, swapped`).toBeLessThan(SLOW_MS);
+      expect(timed(scoring(swapped(word), word)), `${n} letters, swapped, with its hint`).toBeLessThan(SLOW_MS);
+    }
+    expect(timed(scoring('a'.repeat(128), 'a'.repeat(128))), 'one letter 128 times').toBeLessThan(SLOW_MS);
+  });
+
+  it('reads passwords of swap symbols and of repeated blocks against the longest hints', () => {
+    const tenLetterWords = Array.from({ length: 58 }, (_, i) => heavy(10, i)).join(' ');
+    const blocks = Array.from({ length: 11 }, (_, i) => swapped(heavy(10, i)));
+    const cases: Record<string, () => void> = {
+      'only the symbol a swap makes': scoring('@'.repeat(128)),
+      'only swap symbols and digits': scoring('$5z'.repeat(42), 's'.repeat(640)),
+      'a symbol against 58 different words': scoring('@'.repeat(128), tenLetterWords),
+      'a symbol against one word 58 times': scoring('@'.repeat(128), `${heavy(10)} `.repeat(58)),
+      'eleven swapped words, with their hint': scoring(blocks.join('-'), tenLetterWords),
+      'eleven swapped words run together, from the text alone': scoring(blocks.join('')),
+      'a word of swap letters 80 times in the hint': scoring(swapped('sassiest').repeat(16), 'sassiest '.repeat(80)),
+    };
+    for (const [name, work] of Object.entries(cases)) expect(timed(work), name).toBeLessThan(SLOW_MS);
+  });
+
+  it('fits sentences of long words of swap letters at the most swaps', () => {
+    const cases: Record<string, () => void> = {
+      'one word of 128 swap letters': fitting(heavy(128), { maxLength: 128, twists: 3 }, { shrink: 'none' }),
+      'one word as long as a sentence may be': fitting(heavy(MAX_HINT_LENGTH), { maxLength: 128, twists: 3 }),
+      'twelve ten-letter words': fitting(Array.from({ length: 12 }, (_, i) => heavy(10, i)).join(' '), { maxLength: 128, twists: 3 }, { shrink: 'none' }),
+      'two long real words': fitting('supercalifragilisticexpialidocious antidisestablishmentarianism', { maxLength: 128, twists: 3 }, { shrink: 'none' }),
+    };
+    for (const [name, work] of Object.entries(cases)) expect(timed(work), name).toBeLessThan(SLOW_MS);
+  });
+});

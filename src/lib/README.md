@@ -147,6 +147,11 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   switchable, plus your own.
   - Mapping choices are saved in localStorage.
   - Twist strength is counted exactly from the number of distinct ways the twists could land.
+  - One word's swapped spellings are written out only within a fixed budget (`SPELLING_BUDGET` in `twists.ts`:
+    spellings × the word's letters, 524,288 characters). A word past it takes fewer swaps: three on any word up to
+    some 20 letters, two to some 40, one beyond. The draw and the count leave out the same placements, so the count
+    stays exact for what can be drawn and is never above what no limit would give, and any password of 128
+    characters or sentence of 512 is scored and fitted in bounded time and memory.
   - A swap whose letters are in no word of the sentence in the box, generated or your own, is greyed out, as it cannot
     apply.
 - **Deliberate swaps for typing ease** (on by default). Instead of being filtered out, a word with a same-finger jump

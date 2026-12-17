@@ -4029,6 +4029,35 @@
     ]
   },
   {
+    "file": "src/lib/adversarial.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "bounded work on any input: the adversarial sweep"
+      },
+      {
+        "kind": "test",
+        "title": "reads the triaged passwords that froze or killed the tab (items 1 and N2), each inside the line for slow work"
+      },
+      {
+        "kind": "test",
+        "title": "fits the triaged sentences that ran out of memory (items 1 and N3), each inside the line for slow work"
+      },
+      {
+        "kind": "test",
+        "title": "reads a word of nothing but swap letters at any length to 128, plain or swapped, with its hint or without"
+      },
+      {
+        "kind": "test",
+        "title": "reads passwords of swap symbols and of repeated blocks against the longest hints"
+      },
+      {
+        "kind": "test",
+        "title": "fits sentences of long words of swap letters at the most swaps"
+      }
+    ]
+  },
+  {
     "file": "src/lib/choices.test.ts",
     "titles": [
       {
@@ -6307,11 +6336,39 @@
       },
       {
         "kind": "group",
+        "title": "the limit on one word's spellings"
+      },
+      {
+        "kind": "test",
+        "title": "gives a word every spelling of up to three swaps while writing them out is within SPELLING_BUDGET"
+      },
+      {
+        "kind": "test",
+        "title": "gives a longer word fewer swaps, and every spelling of that many: never a part of them"
+      },
+      {
+        "kind": "test",
+        "title": "never counts more than there would be with no limit, and counts exactly what a draw chooses from"
+      },
+      {
+        "kind": "test",
+        "title": "is asked for in bounded work whatever the word: all swap letters, every length to 128, any number of swaps"
+      },
+      {
+        "kind": "group",
         "title": "the spelling cache"
       },
       {
         "kind": "test",
-        "title": "keeps at most VARIANT_CACHE_LIMIT spellings for one mapping list, however many words it is asked about"
+        "title": "keeps at most VARIANT_CACHE_LIMIT spellings, however many words it is asked about: the ones asked about last"
+      },
+      {
+        "kind": "test",
+        "title": "keeps a word that is asked about again while others come and go"
+      },
+      {
+        "kind": "test",
+        "title": "shares a word between lists that have the same swaps for it, as the lists for two separators do"
       }
     ]
   },
