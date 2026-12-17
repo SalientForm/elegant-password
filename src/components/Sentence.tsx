@@ -2,10 +2,9 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } fro
 import { LENGTH_TAG_CHOICES, SHRINK_CHOICES } from '../lib/choices';
 import { MIN_WORD, totalTagNumber, type LengthTag } from '../lib/fluff';
 import { lengthTagSymbol, SHRINK_FROM_RANGE, TAG_SYMBOLS, TARGET_LENGTH_RANGE, type SentenceOptions } from '../lib/fromSentence';
-import { comfortableSymbols, type Requirements, type Suggestion } from '../lib/generate';
+import { comfortableSymbols, type Requirements } from '../lib/generate';
 import { MAX_HINT_LENGTH } from '../lib/text';
-import { Check, NumberField, Segmented } from './NumberField';
-import { observeResize } from './resize';
+import { Check, NumberField, observeResize, onEnter, PLAIN_TEXT, Segmented } from './controls';
 
 interface FittingProps {
   options: SentenceOptions;
@@ -137,56 +136,13 @@ export function SentenceField({ value, onChange, onSubmit, describedBy, ref }: S
       className="sentence-text"
       data-testid="sentence"
       rows={1}
-      spellCheck={false}
-      autoComplete="off"
-      autoCorrect="off"
-      autoCapitalize="off"
+      {...PLAIN_TEXT}
       placeholder="Type a sentence of your own, or generate one"
       aria-describedby={describedBy}
       value={value}
       onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, ' '))}
       maxLength={MAX_HINT_LENGTH}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.nativeEvent.isComposing) { // Enter that accepts an IME candidate is the composition's, not a submit
-          e.preventDefault();
-          e.stopPropagation();
-          onSubmit?.();
-        }
-      }}
+      onKeyDown={onEnter(() => onSubmit?.())}
     />
-  );
-}
-
-export function SentenceStrength({ suggestions, sentence, drawn = false }: { suggestions: Suggestion[]; sentence: string; drawn?: boolean }) {
-  const bits = suggestions.map((s) => s.bits);
-  const lo = Math.min(...bits);
-  const hi = Math.max(...bits);
-  return (
-    <section className="panel strength">
-      <h2>{drawn ? 'Bits for this sentence' : 'Bits for your sentence'}</h2>
-      <p className="sentence-text sentence-in-question" data-testid="sentence-in-question">
-        {sentence}
-      </p>
-      <p>
-        Counted from each password and {drawn ? 'its' : 'your'} sentence, for an attacker who knows this tool: a word on this tool's
-        lists counts as one pick from that list, any other word as English-like text, a capital initial as one letter,
-        a number as its digits, and the swaps as the number of ways they could have landed over the swaps in force.
-        That gives {lo === hi ? lo.toFixed(1) : `${lo.toFixed(1)}–${hi.toFixed(1)}`} bits here, this session's figure;
-        the Strength and Raw badges assume an attacker who does not know the tool.
-      </p>
-      {drawn ? (
-        <p className="hint">
-          The tool drew this sentence under earlier rules, and these rules would not draw its shape, so there is no plan
-          to count it against: the passwords are fitted to the rules all the same. Generate a new sentence for one these
-          rules draw.
-        </p>
-      ) : (
-        <p className="hint">
-          It is an estimate of the text, not of how guessable your sentence is to someone who knows you. A private, slightly
-          odd sentence of five or more words is good. Quotes, lyrics, proverbs and anything about you (names, pets, teams)
-          are weak, because attackers try them first, along with the usual swaps like <code>a → @</code>.
-        </p>
-      )}
-    </section>
   );
 }

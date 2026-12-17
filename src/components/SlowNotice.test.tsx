@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { dismissSlow, reportSlow } from '../state/slow';
-import { SlowNotice } from './SlowNotice';
+import { SlowNotice } from './ApplyBar';
 
 afterEach(() => {
   dismissSlow();

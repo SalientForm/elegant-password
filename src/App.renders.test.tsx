@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MEDIUM, NARROW } from './components/useMediaQuery';
+import { MEDIUM, NARROW } from './components/controls';
 
 // Each memoised component is swapped for a copy whose inner function counts its renders. The memo and its
 // comparison stay; only a render that gets past the memo is counted. Counts, never a clock.
@@ -19,12 +19,11 @@ const renders = vi.hoisted(() => {
   };
   return { counts, counting, count: (name: string) => counts.get(name) ?? 0 };
 });
-vi.mock('./components/SuggestionCard', async (original) => renders.counting('SuggestionCard', await original()));
+vi.mock('./components/SuggestionCard', async (original) => renders.counting('ListEntry', renders.counting('SuggestionCard', await original())));
 vi.mock('./components/StrengthPanel', async (original) => renders.counting('StrengthPanel', await original()));
 vi.mock('./components/RequirementsForm', async (original) => renders.counting('RequirementsForm', await original()));
 vi.mock('./components/TwistsPanel', async (original) => renders.counting('TwistsPanel', await original()));
 vi.mock('./components/SiteRules', async (original) => renders.counting('SiteRules', await original()));
-vi.mock('./components/ListEntry', async (original) => renders.counting('ListEntry', await original()));
 
 import { App } from './App';
 

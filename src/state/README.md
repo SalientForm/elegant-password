@@ -45,10 +45,10 @@ back as untrusted.
 ## Files
 
 - `PasswordsProvider.tsx`: the provider that owns state, persistence and generation
-- `configStore.ts`: the applied settings as one configuration, checked with the shared schema on load, and the move
-  from the earlier keys
-- `storage.ts`, `settingsStore.ts`, `sessionStore.ts`, `selectedStore.ts`, `mappingStore.ts`: persistence with
-  untrusted-input parsing (`settingsStore.ts` and `mappingStore.ts` also read the earlier keys, once)
-- `origin.ts`: whether the page is on the app's own origin, where secrets may be stored
+- `configStore.ts`: the applied settings as one configuration, checked with the shared schema on load; the suggestion
+  order and count beside it; and the earlier keys (the requirements, the sentence options, the typing mode, the
+  swaps), read once with their repairs and moved into it
+- `storage.ts`, `sessionStore.ts`, `selectedStore.ts`: persistence with untrusted-input parsing; `storage.ts` also
+  says whether the page is on the app's own origin, where secrets may be stored
 - `slow.ts`: work over 2 s reported as a failure, which `SlowNotice` shows until dismissed
-- `zxcvbnCheck.ts`: the zxcvbn reading, loaded when first needed
+- `zxcvbnCheck.ts`: the zxcvbn reading, loaded when first needed, and the hook that reads it for a password on screen

@@ -1,22 +1,17 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useZxcvbn } from './useZxcvbn';
-import { typingModeLabel, type Difficulty } from '../lib/difficulty';
+import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { criterionOf, LEVELS, typingModeLabel, type Difficulty, type TypingMode } from '../lib/difficulty';
 import { describeRemoved } from '../lib/ease';
+import type { SentenceKind } from '../lib/engine';
 import { capitalInitials, changedWordsOf, easedOf, twistKind, twistOptionsLine, typingLines } from '../lib/explain';
 import { roleLabel, type Suggestion } from '../lib/generate';
-import { ZXCVBN_BAND, ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LEVELS, ZXCVBN_VERSION, zxcvbnLine } from '../lib/zxcvbnReading';
-import { largeNumber, READING_ORDER, scoreReadings } from '../lib/readings';
+import { KEYBOARD_ROWS, lookupKey } from '../lib/keyboard';
+import { passwordScores } from '../lib/passwordScores';
+import { difficultyBand, largeNumber, READING_ORDER, scoreReadings } from '../lib/readings';
 import { MEMORABILITY, scoreCold } from '../lib/score';
-import { CopyButton } from './CopyButton';
-import { DifficultyTable } from './Difficulty';
-import { CheckIcon, ChevronUpIcon, InfoIcon, KeyboardIcon, PlusIcon } from './icons';
-import { KeyboardMap } from './KeyboardMap';
-import { InstantTip, TipGroup } from './InstantTip';
-import { PasswordText } from './PasswordText';
-import { observeResize } from './resize';
-import { TOUCH, useMediaQuery } from './useMediaQuery';
-import type { ZxcvbnState } from './useZxcvbn';
-import type { SentenceKind } from '../lib/engine';
+import { ZXCVBN_BAND, ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LEVELS, ZXCVBN_VERSION, zxcvbnLine } from '../lib/zxcvbnReading';
+import type { SelectedEntry } from '../state/selectedStore';
+import { useZxcvbn, type ZxcvbnState } from '../state/zxcvbnCheck';
+import { CheckIcon, ChevronUpIcon, CopyButton, IconButton, InfoIcon, InstantTip, KeyboardIcon, observeResize, PlusIcon, StackTable, TipGroup, TOUCH, TrashIcon, useMediaQuery } from './controls';
 
 interface BadgeProps {
   /** Strength: for an attacker who knows English and the usual habits, not this tool. */
@@ -97,6 +92,113 @@ export function ScoreBadges({ strength, raw, difficulty, memorability, zxcvbn, b
   );
 }
 
+interface PasswordTextProps {
+  password: string;
+  className?: string;
+  /** The element, for a Copy button's selection fallback. */
+  ref?: React.Ref<HTMLElement>;
+}
+
+/**
+ * A password on screen. Cut short by its column, it ends in an ellipsis and
+ * becomes a button: a click or tap (Enter or Space from the keyboard) shows
+ * the whole of it, wrapped onto as many lines as it needs, and the same
+ * click folds it back. One that fits is plain text. Nothing here copies:
+ * that is the Copy button's job on a touch screen, and the selection's on a
+ * desktop.
+ */
+export function PasswordText({ password, className = 'password', ref }: PasswordTextProps) {
+  const el = useRef<HTMLElement>(null);
+  useImperativeHandle(ref, () => el.current!);
+  const [cut, setCut] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  // A new password starts folded.
+  useEffect(() => setRevealed(false), [password]);
+  // Whether the column cuts it, measured again whenever it is resized; while it is shown whole there is nothing to measure.
+  useLayoutEffect(() => {
+    const node = el.current;
+    if (!node || revealed) return undefined;
+    const measure = () => setCut(node.scrollWidth > node.clientWidth + 1);
+    measure();
+    return observeResize(node, measure);
+  }, [password, revealed]);
+  const toggle = () => setRevealed((r) => !r);
+  const button = cut || revealed;
+  return (
+    <code
+      ref={el}
+      className={`${className}${revealed ? ' revealed' : ''}${button ? ' can-reveal' : ''}`}
+      {...(button
+        ? {
+            role: 'button',
+            tabIndex: 0,
+            'aria-expanded': revealed,
+            title: revealed ? 'Show less' : 'Show the whole password',
+            onClick: toggle,
+            onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                toggle();
+              }
+            },
+          }
+        : {})}
+    >
+      {password}
+    </code>
+  );
+}
+
+/** QWERTY board with the keys a password uses lit up, brighter for repeats. */
+function KeyboardMap({ text }: { text: string }) {
+  const uses = new Map<string, number>();
+  let shift = 0;
+  let space = 0;
+  for (const c of text) {
+    const k = lookupKey(c);
+    if (!k) continue;
+    if (k.shifted) shift++;
+    if (k.key.base === ' ') space++;
+    else uses.set(k.key.base, (uses.get(k.key.base) ?? 0) + 1);
+  }
+  const max = Math.max(1, ...uses.values());
+  const heat = (n = 0) => (n ? ({ '--heat': String(0.3 + (0.7 * n) / max) } as React.CSSProperties) : undefined);
+  const cls = (n: number, extra = '') => `key${extra}${n ? ' used' : ''}${n / max > 0.4 ? ' hot' : ''}`;
+
+  return (
+    <div className="keyboard" aria-hidden>
+      {KEYBOARD_ROWS.map((row, y) => (
+        <div className="krow" key={y} style={{ paddingLeft: `${row.offset * 1.9}em` }}>
+          {row.keys.map((k) => (
+            <span key={k} className={cls(uses.get(k) ?? 0)} style={heat(uses.get(k))}>
+              {k}
+            </span>
+          ))}
+        </div>
+      ))}
+      <div className="krow">
+        <span className={cls(shift, ' wide')} style={heat(shift)}>
+          shift
+        </span>
+        <span className={cls(space, ' space')} style={heat(space)}>
+          space
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** One password scored against each rubric criterion. */
+function DifficultyTable({ difficulty }: { difficulty: Difficulty }) {
+  const rows = difficulty.criteria.map(({ id, value, level, points }) => {
+    const criterion = criterionOf(id, difficulty.mode);
+    const pip = <span className={`pip band-${difficultyBand(level)}`}>{LEVELS[level]}</span>;
+    return { title: criterion.measures, cells: [criterion.name, criterion.format(value), pip, <>{points % 1 ? points.toFixed(1) : points} / {criterion.weight}</>] };
+  });
+  return <StackTable head={['Criterion', 'Measured', 'Level', 'Points']} rows={rows} />;
+}
+
 export interface CardContext {
   /** The strength target the batch was made for: a card below it is marked. */
   targetBits: number;
@@ -104,7 +206,7 @@ export interface CardContext {
   source: SentenceKind;
 }
 
-interface Props {
+interface CardProps {
   suggestion: Suggestion;
   context: CardContext;
   index: number;
@@ -139,7 +241,7 @@ export function needsStack(head: HTMLElement): boolean | undefined {
 }
 
 // The card renders only when its own props change; the page keeps those props stable, so a keystroke or a busy flip elsewhere passes it by.
-export const SuggestionCard = memo(function SuggestionCard({ suggestion, context, index, selected = false, onAdd, onPractise }: Props) {
+export const SuggestionCard = memo(function SuggestionCard({ suggestion, context, index, selected = false, onAdd, onPractise }: CardProps) {
   const mine = context.source === 'own';
   const touch = useMediaQuery(TOUCH); // a Copy button only where selecting text is hard
   const [open, setOpen] = useState(false); // every "Why?" starts closed
@@ -175,27 +277,11 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
         <div className="card-row">
           <PasswordText password={password} ref={code} />
           <div className="actions card-buttons">
-            <button type="button" className="icon-button ghost" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={whyId} aria-label={open ? 'Hide why' : 'Why?'} title={open ? 'Hide why' : 'Why?'}>
-              {open ? <ChevronUpIcon /> : <InfoIcon />}
-            </button>
+            <IconButton icon={open ? <ChevronUpIcon /> : <InfoIcon />} label={open ? 'Hide why' : 'Why?'} aria-expanded={open} aria-controls={whyId} onClick={() => setOpen(!open)} />
             {touch && <CopyButton text={password} fallback={code} icon />}
-            {onPractise && (
-              <button type="button" className="icon-button ghost" onClick={() => onPractise(suggestion)} aria-label="Practise" title="Practise typing it in the typing test">
-                <KeyboardIcon />
-              </button>
-            )}
+            {onPractise && <IconButton icon={<KeyboardIcon />} label="Practise" title="Practise typing it in the typing test" onClick={() => onPractise(suggestion)} />}
             {onAdd && (
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => onAdd(suggestion)}
-                disabled={selected}
-                aria-pressed={selected}
-                aria-label={selected ? 'Added' : 'Add'}
-                title={selected ? 'Already in my list' : 'Add to my list'}
-              >
-                {selected ? <CheckIcon /> : <PlusIcon />}
-              </button>
+              <IconButton icon={selected ? <CheckIcon /> : <PlusIcon />} look="" label={selected ? 'Added' : 'Add'} title={selected ? 'Already in my list' : 'Add to my list'} disabled={selected} aria-pressed={selected} onClick={() => onAdd(suggestion)} />
             )}
           </div>
         </div>
@@ -344,5 +430,42 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
         </div>
       )}
     </article>
+  );
+});
+
+interface EntryProps {
+  entry: SelectedEntry;
+  onRemove: (password: string) => void;
+  typingMode: TypingMode;
+  practise: (entry: SelectedEntry) => void;
+  /** Whether its zxcvbn reading could not be worked out (the library did not load). */
+  failed: boolean;
+}
+
+/**
+ * One row of My list. It reads no context: it takes what it shows as props,
+ * so a change elsewhere on the page does not render it. In a module other
+ * than My list's, so the render-count tests can wrap the component it renders.
+ */
+export const ListEntry = memo(function ListEntry({ entry, onRemove, typingMode, practise, failed }: EntryProps) {
+  const touch = useMediaQuery(TOUCH);
+  const scores = useMemo(() => passwordScores(entry.password, entry.hint, typingMode), [entry.password, entry.hint, typingMode]);
+  const code = useRef<HTMLElement>(null);
+  return (
+    <li className="entry">
+      <div className="entry-main">
+        <PasswordText password={entry.password} className="password entry-password" ref={code} />
+        <p className="entry-hint">
+          <span className="field-label">Hint:</span> {entry.hint || <em>none</em>}
+        </p>
+        {entry.zxcvbn && <p className="entry-hint zxcvbn-line">{zxcvbnLine(entry.zxcvbn)}</p>}
+      </div>
+      <div className="actions">
+        <ScoreBadges {...scores} zxcvbn={entry.zxcvbn ?? (failed ? 'failed' : 'pending')} />
+        {touch && <CopyButton text={entry.password} fallback={code} icon />}
+        <IconButton icon={<KeyboardIcon />} label={`Practise ${entry.password}`} title="Practise typing it in the typing test" onClick={() => practise(entry)} />
+        <IconButton icon={<TrashIcon />} label={`Remove ${entry.password} from my list`} title="Remove from my list" onClick={() => onRemove(entry.password)} />
+      </div>
+    </li>
   );
 });

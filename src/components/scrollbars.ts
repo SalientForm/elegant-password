@@ -12,6 +12,8 @@
 // back (see `repaint`): no layout changes, so no column loses its place or
 // its scroll in progress.
 
+import { listen } from './controls';
+
 /** How long a scroll bar stays shown after its area stops scrolling. */
 export const SHOWN_AFTER_SCROLL_MS = 900;
 /** The class on an area whose scroll bar is shown. */
@@ -103,13 +105,9 @@ export function installScrollbars(doc: Document = document): () => void {
     );
     update(el); // no redraw: the scroll itself redraws the bar
   };
-  doc.addEventListener('pointerover', onOver, { passive: true });
-  doc.addEventListener('pointerout', onOut, { passive: true });
-  doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  const stops = [listen(doc, 'pointerover', onOver, { passive: true }), listen(doc, 'pointerout', onOut, { passive: true }), listen(doc, 'scroll', onScroll, { capture: true, passive: true })];
   return () => {
-    doc.removeEventListener('pointerover', onOver);
-    doc.removeEventListener('pointerout', onOut);
-    doc.removeEventListener('scroll', onScroll, { capture: true });
+    stops.forEach((stop) => stop());
     for (const timer of scrolling.values()) clearTimeout(timer);
     for (const el of [...hovered, ...scrolling.keys()]) el.classList.remove(SHOWN);
     root.classList.remove('classic-scrollbars');

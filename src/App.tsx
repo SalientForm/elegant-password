@@ -1,22 +1,14 @@
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import { ApplyBar, SlowNotice } from './components/ApplyBar';
 import { usePageFirstWheel } from './components/columnScroll';
-import { MEDIUM, NARROW, PHONE, useMediaQuery } from './components/useMediaQuery';
-import { ApplyBar } from './components/ApplyBar';
-import { Segmented } from './components/NumberField';
-import { SlowNotice } from './components/SlowNotice';
-import { ErrorBoundary } from './components/ErrorBoundary';
+import { CopyButton, DiceIcon, IconButton, listen, MEDIUM, MenuIcon, NARROW, panelId, PHONE, RefreshIcon, Segmented, tabId, Tabs, useMediaQuery } from './components/controls';
 import { RequirementsForm } from './components/RequirementsForm';
-import { SelectedList } from './components/SelectedList';
-import { SessionControls } from './components/SessionControls';
-import { SiteRules } from './components/SiteRules';
-import { CopyButton } from './components/CopyButton';
-import { FittingOptions, SentenceField, SentenceStrength } from './components/Sentence';
-import { StrengthPanel } from './components/StrengthPanel';
+import { SelectedList, SessionControls } from './components/SelectedList';
+import { FittingOptions, SentenceField } from './components/Sentence';
+import { SiteRules, TypingMode } from './components/SiteRules';
+import { SentenceStrength, StrengthPanel } from './components/StrengthPanel';
 import { SuggestionCard, type CardContext } from './components/SuggestionCard';
-import { DiceIcon, MenuIcon, RefreshIcon } from './components/icons';
-import { panelId, Tabs, tabId } from './components/Tabs';
 import { relevantTo, swapWords, TwistsPanel } from './components/TwistsPanel';
-import { TypingMode } from './components/TypingMode';
 import { TypingTest } from './components/TypingTest';
 import { SORT_CHOICES } from './lib/choices';
 import { presentSuggestions } from './lib/pipeline';
@@ -63,11 +55,7 @@ export function App() {
   const [page, setPage] = useState<Page>(pageFromHash);
   const [column, setColumn] = useState<Column>('suggestions');
   const phone = useMediaQuery(PHONE);
-  useEffect(() => {
-    const onHash = () => setPage(pageFromHash());
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+  useEffect(() => listen(window, 'hashchange', () => setPage(pageFromHash())), []);
 
   return (
     <ErrorBoundary onReset={forgetAndReload}>
@@ -113,6 +101,51 @@ export function App() {
   );
 }
 
+interface BoundaryProps {
+  children: ReactNode;
+  /** What to do when the user asks to start over. Defaults to reloading the page; the app also forgets this tab's stored session, which a reload alone would bring back. */
+  onReset?: () => void;
+}
+
+interface BoundaryState {
+  error?: Error;
+}
+
+/**
+ * Catches a render error anywhere below it and shows the message with a way
+ * out, instead of leaving a blank page.
+ */
+export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
+  override state: BoundaryState = {};
+
+  static getDerivedStateFromError(error: Error): BoundaryState {
+    return { error };
+  }
+
+  override componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error('Elegant Passwords hit an unexpected error', error, info.componentStack);
+  }
+
+  override render() {
+    const { error } = this.state;
+    if (!error) return this.props.children;
+    const reset = this.props.onReset ?? (() => window.location.reload());
+    return (
+      <div className="app" role="alert">
+        <h1>Something went wrong</h1>
+        <p className="error">{error.message || String(error)}</p>
+        <p className="hint">
+          This is a bug in the app, not a problem with your settings. Nothing has been sent anywhere. Starting again forgets
+          the passwords on screen and the sentences in this tab; My list and your settings stay.
+        </p>
+        <button type="button" className="primary" onClick={reset}>
+          {this.props.onReset ? 'Forget this session and reload' : 'Reload the page'}
+        </button>
+      </div>
+    );
+  }
+}
+
 /** The three page links: the desktop nav, and the phone menu behind the hamburger. */
 function PageLinks({ page, onPick }: { page: Page; onPick?: () => void }) {
   return (
@@ -146,12 +179,8 @@ function PhoneBar({ page, column, onColumn }: { page: Page; column: Column; onCo
       if (menu.current?.contains(document.activeElement)) menu.current.querySelector('button')?.focus(); // focus never drops to the body
       setOpen(false);
     };
-    document.addEventListener('pointerdown', onDown);
-    document.addEventListener('keydown', onKey, { capture: true });
-    return () => {
-      document.removeEventListener('pointerdown', onDown);
-      document.removeEventListener('keydown', onKey, { capture: true });
-    };
+    const stops = [listen(document, 'pointerdown', onDown), listen(document, 'keydown', onKey, { capture: true })];
+    return () => stops.forEach((stop) => stop());
   }, [open]);
   useEffect(() => {
     setOpen(false); // choosing a page closes the menu
@@ -159,9 +188,7 @@ function PhoneBar({ page, column, onColumn }: { page: Page; column: Column; onCo
   return (
     <div className="phone-bar">
       <div className="phone-menu" ref={menu}>
-        <button type="button" className="icon-button ghost" aria-label="Pages" aria-expanded={open} aria-controls="phone-pages" title="Pages" onClick={() => setOpen(!open)}>
-          <MenuIcon />
-        </button>
+        <IconButton icon={<MenuIcon />} label="Pages" aria-expanded={open} aria-controls="phone-pages" onClick={() => setOpen(!open)} />
         {/* Always in the document, hidden while closed, so the button's aria-controls always has a target. */}
         <nav id="phone-pages" aria-label="Pages" hidden={!open}>
           <PageLinks page={page} onPick={() => setOpen(false)} />
@@ -244,8 +271,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   const sentenceField = useRef<HTMLTextAreaElement>(null);
   const custom = p.sentenceSource === 'own';
   // Difficulty is for the chosen typing mode, so "Difficulty" order follows it too.
-  const typingMode = p.typingMode;
-  const ordered = useMemo(() => (outcome?.ok ? presentSuggestions(outcome.suggestions, typingMode, p.sort) : []), [outcome, typingMode, p.sort]);
+  const ordered = useMemo(() => (outcome?.ok ? presentSuggestions(outcome.suggestions, p.typingMode, p.sort) : []), [outcome, p.typingMode, p.sort]);
   // Swaps whose letters are in no word of the sentence in the box, drawn or custom, cannot apply: show them disabled.
   // The batch's sentence as fitted is exact when the batch was made from this box with the same made-up nouns asked
   // for; otherwise the box's own words serve (swapWords). Kept until those words change, so the swaps panel's memo holds.
@@ -312,16 +338,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
               ref={sentenceField}
             />
             <CopyButton text={p.sentence} fallback={sentenceField} label="Copy sentence" icon />
-            <button
-              type="button"
-              className="icon-button"
-              onClick={p.newSentence}
-              disabled={blocked}
-              aria-label="Generate sentence"
-              title={submits(`Generate a new sentence${custom ? ', replacing yours' : ''}`)}
-            >
-              <DiceIcon />
-            </button>
+            <IconButton icon={<DiceIcon />} look="" label="Generate sentence" title={submits(`Generate a new sentence${custom ? ', replacing yours' : ''}`)} disabled={blocked} onClick={p.newSentence} />
           </div>
           <details className="more">
             <summary>About this sentence</summary>
@@ -357,16 +374,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
                 Working…
               </span>
             )}
-            <button
-              type="button"
-              className="icon-button primary"
-              onClick={p.regenerate}
-              disabled={blocked}
-              aria-label="Refresh"
-              title={submits('New versions of the same sentence')}
-            >
-              <RefreshIcon />
-            </button>
+            <IconButton icon={<RefreshIcon />} look="primary" label="Refresh" title={submits('New versions of the same sentence')} disabled={blocked} onClick={p.regenerate} />
           </div>
         </div>
 

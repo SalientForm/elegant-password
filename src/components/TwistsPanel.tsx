@@ -8,8 +8,8 @@ import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } 
 import { BUILT_IN_KINDS, BUILT_IN_MAPPINGS, MAPPING_KIND_LABELS, mappingKey, type Mapping } from '../lib/twists';
 import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
 import { attempt } from '../state/storage';
-import { ModeChanged } from './ModeChanged';
-import { countOptions, Segmented } from './NumberField';
+import { countOptions, Segmented } from './controls';
+import { ModeChanged } from './RequirementsForm';
 
 interface Props {
   req: Requirements;

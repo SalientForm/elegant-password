@@ -6,10 +6,9 @@ import { inputsKey, runInputs, type GenerateInputs, type Outcome } from '../lib/
 import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS, NEAREST_WARNING } from '../lib/generate';
 import { activeMappings } from '../lib/mappingSettings';
-import { CONFIG_KEY, EARLIER_KEYS, loadSettings } from './configStore';
+import { CONFIG_KEY, EARLIER_KEYS, loadSettings, REQUIREMENTS_KEY } from './configStore';
 import { SELECTED_KEY } from './selectedStore';
 import { loadSession, SESSION_KEY } from './sessionStore';
-import { REQUIREMENTS_KEY } from './settingsStore';
 import type { ZxcvbnCheck } from './zxcvbnCheck';
 import { memoryStore, type KeyValueStore } from './storage';
 import { BUILT_IN_MAPPINGS, mappingKey } from '../lib/twists';

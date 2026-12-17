@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { activeMappings } from '../lib/mappingSettings';
 import { BUILT_IN_MAPPINGS } from '../lib/twists';
-import { loadMappingSettings, parseMappingSettings, STORAGE_KEY } from './mappingStore';
+import { loadMappingSettings, parseMappingSettings, MAPPINGS_KEY as STORAGE_KEY } from './configStore';
 
 describe('mapping settings', () => {
   it('reads settings saved under the earlier key', () => {

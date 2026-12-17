@@ -22,17 +22,15 @@ import { timed } from './slow';
 import type { SentenceOptions } from '../lib/fromSentence';
 import type { GeneratedSentence, Requirements, Suggestion } from '../lib/generate';
 import { clearReadingCache, checkWithZxcvbn, type ZxcvbnCheck } from './zxcvbnCheck';
-import { isOwnOrigin } from './origin';
 import { activeMappings, type MappingSettings } from '../lib/mappingSettings';
 import type { Config } from '../lib/config/json';
-import { configOf, loadSettings, saveSettings } from './configStore';
+import { configOf, loadSettings, loadSort, resetNotice, saveSettings, saveSort } from './configStore';
 import { withProfile } from '../lib/modeProfiles';
 import { inputsFor } from '../lib/pipeline';
 import { fitFixes, type FitFix } from '../lib/fitFixes';
 import { withListLock, persistListEdits, type ListEdit, loadSelected, SELECTED_KEY, withEntry, withoutEntry, withReading, type SelectedEntry } from './selectedStore';
 import { clearSession, loadSession, saveSession, SESSION_KEY } from './sessionStore';
-import { loadSort, resetNotice, saveSort } from './settingsStore';
-import { browserStore, memoryStore, removeKey, watchKey, type KeyValueStore } from './storage';
+import { browserStore, isOwnOrigin, memoryStore, removeKey, watchKey, type KeyValueStore } from './storage';
 import { ruleProblems } from '../lib/validation';
 
 /**
@@ -173,8 +171,6 @@ function usePasswordsState({ engine = runInputs, local, session, debounceMs = 12
     restored?.outcome ? { key: restored.key, round: restored.round, outcome: restored.outcome } : null,
   );
 
-  /** Every mapping switched on in the draft. */
-  const mappings = useMemo(() => activeMappings(draft.mappingSettings), [draft.mappingSettings]);
   // One list object for every batch until the mappings themselves change, so the caches keyed on it hold.
   const appliedMappings = useMemo(() => activeMappings(applied.mappingSettings), [applied.mappingSettings]);
   // One box, one engine: the box's text as the user's own when it differs from the drawn sentence, else the drawn sentence.
@@ -391,7 +387,6 @@ function usePasswordsState({ engine = runInputs, local, session, debounceMs = 12
     notice,
     sentence,
     sentenceSource,
-    mappings,
     sort,
     /**
      * The draft's typing mode, which every difficulty score on screen is for

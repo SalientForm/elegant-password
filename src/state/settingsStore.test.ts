@@ -15,7 +15,7 @@ import {
   REQUIREMENTS_VERSION,
   readRequirements,
   resetNotice,
-} from './settingsStore';
+} from './configStore';
 import { DEFAULT_SORT } from '../lib/sort';
 import { memoryStore } from './storage';
 

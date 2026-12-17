@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it } from 'vitest';
 import { memoryStore, type KeyValueStore } from '../state/storage';
 import { PasswordsProvider, usePasswords } from '../state/PasswordsProvider';
-import { SessionControls } from './SessionControls';
+import { SessionControls } from './SelectedList';
 
 afterEach(cleanup);
 

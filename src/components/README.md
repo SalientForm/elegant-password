@@ -112,7 +112,18 @@
 
 ## Files
 
-- `src/App.tsx`: the pages, the header navigation and the three columns
-- `src/components/`: the React UI, one file per component with its test beside it
+- `src/App.tsx`: the pages, the header navigation, the three columns and the error page
+- `src/components/`: the React UI, a module for each part of the page; a test is named for the component it covers
+  - `controls.tsx`: what every card is built from: icons and icon buttons, the number field, rows of toggle buttons,
+    tick boxes, tables that stack, tabs, the Copy button, the instant tip, and the small hooks they share
+  - `SiteRules.tsx` (the Presets card: typing mode and site rules), `RequirementsForm.tsx` (with the line beside an
+    option changed from its mode's, and the problems to show), `Sentence.tsx` (the fitting options and the sentence
+    box), `TwistsPanel.tsx`: the Options column
+  - `SuggestionCard.tsx` (a card, with its badges, password text, keyboard map and difficulty table, and a My list
+    entry), `StrengthPanel.tsx` (the two bits cards): the Suggestions column
+  - `TypingTest.tsx`, `SelectedList.tsx` (My list and the session card): the Testing column
+  - `ApplyBar.tsx`: the two snackbars, unapplied changes and slow work
+  - `ScoringPage.tsx` (with its rubric and mode tables), `FunPage.tsx`: the other two pages
+  - `scrollbars.ts`, `columnScroll.ts`: scroll bars shown while in use, and the page scrolling before its columns
 - `src/prompts/specPrompt.ts`, `cliPrompt.ts`: the Fun page's two prompts, the app's and then the command line's; `markdown.ts`: the Markdown both are written in
 - `src/frameGuard.ts`: the built app, framed by another page, shows a notice and a link instead of itself
