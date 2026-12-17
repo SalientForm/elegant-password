@@ -1461,6 +1461,32 @@ test.describe('Failure handling', () => {
     await expect(applyBar(page)).toHaveCount(0);
     await expect(button(page, 'Balanced')).toHaveAttribute('aria-pressed', 'true');
   });
+
+  test('the slow notice stands above the bar of unapplied changes only where the bar shows: on Scoring and Fun it is at the foot of the page', { tag: '@feature:passwords' }, async ({ page }) => {
+    await start(page);
+    await stallOnce(page, 2100);
+    await button(page, 'Refresh').click();
+    const notice = page.getByRole('region', { name: 'Slow work' });
+    await expect(notice).toBeVisible();
+    await settledPasswords(page);
+    /** How far the notice ends above the foot of the window. */
+    const lift = async () => {
+      const box = (await notice.boundingBox())!;
+      return Math.round(page.viewportSize()!.height - (box.y + box.height));
+    };
+    const atFoot = await lift();
+    await button(page, 'Strict').click();
+    await expect(applyBar(page)).toBeVisible();
+    await expect.poll(lift, 'lifted clear of the bar').toBeGreaterThan(atFoot + 40);
+    for (const name of ['Scoring', 'Fun'] as const) {
+      await visit(page, name);
+      await expect(applyBar(page)).toBeHidden(); // the draft is still there, behind
+      await expect.poll(lift, `${name}: no bar to stand above`).toBe(atFoot);
+    }
+    await visit(page, 'Passwords');
+    await expect(applyBar(page)).toBeVisible();
+    await expect.poll(lift, 'and above the bar again').toBeGreaterThan(atFoot + 40);
+  });
 });
 
 test.describe('Network and storage', () => {

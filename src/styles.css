@@ -491,7 +491,7 @@ textarea.sentence-text { display: block; font-family: inherit; color: var(--ink)
 .snackbar.blocked, .snackbar.failed { border-color: var(--bad); }
 /* The slow-work error: the same card, in the error colour, above the unapplied-changes bar when both show. */
 .slow-notice { z-index: 21; }
-body:has(.apply-bar) .slow-notice { bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
+body:has(main:not([hidden]) > .apply-bar) .slow-notice { bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); } /* above the bar, where the bar shows: behind Scoring and Fun the Passwords page is hidden, its bar with it */
 /* Framed by another page, the built app shows only this (src/frameGuard.ts): a card in the middle of the page, the link in the accent colour. */
 .framed-notice { max-width: 34rem; margin: 12vh auto 2rem; padding: 1.5rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .framed-notice h1 { font-size: 1.4rem; }
