@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkConfig, valueAt, type CheckProblem } from './check';
 import { int } from './fields';
-import { emptyModel } from './model';
+import { emptyModel } from './json';
 
 /** The problems a configuration has, as key path and message (and code, when it has one). */
 function problems(data: unknown): Pick<CheckProblem, 'path' | 'message' | 'code'>[] {
@@ -116,6 +116,14 @@ describe('checkConfig: a configuration as plain data', () => {
       ['rules.spaces', 'rules.spaces must be true or false; found "yes".', 'spaces'],
       ['sentence.shrink-from', 'sentence.shrink-from must be a whole number from 2 to 20; found "four".', 'shrink-from'],
       ['options.comfort', 'options.comfort must be one of strict, balanced, relaxed; found 3.', 'comfort'],
+    ]);
+  });
+
+  it('a value close to a choice: the question of which was meant ends the problem, no full stop after it', () => {
+    expect(problems({ version: 2, sentence: { shrink: 'nope' }, options: { separator: 'non', strength: 'stron' } })).toEqual([
+      { path: ['sentence', 'shrink'], message: 'sentence.shrink must be one of none, vowels, ends; found "nope". Did you mean none?' },
+      { path: ['options', 'strength'], message: 'options.strength must be minimal, everyday, strong, very-strong, master-password, or a number of bits from 0 to 256; found "stron". Did you mean strong?' },
+      { path: ['options', 'separator'], message: 'options.separator must be auto, space, none, or one symbol such as ";"; found "non". Did you mean none?' },
     ]);
   });
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { int } from './fields';
-import { emptyModel } from './model';
-import { MAX_CONFIG_BYTES } from './version';
+import { emptyModel, MAX_CONFIG_BYTES } from './json';
 import { configFromYaml, type YamlProblem } from './yaml';
 
 /** The problems a text has. */
@@ -92,10 +91,57 @@ swaps:
     expect(problems('version: 1\nrules: [1, 2\n')[0]!.code).toBeUndefined();
   });
 
+  it('a pair written without its key or its value is a problem on its line, never a throw', () => {
+    expect(problems('version: 2\n- a\n').map((p) => p.line)).toEqual([2, 2, 2]);
+    expect(problems('version: 2\noptions:\n  separator: ?\n')).toEqual([{ line: 3, message: expect.stringMatching(/^Nested mappings are not allowed in compact mappings\. Symbols such as .* as in separator: ";"\.$/) }]);
+    expect(problems('? a\n')).toEqual([{ path: 'a', line: 1, message: expect.stringMatching(/^unknown key "a" in the top level\./) }]);
+    expect(problems('version: 2\nrules: {max-length}\n')).toEqual([{ path: 'rules.max-length', line: 2, message: 'rules.max-length must be a whole number from 1 to 128; found null.' }]);
+    expect(problems('version: 2\nswaps:\n  off: [a>@, ? ]\n')).toEqual([{ path: 'swaps.off.1', line: 3, message: 'swaps.off entry 2 must be a built-in swap written "from>to", such as "a>@"; found a map.' }]);
+    expect(problems('version: 2\n: 1\n')).toEqual([{ path: '', line: 2, message: expect.stringMatching(/^unknown key "" in the top level\./) }]);
+  });
+
+  it('reads plain values only: a tag for a set, an ordered map, bytes or a date is refused on its line, not taken for an empty section', () => {
+    for (const [value, tag] of [['!!set {a, b}', 'set'], ['!!omap [a: 1]', 'omap'], ['!!pairs [a: 1]', 'pairs'], ['!!binary aGVsbG8=', 'binary'], ['!!timestamp 2001-12-14', 'timestamp']]) {
+      for (const section of ['rules', 'options', 'sentence', 'swaps']) {
+        expect(problems(`version: 2\n${section}: ${value}\n`), `${section}: ${value}`).toEqual([
+          { line: 2, message: expect.stringMatching(new RegExp(`^Unresolved tag: tag:yaml\\.org,2002:${tag}: a value starting with "!" is read as a YAML tag, not as text\\.`)) },
+        ]);
+      }
+    }
+    expect(problems('--- !!set\n? version\n')[0]).toMatchObject({ line: 1, message: expect.stringMatching(/^Unresolved tag: tag:yaml\.org,2002:set/) });
+    // The tags of plain values say nothing new, and still read.
+    const tagged = configFromYaml('version: !!int 2\nrules: !!map\n  max-length: !!str 20\n  symbols: !!str "!@#"\n');
+    expect(tagged.ok && tagged.config.rules).toEqual({ 'max-length': 20, symbols: '!@#' });
+  });
+
+  it('reads the same values whatever version of YAML the text says it is: no dates, no yes for true, no merged keys', () => {
+    const v11 = (rest: string) => problems(`%YAML 1.1\n---\nversion: 2\n${rest}`);
+    expect(v11('rules:\n  spaces: yes\n')).toEqual([{ path: 'rules.spaces', line: 5, message: 'rules.spaces must be true or false; found "yes".' }]);
+    expect(v11('rules:\n  max-length: 2001-12-14\n')).toEqual([{ path: 'rules.max-length', line: 5, message: 'rules.max-length must be a whole number from 1 to 128; found "2001-12-14".' }]);
+    expect(v11('rules: 2001-12-14\n')).toEqual([{ path: 'rules', line: 4, message: 'rules must be a map of keys; found the text "2001-12-14".' }]);
+    expect(v11('rules:\n  <<: { max-length: 20 }\n')[0]).toMatchObject({ path: 'rules.<<', line: 5, message: expect.stringMatching(/^unknown key "<<" in rules\./) });
+    expect(configFromYaml('%YAML 1.1\n---\nversion: 2\nrules:\n  spaces: true\n').ok).toBe(true);
+  });
+
+  it('a key is the name written, and one that is a list, a map or a tagged value is refused on its line', () => {
+    const notAName = 'a key must be a name, not a list, a map or a tagged value';
+    expect(problems('version: 2\n[a]: 1\n')).toEqual([{ line: 2, message: notAName }]);
+    expect(problems('version: 2\nrules:\n  ? { a: 1 }\n  : 1\n')).toEqual([{ line: 3, message: notAName }]);
+    expect(problems('version: 2\n!!binary cnVsZXM=: {}\n')).toEqual([{ line: 2, message: notAName }]);
+    expect(problems('version: 2\nrules:\n  0x10: 1\n  null: 2\n').map(({ path, line }) => [path, line])).toEqual([
+      ['rules.0x10', 3],
+      ['rules.null', 4],
+    ]);
+    expect(problems('version: 2\n"1": a\n1: b\n')).toEqual([{ line: 3, message: 'a key appears twice in the same section; keep one' }]);
+  });
+
   it('says a symbol list or separator read as nothing may be an unquoted "#"', () => {
     expect(problems('version: 1\noptions:\n  separator: #\n')[0]!.message).toMatch(
       /^options\.separator must be auto, space, none, or one symbol such as ";"; found null\. A "#" after a space starts a comment in YAML, so the value was read as nothing\. Symbols such as .* as in options\.separator: ";"/,
     );
+    // The hint is a sentence with its own full stop: it ends the problem, with no second one.
+    expect(problems('version: 2\nrules:\n  symbols: #\n')[0]!.message).toMatch(/so the value was read as nothing\. Symbols such as [^.]* as in rules\.symbols: "!@#\$%"\.$/);
+    expect(problems('version: 2\noptions:\n  separator: #\n')[0]!.message).toMatch(/ as in options\.separator: ";"\.$/);
     expect(configFromYaml('version: 1\nrules:\n  symbols: null\n').ok).toBe(false);
     expect(problems('version: 1\nrules:\n  max-length: null\n')[0]!.message).toBe('rules.max-length must be a whole number from 1 to 128; found null.'); // not a symbol setting: no hint
   });

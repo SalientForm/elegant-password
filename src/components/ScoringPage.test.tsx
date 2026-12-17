@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { generate } from '../lib/engine';
@@ -38,5 +38,32 @@ describe('the figures the Scoring page names', () => {
     const plan = generate({ ...DEFAULT_REQUIREMENTS, count: 1 }).plan!;
     const text = textOf(render(<StrengthPanel plan={plan} target={DEFAULT_REQUIREMENTS.targetBits} />).container);
     expect(text).toContain('at 10, 100,000 and 100 billion guesses per second.');
+  });
+});
+
+describe('the Scoring page', () => {
+  it('is the main landmark of its page, with its sections as level-2 headings under the app\'s title', () => {
+    render(<ScoringPage />);
+    const main = screen.getByRole('main');
+    expect(within(main).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Strength, Raw and bits', 'Difficulty, 0 to 100', 'Memorability, 0 to 100']);
+    expect(screen.queryAllByRole('heading', { level: 1 })).toEqual([]);
+  });
+});
+
+describe('the rubric table on the Scoring page', () => {
+  /** The level cells of a criterion's row in the table as first shown (ten-finger). */
+  const levelsOf = (name: string) => {
+    const { container } = render(<ScoringPage />);
+    const row = [...container.querySelectorAll('table.rubric tbody tr')].find((tr) => tr.querySelector('strong')?.textContent === name);
+    return [...row!.querySelectorAll('td')].slice(2).map((td) => td.textContent);
+  };
+
+  it('writes a criterion that gets harder as its figure grows from below its first cut-point to at or above its last', () => {
+    expect(levelsOf('Size')).toEqual(['< 20', '20–32', '32–44', '44–56', '≥ 56']);
+  });
+
+  // More rolls are easier: a share above 30% scores Effortless and one of 5% or less scores Hard (levelFor, higherIsEasier).
+  it('writes one where more is easier the other way round, as it is scored: above its first cut-point is effortless, at or below its last is hard', () => {
+    expect(levelsOf('Finger rolls')).toEqual(['> 30%', '30%–20%', '20%–12%', '12%–5%', '≤ 5%']);
   });
 });

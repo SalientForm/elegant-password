@@ -1,9 +1,10 @@
-import { LEVELS, levelRange, MAX_LEVEL, RUBRIC, RUBRICS, typingModeLabel, type Level } from '../lib/difficulty';
-import { ATTACK_SCENARIOS, crackEstimates, formatDuration, STRENGTH_PRESETS } from '../lib/generate';
+import { useState } from 'react';
+import { DEFAULT_TYPING_MODE, LEVELS, levelRange, MAX_LEVEL, RUBRIC, RUBRICS, TYPING_MODES, typingModeLabel, type Criterion, type Level } from '../lib/difficulty';
+import { STRENGTH_PRESETS } from '../lib/generate';
 import { LONG_REACH } from '../lib/ease';
-import { PROFILE_LABELS } from '../lib/modeProfiles';
+import { formatProfileValue, MODE_MEASURES, MODE_PROFILES, PROFILE_KEYS, PROFILE_LABELS, unusedIn } from '../lib/modeProfiles';
 import { MEMORABILITY, MEMORABILITY_BANDS, STRENGTH_BANDS } from '../lib/score';
-import { andList, largeNumber, numberWord, STRENGTH_WORDS } from '../lib/readings';
+import { andList, ATTACK_SCENARIOS, crackEstimates, formatDuration, largeNumber, numberWord, STRENGTH_WORDS } from '../lib/readings';
 import { BUILT_IN_MAPPINGS } from '../lib/twists';
 import { ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LABELS, ZXCVBN_LEVELS, ZXCVBN_URL, ZXCVBN_VERSION } from '../lib/zxcvbnReading';
 import { COMMON_PASSWORD_COUNT } from '../lib/common';
@@ -20,8 +21,82 @@ import {
   VOWEL_STAND_INS,
   VOWELS,
 } from '../lib/strength';
-import { RubricTable } from './Difficulty';
-import { ModeMeasuresTable, ModeOptionsTable } from './ModeOptionsTable';
+import { Segmented, StackTable, titled } from './controls';
+
+const band = (c: Criterion, level: number) => {
+  const lo = level === 0 ? undefined : c.cutPoints[level - 1];
+  const hi = level === MAX_LEVEL ? undefined : c.cutPoints[level];
+  // Where more is easier the cut-points run downwards: a value at or below one reaches the next level, so the first
+  // level lies above the first cut-point and the last at or below the last.
+  const [before, from] = c.higherIsEasier ? ['>', '≤'] : ['<', '≥'];
+  if (lo === undefined) return `${before} ${c.format(hi!)}`;
+  if (hi === undefined) return `${from} ${c.format(lo)}`;
+  return `${c.format(lo)}–${c.format(hi)}`;
+};
+
+/** The whole rubric for one typing mode at a time: what each criterion measures and where its levels start. */
+function RubricTable() {
+  const [mode, setMode] = useState(DEFAULT_TYPING_MODE);
+  return (
+    <>
+      <Segmented className="segmented two rubric-modes" label="Typing mode" options={TYPING_MODES.map((m) => ({ value: m.id, label: m.label }))} value={mode} onPick={setMode} />
+      <p className="hint">{TYPING_MODES.find((m) => m.id === mode)!.hint}</p>
+      <StackTable scroll head={['Criterion', 'Weight', ...LEVELS]} rows={RUBRICS[mode].map((c) => ({ cells: [titled(c.name, c.measures), c.weight, ...LEVELS.map((_, level) => band(c, level))] }))} />
+    </>
+  );
+}
+
+/**
+ * The options each typing mode fills in, one column per mode, and what they
+ * measure. An option a mode does not use shows "—" with a numbered footnote
+ * giving the reason.
+ */
+function ModeOptionsTable() {
+  // Each distinct reason gets one footnote number, in column order.
+  const footnotes = [...new Set(TYPING_MODES.flatMap((m) => unusedIn(m.id).map((u) => u.reason)))];
+  const cell = (key: (typeof PROFILE_KEYS)[number], mode: (typeof TYPING_MODES)[number]['id']) => {
+    const unused = MODE_PROFILES[mode].unused.find((u) => u.key === key);
+    // One child beside the stacked label, so the footnote mark stays on the value's line on a phone.
+    return (
+      <span>
+        {formatProfileValue(key, mode)}
+        {unused && <sup> {footnotes.indexOf(unused.reason) + 1}</sup>}
+      </span>
+    );
+  };
+  return (
+    <>
+      <StackTable scroll label="Options by mode" head={['Option', ...TYPING_MODES.map((m) => m.label)]} rows={PROFILE_KEYS.map((key) => ({ cells: [PROFILE_LABELS[key], ...TYPING_MODES.map((m) => cell(key, m.id))] }))} />
+      {footnotes.length > 0 && (
+        <ol className="footnotes">
+          {footnotes.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
+
+/** What each mode's options measure at the Typical site rules, from the committed measurement. */
+function ModeMeasuresTable() {
+  const { asOf, n, rules, byMode, defaults } = MODE_MEASURES;
+  return (
+    <>
+      <p className="hint">
+        At the {rules} rules, {n.toLocaleString('en')} suggestions per mode, measured {asOf}. Difficulty is the mean in the mode's own
+        rubric; "defaults" is the ten-finger options scored in that mode, the figure a mode's options have to beat. Bits is
+        the mean of the cards' own figure, each fitted password counted with its hint.
+      </p>
+      <StackTable
+        scroll
+        label="Measured by mode"
+        head={['Mode', 'Difficulty', 'Defaults, in this mode', 'Bits', 'Memorability', 'Length']}
+        rows={TYPING_MODES.map((m) => ({ cells: [m.label, ...[byMode[m.id].difficulty, defaults[m.id], byMode[m.id].bits, byMode[m.id].memorability, byMode[m.id].length].map((x) => x.toFixed(1))] }))}
+      />
+    </>
+  );
+}
 
 /** How many criteria the modes use between them. */
 const CRITERIA_COUNT = new Set(Object.values(RUBRICS).flatMap((r) => r.map((c) => c.id))).size;
@@ -34,7 +109,7 @@ const LEVEL_TOTALS = LEVELS.map((label, level) => {
 /** The Scoring page: how difficulty and strength are scored, in one place. */
 export function ScoringPage() {
   return (
-    <div className="scoring">
+    <main className="scoring">
       <section className="panel">
         <h2>Strength, Raw and bits</h2>
         <p>
@@ -147,35 +222,11 @@ export function ScoringPage() {
         </p>
         <h3>Time to guess</h3>
         <p className="hint">Average time to find the password at the bits of each target, half the space, at {numberWord(ATTACK_SCENARIOS.length)} attacker speeds; for an attacker who knows the tool.</p>
-        <div className="table-scroll">
-          <table className="rubric stack">
-            <thead>
-              <tr>
-                <th>Target</th>
-                {ATTACK_SCENARIOS.map((a) => (
-                  <th key={a.scenario}>{a.scenario}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {STRENGTH_PRESETS.map((p) => (
-                <tr key={p.bits}>
-                  <td data-label="Target">
-                    <strong>
-                      {p.label}, {p.bits} bits
-                    </strong>
-                    <small>{p.hint}</small>
-                  </td>
-                  {crackEstimates(p.bits).map((e) => (
-                    <td key={e.scenario} data-label={e.scenario}>
-                      {formatDuration(e.seconds)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <StackTable
+          scroll
+          head={['Target', ...ATTACK_SCENARIOS.map((a) => a.scenario)]}
+          rows={STRENGTH_PRESETS.map((p) => ({ cells: [titled(<>{p.label}, {p.bits} bits</>, p.hint), ...crackEstimates(p.bits).map((e) => formatDuration(e.seconds))] }))}
+        />
       </section>
 
       <section className="panel">
@@ -225,6 +276,6 @@ export function ScoringPage() {
           {MEMORABILITY_BANDS.yellow}, and red at {MEMORABILITY_BANDS.yellow} or below.
         </p>
       </section>
-    </div>
+    </main>
   );
 }

@@ -718,7 +718,7 @@ undone).
 - **Enter during IME composition never submits or runs**: both sentence
   fields, the typing test and its hint field.
 - **Secrets only on the app's own origin** (2026-10-20, the user's
-  decision): `src/state/README.md`, "What is kept, and where", and `src/state/origin.ts`.
+  decision): `src/state/README.md`, "What is kept, and where", and `src/state/storage.ts`.
   Until the app has a domain, My list and the current batch stay in memory
   on the shared Pages origin; the dev server's Tailscale address counts as
   the app's own (`.env.development`).
@@ -741,7 +741,7 @@ undone).
   busy alone and the React Compiler were rejected: the page selects
   nearly everything, and five explicit wrappers get the same gain.
   `src/App.tsx`, `src/components/SelectedList.tsx`,
-  `src/components/ListEntry.tsx`.
+  `src/components/SuggestionCard.tsx` (`ListEntry`).
 - **The boundaries are held by counts, never a clock.**
   `src/App.renders.test.tsx` wraps each memo component's inner function
   with a counter; a component that is not a memo fails with its name, and
@@ -784,7 +784,7 @@ undone).
   row's last item. A screen reader lost nothing either way: each badge's
   name is its whole reading. One stop that opens a single tip listing
   every reading was rejected (a long tip, unlike the hover's); so was
-  leaving it. `TipGroup` in `src/components/InstantTip.tsx`, used by
+  leaving it. `TipGroup` in `src/components/controls.tsx`, used by
   `ScoreBadges` on the cards, My list and the typing test.
 
 - **A typing mode changed by hand stays picked, marked as changed**
@@ -801,7 +801,7 @@ undone).
   `src/lib/modeProfiles.ts`, the package's `changed`), so a saved
   configuration reopens marked the same way, and one whose mode is
   re-measured later reopens marked changed, which is true.
-  `src/components/TypingMode.tsx`, `src/components/ModeChanged.tsx`.
+  `src/components/SiteRules.tsx` (`TypingMode`), `src/components/RequirementsForm.tsx` (`ModeChanged`).
 
 ## One core, two front ends
 
@@ -819,11 +819,13 @@ undone).
   build the same inputs from the same settings. It also fails on any
   import cycle in `src`, type-only imports counted (2026-10-22, audit
   L12): a cycle of types still ties the modules so neither can be read or
-  moved alone. That is why `Requirements`, `DEFAULT_REQUIREMENTS` and
-  `RequirementCheck` live in `requirements.ts`, which `validation.ts` and
-  `checks.ts` import, rather than in `generate.ts`, which imports both;
+  moved alone. That is why `Requirements`, `DEFAULT_REQUIREMENTS`,
+  `RequirementCheck` and `checkRequirements` live in `validation.ts`, which
+  imports no engine module, rather than in `generate.ts`, which imports it;
   `generate.ts` re-exports them, so callers keep one import for
-  requirements.
+  requirements (2026-12-17: `requirements.ts` and `checks.ts` were merged
+  into `validation.ts`, where one table of the fields now drives the type,
+  the defaults, the range checks and the checks of a password).
 - **The config model is the core's** (2026-11-18, built 2026-11-25):
   `src/lib/config/` holds the model and its version, the names of modes
   and presets, the field table with its value parsing and formatting, the
@@ -850,13 +852,19 @@ undone).
   code (2026-10-22, audit L18): the number's `NUMBER_RANGE` (`grammar.ts`),
   `WORD_LENGTH_RANGE` (`words.ts`, which the made-up nouns are cut to as
   well), `MAX_SENTENCE_DRAWS` (`generate.ts`; the engine draws again when
-  fitting a new draw fails, eight sentences in all, the first included) and `MAX_MAPPING_LENGTH`
+  fitting a new draw fails, eight sentences in all, the first included), `MAX_TARGET_DRAWS` (`generate.ts`;
+  it draws again when a new draw's plan reaches the target and fitting takes every card below it, three sentences in
+  all) and `MAX_MAPPING_LENGTH`
   (`twists.ts`, for both sides of a custom swap). The README stays static
   text and states none of them.
 - **The three largest core modules are split only as a change needs it**
   (accepted 2026-10-22, audit L13): `generate.ts`, `score.ts` and
   `fromSentence.ts` (1,100, 729 and 765 lines on 2026-10-22). Each split
-  takes out one responsibility, as `checks.ts` did (`docs/TODO.md`, EP-31).
+  takes out one responsibility (`docs/TODO.md`, EP-31). Small modules that
+  held no responsibility of their own are the other way round: on
+  2026-12-17 `requirements.ts`, `checks.ts`, `budget.ts`, `sort.ts`,
+  `appModes.ts` and `passwordScores.ts` joined the modules that use them,
+  and the three large modules shrank to 397, 455 and 559 lines.
 - **The CLI modules the Fun page's prompt draws on stay free of Node
   APIs** (the field table, names, messages, constraints, the config writer,
   help), so the browser can run them; the boundaries test follows the

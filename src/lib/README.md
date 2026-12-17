@@ -57,6 +57,15 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   - Fitting is exact: each compression step is finished into a real password, and the least-compressed one that fits
     and keeps every rule is kept.
   - No step takes the letters the uppercase rule needs, so "ducks" with 5 capitals is `DUCKS`, not a refusal.
+  - The compression steps from a state depend on the state alone, so the ladders of one batch share every state they
+    have in common (one more word kept whole joins the ladder before it within a few steps).
+  - A batch's fitting is bounded by work, counted and never timed (`FIT_BUDGET` in `fromSentence.ts`: 4,000,000
+    units; a compression step costs two per token of its state, a rung walked one, a state finished 64 and three
+    per character and 24 per token; about a second on a desktop). An ordinary batch spends a hundredth of it. A
+    long sentence under rules no state of it meets (fifty words into 16 characters that must hold a lowercase letter
+    its initials leave no room for) reaches it: the attempt in hand then goes straight to the last step of backing
+    off, every word whole, and no other attempt is made, so the batch ends with the passwords it has or with that
+    attempt's problem. Before, that batch took a minute.
   - Property tests prove any sentence reduces to 12 characters that pass every rule (`src/lib/reduceTo12.test.ts`).
 - **Made-up nouns.** One or two key rolls joined (`ertdfg`), all lowercase or ALL CAPS, about 14 bits each, counted
   exactly. Only the tool puts one in: a word you type is yours, even one spelled like a key roll ("were").
@@ -147,6 +156,11 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   switchable, plus your own.
   - Mapping choices are saved in localStorage.
   - Twist strength is counted exactly from the number of distinct ways the twists could land.
+  - One word's swapped spellings are written out only within a fixed budget (`SPELLING_BUDGET` in `twists.ts`:
+    spellings × the word's letters, 524,288 characters). A word past it takes fewer swaps: three on any word up to
+    some 20 letters, two to some 40, one beyond. The draw and the count leave out the same placements, so the count
+    stays exact for what can be drawn and is never above what no limit would give, and any password of 128
+    characters or sentence of 512 is scored and fitted in bounded time and memory.
   - A swap whose letters are in no word of the sentence in the box, generated or your own, is greyed out, as it cannot
     apply.
 - **Deliberate swaps for typing ease** (on by default). Instead of being filtered out, a word with a same-finger jump
@@ -234,13 +248,13 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 ## Files
 
 - `words.ts`: word pools per part of speech
-- `keyboard.ts`: QWERTY model and typing cost
+- `keyboard.ts`: QWERTY model, typing cost, and the one walk over a text's key moves
 - `ease.ts`: deliberate swaps for typing ease
-- `grammar.ts`: sentence templates and comfort-filtered pools
+- `grammar.ts`: sentence templates, every shape a sentence is drawn in, and comfort-filtered pools
 - `lengthModel.ts`: exact counting and uniform sampling under length limits
-- `requirements.ts`: the shape of a site's requirements and the defaults
 - `generate.ts`: drawing a sentence: plan selection, exact counting of the draw
-- `validation.ts`: every contradiction in a set of requirements, each with a code
+- `validation.ts`: the shape of a site's requirements and the plain types they are written with, the defaults and
+  labels, every contradiction in a set of them, each with a code, and the checks a finished password must pass
 - `consistency.ts`: contradictions including what only planning finds, and the unreachable-target warning
 - `twists.ts`, `mappingSettings.ts`: the 64 mappings, exact twist counting, and which are on
 - `fromSentence.ts`: fitting, the one engine that makes every password from a sentence, drawn or the user's own
@@ -249,15 +263,19 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 - `difficulty.ts`: the difficulty rubric
 - `score.ts`: cold scoring of a password from its hint: memorability, difficulty, and the session's bits
 - `strength.ts`: the Strength and Raw scores, from the password alone
+- `common.ts`, `commonPasswords.ts`: a password's rank among the most common passwords, and the list
 - `engine.ts`: generation as one pure function of plain inputs: draw when there is no sentence, then fit
 - `fitFixes.ts`: when no password can be made, the single changes that would make some, each tried twice with the
-  engine
-- `pipeline.ts`: settings to engine inputs, and suggestions as shown (rescored for the typing mode, ordered)
-- `readings.ts`: how the four scores read (badge label, figure, band, sentence)
-- `choices.ts`: the choice lists and their words (comfort, separators, sort orders)
+  engine on draws seeded by what is tried, within a fixed number of tries and one batch's fitting work between them,
+  so the same inputs get the same fixes
+- `pipeline.ts`: settings to engine inputs, and suggestions as shown (rescored for the typing mode, put in one of the
+  sort orders); how long one piece of work may take before it is a failure (2 s), for both front ends
+- `readings.ts`: a password's four scores and how they read (badge label, figure, band, sentence), and how long an
+  attacker needs for the bits
+- `choices.ts`: the choice lists and their words (app modes, comfort, separators, sort orders)
 - `explain.ts`: the card's "Why?" sentences, shared with `tep g --explain`
-- `budget.ts`: how long one piece of work may take before it is a failure (2 s), for both front ends
-- `random.ts`, `text.ts`, `sort.ts`, `typingTest.ts`, `fluff.ts`: randomness, text helpers, the sort orders, the typing
-  test's maths, padding
+- `zxcvbnReading.ts`: the zxcvbn library's crack time read as one of four words
+- `cache.ts`: the one memo (per object) and the one capped cache (per text) the modules share
+- `random.ts`, `text.ts`, `typingTest.ts`, `fluff.ts`: randomness, text helpers, the typing test's maths, padding
 - `devStats.ts`, `testRandom.ts`: measurement and seeded randomness for the tests and `pnpm stats`
-- `index.ts`, `api/`, `config/`, `zxcvbnEntry.ts`: the library's entry and its config format
+- `index.ts`, `config/`, `zxcvbnEntry.ts`: the library's entry (its whole API) and its config format

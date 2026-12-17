@@ -17,9 +17,8 @@ import { CliError, EXIT, ISSUES, usageError } from './errors';
 import { parseGenerateArgs } from './flags';
 import { generateHelp } from './help';
 import type { Io } from './io';
-import { explainWarning, FIT_FIXES_INTRO, fitFixLines, renderExplained, type Refer } from './messages';
-import { contradictionError, drawingWarning, renderNotice } from './report';
-import { COLOR, configLine, PLAIN, render, useColor, type Config } from './output';
+import { contradictionError, drawingWarning, explainWarning, FIT_FIXES_INTRO, fitFixLines, renderExplained, type Refer } from './messages';
+import { COLOR, configLine, PLAIN, render, renderNotice, useColor, type Config } from './output';
 import { resolve, type Layer } from './resolve';
 
 async function readSentence(io: Io): Promise<string> {
@@ -74,7 +73,7 @@ export async function generateCommand(argv: string[], io: Io): Promise<number> {
   const sentence = flags.sentence ? await readSentence(io) : undefined;
   const r = resolve(file, flags.layer, { tty: io.stdout.isTTY, ...(sentence !== undefined ? { sentence } : {}) });
   const req = r.generation.req;
-  const refer: Refer = { source: (f) => r.sources[f.name]! };
+  const refer: Refer = (f) => r.sources[f.name]!;
 
   // One check for every configuration, whatever the sentence: the rules themselves. A sentence the rules do not let
   // the tool draw is not one: the nearest is drawn and fitted, with a warning.

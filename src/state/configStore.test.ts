@@ -5,10 +5,8 @@ import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { DEFAULT_MAPPING_SETTINGS } from '../lib/mappingSettings';
 import { withProfile } from '../lib/modeProfiles';
 import { SITE_PRESETS } from '../lib/sitePresets';
-import { CONFIG_KEY, configOf, COUNT_KEY, EARLIER_KEYS, entryConfig, loadSettings, readConfig, readCount, saveSettings, type StoredSettings } from './configStore';
-import { STORAGE_KEY as MAPPINGS_KEY } from './mappingStore';
+import { CONFIG_KEY, configOf, COUNT_KEY, EARLIER_KEYS, entryConfig, loadSettings, readConfig, readCount, saveSettings, MAPPINGS_KEY, REQUIREMENTS_KEY, SENTENCE_OPTIONS_KEY, TYPING_MODE_KEY, type StoredSettings } from './configStore';
 import { parseSelected } from './selectedStore';
-import { REQUIREMENTS_KEY, SENTENCE_OPTIONS_KEY, TYPING_MODE_KEY } from './settingsStore';
 import { memoryStore, type KeyValueStore } from './storage';
 
 const DEFAULTS: StoredSettings = { req: DEFAULT_REQUIREMENTS, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappingSettings: DEFAULT_MAPPING_SETTINGS, typingMode: 'ten-finger' };
@@ -74,6 +72,25 @@ describe('the configuration store', () => {
     expect(loaded.reset).toEqual(['minLength']);
   });
 
+  it('writes the symbols the tool uses and nothing else the field held, so what is saved passes the check on the next load', () => {
+    for (const typed of ['!@ aé', '!@!', '!@a', ' ! @ ']) {
+      const s: StoredSettings = { ...DEFAULTS, req: { ...DEFAULT_REQUIREMENTS, allowedSymbols: typed } };
+      expect(configOf(s).rules, typed).toMatchObject({ symbols: '!@' });
+      expect(roundTrip(s), typed).toEqual({ ...s, req: { ...s.req, allowedSymbols: '!@' }, reset: [] });
+    }
+  });
+
+  it('reads symbols saved as the field held them (a space, a letter, a symbol twice) as the symbols in it, not as the default list', () => {
+    const config = configOf(DEFAULTS);
+    for (const typed of ['!@ aé', '!@!', '!@a']) {
+      const loaded = readConfig({ ...config, rules: { ...config.rules, symbols: typed } });
+      expect(loaded.req, typed).toEqual({ ...DEFAULT_REQUIREMENTS, allowedSymbols: '!@' });
+      expect(loaded.reset, typed).toEqual([]);
+    }
+    // Symbols that are not text are still left out, and named.
+    expect(readConfig({ ...config, rules: { ...config.rules, symbols: 5 } })).toMatchObject({ req: DEFAULT_REQUIREMENTS, reset: ['allowedSymbols'] });
+  });
+
   it('takes the defaults for anything that is not a configuration this release wrote', () => {
     for (const raw of [undefined, null, 'x', [], { version: 9 }, { rules: {} }]) expect(readConfig(raw)).toEqual({ ...DEFAULTS, reset: [] });
   });
@@ -126,6 +143,8 @@ describe('a My list entry\'s configuration', () => {
     expect(entryConfig(config)).toEqual(config);
     expect(entryConfig({ version: 1, mode: 'one-handed' })).toEqual({ version: 2, 'typing-mode': 'one-handed' });
     expect(entryConfig(undefined)).toBeUndefined();
+    // Saved by a release that wrote the symbols field as typed: the entry keeps its configuration, with the symbols it used.
+    expect(entryConfig({ ...config, rules: { ...config.rules, symbols: '!@ a!' } })).toEqual({ ...config, rules: { ...config.rules, symbols: '!@' } });
     const list = parseSelected([
       { password: 'a;b;c', hint: 'a b c', config },
       { password: 'd;e;f', hint: 'd e f', config: { version: 2, rules: { 'max-length': 'huge' } } },

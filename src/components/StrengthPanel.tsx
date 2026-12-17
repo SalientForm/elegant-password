@@ -1,6 +1,7 @@
 import { memo } from 'react';
-import { ATTACK_SCENARIOS, crackEstimates, formatDuration, type Plan } from '../lib/generate';
-import { andList, largeNumber } from '../lib/readings';
+import type { Plan, Suggestion } from '../lib/generate';
+import { andList, ATTACK_SCENARIOS, crackEstimates, formatDuration, largeNumber } from '../lib/readings';
+import { StackTable } from './controls';
 
 /** The attackers' speeds as they read: "10, 100,000 and 100 billion". */
 const SPEEDS = andList(ATTACK_SCENARIOS.map((a) => largeNumber(a.guessesPerSecond)));
@@ -18,6 +19,8 @@ export const StrengthPanel = memo(function StrengthPanel({ plan, target }: { pla
   const drawn = plan.breakdown.some((b) => b.slot === 'separator');
   const rules = ['Capitalisation', ...(drawn ? [] : ['the separator']), ...(plan.easeSwaps ? ['the deliberate swaps that ease awkward words'] : [])];
   const fixed = `${rules.join(' and ')} ${rules.length > 1 ? 'follow fixed rules' : 'follows a fixed rule'}`;
+  // What the length limits cost, when they cost anything: the table's last row.
+  const lost = plan.shortest ? ['Shortest sentence', `keeps only the sentences of up to ${plan.maxLength} characters`] : ['Length limits', 'rule out some combinations'];
 
   return (
     <section className="panel strength">
@@ -38,31 +41,14 @@ export const StrengthPanel = memo(function StrengthPanel({ plan, target }: { pla
         </div>
       </div>
 
-      <table className="stack">
-        <thead>
-          <tr>
-            <th>Word</th>
-            <th>Chosen from</th>
-            <th>Adds</th>
-          </tr>
-        </thead>
-        <tbody>
-          {counted.map((b, i) => (
-            <tr key={i}>
-              <td data-label="Word">{b.label}</td>
-              <td data-label="Chosen from">{b.poolSize.toLocaleString('en')} options</td>
-              <td data-label="Adds">{b.bits.toFixed(1)} bits</td>
-            </tr>
-          ))}
-          {plan.lengthPenaltyBits > 0.05 && (
-            <tr className="minus">
-              <td data-label="Word">{plan.shortest ? 'Shortest sentence' : 'Length limits'}</td>
-              <td data-label="Chosen from">{plan.shortest ? `keeps only the sentences of up to ${plan.maxLength} characters` : 'rule out some combinations'}</td>
-              <td data-label="Adds">−{plan.lengthPenaltyBits.toFixed(1)} bits</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      <StackTable
+        className="stack"
+        head={['Word', 'Chosen from', 'Adds']}
+        rows={[
+          ...counted.map((b) => ({ cells: [b.label, <>{b.poolSize.toLocaleString('en')} options</>, <>{b.bits.toFixed(1)} bits</>] })),
+          ...(plan.lengthPenaltyBits > 0.05 ? [{ className: 'minus', cells: [...lost, <>−{plan.lengthPenaltyBits.toFixed(1)} bits</>] }] : []),
+        ]}
+      />
 
       <p className="hint">
         {fixed}, and the closing symbol, though drawn at random for variety, is not counted, so they add nothing
@@ -88,3 +74,38 @@ export const StrengthPanel = memo(function StrengthPanel({ plan, target }: { pla
     </section>
   );
 });
+
+/** The bits card when there is no plan to count the sentence against: the user's own sentence, or one drawn under earlier rules. */
+export function SentenceStrength({ suggestions, sentence, drawn = false }: { suggestions: Suggestion[]; sentence: string; drawn?: boolean }) {
+  const bits = suggestions.map((s) => s.bits);
+  const lo = Math.min(...bits);
+  const hi = Math.max(...bits);
+  return (
+    <section className="panel strength">
+      <h2>{drawn ? 'Bits for this sentence' : 'Bits for your sentence'}</h2>
+      <p className="sentence-text sentence-in-question" data-testid="sentence-in-question">
+        {sentence}
+      </p>
+      <p>
+        Counted from each password and {drawn ? 'its' : 'your'} sentence, for an attacker who knows this tool: a word on this tool's
+        lists counts as one pick from that list, any other word as English-like text, a capital initial as one letter,
+        a number as its digits, and the swaps as the number of ways they could have landed over the swaps in force.
+        That gives {lo === hi ? lo.toFixed(1) : `${lo.toFixed(1)}–${hi.toFixed(1)}`} bits here, this session's figure;
+        the Strength and Raw badges assume an attacker who does not know the tool.
+      </p>
+      {drawn ? (
+        <p className="hint">
+          The tool drew this sentence under earlier rules, and these rules would not draw its shape, so there is no plan
+          to count it against: the passwords are fitted to the rules all the same. Generate a new sentence for one these
+          rules draw.
+        </p>
+      ) : (
+        <p className="hint">
+          It is an estimate of the text, not of how guessable your sentence is to someone who knows you. A private, slightly
+          odd sentence of five or more words is good. Quotes, lyrics, proverbs and anything about you (names, pets, teams)
+          are weak, because attackers try them first, along with the usual swaps like <code>a → @</code>.
+        </p>
+      )}
+    </section>
+  );
+}

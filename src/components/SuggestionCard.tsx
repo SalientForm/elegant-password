@@ -1,22 +1,18 @@
-import { Fragment, memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useZxcvbn } from './useZxcvbn';
-import { typingModeLabel, type Difficulty } from '../lib/difficulty';
+import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { criterionOf, LEVELS, typingModeLabel, type Difficulty, type TypingMode } from '../lib/difficulty';
 import { describeRemoved } from '../lib/ease';
+import type { SentenceKind } from '../lib/engine';
 import { capitalInitials, changedWordsOf, easedOf, twistKind, twistOptionsLine, typingLines } from '../lib/explain';
 import { roleLabel, type Suggestion } from '../lib/generate';
-import { ZXCVBN_BAND, ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LEVELS, ZXCVBN_VERSION, zxcvbnLine } from '../lib/zxcvbnReading';
-import { largeNumber, READING_ORDER, scoreReadings } from '../lib/readings';
+import { KEYBOARD_ROWS, lookupKey } from '../lib/keyboard';
+import { difficultyBand, largeNumber, passwordScores, READING_ORDER, scoreReadings } from '../lib/readings';
 import { MEMORABILITY, scoreCold } from '../lib/score';
-import { CopyButton } from './CopyButton';
-import { DifficultyTable } from './Difficulty';
-import { CheckIcon, ChevronUpIcon, InfoIcon, KeyboardIcon, PlusIcon } from './icons';
-import { KeyboardMap } from './KeyboardMap';
-import { InstantTip, TipGroup } from './InstantTip';
-import { PasswordText } from './PasswordText';
-import { observeResize } from './resize';
-import { TOUCH, useMediaQuery } from './useMediaQuery';
-import type { ZxcvbnState } from './useZxcvbn';
-import type { SentenceKind } from '../lib/engine';
+import { ZXCVBN_BAND, ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LEVELS, ZXCVBN_VERSION, zxcvbnLine } from '../lib/zxcvbnReading';
+import type { SelectedEntry } from '../state/selectedStore';
+import { useZxcvbn, type ZxcvbnState } from '../state/zxcvbnCheck';
+import { CopyButton, IconButton, InstantTip, StackTable, TipGroup } from './controls';
+import { observeResize, TOUCH, useMediaQuery } from './hooks';
+import { CheckIcon, ChevronUpIcon, InfoIcon, KeyboardIcon, PlusIcon, TrashIcon } from './icons';
 
 interface BadgeProps {
   /** Strength: for an attacker who knows English and the usual habits, not this tool. */
@@ -34,24 +30,34 @@ interface BadgeProps {
   target?: number;
 }
 
+/** One badge of the row: what it shows, and its full reading, which is its tip and its name to a screen reader. */
+interface Badge {
+  className: string;
+  shown: React.ReactNode;
+  text: string;
+  /** False for a placeholder, which has nothing more to say than it shows. */
+  tip?: false;
+}
+
 /** The fourth badge: zxcvbn's word for the password, "zxcvbn strong", or a placeholder while it is worked out. */
-export function ZxcvbnBadge({ state }: { state: ZxcvbnState }) {
-  if (state === 'pending' || state === 'failed') {
-    const text = state === 'failed' ? 'zxcvbn: not available (the library did not load)' : 'zxcvbn: checking…';
-    return (
-      <span className="badge zxcvbn pending" role="img" aria-label={text}>
-        {state === 'failed' ? 'zxcvbn n/a' : 'zxcvbn…'}
-      </span>
-    );
-  }
-  const text = `${zxcvbnLine(state)}: a second opinion from the zxcvbn library (${ZXCVBN_VERSION}), its crack time for an offline attack on a slow hash, ${largeNumber(ZXCVBN_GUESSES_PER_SECOND)} guesses a second (${state.label}: ${ZXCVBN_LEVELS[state.label]}). Worked out here in this browser; not one of this app's scores`;
-  return (
-    <InstantTip content={text} className="badge-tip">
-      <span className={`badge zxcvbn band-${ZXCVBN_BAND[state.label]}`} role="img" aria-label={text}>
-        zxcvbn {state.label}
-      </span>
-    </InstantTip>
-  );
+function zxcvbnBadge(state: ZxcvbnState): Badge {
+  if (state === 'pending') return { className: 'badge zxcvbn pending', shown: 'zxcvbn…', text: 'zxcvbn: checking…', tip: false };
+  if (state === 'failed') return { className: 'badge zxcvbn pending', shown: 'zxcvbn n/a', text: 'zxcvbn: not available (the library did not load)', tip: false };
+  return {
+    className: `badge zxcvbn band-${ZXCVBN_BAND[state.label]}`,
+    shown: <>zxcvbn {state.label}</>,
+    text: `${zxcvbnLine(state)}: a second opinion from the zxcvbn library (${ZXCVBN_VERSION}), its crack time for an offline attack on a slow hash, ${largeNumber(ZXCVBN_GUESSES_PER_SECOND)} guesses a second (${state.label}: ${ZXCVBN_LEVELS[state.label]}). Worked out here in this browser; not one of this app's scores`,
+  };
+}
+
+/** This session's figure for an attacker who knows the tool and the swaps in force; shown dim beside the badges, marked when below the strength target, and never saved. */
+function bitsFigure(bits: number, target?: number): Badge {
+  const below = target !== undefined && bits < target;
+  return {
+    className: below ? 'bits below' : 'bits',
+    shown: <>{bits.toFixed(1)} bits if the tool is known{below ? `, below the ${target}-bit target` : ''}</>,
+    text: `${bits.toFixed(1)} bits for an attacker who knows this tool and this session's swaps: the words drawn, the separator when Auto draws one, and where the swaps landed. This session only; not saved with the password. Unlike the plan's figure, it counts this one password, not every length the rules allow${below ? `. Below the ${target}-bit target` : ''}`,
+  };
 }
 
 /**
@@ -63,37 +69,135 @@ export function ZxcvbnBadge({ state }: { state: ZxcvbnState }) {
 export function ScoreBadges({ strength, raw, difficulty, memorability, zxcvbn, bits, target }: BadgeProps) {
   const r = scoreReadings({ strength, raw, difficulty, memorability });
   // Every badge's colour is its reading's band (src/lib/readings.ts); Raw has none.
+  const badges: Badge[] = READING_ORDER.map((key) => ({ className: `badge ${key} band-${r[key].band ?? 'none'}`, shown: <>{r[key].label} {r[key].value}</>, text: r[key].text }));
+  if (zxcvbn) badges.splice(READING_ORDER.indexOf('memorability'), 0, zxcvbnBadge(zxcvbn));
+  if (bits !== undefined) badges.push(bitsFigure(bits, target));
   // Each badge opens the app's instant tip with its full reading; no browser tooltip. The badge is an image to a screen reader: its name is the whole reading.
   return (
     <TipGroup label="Scores">
-      {READING_ORDER.map((key) => (
-        <Fragment key={key}>
-          {key === 'memorability' && zxcvbn && <ZxcvbnBadge state={zxcvbn} />}
-          <InstantTip content={r[key].text} className="badge-tip">
-            <span className={`badge ${key} band-${r[key].band ?? 'none'}`} role="img" aria-label={r[key].text}>
-              {r[key].label} {r[key].value}
-            </span>
+      {badges.map(({ className, shown, text, tip }, i) => {
+        const badge = (
+          <span key={i} className={className} role="img" aria-label={text}>
+            {shown}
+          </span>
+        );
+        return tip === false ? (
+          badge
+        ) : (
+          <InstantTip key={i} content={text} className="badge-tip">
+            {badge}
           </InstantTip>
-        </Fragment>
-      ))}
-      {bits !== undefined && <BitsFigure bits={bits} {...(target !== undefined ? { target } : {})} />}
+        );
+      })}
     </TipGroup>
   );
 }
 
-/** This session's figure for an attacker who knows the tool and the swaps in force; shown dim beside the badges, marked when below the strength target, and never saved. */
-export function BitsFigure({ bits, target }: { bits: number; target?: number }) {
-  const below = target !== undefined && bits < target;
-  const text =
-    `${bits.toFixed(1)} bits for an attacker who knows this tool and this session's swaps: the words drawn, the separator when Auto draws one, and where the swaps landed. This session only; not saved with the password. Unlike the plan's figure, it counts this one password, not every length the rules allow` +
-    (below ? `. Below the ${target}-bit target` : '');
+interface PasswordTextProps {
+  password: string;
+  className?: string;
+  /** The element, for a Copy button's selection fallback. */
+  ref?: React.Ref<HTMLElement>;
+}
+
+/**
+ * A password on screen. Cut short by its column, it ends in an ellipsis and
+ * becomes a button: a click or tap (Enter or Space from the keyboard) shows
+ * the whole of it, wrapped onto as many lines as it needs, and the same
+ * click folds it back. One that fits is plain text. Nothing here copies:
+ * that is the Copy button's job on a touch screen, and the selection's on a
+ * desktop.
+ */
+export function PasswordText({ password, className = 'password', ref }: PasswordTextProps) {
+  const el = useRef<HTMLElement>(null);
+  useImperativeHandle(ref, () => el.current!);
+  const [cut, setCut] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  // A new password starts folded.
+  useEffect(() => setRevealed(false), [password]);
+  // Whether the column cuts it, measured again whenever it is resized; while it is shown whole there is nothing to measure.
+  useLayoutEffect(() => {
+    const node = el.current;
+    if (!node || revealed) return undefined;
+    const measure = () => setCut(node.scrollWidth > node.clientWidth + 1);
+    measure();
+    return observeResize(node, measure);
+  }, [password, revealed]);
+  const toggle = () => setRevealed((r) => !r);
+  const button = cut || revealed;
   return (
-    <InstantTip content={text} className="badge-tip">
-      <span className={below ? 'bits below' : 'bits'} role="img" aria-label={text}>
-        {bits.toFixed(1)} bits if the tool is known{below ? `, below the ${target}-bit target` : ''}
-      </span>
-    </InstantTip>
+    <code
+      ref={el}
+      className={`${className}${revealed ? ' revealed' : ''}${button ? ' can-reveal' : ''}`}
+      {...(button
+        ? {
+            role: 'button',
+            tabIndex: 0,
+            'aria-expanded': revealed,
+            title: revealed ? 'Show less' : 'Show the whole password',
+            onClick: toggle,
+            onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                toggle();
+              }
+            },
+          }
+        : {})}
+    >
+      {password}
+    </code>
   );
+}
+
+/** QWERTY board with the keys a password uses lit up, brighter for repeats. */
+function KeyboardMap({ text }: { text: string }) {
+  const uses = new Map<string, number>();
+  let shift = 0;
+  let space = 0;
+  for (const c of text) {
+    const k = lookupKey(c);
+    if (!k) continue;
+    if (k.shifted) shift++;
+    if (k.key.base === ' ') space++;
+    else uses.set(k.key.base, (uses.get(k.key.base) ?? 0) + 1);
+  }
+  const max = Math.max(1, ...uses.values());
+  const heat = (n = 0) => (n ? ({ '--heat': String(0.3 + (0.7 * n) / max) } as React.CSSProperties) : undefined);
+  const cls = (n: number, extra = '') => `key${extra}${n ? ' used' : ''}${n / max > 0.4 ? ' hot' : ''}`;
+
+  return (
+    <div className="keyboard" aria-hidden>
+      {KEYBOARD_ROWS.map((row, y) => (
+        <div className="krow" key={y} style={{ paddingLeft: `${row.offset * 1.9}em` }}>
+          {row.keys.map((k) => (
+            <span key={k} className={cls(uses.get(k) ?? 0)} style={heat(uses.get(k))}>
+              {k}
+            </span>
+          ))}
+        </div>
+      ))}
+      <div className="krow">
+        <span className={cls(shift, ' wide')} style={heat(shift)}>
+          shift
+        </span>
+        <span className={cls(space, ' space')} style={heat(space)}>
+          space
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** One password scored against each rubric criterion. */
+function DifficultyTable({ difficulty }: { difficulty: Difficulty }) {
+  const rows = difficulty.criteria.map(({ id, value, level, points }) => {
+    const criterion = criterionOf(id, difficulty.mode);
+    const pip = <span className={`pip band-${difficultyBand(level)}`}>{LEVELS[level]}</span>;
+    return { title: criterion.measures, cells: [criterion.name, criterion.format(value), pip, <>{points % 1 ? points.toFixed(1) : points} / {criterion.weight}</>] };
+  });
+  return <StackTable head={['Criterion', 'Measured', 'Level', 'Points']} rows={rows} />;
 }
 
 export interface CardContext {
@@ -103,7 +207,7 @@ export interface CardContext {
   source: SentenceKind;
 }
 
-interface Props {
+interface CardProps {
   suggestion: Suggestion;
   context: CardContext;
   index: number;
@@ -138,7 +242,7 @@ export function needsStack(head: HTMLElement): boolean | undefined {
 }
 
 // The card renders only when its own props change; the page keeps those props stable, so a keystroke or a busy flip elsewhere passes it by.
-export const SuggestionCard = memo(function SuggestionCard({ suggestion, context, index, selected = false, onAdd, onPractise }: Props) {
+export const SuggestionCard = memo(function SuggestionCard({ suggestion, context, index, selected = false, onAdd, onPractise }: CardProps) {
   const mine = context.source === 'own';
   const touch = useMediaQuery(TOUCH); // a Copy button only where selecting text is hard
   const [open, setOpen] = useState(false); // every "Why?" starts closed
@@ -174,27 +278,11 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
         <div className="card-row">
           <PasswordText password={password} ref={code} />
           <div className="actions card-buttons">
-            <button type="button" className="icon-button ghost" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={whyId} aria-label={open ? 'Hide why' : 'Why?'} title={open ? 'Hide why' : 'Why?'}>
-              {open ? <ChevronUpIcon /> : <InfoIcon />}
-            </button>
+            <IconButton icon={open ? <ChevronUpIcon /> : <InfoIcon />} label={open ? 'Hide why' : 'Why?'} aria-expanded={open} aria-controls={whyId} onClick={() => setOpen(!open)} />
             {touch && <CopyButton text={password} fallback={code} icon />}
-            {onPractise && (
-              <button type="button" className="icon-button ghost" onClick={() => onPractise(suggestion)} aria-label="Practise" title="Practise typing it in the typing test">
-                <KeyboardIcon />
-              </button>
-            )}
+            {onPractise && <IconButton icon={<KeyboardIcon />} label="Practise" title="Practise typing it in the typing test" onClick={() => onPractise(suggestion)} />}
             {onAdd && (
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => onAdd(suggestion)}
-                disabled={selected}
-                aria-pressed={selected}
-                aria-label={selected ? 'Added' : 'Add'}
-                title={selected ? 'Already in my list' : 'Add to my list'}
-              >
-                {selected ? <CheckIcon /> : <PlusIcon />}
-              </button>
+              <IconButton icon={selected ? <CheckIcon /> : <PlusIcon />} look="" label={selected ? 'Added' : 'Add'} title={selected ? 'Already in my list' : 'Add to my list'} disabled={selected} aria-pressed={selected} onClick={() => onAdd(suggestion)} />
             )}
           </div>
         </div>
@@ -213,21 +301,18 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
               <span className="field-label">Hint:</span> {hint}
             </p>
             <div className="chips">
-              {words.map((w, i) => (
-                <span
-                  className={`chip ${w.slot}${initials.includes(w) ? ' initial' : w.text !== w.original ? ' twisted' : ''}`}
-                  key={i}
-                  title={w.text !== w.original ? `changed from "${w.original}"` : undefined}
-                >
-                  <span>{w.text}</span>
-                  {(() => {
-                    // Your own words need no part-of-speech label; only show what they were when they changed.
-                    const label = w.slot === 'yours' ? '' : roleLabel(w);
-                    const text = w.text !== w.original ? (label ? `${label}: ${w.original}` : w.original) : label;
-                    return text ? <small>{text}</small> : null;
-                  })()}
-                </span>
-              ))}
+              {words.map((w, i) => {
+                const changed = w.text !== w.original;
+                // Your own words need no part-of-speech label; only show what they were when they changed.
+                const role = w.slot === 'yours' ? '' : roleLabel(w);
+                const label = changed ? (role ? `${role}: ${w.original}` : w.original) : role;
+                return (
+                  <span className={`chip ${w.slot}${initials.includes(w) ? ' initial' : changed ? ' twisted' : ''}`} key={i} title={changed ? `changed from "${w.original}"` : undefined}>
+                    <span>{w.text}</span>
+                    {label && <small>{label}</small>}
+                  </span>
+                );
+              })}
             </div>
             {mine ? (
               <p>It is your own sentence, so you already know it. Remember how it was changed:</p>
@@ -346,5 +431,42 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
         </div>
       )}
     </article>
+  );
+});
+
+interface EntryProps {
+  entry: SelectedEntry;
+  onRemove: (password: string) => void;
+  typingMode: TypingMode;
+  practise: (entry: SelectedEntry) => void;
+  /** Whether its zxcvbn reading could not be worked out (the library did not load). */
+  failed: boolean;
+}
+
+/**
+ * One row of My list. It reads no context: it takes what it shows as props,
+ * so a change elsewhere on the page does not render it. In a module other
+ * than My list's, so the render-count tests can wrap the component it renders.
+ */
+export const ListEntry = memo(function ListEntry({ entry, onRemove, typingMode, practise, failed }: EntryProps) {
+  const touch = useMediaQuery(TOUCH);
+  const scores = useMemo(() => passwordScores(entry.password, entry.hint, typingMode), [entry.password, entry.hint, typingMode]);
+  const code = useRef<HTMLElement>(null);
+  return (
+    <li className="entry">
+      <div className="entry-main">
+        <PasswordText password={entry.password} className="password entry-password" ref={code} />
+        <p className="entry-hint">
+          <span className="field-label">Hint:</span> {entry.hint || <em>none</em>}
+        </p>
+        {entry.zxcvbn && <p className="entry-hint zxcvbn-line">{zxcvbnLine(entry.zxcvbn)}</p>}
+      </div>
+      <div className="actions">
+        <ScoreBadges {...scores} zxcvbn={entry.zxcvbn ?? (failed ? 'failed' : 'pending')} />
+        {touch && <CopyButton text={entry.password} fallback={code} icon />}
+        <IconButton icon={<KeyboardIcon />} label={`Practise ${entry.password}`} title="Practise typing it in the typing test" onClick={() => practise(entry)} />
+        <IconButton icon={<TrashIcon />} label={`Remove ${entry.password} from my list`} title="Remove from my list" onClick={() => onRemove(entry.password)} />
+      </div>
+    </li>
   );
 });

@@ -99,6 +99,13 @@ describe('the built package', () => {
     expect(imports(built('zxcvbn.mjs'))).toEqual(['zxcvbn']);
   });
 
+  it('names the repository a clone is made from, in its package.json and in its README', () => {
+    // The repository's name has no "s" where the product's has one: read from the clone line the root README gives.
+    const clone = /git clone (https:\/\/github\.com\/[\w-]+\/[\w-]+)\.git/.exec(readFileSync(join(ROOT, 'README.md'), 'utf8'))![1]!;
+    expect(pkg.repository.url).toBe(`git+${clone}.git`);
+    expect(readFileSync(join(ROOT, 'packages/core/README.md'), 'utf8')).toContain(`[Elegant Passwords](${clone})`);
+  });
+
   it('lists its dependencies as the app pins them', () => {
     expect(Object.keys(pkg.dependencies).sort()).toEqual(['yaml', 'zod', 'zxcvbn']);
     for (const [name, range] of Object.entries(pkg.dependencies)) expect(range, name).toBe(rootPkg.dependencies[name as keyof typeof rootPkg.dependencies]);

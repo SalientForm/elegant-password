@@ -1,33 +1,28 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import { ApplyBar, SlowNotice } from './components/ApplyBar';
 import { usePageFirstWheel } from './components/columnScroll';
-import { MEDIUM, NARROW, PHONE, useMediaQuery } from './components/useMediaQuery';
-import { ApplyBar } from './components/ApplyBar';
-import { SlowNotice } from './components/SlowNotice';
-import { ErrorBoundary } from './components/ErrorBoundary';
-import { RequirementsForm } from './components/RequirementsForm';
-import { SelectedList } from './components/SelectedList';
-import { SessionControls } from './components/SessionControls';
-import { SiteRules } from './components/SiteRules';
-import { CopyButton } from './components/CopyButton';
-import { FittingOptions, SentenceField, SentenceStrength } from './components/Sentence';
-import { StrengthPanel } from './components/StrengthPanel';
-import { SuggestionCard, type CardContext } from './components/SuggestionCard';
+import { CopyButton, IconButton, panelId, Segmented, tabId, Tabs } from './components/controls';
+import { listen, MEDIUM, NARROW, PHONE, useMediaQuery } from './components/hooks';
 import { DiceIcon, MenuIcon, RefreshIcon } from './components/icons';
-import { panelId, Tabs, tabId } from './components/Tabs';
+import { RequirementsForm } from './components/RequirementsForm';
+import { SelectedList, SessionControls } from './components/SelectedList';
+import { FittingOptions, SentenceField } from './components/Sentence';
+import { SiteRules, TypingMode } from './components/SiteRules';
+import { SentenceStrength, StrengthPanel } from './components/StrengthPanel';
+import { SuggestionCard, type CardContext } from './components/SuggestionCard';
 import { relevantTo, swapWords, TwistsPanel } from './components/TwistsPanel';
-import { TypingMode } from './components/TypingMode';
 import { TypingTest } from './components/TypingTest';
 import { SORT_CHOICES } from './lib/choices';
 import { presentSuggestions } from './lib/pipeline';
 import { describeFix } from './lib/fitFixes';
 import { capitalise, normalizeSentence } from './lib/text';
 import { PasswordsProvider, usePasswords } from './state/PasswordsProvider';
-import { SESSION_KEY } from './state/sessionStore';
-import { browserStore, removeKey } from './state/storage';
+import { clearSession } from './state/sessionStore';
+import { browserStore } from './state/storage';
 
 /** The error page's way out: forget this tab's stored session (a bad record there would only crash again) and reload. */
 const forgetAndReload = () => {
-  removeKey(browserStore('session'), SESSION_KEY);
+  clearSession(browserStore('session'));
   window.location.reload();
 };
 
@@ -49,11 +44,11 @@ const LICENSE_URL = 'https://github.com/SalientForm/elegant-password/blob/main/L
 const DESCRIPTION = 'Passwords that read like a sentence, sit comfortably under your fingers, and are still hard to guess.';
 
 type Column = 'options' | 'suggestions' | 'list';
-/** The three columns in order, each with the label of the button it shrinks to when there is no room for all three. */
-const COLUMNS: { id: Column; label: string }[] = [
-  { id: 'options', label: 'Options' },
-  { id: 'suggestions', label: 'Suggestions' },
-  { id: 'list', label: 'Testing' },
+/** The three columns in order, each with the label of the button it shrinks to when there is no room for all three, and its class. */
+const COLUMNS: { id: Column; label: string; className: string }[] = [
+  { id: 'options', label: 'Options', className: 'sidebar' },
+  { id: 'suggestions', label: 'Suggestions', className: 'results' },
+  { id: 'list', label: 'Testing', className: 'aside' },
 ];
 /** A column's element id: the panel the matching tab in the phone bar controls. */
 const columnId = (id: Column) => panelId('section', id);
@@ -62,11 +57,7 @@ export function App() {
   const [page, setPage] = useState<Page>(pageFromHash);
   const [column, setColumn] = useState<Column>('suggestions');
   const phone = useMediaQuery(PHONE);
-  useEffect(() => {
-    const onHash = () => setPage(pageFromHash());
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+  useEffect(() => listen(window, 'hashchange', () => setPage(pageFromHash())), []);
 
   return (
     <ErrorBoundary onReset={forgetAndReload}>
@@ -102,7 +93,7 @@ export function App() {
             <ElegantPasswords column={column} onColumn={setColumn} active={page === 'main'} />
           </div>
         </PasswordsProvider>
-        <Suspense fallback={<p className="hint">Loading…</p>}>
+        <Suspense fallback={<main><p className="hint">Loading…</p></main>}>
           {page === 'scoring' && <ScoringPage />}
           {page === 'fun' && <FunPage />}
         </Suspense>
@@ -110,6 +101,54 @@ export function App() {
       </div>
     </ErrorBoundary>
   );
+}
+
+interface BoundaryProps {
+  children: ReactNode;
+  /** What to do when the user asks to start over. Defaults to reloading the page; the app also forgets this tab's stored session, which a reload alone would bring back. */
+  onReset?: () => void;
+}
+
+interface BoundaryState {
+  error?: Error;
+}
+
+/**
+ * Catches a render error anywhere below it and shows the message with a way
+ * out, instead of leaving a blank page.
+ */
+export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
+  override state: BoundaryState = {};
+
+  static getDerivedStateFromError(error: Error): BoundaryState {
+    return { error };
+  }
+
+  override componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error('Elegant Passwords hit an unexpected error', error, info.componentStack);
+  }
+
+  override render() {
+    const { error } = this.state;
+    if (!error) return this.props.children;
+    const reset = this.props.onReset ?? (() => window.location.reload());
+    return (
+      // A main landmark holding the alert: the page has nothing else to offer.
+      <main className="app">
+        <div role="alert">
+          <h1>Something went wrong</h1>
+          <p className="error">{error.message || String(error)}</p>
+          <p className="hint">
+            This is a bug in the app, not a problem with your settings. Nothing has been sent anywhere. Starting again forgets
+            the passwords on screen and the sentences in this tab; My list and your settings stay.
+          </p>
+          <button type="button" className="primary" onClick={reset}>
+            {this.props.onReset ? 'Forget this session and reload' : 'Reload the page'}
+          </button>
+        </div>
+      </main>
+    );
+  }
 }
 
 /** The three page links: the desktop nav, and the phone menu behind the hamburger. */
@@ -145,12 +184,8 @@ function PhoneBar({ page, column, onColumn }: { page: Page; column: Column; onCo
       if (menu.current?.contains(document.activeElement)) menu.current.querySelector('button')?.focus(); // focus never drops to the body
       setOpen(false);
     };
-    document.addEventListener('pointerdown', onDown);
-    document.addEventListener('keydown', onKey, { capture: true });
-    return () => {
-      document.removeEventListener('pointerdown', onDown);
-      document.removeEventListener('keydown', onKey, { capture: true });
-    };
+    const stops = [listen(document, 'pointerdown', onDown), listen(document, 'keydown', onKey, { capture: true })];
+    return () => stops.forEach((stop) => stop());
   }, [open]);
   useEffect(() => {
     setOpen(false); // choosing a page closes the menu
@@ -158,9 +193,7 @@ function PhoneBar({ page, column, onColumn }: { page: Page; column: Column; onCo
   return (
     <div className="phone-bar">
       <div className="phone-menu" ref={menu}>
-        <button type="button" className="icon-button ghost" aria-label="Pages" aria-expanded={open} aria-controls="phone-pages" title="Pages" onClick={() => setOpen(!open)}>
-          <MenuIcon />
-        </button>
+        <IconButton icon={<MenuIcon />} label="Pages" aria-expanded={open} aria-controls="phone-pages" onClick={() => setOpen(!open)} />
         {/* Always in the document, hidden while closed, so the button's aria-controls always has a target. */}
         <nav id="phone-pages" aria-label="Pages" hidden={!open}>
           <PageLinks page={page} onPick={() => setOpen(false)} />
@@ -196,7 +229,6 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
     if (medium) setOuter('options');
   }, [medium]);
   const isOpen = (id: Column) => (!fewer ? true : medium ? id === 'suggestions' || id === outer : id === column);
-  const shrunk = (id: Column) => !isOpen(id);
   // Desktop and the medium range: the header scrolls away first, then the open columns stick and scroll on their own.
   const columns = useRef<HTMLElement>(null);
   usePageFirstWheel(columns, !narrow);
@@ -209,7 +241,9 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
     columns.current?.querySelector<HTMLElement>(`#${columnId(id)}`)?.focus({ preventScroll: true });
   });
   const open = (id: Column) => {
-    opened.current = id;
+    // Only a column that was shut: for one already open nothing is drawn again now, and the focus would move to it on
+    // some later render, out of the field the user had started typing in.
+    if (!isOpen(id)) opened.current = id;
     if (medium) setOuter(id);
     else onColumn(id);
   };
@@ -223,6 +257,8 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
     });
   };
   const blocked = p.problems.length > 0;
+  /** The tooltip of a button that submits the draft on its way: what stops it, or what it does. */
+  const submits = (does: string) => (blocked ? 'Fix the problems in the options first' : `${does}${p.dirty ? ' (submits your changes too)' : ''}`);
   // Practise from a card: the typing test takes the password, and on a narrow screen its column opens.
   const practiseLatest = useRef<(s: { password: string; hint: string }) => void>(() => {});
   practiseLatest.current = (s) => {
@@ -233,22 +269,6 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   const practiseHere = useCallback((s: { password: string; hint: string }) => practiseLatest.current(s), []);
   /** A shrunken column is a button in a strip, except on a phone, where the tabs in the bar stand in. */
   const strips = fewer && !phone;
-  const columnProps = (id: Column) => ({
-    id: columnId(id),
-    tabIndex: -1,
-    hidden: shrunk(id),
-    ...(phone ? { role: 'tabpanel', 'aria-labelledby': tabId('section', id) } : {}),
-  });
-  const index = (id: Column) => COLUMNS.findIndex((c) => c.id === id);
-  const firstOpen = COLUMNS.find((c) => isOpen(c.id))!.id;
-  // A strip left of the open columns reads bottom to top, one right of them top to bottom (like a book spine either side).
-  const strip = (id: Column) => (
-    <div className={index(id) < index(firstOpen) ? 'strip left' : 'strip right'}>
-      <button type="button" className="strip-button" aria-expanded={false} aria-controls={columnId(id)} onClick={() => open(id)}>
-        {COLUMNS[index(id)]!.label}
-      </button>
-    </div>
-  );
   // Kept until the batch or the target changes, so the cards' memo holds.
   const targetBits = applied.req.targetBits;
   const context = useMemo<CardContext | undefined>(
@@ -258,8 +278,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   const sentenceField = useRef<HTMLTextAreaElement>(null);
   const custom = p.sentenceSource === 'own';
   // Difficulty is for the chosen typing mode, so "Difficulty" order follows it too.
-  const typingMode = p.typingMode;
-  const ordered = useMemo(() => (outcome?.ok ? presentSuggestions(outcome.suggestions, typingMode, p.sort) : []), [outcome, typingMode, p.sort]);
+  const ordered = useMemo(() => (outcome?.ok ? presentSuggestions(outcome.suggestions, p.typingMode, p.sort) : []), [outcome, p.typingMode, p.sort]);
   // Swaps whose letters are in no word of the sentence in the box, drawn or custom, cannot apply: show them disabled.
   // The batch's sentence as fitted is exact when the batch was made from this box with the same made-up nouns asked
   // for; otherwise the box's own words serve (swapWords). Kept until those words change, so the swaps panel's memo holds.
@@ -301,7 +320,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
         <TwistsPanel req={draft.req} onReqChange={p.setReq} settings={draft.mappingSettings} onSettingsChange={p.setMappingSettings} relevant={relevant} typingMode={draft.typingMode} />
     </>
   );
-  const centre = (
+  const suggestions = (
     <>
       {/* The sentence card: one box, generated into or typed in, labelled by where its sentence comes from. */}
       <section className="panel sentence-card" aria-labelledby="source-text">
@@ -326,20 +345,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
               ref={sentenceField}
             />
             <CopyButton text={p.sentence} fallback={sentenceField} label="Copy sentence" icon />
-            <button
-              type="button"
-              className="icon-button"
-              onClick={p.newSentence}
-              disabled={blocked}
-              aria-label="Generate sentence"
-              title={
-                blocked
-                  ? 'Fix the problems in the options first'
-                  : `Generate a new sentence${custom ? ', replacing yours' : ''}${p.dirty ? ' (submits your changes too)' : ''}`
-              }
-            >
-              <DiceIcon />
-            </button>
+            <IconButton icon={<DiceIcon />} look="" label="Generate sentence" title={submits(`Generate a new sentence${custom ? ', replacing yours' : ''}`)} disabled={blocked} onClick={p.newSentence} />
           </div>
           <details className="more">
             <summary>About this sentence</summary>
@@ -368,33 +374,14 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
           <span className="field-label" id="order-by">
             Order by
           </span>
-          <div className="segmented sort" role="group" aria-labelledby="order-by">
-            {SORT_CHOICES.map((s) => (
-              <button type="button" key={s.value} className={p.sort === s.value ? 'active' : ''} aria-pressed={p.sort === s.value} title={s.hint} onClick={() => p.setSort(s.value)}>
-                {s.label}
-              </button>
-            ))}
-          </div>
+          <Segmented className="segmented sort" labelledBy="order-by" options={SORT_CHOICES} value={p.sort} onPick={p.setSort} titles />
           <div className="actions">
             {p.busy && (
               <span className="working" role="status">
                 Working…
               </span>
             )}
-            <button
-              type="button"
-              className="icon-button primary"
-              onClick={p.regenerate}
-              disabled={blocked}
-              aria-label="Refresh"
-              title={
-                blocked
-                  ? 'Fix the problems in the options first'
-                  : `New versions of the same sentence${p.dirty ? ' (submits your changes too)' : ''}`
-              }
-            >
-              <RefreshIcon />
-            </button>
+            <IconButton icon={<RefreshIcon />} look="primary" label="Refresh" title={submits('New versions of the same sentence')} disabled={blocked} onClick={p.regenerate} />
           </div>
         </div>
 
@@ -448,7 +435,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
       )}
     </>
   );
-  const aside = (
+  const list = (
     <>
       <TypingTest />
       <SelectedList />
@@ -463,20 +450,33 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   // is always in reach. On a phone the open column takes the whole width and
   // the bar's tabs choose it. Shrunken columns stay mounted, hidden, so
   // nothing in them is lost.
+  const firstOpen = COLUMNS.findIndex((c) => isOpen(c.id));
   return (
-    <main ref={columns} className={medium ? `columns medium outer-${outer}` : narrow ? `columns narrow${phone ? ' phone' : ''} focus-${column}` : 'columns'}>
-      {strips && shrunk('options') && strip('options')}
-      <div className="sidebar" {...columnProps('options')}>
-        {options}
-      </div>
-      {strips && shrunk('suggestions') && strip('suggestions')}
-      <div className="results" aria-busy={p.busy} {...columnProps('suggestions')}>
-        {centre}
-      </div>
-      {strips && shrunk('list') && strip('list')}
-      <div className="aside" {...columnProps('list')}>
-        {aside}
-      </div>
+    // Each page is a main landmark of its own. This one stays mounted behind Scoring and Fun, hidden, so the page
+    // showing is the document's one main that is not.
+    <main ref={columns} hidden={!active} className={medium ? `columns medium outer-${outer}` : narrow ? `columns narrow${phone ? ' phone' : ''} focus-${column}` : 'columns'}>
+      {COLUMNS.map(({ id, label, className }, i) => (
+        <Fragment key={id}>
+          {/* A strip left of the open columns reads bottom to top, one right of them top to bottom (like a book spine either side). */}
+          {strips && !isOpen(id) && (
+            <div className={i < firstOpen ? 'strip left' : 'strip right'}>
+              <button type="button" className="strip-button" aria-expanded={false} aria-controls={columnId(id)} onClick={() => open(id)}>
+                {label}
+              </button>
+            </div>
+          )}
+          <div
+            className={className}
+            id={columnId(id)}
+            tabIndex={-1}
+            hidden={!isOpen(id)}
+            aria-busy={id === 'suggestions' ? p.busy : undefined}
+            {...(phone ? { role: 'tabpanel', 'aria-labelledby': tabId('section', id) } : {})}
+          >
+            {{ options, suggestions, list }[id]}
+          </div>
+        </Fragment>
+      ))}
       <ApplyBar onShowProblems={showProblems} active={active} />
     </main>
   );

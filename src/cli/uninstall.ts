@@ -2,15 +2,14 @@
 // pnpm link:cli makes), after asking. Only a link to a built tep is touched;
 // the checkout and its build stay, so pnpm link:cli there puts tep back.
 
-import { lstatSync, readlinkSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
-import { parseCommandArgs } from './args';
 import { CliError, EXIT, usageError } from './errors';
+import { parseCommandArgs } from './flags';
 import { UNINSTALL_HELP } from './help';
-import type { Io } from './io';
-import { isTepLink } from './tepLink';
-import { wrapHanging } from './wrap';
+import { wrapHanging, type Io } from './io';
+import { isTepLink, linkAt } from './tepLink';
 
 export interface TepLink {
   /** The link: a directory's `tep`. */
@@ -30,13 +29,9 @@ export function findLinks(env: Record<string, string | undefined>): TepLink[] {
   const found: TepLink[] = [];
   for (const dir of new Set(dirs)) {
     const link = join(dir, 'tep');
-    try {
-      if (!lstatSync(link).isSymbolicLink()) continue;
-      const target = resolve(dir, readlinkSync(link));
-      if (isTepLink(target)) found.push({ link, target });
-    } catch {
-      // no tep here
-    }
+    const to = linkAt(link);
+    const target = to ? resolve(dir, to) : '';
+    if (isTepLink(target)) found.push({ link, target });
   }
   return found;
 }
@@ -75,7 +70,9 @@ export async function uninstallCommand(argv: string[], io: Io): Promise<number> 
     try {
       rmSync(link);
     } catch (e) {
-      throw new CliError(EXIT.unexpected, `${link} could not be removed: ${(e as Error).message}`, ['Remove it by hand, or run tep uninstall as a user who can.']);
+      // Node's message names the link again, twice over ("EACCES, Permission denied: /…/tep '/…/tep'"): here it is named once.
+      const why = (e as Error).message.replaceAll(link, '').replace(/[\s:,']+$/, '');
+      throw new CliError(EXIT.unexpected, `${link} could not be removed: ${why}.`, ['Remove it by hand, or run tep uninstall as a user who can.']);
     }
     say(`Removed ${link}.`);
   }

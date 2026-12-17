@@ -99,7 +99,7 @@ In a config file these are `output.<name>`.
 | Flag | Short | Value | What it does |
 | --- | --- | --- | --- |
 | `--count` | `-n` | 1-20 | How many passwords. Default 5 at a terminal, 1 when piped. |
-| `--sort` | | `difficulty`, `memorability`, `strength` | Order: easiest to type first (the default), most memorable first, or strongest first. |
+| `--sort` | | `memorability`, `difficulty`, `strength` | Order: most memorable first, easiest to type first (the default), or strongest first. |
 
 A value that starts with a dash is joined with `=`: `--symbols=-_.`.
 

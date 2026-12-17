@@ -7,9 +7,10 @@
 // it added. The same table answers "how many ways were there" for a password
 // scored cold from its hint.
 
+import { Capped, memo } from './cache';
 import { lookupKey } from './keyboard';
 import { weightedIndex, type RandomSource } from './random';
-import { letterCount } from './text';
+import { letterCount, pairsOf } from './text';
 
 export type MappingKind = 'symbol' | 'digit' | 'spelling' | 'custom';
 
@@ -29,14 +30,7 @@ export const MAPPING_KIND_LABELS: Record<MappingKind, string> = {
 /** The built-in kinds in the order they are listed: symbol swaps, number swaps, misspellings. */
 export const BUILT_IN_KINDS = ['symbol', 'digit', 'spelling'] as const satisfies readonly MappingKind[];
 
-const pairs = (kind: MappingKind, spec: string): Mapping[] =>
-  spec
-    .trim()
-    .split(/\s+/)
-    .map((p) => {
-      const [from, to] = p.split('>') as [string, string];
-      return { from, to, kind };
-    });
+const pairs = (kind: MappingKind, spec: string): Mapping[] => pairsOf(spec).map(([from, to]) => ({ from, to, kind }));
 
 // 64 built-in mappings: 12 symbol swaps, 18 number swaps, 34 misspellings.
 export const BUILT_IN_MAPPINGS: readonly Mapping[] = [
@@ -132,7 +126,8 @@ function candidatesFor(word: string, mappings: readonly Mapping[], protectStart:
   const seen = new Set<string>();
   for (const mapping of mappings) {
     const key = mappingKey(mapping);
-    if (seen.has(key)) continue;
+    // A swap that replaces nothing is no swap, and "" is found at every index, the end included, for ever.
+    if (!mapping.from || seen.has(key)) continue;
     seen.add(key);
     for (let start = word.indexOf(mapping.from); start >= 0; start = word.indexOf(mapping.from, start + 1)) {
       if (protectStart && start === 0 && !/^[a-z]/.test(mapping.to)) continue;
@@ -142,12 +137,39 @@ function candidatesFor(word: string, mappings: readonly Mapping[], protectStart:
   return out;
 }
 
-function applyToWord(word: string, used: readonly Candidate[]): string {
-  let out = word;
-  for (const c of [...used].sort((a, b) => b.start - a.start)) {
-    out = out.slice(0, c.start) + c.mapping.to + out.slice(c.end);
+/**
+ * The most characters written out for one word's spellings: every way of
+ * placing twists on the word writes it once, and the ways grow with the
+ * word's length to the power of the twists. So a word takes only as many
+ * twists as this allows: three on any word up to some 20 letters (15 of
+ * nothing but letters with several swaps), two up to some 40, one beyond.
+ * What is left out are the spellings with more twists on that one word, for
+ * the draw and for the count alike, so the count is exact for what can be
+ * drawn and never above what it would be with no limit. The most any word
+ * of the tool's lists needs is 7,424 characters; the budget is there for
+ * the user's own sentences and for passwords read in the tester.
+ */
+export const SPELLING_BUDGET = 2 ** 19;
+
+/**
+ * The most twists, up to `max`, whose every placement on the word is within
+ * SPELLING_BUDGET. Counted, not walked: `ways[p]` is the number of sets of
+ * the current size, none overlapping another, that start at position p or
+ * after it.
+ */
+function depthWithin(length: number, candidates: readonly Candidate[], max: number): number {
+  const endsAt: number[][] = Array.from({ length }, () => []);
+  for (const c of candidates) endsAt[c.start]!.push(c.end);
+  let ways = new Array<number>(length + 1).fill(1); // one set of no twists
+  let written = 1;
+  for (let depth = 1; depth <= max && ways[0]! > 0; depth++) {
+    const next = new Array<number>(length + 1).fill(0);
+    for (let p = length - 1; p >= 0; p--) next[p] = endsAt[p]!.reduce((n, end) => n + ways[end]!, next[p + 1]!);
+    written += next[0]!;
+    if (written * length > SPELLING_BUDGET) return depth - 1;
+    ways = next;
   }
-  return out;
+  return max;
 }
 
 /**
@@ -158,101 +180,187 @@ function applyToWord(word: string, used: readonly Candidate[]): string {
 function variantsFor(word: string, candidates: readonly Candidate[], max: number): Variant[] {
   const byText = new Map<string, Variant>();
   const used: Candidate[] = [];
-  const base = letterCount(word);
-  const walk = (from: number) => {
-    const text = applyToWord(word, used);
+  /** The letters each candidate adds to the word, or takes from it. */
+  const gains = candidates.map((c) => letterCount(c.mapping.to) - letterCount(c.mapping.from));
+  // Each spelling is made from the one before it, one twist more: the walk is most of the work on a long word.
+  const walk = (from: number, text: string, letters: number) => {
     const existing = byText.get(text);
     if (text !== '' && (!existing || existing.twists > used.length)) {
-      byText.set(text, { text, twists: used.length, delta: text.length - word.length, letters: letterCount(text) - base, used: [...used] });
+      byText.set(text, { text, twists: used.length, delta: text.length - word.length, letters, used: [...used] });
     }
     if (used.length === max) return;
-    for (let i = from; i < candidates.length; i++) {
+    next: for (let i = from; i < candidates.length; i++) {
       const c = candidates[i]!;
-      if (used.some((u) => c.start < u.end && u.start < c.end)) continue;
+      // Where the candidate is in the text as twisted so far: moved by the twists before it in the word.
+      let at = c.start;
+      for (const u of used) {
+        if (c.start < u.end && u.start < c.end) continue next;
+        if (u.start < c.start) at += u.mapping.to.length - (u.end - u.start);
+      }
       used.push(c);
-      walk(i + 1);
+      walk(i + 1, text.slice(0, at) + c.mapping.to + text.slice(at + c.end - c.start), letters + gains[i]!);
       used.pop();
     }
   };
-  walk(0);
+  walk(0, word, 0);
   return [...byText.values()];
 }
 
-// Spellings are memoised per mapping list: fitting finishes the same
-// words many times, and the cold scorer asks about the same words again. A
-// list that is dropped takes its spellings with it; the built-in list lives
-// as long as the page, so each list's spellings are capped and start afresh
-// when full, like the scorer's caches.
-let variantCache = new WeakMap<readonly Mapping[], Map<string, Variant[]>>();
-/** The most spellings kept for one mapping list. */
-export const VARIANT_CACHE_LIMIT = 5000;
+// Spellings are memoised: fitting finishes the same words many times, and
+// the cold scorer asks about the same words again. They are kept by the
+// swaps a list has for the word, not by the list: fitting makes a list for
+// every separator it may draw, which differ by a swap or two, and makes
+// them again for the next batch, and a word none of those swaps is in has
+// the same spellings under each. What is kept is capped by the spellings,
+// since one long word has as many as a thousand short ones; when it is
+// full, the words asked about longest ago go first.
+const variantCache = new Map<string, Variant[]>();
+let variantsKept = 0;
+/** The most spellings kept, over every mapping list. */
+export const VARIANT_CACHE_LIMIT = 2 ** 18;
 
-function cachedVariants(word: string, mappings: readonly Mapping[], max: number, protectStart: boolean): Variant[] {
-  let byKey = variantCache.get(mappings);
-  if (!byKey) {
-    byKey = new Map();
-    variantCache.set(mappings, byKey);
+/** The swaps of a list that are in a word, as one text; kept per list for the words asked about. */
+const swapsIn = memo((mappings: readonly Mapping[]) => {
+  const byWord = new Capped<string>(5000);
+  return (word: string) => byWord.take(word, () => mappings.filter((m) => m.from && word.includes(m.from)).map((m) => `${mappingKey(m)}:${m.kind}`).join('\u0001'));
+});
+
+const spellingsKey = (word: string, mappings: readonly Mapping[], max: number, protectStart: boolean) =>
+  `${max}:${protectStart ? 1 : 0}:${word}\u0000${swapsIn(mappings)(word)}`;
+
+/** The twists a word takes of the `max` asked for, by the same key as its spellings: counting them is not free on a long word. */
+const depthCache = new Capped<number>(5000);
+const depthFor = (key: string, word: string, mappings: readonly Mapping[], max: number, protectStart: boolean) =>
+  depthCache.take(key, () => depthWithin(word.length, candidatesFor(word, mappings, protectStart), max));
+
+function cachedVariants(word: string, mappings: readonly Mapping[], max: number, protectStart = false): Variant[] {
+  const key = spellingsKey(word, mappings, max, protectStart);
+  const hit = variantCache.get(key);
+  if (hit) {
+    variantCache.delete(key);
+    variantCache.set(key, hit); // to the end of the Map: the most recently asked about
+    return hit;
   }
-  const key = `${max}:${protectStart ? 1 : 0}:${word}`;
-  let v = byKey.get(key);
-  if (!v) {
-    v = variantsFor(word, candidatesFor(word, mappings, protectStart), max);
-    if (byKey.size >= VARIANT_CACHE_LIMIT) byKey.clear();
-    byKey.set(key, v);
+  // Past the budget the word takes fewer twists, and shares that list with every larger number asked for.
+  const depth = depthFor(key, word, mappings, max, protectStart);
+  if (depth < max) return cachedVariants(word, mappings, depth, protectStart);
+  const made = variantsFor(word, candidatesFor(word, mappings, protectStart), max);
+  variantCache.set(key, made);
+  variantsKept += made.length;
+  for (const [oldest, list] of variantCache) {
+    if (variantsKept <= VARIANT_CACHE_LIMIT || list === made) break;
+    variantCache.delete(oldest);
+    variantsKept -= list.length;
   }
-  return v;
+  return made;
 }
 
-/** How many spellings are cached for a mapping list; for tests of the cap. */
-export const cachedSpellingCount = (mappings: readonly Mapping[]) => variantCache.get(mappings)?.size ?? 0;
+/** How many spellings are kept; for tests of the cap. */
+export const cachedSpellingCount = () => variantsKept;
 
 /** Every distinct spelling of a word reachable with up to `max` twists, including the plain word at 0. */
-export function spellingsOf(word: string, mappings: readonly Mapping[], max: number, protectStart = false): readonly Spelling[] {
-  return cachedVariants(word, mappings, max, protectStart);
-}
+export const spellingsOf: (word: string, mappings: readonly Mapping[], max: number, protectStart?: boolean) => readonly Spelling[] = cachedVariants;
 
 const stateKey = (twists: number, delta: number, letters: number) => `${twists}:${delta}:${letters}`;
 const parseKey = (key: string) => key.split(':').map(Number) as [number, number, number];
 
-interface Table {
-  variants: Variant[][];
-  /** suffix[i] maps (twists, length change, letter change) to the number of ways words i.. can produce it. */
-  suffix: Map<string, number>[];
-  /** Letters in the twistable words before any twist. */
-  baseLetters: number;
+/** The spellings of a word that the table cannot tell apart: as many twists, the same change in length and in letters. */
+interface Kind {
+  twists: number;
+  delta: number;
+  letters: number;
+  count: number;
 }
 
-function buildTable(words: readonly string[], opts: TwistOptions): Table {
+/**
+ * A word's spellings by kind: each kind with how many spellings are of it,
+ * in the order the spellings first show them, and each spelling's kind. A
+ * long word has tens of thousands of spellings and a few dozen kinds, and
+ * the table is built from the kinds.
+ */
+function kindsFrom(variants: readonly Variant[]): { kinds: Kind[]; of: number[] } {
+  const index = new Map<string, number>();
+  const kinds: Kind[] = [];
+  const of = variants.map(({ twists, delta, letters }) => {
+    const key = stateKey(twists, delta, letters);
+    if (!index.has(key)) index.set(key, kinds.push({ twists, delta, letters, count: 0 }) - 1);
+    kinds[index.get(key)!]!.count++;
+    return index.get(key)!;
+  });
+  return { kinds, of };
+}
+const kindsOf = memo(kindsFrom);
+
+const PLAIN: readonly Kind[] = [{ twists: 0, delta: 0, letters: 0, count: 1 }];
+
+// A count reads only a word's kinds, and the cold scorer counts with as many
+// twists as it found in the whole password, each word's spellings up to that
+// many: far more spellings than a draw ever chooses from. So the kinds are
+// kept on their own and those spellings are not kept at all.
+const kindCache = new Capped<readonly Kind[]>(4096);
+
+function cachedKinds(word: string, mappings: readonly Mapping[], max: number, protectStart: boolean): readonly Kind[] {
+  const key = spellingsKey(word, mappings, max, protectStart);
+  const drawnFrom = variantCache.get(key);
+  if (drawnFrom) return kindsOf(drawnFrom).kinds;
+  return kindCache.take(key, () => {
+    const depth = depthFor(key, word, mappings, max, protectStart);
+    return depth < max ? cachedKinds(word, mappings, depth, protectStart) : kindsFrom(variantsFor(word, candidatesFor(word, mappings, protectStart), max)).kinds;
+  });
+}
+
+/**
+ * suffix[i] maps (twists, length change, letter change) to the number of
+ * ways words i.. can produce it. A table only counted from (`counting`)
+ * keeps a change only where a limit reads it, so with no limit on the
+ * length or the letters its states are the twists alone, however many words
+ * and twists there are; a table drawn from keeps all three, which is what
+ * makes a draw land on the same spelling whatever the limits.
+ */
+function suffixOf(kinds: readonly (readonly Kind[])[], opts: TwistOptions, counting: boolean): Map<string, number>[] {
+  const lengths = !counting || opts.minDelta > -Infinity || opts.maxDelta < Infinity;
+  const letters = !counting || (opts.minLetters ?? 0) > 0;
+  const suffix = [new Map([[stateKey(0, 0, 0), 1]])];
+  for (const ofWord of [...kinds].reverse()) {
+    const row = new Map<string, number>();
+    for (const [key, ways] of suffix[0]!) {
+      const [t, d, l] = parseKey(key);
+      for (const kind of ofWord) {
+        if (t + kind.twists > opts.count) continue;
+        const k = stateKey(t + kind.twists, lengths ? d + kind.delta : 0, letters ? l + kind.letters : 0);
+        row.set(k, (row.get(k) ?? 0) + ways * kind.count);
+      }
+    }
+    suffix.unshift(row);
+  }
+  return suffix;
+}
+
+/** The letters in the twistable words before any twist. */
+const lettersBefore = (words: readonly string[], opts: TwistOptions) => words.reduce((n, w, i) => (opts.skip(i) ? n : n + letterCount(w)), 0);
+
+/** The words' spellings to draw from, and the table over them. */
+function buildTable(words: readonly string[], opts: TwistOptions) {
   const plain = (word: string): Variant => ({ text: word, twists: 0, delta: 0, letters: 0, used: [] });
   const variants = words.map((word, i) =>
     opts.skip(i) ? [plain(word)] : cachedVariants(word, opts.mappings, opts.count, i === opts.capitalAt),
   );
-  const baseLetters = words.reduce((n, w, i) => (opts.skip(i) ? n : n + letterCount(w)), 0);
-
-  const suffix: Map<string, number>[] = new Array(words.length + 1);
-  suffix[words.length] = new Map([[stateKey(0, 0, 0), 1]]);
-  for (let i = words.length - 1; i >= 0; i--) {
-    const row = new Map<string, number>();
-    for (const [key, ways] of suffix[i + 1]!) {
-      const [t, d, l] = parseKey(key);
-      for (const v of variants[i]!) {
-        if (t + v.twists > opts.count) continue;
-        const k = stateKey(t + v.twists, d + v.delta, l + v.letters);
-        row.set(k, (row.get(k) ?? 0) + ways);
-      }
-    }
-    suffix[i] = row;
-  }
-  return { variants, suffix, baseLetters };
+  return { variants, suffix: suffixOf(variants.map((vs) => kindsOf(vs).kinds), opts, false), baseLetters: lettersBefore(words, opts) };
 }
 
-/** The end states that use exactly `k` twists and respect the length and letter limits. */
-function endStates(table: Table, opts: TwistOptions, k: number): [string, number][] {
-  const minLetters = opts.minLetters ?? 0;
-  return [...table.suffix[0]!].filter(([key]) => {
+/** The table to count from: the same figures as the one drawn from, without the spellings. */
+function countTable(words: readonly string[], opts: TwistOptions) {
+  const kinds = words.map((word, i) => (opts.skip(i) ? PLAIN : cachedKinds(word, opts.mappings, opts.count, i === opts.capitalAt)));
+  return { suffix: suffixOf(kinds, opts, true), baseLetters: lettersBefore(words, opts) };
+}
+
+/** The end states that use exactly `k` twists and respect the length and letter limits, and how many results they make between them. */
+function endStates(table: ReturnType<typeof countTable>, opts: TwistOptions, k: number): { ends: [string, number][]; options: number } {
+  const ends = [...table.suffix[0]!].filter(([key]) => {
     const [t, d, l] = parseKey(key);
-    return t === k && d >= opts.minDelta && d <= opts.maxDelta && table.baseLetters + l >= minLetters;
+    return t === k && d >= opts.minDelta && d <= opts.maxDelta && table.baseLetters + l >= (opts.minLetters ?? 0);
   });
+  return { ends, options: ends.reduce((sum, [, n]) => sum + n, 0) };
 }
 
 /**
@@ -261,9 +369,7 @@ function endStates(table: Table, opts: TwistOptions, k: number): [string, number
  * from, whether at generation time or when scoring it cold from its hint.
  */
 export function twistOutcomes(words: readonly string[], opts: TwistOptions, k: number): number {
-  if (k === 0) return 1;
-  const table = buildTable(words, { ...opts, count: k });
-  return endStates(table, opts, k).reduce((sum, [, n]) => sum + n, 0);
+  return k === 0 ? 1 : endStates(countTable(words, { ...opts, count: k }), opts, k).options;
 }
 
 /**
@@ -278,31 +384,29 @@ export function applyTwists(words: readonly string[], opts: TwistOptions, rng: R
   const { variants, suffix } = table;
 
   for (let k = opts.count; k > 0; k--) {
-    const ends = endStates(table, opts, k);
-    const options = ends.reduce((sum, [, n]) => sum + n, 0);
+    const { ends, options } = endStates(table, opts, k);
     if (options === 0) continue;
 
     let [twistsLeft, deltaLeft, lettersLeft] = parseKey(ends[weightedIndex(ends.map(([, n]) => n), rng)]![0]);
-    const out: string[] = [];
-    const applied: AppliedTwist[] = [];
-    words.forEach((word, i) => {
-      const next = suffix[i + 1]!;
+    const chosen = words.map((_, i) => {
       const vs = variants[i]!;
-      const weights = vs.map((v) => next.get(stateKey(twistsLeft - v.twists, deltaLeft - v.delta, lettersLeft - v.letters)) ?? 0);
-      const v = vs[weightedIndex(weights, rng)]!;
+      const { kinds, of } = kindsOf(vs);
+      const weights = kinds.map((v) => suffix[i + 1]!.get(stateKey(twistsLeft - v.twists, deltaLeft - v.delta, lettersLeft - v.letters)) ?? 0);
+      const v = vs[weightedIndex(of.map((kind) => weights[kind]!), rng)]!;
       twistsLeft -= v.twists;
       deltaLeft -= v.delta;
       lettersLeft -= v.letters;
-      out.push(v.text);
-      for (const c of [...v.used].sort((a, b) => a.start - b.start)) {
-        applied.push({ wordIndex: i, mapping: c.mapping, before: word, after: v.text });
-      }
+      return v;
     });
-    return { words: out, applied, bits: Math.log2(options), options };
+    const applied = chosen.flatMap((v, i) => [...v.used].sort((a, b) => a.start - b.start).map((c): AppliedTwist => ({ wordIndex: i, mapping: c.mapping, before: words[i]!, after: v.text })));
+    return { words: chosen.map((v) => v.text), applied, bits: Math.log2(options), options };
   }
   return { words: [...words], applied: [], bits: 0, options: 1 };
 }
 
 export function clearSpellingCache(): void {
-  variantCache = new WeakMap();
+  variantCache.clear();
+  variantsKept = 0;
+  kindCache.clear();
+  depthCache.clear();
 }

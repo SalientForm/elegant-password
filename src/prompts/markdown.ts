@@ -1,0 +1,16 @@
+// The Markdown both of the Fun page's prompts are written in.
+
+import testTitles from '../lib/testTitles.json';
+
+export const code = (s: string) => `\`${s}\``;
+
+/** A table: its headings, the rule under them, then a row of cells for each item. */
+export const table = (head: readonly string[], rows: readonly (readonly (string | number)[])[]) =>
+  [head, head.map(() => '---'), ...rows].map((cells) => `| ${cells.join(' | ')} |`).join('\n');
+
+/** Every test title of the test files that pass, by file: a group as an item, its tests under it. */
+export const testList = (wanted: (file: string) => boolean) =>
+  testTitles
+    .filter((f) => wanted(f.file))
+    .map((f) => `**${f.file}**\n${f.titles.map((t) => (t.kind === 'group' ? `- ${t.title}` : `  - ${t.title}`)).join('\n')}`)
+    .join('\n\n');

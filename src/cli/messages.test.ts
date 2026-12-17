@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { drawProblems, warningsOf } from '../lib/consistency';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
 import { explainProblem, explainWarning, largestWorkingCount, largestWorkingMin, renderExplained, smallestMaxForTarget, smallestWorkingMax } from './messages';
-import { resolve, type Layer } from './resolve';
-import { describeSource, howToChange } from './sources';
+import { describeSource, howToChange, resolve, type Layer } from './resolve';
 import { fieldNamed } from './fields';
 import { fileAt, fileLayer, flag, flagsLayer } from './testing';
 
@@ -12,7 +11,7 @@ function explainOne(file: Layer | undefined, flags: Layer) {
   const r = resolve(file, flags, { tty: true });
   const problems = drawProblems(r.generation.req);
   expect(problems, JSON.stringify(problems)).toHaveLength(1);
-  return explainProblem(problems[0]!, r.generation.req, { source: (f) => r.sources[f.name]! });
+  return explainProblem(problems[0]!, r.generation.req, (f) => r.sources[f.name]!);
 }
 
 const ok = (req: Requirements) => drawProblems(req).length === 0;
@@ -76,7 +75,7 @@ describe('every contradiction, explained', () => {
   it('separator-invalid: the core\'s reason, and what a separator can be', () => {
     const req = { ...DEFAULT_REQUIREMENTS, separator: 'ab' };
     const [p] = drawProblems(req);
-    const e = explainProblem(p!, req, { source: () => flag('separator') });
+    const e = explainProblem(p!, req, () => flag('separator'));
     expect(e.title).toBe('The separator must be a single character.');
     expect(e.fix).toBe('Set the separator to auto, space, none or one keyboard symbol (--separator).');
   });
@@ -106,7 +105,7 @@ describe('every contradiction, explained', () => {
   it('range: a value out of range, named with where it came from', () => {
     const req = { ...DEFAULT_REQUIREMENTS, minLength: 0 };
     const [p] = drawProblems(req);
-    const e = explainProblem(p!, req, { source: () => fileAt(4, 'rules.min-length') });
+    const e = explainProblem(p!, req, () => fileAt(4, 'rules.min-length'));
     expect(e.title).toBe('The minimum length must be a whole number from 1 to 128.');
     expect(e.fix).toBe('Change rules.min-length in tep.yml (line 4).');
   });
@@ -121,7 +120,7 @@ describe('the unreachable target, explained', () => {
   it('says how many bits the rules reach and the maximum length that would reach the target', () => {
     const r = resolve(undefined, flagsLayer({ 'max-length': 16, strength: 50 }), { tty: true });
     const [w] = warningsOf(r.generation.req);
-    const e = explainWarning(w!, r.generation.req, { source: (f) => r.sources[f.name]! });
+    const e = explainWarning(w!, r.generation.req, (f) => r.sources[f.name]!);
     const reach = smallestMaxForTarget(r.generation.req)!;
     expect(e.title).toBe(`The strength target, Strong (50 bits), is out of reach: these rules allow at most ${w!.reached.toFixed(1)} bits, so tep makes the strongest passwords they allow.`);
     expect(e.values).toEqual(['strength target: Strong (50 bits) (from --strength)', 'maximum length: 16 (from --max-length)']);
@@ -131,7 +130,7 @@ describe('the unreachable target, explained', () => {
   it('only suggests lowering the target when no length reaches it', () => {
     const r = resolve(undefined, flagsLayer({ strength: 256 }), { tty: true });
     const [w] = warningsOf(r.generation.req);
-    expect(explainWarning(w!, r.generation.req, { source: (f) => r.sources[f.name]! }).fix).toBe('Lower the target (--strength).');
+    expect(explainWarning(w!, r.generation.req, (f) => r.sources[f.name]!).fix).toBe('Lower the target (--strength).');
   });
 });
 

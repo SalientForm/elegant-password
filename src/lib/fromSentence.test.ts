@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { compressions, DEFAULT_SENTENCE_OPTIONS, dropVowels, fitDrawn, fromSentence, MAX_ATTEMPTS_PER_SUGGESTION, normalizeSentence, trimInterior, type SentenceOptions, type ShrinkStyle } from './fromSentence';
+import { compressions, DEFAULT_SENTENCE_OPTIONS, FIT_BUDGET, fitDrawn, fromSentence, MAX_ATTEMPTS_PER_SUGGESTION, type SentenceOptions, type ShrinkStyle } from './fromSentence';
 import { DEFAULT_REQUIREMENTS, RequirementsError, type Requirements } from './generate';
 import { easedText } from './ease';
 import { scoreCold } from './score';
@@ -7,8 +7,9 @@ import { rawBits, strengthBits } from './strength';
 import { randomInt, type RandomSource } from './random';
 import { seeded } from './testRandom';
 import { applyTwists, BUILT_IN_MAPPINGS, type Mapping } from './twists';
-import { MAX_HINT_LENGTH } from './text';
+import { dropVowels, MAX_HINT_LENGTH, normalizeSentence, trimInterior } from './text';
 import { ADJECTIVES, NOUNS, VERBS } from './words';
+import { MAX_LENGTH, MAX_MADE_HINT_LENGTH } from './validation';
 import { isMadeUpNoun, MADE_UP_NOUNS, twoLetter, type Slot } from './grammar';
 
 // The scorers and the twist step are spied on, calling through, so the budget tests below can count them.
@@ -101,7 +102,9 @@ describe('fromSentence', () => {
   });
 
   it('meets "at least N" rules by swaps, a number of its own, or closing marks, and says which', () => {
-    const r = fromSentence('the otters eat their salad at noon', req({ minDigits: 2, minSymbols: 3, minUppercase: 3, separator: ' ', count: 10 }), undefined, {
+    // A sentence with no number takes a leading number of the digits required; one with a shorter number (here "2", one
+    // digit of two) has the rest made up by swaps or a number of its own at either end.
+    const r = fromSentence('the 2 otters eat their salad at noon', req({ minDigits: 2, minSymbols: 3, minUppercase: 3, separator: ' ', count: 10 }), undefined, {
       rng: seeded(6),
     });
     const hows = new Set<string>();
@@ -133,12 +136,13 @@ describe('fromSentence', () => {
     // The words scored from their text, but never above the password's own text reading: a shortened word is charged by the letters typed.
     expect(cold.bits).toBe(Math.min(cold.sentenceBits, cold.textBits));
     expect(cold.leftoverBits).toBe(0);
-    // A digit rule forces one digit twist; where it lands is random, so it counts.
+    // A digit rule adds a leading number, drawn, so it counts.
     const none = fromSentence('four little words here', req({ twists: 0, count: 1 }), undefined, { rng: seeded() });
+    expect(none.suggestions[0]!.hint).toMatch(/^[0-9]+ four little words here$/);
     const forced = none.suggestions[0]!;
     expect(forced.bits).toBe(scoreCold(forced.password, forced.hint).bits + forced.separatorBits);
     expect(forced.bits).toBeGreaterThan(0);
-    const some = fromSentence('four little words here', req({ separator: ';', twists: 2, count: 1 }), undefined, { rng: seeded(2) }); // a seed that meets the digit rule by a swap
+    const some = fromSentence('four little words here', req({ separator: ';', twists: 2, minDigits: 0, count: 1 }), undefined, { rng: seeded(2) });
     expect(some.suggestions[0]!.bits).toBeGreaterThan(3);
     expect(some.suggestions[0]!.hint).toBe('four little words here');
   });
@@ -149,6 +153,23 @@ describe('fromSentence', () => {
     expect(() => fromSentence('hi', req({ minLength: 20 }), noPadding, { rng: seeded() })).toThrow(/under the 20 minimum/);
     const noDropping = { ...DEFAULT_SENTENCE_OPTIONS, allowDropping: false };
     expect(() => fromSentence('a b c d e f g h i j k l m n o p', req({ maxLength: 12 }), noDropping, { rng: seeded() })).toThrow(RequirementsError);
+  });
+
+  it('makes no hint longer than MAX_MADE_HINT_LENGTH: the sentence at its cap, and what fitting adds to it', () => {
+    // A sentence at its cap of one word and punctuation stays in the hint whole and is padded to 128; a long one of
+    // words gets a number and made-up nouns. Each with and without a separator, which padding puts between its pieces.
+    const sentences = [`cat${' !'.repeat(254)}`, `hi${' .'.repeat(255)}`, 'Sally eats sweets on Sundays and then some more words '.repeat(10).slice(0, MAX_HINT_LENGTH)];
+    let longest = 0;
+    for (const sentence of sentences) {
+      for (const rules of [{}, { minDigits: 4, madeUp: 3 }, { separator: '', allowSpaces: false, minDigits: 4, madeUp: 3 }, { separator: '', minDigits: 0, minSymbols: 0, minUppercase: 0 }]) {
+        for (const seed of [1, 2, 3]) {
+          const r = fromSentence(sentence, req({ minLength: MAX_LENGTH, maxLength: MAX_LENGTH, count: 5, ...rules }), undefined, { rng: seeded(seed) });
+          longest = Math.max(longest, ...r.suggestions.map((s) => s.hint.length));
+        }
+      }
+    }
+    expect(longest).toBeGreaterThan(MAX_HINT_LENGTH + MAX_LENGTH); // past the 640 the stored cards once allowed
+    expect(longest).toBeLessThanOrEqual(MAX_MADE_HINT_LENGTH);
   });
 
   it('refuses a sentence past the cap the fields enforce, so a stored or scripted sentence cannot run for seconds', () => {
@@ -176,8 +197,8 @@ describe('padding', () => {
   });
 
   it('adds a whole word only when more than 3 characters short, and uses repeats, digits and marks for the rest', () => {
-    // "Hi;th3re" is 8 characters; 12 wants 4 more: too few for a word, so one repeat and the tag.
-    const small = short({ minLength: 12, maxLength: 32 }, {}, 'hi there', 2).suggestions[0]!; // a seed that meets the digit rule by a swap
+    // "Hi;there" is 8 characters; 12 wants 4 more: too few for a word, so one repeat and the tag.
+    const small = short({ minLength: 12, maxLength: 32, minDigits: 0 }).suggestions[0]!;
     expect(small.password).toHaveLength(12);
     expect(small.words.some((w) => w.slot === 'fluff')).toBe(false);
     // 30 wants 22 more: words fill most of it.
@@ -320,8 +341,9 @@ describe('fromSentence: fits found by review', () => {
 describe('variety across a batch of one sentence', () => {
   it('ends passwords in different closing symbols, meets the digit rule by a swap or a number at either end, and varies the swaps', () => {
     const r = fromSentence(
-      'my dog runs fast',
-      req({ allowSpaces: true, separator: ' ', allowedSymbols: '!?.$#', minSymbols: 2, minDigits: 1, twists: 1, count: 20 }),
+      // A number in the sentence one digit short of the rule: the digit missing comes by a swap or a number at either end.
+      'my 1 dog runs fast',
+      req({ allowSpaces: true, separator: ' ', allowedSymbols: '!?.$#', minSymbols: 2, minDigits: 2, twists: 1, count: 20 }),
       undefined,
       { rng: seeded(8) },
     );
@@ -567,9 +589,82 @@ describe('the budget: what a batch may cost', () => {
     const many = run(20);
     expect(many.r.suggestions).toHaveLength(1);
     expect(many.r.warnings).toContain('Only 1 different version fits; add twists or initials for more variety.');
-    // Each attempt finishes the same candidates, so the twist step is called the same number of times per attempt.
+    // Each attempt finishes the same candidates, so the twist step is called the same number of times per attempt;
+    // a batch that came up short then walks every outcome once more, to know "only 1" is all there is.
     expect(MAX_ATTEMPTS_PER_SUGGESTION).toBe(3);
-    expect(many.twistCalls).toBe(MAX_ATTEMPTS_PER_SUGGESTION * 20 * one.twistCalls);
+    expect(many.twistCalls).toBeGreaterThanOrEqual(MAX_ATTEMPTS_PER_SUGGESTION * 20 * one.twistCalls);
+  });
+
+  // Rules no state of a sentence meets: 6 to 16 characters hold only initials, which leave no lowercase letter, and
+  // "-" as the only symbol leaves no closing mark. Every search ends too short, so backing off searches again for
+  // every count of initials and of words kept whole, in every attempt.
+  const unmeetable = req({ minLength: 6, maxLength: 16, minUppercase: 2, minLowercase: 1, minDigits: 1, minSymbols: 2, allowedSymbols: '-', separator: '-', twists: 1, initials: 3, count: 20 });
+  const sixteen = 'sleepy otters swimming daily around bigger lakes without getting tired because swimming makes otters happier';
+  /** The work a batch spent fitting, by the allowance a caller hands it, and how it ended. */
+  const spentOn = (sentence: string, rules: Requirements, opts: Partial<SentenceOptions> = {}) => {
+    const work = { left: 100 * FIT_BUDGET };
+    let ended: string;
+    try {
+      ended = `${fromSentence(sentence, rules, { ...DEFAULT_SENTENCE_OPTIONS, ...opts }, { rng: seeded(1), work }).suggestions.length} made`;
+    } catch (e) {
+      ended = (e as Error).message;
+    }
+    return { spent: 100 * FIT_BUDGET - work.left, ended };
+  };
+
+  it('spends a fixed budget of work on a long sentence under rules no state of it meets, where it took a minute', () => {
+    // Five passwords from sixteen words are searched to the end, inside the budget; twenty from 48 words (17 s
+    // before) or from 256 one-letter words stop at it, with the problem the last step of backing off found. The
+    // attempt in hand ends on that step, so a batch can run a little over, never far.
+    const short = spentOn(sixteen, { ...unmeetable, count: 5 }, { shrinkFrom: 7 });
+    expect(short.ended).toMatch(/does not leave 1 lowercase letter beside its 2 capitals/);
+    expect(short.spent).toBeLessThan(FIT_BUDGET / 2);
+    const letters = Array.from({ length: 256 }, (_, i) => 'abcdefghijklmnopqrstuvwxyz'[i % 26]).join(' ');
+    for (const [sentence, rules] of [[`${sixteen} ${sixteen} ${sixteen}`, unmeetable], [letters, req({ minLength: 16, maxLength: 16, minUppercase: 2, minLowercase: 8, initials: 3, shorthand: 3, count: 20 })]] as const) {
+      const long = spentOn(sentence, rules, { shrinkFrom: 7 });
+      expect(long.ended).toMatch(/does not leave \d lowercase letters? beside its 2 capitals/);
+      expect(long.spent).toBeGreaterThanOrEqual(FIT_BUDGET);
+      expect(long.spent).toBeLessThan(1.25 * FIT_BUDGET);
+    }
+  });
+
+  it('counts the same work for the same batch: steps, rungs and states finished, never time', () => {
+    const rules = req({ maxLength: 40, count: 8, twists: 1 });
+    const once = spentOn(long, rules);
+    expect(once.ended).toBe('8 made');
+    expect(once.spent).toBeGreaterThan(0);
+    expect(spentOn(long, rules)).toEqual(once);
+    // A batch of the defaults from an ordinary sentence is nowhere near the budget.
+    expect(spentOn('Sally eats sweets on Sundays', req({})).spent).toBeLessThan(FIT_BUDGET / 100);
+  });
+
+  it('out of work, ends the attempt on the last step of backing off: every word whole, padded when that is still short', () => {
+    const rules = req({ minLength: 22, maxLength: 30, initials: 2, twists: 0, minDigits: 0, minSymbols: 0, separator: '-', easeSwaps: false, count: 1 });
+    const whole = { ...DEFAULT_SENTENCE_OPTIONS, padding: false };
+    const run = (left: number, r = rules, opts = whole) => fromSentence('sleepy otters swim daily', r, opts, { rng: seeded(3), work: { left } });
+    // With work to spare the search backs off a step at a time, and stops at the first that reaches the minimum.
+    const searched = run(FIT_BUDGET).suggestions[0]!;
+    expect(searched.password.toLowerCase()).not.toBe('sleepy-otters-swim-daily');
+    expect(searched.password.length).toBeGreaterThanOrEqual(22);
+    // With one unit, the first search spends it: the next is the last step, no initials and every word whole.
+    const cut = run(1).suggestions[0]!;
+    expect(cut.password).toBe('Sleepy-otters-swim-daily');
+    expect(cut.steps).toEqual(expect.arrayContaining(['kept some long words whole to reach the minimum length', 'used fewer random initials to reach the minimum length']));
+    // Still short with every word whole, and padding on: padded, as at the end of backing off.
+    const padded = run(1, { ...rules, minLength: 40, maxLength: 48 }, DEFAULT_SENTENCE_OPTIONS).suggestions[0]!;
+    expect(padded.password.length).toBeGreaterThanOrEqual(40);
+    expect(padded.checks.every((c) => c.met)).toBe(true);
+    // A caller's allowance already spent: no attempt is made.
+    expect(() => run(0)).toThrow('Could not fit this sentence to the requirements.');
+  });
+
+  it('takes what a batch spent from the caller\'s allowance, so many batches share one', () => {
+    const work = { left: FIT_BUDGET };
+    fromSentence('Sally eats sweets on Sundays', req({}), undefined, { rng: seeded(1), work });
+    const afterOne = work.left;
+    expect(afterOne).toBeLessThan(FIT_BUDGET);
+    fromSentence('Sally eats sweets on Sundays', req({}), undefined, { rng: seeded(1), work });
+    expect(FIT_BUDGET - work.left).toBe(2 * (FIT_BUDGET - afterOne));
   });
 });
 
@@ -588,6 +683,22 @@ describe('the drawing options on any sentence', () => {
     const has = fromSentence('Sally paints 3 otters', req({ includeNumber: true, minDigits: 0 }), undefined, { rng: seeded(1) });
     expect(has.words).toEqual(['sally', 'paints', '3', 'otters']);
     expect(met(r) && met(has)).toBe(true);
+  });
+
+  it('puts the leading number first whenever digits are required, with "Include a number" off too, as for a drawn sentence (item 10)', () => {
+    for (const minDigits of [1, 2, 4]) {
+      const r = fromSentence(sentence, req({ includeNumber: false, minDigits, count: 5 }), undefined, { rng: seeded(minDigits) });
+      const n = r.words[0]!;
+      expect(n, `${minDigits}`).toMatch(minDigits === 1 ? /^[0-9]{1,2}$/ : new RegExp(`^[0-9]{${minDigits}}$`)); // one digit: 2 to 99, as drawn
+      for (const x of r.suggestions) {
+        expect(x.hint).toBe(`${n} ${sentence}`);
+        expect(x.steps[0]).toBe(`added ${n} in front: a leading number`);
+        expect(x.steps.join(' ')).not.toMatch(/for the digit rule/);
+      }
+      expect(met(r)).toBe(true);
+    }
+    // No digit required and the box off: no number.
+    expect(fromSentence(sentence, req({ includeNumber: false, minDigits: 0 }), undefined, { rng: seeded(1) }).words[0]).toBe('sally');
   });
 
   it('types random words of four or more letters as their first and last consonant, the hint keeping the word', () => {

@@ -1,7 +1,7 @@
 # @salientform/elegant-passwords
 
 Memorable passwords made from sentences, fitted to a site's rules and scored. The core of
-[Elegant Passwords](https://github.com/SalientForm/elegant-passwords), the same engine its web app and its `tep`
+[Elegant Passwords](https://github.com/SalientForm/elegant-password), the same engine its web app and its `tep`
 command line run, as a library. ESM only, with type declarations; it uses no browser or Node global, so it runs in
 both.
 
@@ -29,7 +29,7 @@ if (!resolved.ok) throw new Error(resolved.problems.map((p) => `${p.keys.join(',
 const outcome = generate(resolved.settings);           // draws a made-up sentence, one password
 if (outcome.ok) {
   const [s] = outcome.suggestions;
-  console.log(s.password, s.hint, s.bits, s.readings.strength.value);
+  console.log(`${s.password} ${s.hint} ${s.bits} ${s.readings.strength.value}`); // one string: a % in it is no format
   const again = generate(resolved.settings, { sentence: outcome.sentence, count: 3 }); // Refresh: keep the sentence
 }
 const own = generate(resolved.settings, { sentence: 'Sally eats sweets on Sundays' }); // the user's own sentence
@@ -86,8 +86,9 @@ threads.
   - `settings` is opaque: pass it to `generate`.
 - `readRulesText(text)` reads pasted sign-up text ("8 to 20 characters, one symbol") as `rules` values in config keys,
   ready to merge into a configuration, with what it `understood` and what is `unsupported`.
-- `configFromYaml(text)` reads `tep.yml` text: the configuration, or every problem with its line and key path.
-  `configToYaml(config)` writes it, with comments, as `tep config` does.
+- `configFromYaml(text)` reads `tep.yml` text: the configuration, or every problem with its line and key path. A file
+  `tep config` wrote may have an `output` section, the command line's own: it is checked as `tep` checks it and left
+  out of the configuration. `configToYaml(config)` writes a configuration, with comments, as `tep config` does.
 
 ### Generating
 
@@ -112,7 +113,23 @@ for the settings.
 ### Scoring a password already made
 
 `scorePassword(password, hint, typingMode?)` reads a password from itself and its hint alone, so a saved password
-reads the same in a year. Difficulty is for the typing mode given, `ten-finger` when left out.
+reads the same in a year. Difficulty is for the typing mode given, `ten-finger` when left out. It throws a
+`RangeError` for a typing mode that does not exist, and for a password or a hint over its limit.
+
+### Limits on text
+
+Text is taken up to the length the web app's fields hold, counted as a string's `length`; a hint up to the longest
+`generate` returns, so a suggestion's own hint is never refused. Longer text is refused whole, never cut, before any
+work is done on it.
+
+| Text | Most | Past it |
+| --- | --- | --- |
+| A password to score | 128 | `scorePassword` throws a `RangeError` |
+| A password for zxcvbn's reading | 128 | `zxcvbnReading` rejects with a `RangeError`, before the library loads |
+| Its hint | 768: a sentence's 512, and up to 256 that fitting adds (a number, made-up nouns, padding) | `scorePassword` throws a `RangeError` |
+| The user's own sentence | 512 | `generate` gives `{ ok: false, problem }` |
+| Sign-up text | 2,000 | `readRulesText` reads none of it and says so in `unsupported` |
+| `tep.yml` text | 64 KB | `configFromYaml` gives one problem |
 
 ### zxcvbn, on its own entry
 
@@ -122,7 +139,8 @@ const { label, crackTime } = await zxcvbnReading(password); // 'strong', 'centur
 ```
 
 The zxcvbn library's reading of a password: its word and its crack time for an offline attack on a slow hash. The
-library (about 400 KB gzipped) loads on the first call, so a caller that never shows the reading never loads it.
+library (about 400 KB gzipped) loads on the first call, so a caller that never shows the reading never loads it. A
+password of more than 128 characters is refused, as `scorePassword` refuses it (Limits on text).
 
 ## Versions
 

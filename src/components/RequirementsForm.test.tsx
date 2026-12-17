@@ -6,9 +6,8 @@ import type { TypingMode } from '../lib/difficulty';
 import { DEFAULT_REQUIREMENTS, SEPARATOR_EXAMPLE, type Requirements } from '../lib/generate';
 import { MADE_UP_NOUNS, pools } from '../lib/grammar';
 import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
-import { RequirementsForm } from './RequirementsForm';
+import { RequirementsForm, SETTLE_MS } from './RequirementsForm';
 import { SiteRules } from './SiteRules';
-import { SETTLE_MS } from './useShownProblems';
 
 afterEach(cleanup);
 

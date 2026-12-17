@@ -1,23 +1,22 @@
 // Help, generated from the field table and the flag list, so it always
 // lists exactly the flags tep takes.
 
+import { CONFIG_VERSION } from '../lib/config/json';
 import { EXIT_MEANINGS } from './errors';
-import { CONFIG_VERSION } from '../lib/config/version';
-import { FIELDS, fieldsIn, SEPARATOR_NAMES, type CliField, type FieldGroup } from './fields';
-import { META_FLAGS, SHORT_SETTINGS } from './flagList';
-import { APP_MODE_NAMES, MODE_NAMES } from '../lib/config/names';
+import { APP_MODE_NAMES, FIELDS, fieldsIn, META_FLAGS, MODE_NAMES, SEPARATOR_NAMES, SHORT_SETTINGS, type CliField, type FieldGroup, type FieldKind } from './fields';
 
 /** "a, b or c"; one name alone, as it is. */
 const orList = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' or $1');
 
 const pad = (s: string, width: number) => (s.length >= width ? `${s}  ` : s.padEnd(width));
 
+/** What a setting's flag takes, as help writes it: "<8-128>", "<auto|space|none|symbol>". An on/off setting takes nothing. */
+export const valueHint = (k: FieldKind) =>
+  `<${k.type === 'int' ? `${k.min}-${k.max}` : k.type === 'choice' ? k.choices.map((c) => c.value).join('|') : k.type === 'symbols' ? 'symbols' : k.type === 'separator' ? [...SEPARATOR_NAMES.map((s) => s.name), 'symbol'].join('|') : k.type === 'strength' ? 'preset|bits' : 'n|none'}>`;
+
 function fieldFlag(f: CliField): string {
   const short = SHORT_SETTINGS[f.name] ? `-${SHORT_SETTINGS[f.name]}, ` : '    ';
-  if (f.kind.type === 'bool') return `${short}--${f.name}, --no-${f.name}`;
-  const value =
-    f.kind.type === 'int' ? `<${f.kind.min}-${f.kind.max}>` : f.kind.type === 'choice' ? `<${f.kind.choices.map((c) => c.value).join('|')}>` : f.kind.type === 'symbols' ? '<symbols>' : f.kind.type === 'separator' ? `<${[...SEPARATOR_NAMES.map((s) => s.name), 'symbol'].join('|')}>` : f.kind.type === 'strength' ? '<preset|bits>' : '<n|none>';
-  return `${short}--${f.name} ${value}`;
+  return f.kind.type === 'bool' ? `${short}--${f.name}, --no-${f.name}` : `${short}--${f.name} ${valueHint(f.kind)}`;
 }
 
 const GROUP_TITLES: Record<FieldGroup, string> = {

@@ -2,7 +2,7 @@
 title: Typing modes
 status: live
 summary: Ten-finger, One-handed, Two-finger and Quick say how a password will be typed; each fills in the options that suit it, and Difficulty is scored for it.
-sources: ['src/lib/{modeProfiles,keyboard,difficulty}.*', src/components/TypingMode.tsx, 'src/components/ModeChanged.*', src/components/KeyboardMap.tsx]
+sources: ['src/lib/{modeProfiles,keyboard,difficulty}.*', 'src/components/RequirementsForm.ModeChanged.*']
 ---
 
 Passwords that suit the way this person types.

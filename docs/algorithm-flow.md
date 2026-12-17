@@ -24,7 +24,7 @@ their own step.
 | Deliberate swaps (typing ease) | specific | On by default. A whole word with a same-finger jump or a reach of 6+ key widths is typed with one fixed sound-alike misspelling that removes it (`wise` → `wyse`, `ease.ts`). A fixed function of the word: 0 bits. Planning counts words at their typed length with unchanged pool sizes; letters only, so the separator and symbol rules never meet it; fitting swaps the words still whole unless that leaves too few letters for the uppercase rule. |
 | Target bits | specific | Among templates that reach the target, the shortest expected length wins; otherwise the strongest, with a warning. A warning also says when no fitted password reaches the target, for a drawn sentence or the user's own, and each card below it is marked. |
 | Shortest that meets the target | specific | Before the choice, each template's length windows are cut, together, to the fewest characters at which its count reaches 2^target (one length when the first that fits already does; left alone when no cut reaches it). Bits are exact over the cut set. Fitting then compresses each password toward the shortest whose figure still reaches the target, for every sentence, kept or typed; a compress-toward length wins over it, and a sentence padded up to the minimum is not shortened first. |
-| Number | specific | Drawn: placed in front of a random noun phrase; the position is counted as bits. A sentence with no number gets one in front when a leading number is asked for, in the hint too. |
+| Number | specific | Drawn: placed in front of a random noun phrase; the position is counted as bits. A sentence with no number gets one in front when a leading number is asked for or a digit is required, in the hint too. |
 | Capital initials | specific | Fitting turns N random words into one capital letter, keeping enough letters for the uppercase rule. Drawing counts them at fixed-priority positions (the slot's pool becomes its distinct initials) so the sentence is long enough. Never swapped. |
 | Two-letter words | specific | Fitting types N random words of four or more letters as first letter + last consonant, the hint keeping the word. Drawing counts them at fixed-priority positions (pool becomes distinct pairs). Never swapped. |
 | Made-up nouns | specific | Drawn: the first N noun slots draw from the key-roll words (all lowercase or ALL CAPS). A sentence with fewer: nouns on the list become them, in the hint too, with a warning when there are too few. Never shrunk, swapped or recased. |
@@ -146,7 +146,7 @@ in the "Fitting the sentence" card; `tep g --sentence` takes the same path.
 ```mermaid
 flowchart TD
   A[Sentence] --> B[typed: normalise: strip accents, lowercase,\nremove apostrophes, split on non a-z0-9;\ndrawn: its words, with their parts of speech]
-  B --> B2[once per batch: a leading number first when asked for\nand there is none; nouns on the list → made-up nouns\nuntil there are as many as asked; both in the hint]
+  B --> B2[once per batch: a leading number first when asked for\nor a digit is required, and there is none; nouns on the list → made-up nouns\nuntil there are as many as asked; both in the hint]
   B2 --> C[tokens: word / number / small word / made-up noun]
   C --> D[small words → capital initials;\nN random words → initials;\nN random words of 4+ letters → two letters;\nall keep enough letters for the uppercase rule]
   D --> E[shrink long words: drop vowels or first + last]
@@ -155,7 +155,7 @@ flowchart TD
   G --> H[finish a state, under the separator this attempt drew:\ndeliberate swaps on whole words;\ncapitalise the first word that can take it;\ndigits by swaps or a number in front or at the end;\nsymbols by separators, some swaps, a closing symbol drawn per password;\nrandom swaps in the length window; glue and join]
   H --> I{fits min…target?}
   I -- too long even when fully compressed --> J[explain: use fewer words or raise the maximum]
-  I -- too short at the start --> K[back off: keep long words whole,\nthen fewer two-letter words, then fewer random initials]
+  I -- too short at the start --> K[back off: keep long words whole,\nthen fewer two-letter words, then fewer random initials;\nout of work: straight to every word whole]
   K -- still short --> P[pad, planned once:\nword if > 3 short → repeated digit/symbol\n→ digit run → closing marks → length tag last\n%N = whole length, @N divides the length before it]
   P --> L
   I -- yes --> S{Shortest on, no compress-toward length,\nnot padded?}
@@ -174,6 +174,19 @@ length tag never use the password's own separator. A draw that repeats a passwor
 already in the batch is dropped, so a sentence with little to vary gives
 fewer cards. Messages say "your sentence" for the user's own and "the
 sentence" for a drawn one.
+
+Fitting a batch is bounded by work, counted and never timed (`FIT_BUDGET` in
+`fromSentence.ts`, 4,000,000 units: two per token of the state for a
+compression step, one for a rung walked, and 64, three per character and 24
+per token for a state finished; about a second on a desktop, a hundred
+times what an ordinary batch spends). The steps from a state depend on the
+state alone, so the ladders of one batch share every state they have in
+common. What reaches the budget is a long sentence under rules no state of
+it meets, where backing off searches again for every count of initials, of
+two-letter words and of words kept whole, in every attempt: the attempt in
+hand then goes straight to the last step of backing off (every word whole),
+no other attempt is made, and the batch ends with the passwords it has or
+with that attempt's problem.
 
 Padding is arithmetic, not trial: a total tag's number is the one N with
 N = length + 1 + digits(N), so 47 characters get `%50` and 48 get `%51`;
@@ -224,7 +237,7 @@ flowchart TD
   A[password + hint] --> B[normalise the hint into words]
   B --> C[align each word in the password:\nwhole, deliberately swapped, shortened, initial, number,\nor randomly swapped spelling from the built-in table, deliberate winning a tie;\nfailing those, any spelling within a few single-character edits, each edit one step;\nelse further along the run of symbols that follows]
   C --> C2[a match with a symbol at its edge is also read without it\n(the separator, not a swap) when that reads more of the password;\nrepeated digits or symbols count as the\nsame word; a length tag's digits are a number word]
-  C2 --> D{hint matches a\nsentence template?}
+  C2 --> D{hint matches a\nsentence template?\na number of five digits or more\nis never the tool's}
   D -- yes --> E[most restrictive comfort level whose pools\ncontain every word, pools ranked as written or as typed,\nfewer bits kept → pool sizes →\nsentence bits = Σ log2 sizes + number position]
   D -- no --> F[each word from its text: a list pick,\n2.3 bits a letter, or its digits]
   E --> I[+ log2 C(eligible words, initials):\nfitting draws which words become initials]
@@ -240,6 +253,16 @@ its letters), so a word reached through a custom swap is the word, one step
 away, not a dropped word. Only the bits see the session's list, when they
 count where the swaps could have landed (one custom swap makes the count
 run over 65 mappings, not 64).
+
+The count, like the draw it mirrors, writes out one word's swapped spellings
+only within a fixed budget (`SPELLING_BUDGET` in `twists.ts`: spellings ×
+the word's letters, 524,288 characters). A word past it takes one swap fewer
+until it fits: three swaps on any word up to some 20 letters, two up to some
+40, one beyond, none on a word of several hundred swap letters. What is left
+out are the placements with more swaps on that one word, in the draw and in
+the count alike, so the bits stay exact for what the tool can draw and are
+never above what no limit would give, and the work for one password or one
+batch is bounded whatever the text.
 
 What the bits deliberately leave out: the length limits (not knowable cold,
 so a card's figure can sit above the plan's exact figure), whether

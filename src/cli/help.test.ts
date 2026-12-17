@@ -3,7 +3,7 @@ import { CliError } from './errors';
 import { FIELDS, fieldsIn } from './fields';
 import { parseGenerateArgs } from './flags';
 import { CONFIG_HELP, generateHelp, OVERVIEW } from './help';
-import { APP_MODE_NAMES, lookup, MODE_NAMES, SITE_NAMES } from '../lib/config/names';
+import { APP_MODE_NAMES, lookup, MODE_NAMES, SITE_NAMES } from '../lib/config/fields';
 
 describe('help and examples', () => {
   it('name only app modes, typing modes and site presets that exist', () => {

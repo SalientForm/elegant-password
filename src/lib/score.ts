@@ -46,15 +46,17 @@
 // memorability. The scorer still has to recognise it, or it would read as
 // a random swap and be charged as one.
 
+import { Capped, memo } from './cache';
 import { scoreDifficulty, type Difficulty } from './difficulty';
 import {
   COMFORTS,
   initialsOf,
+  isListWord,
   isMadeUpNoun,
   MADE_UP_NOUNS,
-  numberPlacements,
+  MAX_DIGITS,
   pools,
-  templates,
+  SHAPES,
   twoLetter,
   twoLettersOf,
   type Comfort,
@@ -64,7 +66,7 @@ import { typingProfile, type TypingProfile } from './keyboard';
 import { easedText, clearEaseCache } from './ease';
 import { BITS_PER_ENGLISH_LETTER, collapseRuns, isMemorableDigits, MEMORABLE_DIGITS_CHOICES } from './strength';
 import { dropVowels, normalizeSentence, SMALL_WORDS, trimInterior } from './text';
-import { BUILT_IN_MAPPINGS, spellingsOf, twistOutcomes, type Mapping, clearSpellingCache } from './twists';
+import { BUILT_IN_MAPPINGS, spellingsOf, twistOutcomes, type Mapping, type Spelling, clearSpellingCache } from './twists';
 
 /** 'eased': whole, with its deliberate swap for typing ease ("wise" typed "wyse"). */
 export type WordForm = 'word' | 'eased' | 'short' | 'initial' | 'number' | 'dropped';
@@ -162,6 +164,9 @@ export const MAX_TWISTS_PER_WORD = 3;
 export const twistsToTry = (length: number) => (length <= 10 ? MAX_TWISTS_PER_WORD : length <= 16 ? 2 : 1);
 const POOL_SLOTS: readonly Exclude<Slot, 'num' | 'and'>[] = ['adj', 'noun', 'verb', 'adv', 'end', 'prep'];
 
+/** The most characters one built-in swap takes off a word ("four" -> "4"). */
+const MOST_A_SWAP_SHORTENS = Math.max(...BUILT_IN_MAPPINGS.map((m) => m.from.length - m.to.length));
+
 /** Base forms a hint word can take in a password, longest first, each with its kind. */
 function formsOf(word: string): { base: string; form: WordForm }[] {
   if (/^[0-9]+$/.test(word)) {
@@ -169,16 +174,11 @@ function formsOf(word: string): { base: string; form: WordForm }[] {
     return Array.from({ length: word.length }, (_, i) => ({ base: word.slice(0, word.length - i), form: 'number' as const }));
   }
   const out = new Map<string, WordForm>([[word, 'word']]);
-  // As fitting shortens a word: drop vowels, then trim interior letters down to two.
-  let t = dropVowels(word);
-  for (;;) {
-    if (!out.has(t) && t !== word) out.set(t, 'short');
-    const next = trimInterior(t);
-    if (next === t || next.length < 2) break;
-    t = next;
+  // As fitting shortens a word: drop vowels, then trim interior letters down to two, which is the word's two-letter form.
+  for (let t = dropVowels(word); ; t = trimInterior(t)) {
+    if (t !== word) out.set(t, 'short');
+    if (t.length <= 2) break;
   }
-  const two = twoLetter(word);
-  if (!out.has(two)) out.set(two, 'short');
   // The deliberate swap, when the word has one, reads before a shortened form of the same text.
   const eased = easedText(word);
   if (eased !== word) out.set(eased, 'eased');
@@ -187,30 +187,85 @@ function formsOf(word: string): { base: string; form: WordForm }[] {
 
 const startsWithFold = (text: string, prefix: string) => text.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase();
 
-const escapeRe = (c: string) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /**
  * Padding may repeat a digit or symbol a swap put inside a word ("$t33l" ->
  * "$t33333l"). How much of `rest` a spelling covers when each of its
- * non-letter characters may run on, or undefined when it does not fit.
+ * non-letter characters may run on, or undefined when it does not fit or
+ * nothing ran on. A spelling is a hint word's (lower-case letters and digits)
+ * or one the built-in table makes of it, so plain ASCII; a letter matches in
+ * either case.
  */
-const expandCache = new Map<string, RegExp | null>();
-const EXPAND_CACHE_LIMIT = 5000;
-
 function expandedLength(rest: string, spelling: string): number | undefined {
-  // Cheap checks first: the run must start like the spelling, and the spelling must have something to repeat.
-  if (rest.length <= spelling.length || !startsWithFold(rest, spelling[0]!)) return undefined;
-  let re = expandCache.get(spelling);
-  if (re === undefined) {
-    re = /[^a-zA-Z]/.test(spelling)
-      ? new RegExp('^' + [...spelling].map((c) => (/[a-zA-Z]/.test(c) ? escapeRe(c) : `${escapeRe(c)}+`)).join(''), 'i')
-      : null;
-    if (expandCache.size >= EXPAND_CACHE_LIMIT) expandCache.clear();
-    expandCache.set(spelling, re);
+  let at = 0;
+  for (let i = 0; i < spelling.length; i++) {
+    const c = spelling[i]!;
+    const typed = rest[at++];
+    if (typed !== c.toLowerCase() && typed !== c.toUpperCase()) return undefined;
+    // A digit or symbol the spelling has twice running is one run: it runs on after the last of them.
+    if (!/[a-zA-Z]/.test(c) && spelling[i + 1] !== c) while (rest[at] === c) at++;
   }
-  if (!re) return undefined;
-  const m = rest.match(re);
-  return m && m[0].length > spelling.length ? m[0].length : undefined;
+  return at > spelling.length ? at : undefined;
+}
+
+/** A twisted spelling, and how many of its characters from the start are the plain word's too. */
+interface Twisted {
+  text: string;
+  twists: number;
+  shared: number;
+}
+
+/**
+ * The twisted spellings of a list by their first character, in the list's
+ * order (the list starts with the plain word). A long word has thousands,
+ * and it is looked for at every place in the password: only the ones that
+ * start as the text there does are gone through.
+ */
+const twistedByFirst = memo((spellings: readonly Spelling[]) => {
+  const base = spellings[0]!.text;
+  const byFirst = new Map<string, Twisted[]>();
+  for (const { text, twists } of spellings) {
+    if (twists === 0) continue;
+    let shared = 0;
+    while (shared < text.length && text[shared] === base[shared]) shared++;
+    const group = byFirst.get(text[0]!);
+    if (group) group.push({ text, twists, shared });
+    else byFirst.set(text[0]!, [{ text, twists, shared }]);
+  }
+  return byFirst;
+});
+
+/**
+ * Whether a twisted spelling of `base` could be at the start of `rest`, from
+ * how far the plain word is there. A spelling is the plain word up to its
+ * first swap, so it is read as the plain word is up to there: when the plain
+ * word has already stopped matching before the swap, or the text does not go
+ * on as the swap does, the spelling is not there, and comparing the whole of
+ * it is saved. Never false for a spelling startsWithFold or expandedLength
+ * finds: `base` is lowercase letters and digits, as a hint's words are.
+ */
+function mayBeAt(rest: string, base: string): (spelling: Twisted) => boolean {
+  // Read one for one, case aside: how many characters of the plain word are there.
+  let plain = 0;
+  while (plain < base.length && rest.charAt(plain).toLowerCase() === base[plain]) plain++;
+  // Read as expandedLength reads: where in `rest` each character of the plain word is looked for, as far as it is found.
+  const at = [0];
+  for (let i = 0; i < base.length; i++) {
+    const c = base[i]!;
+    const typed = rest[at[i]!];
+    if (typed !== c.toLowerCase() && typed !== c.toUpperCase()) break;
+    let next = at[i]! + 1;
+    if (!/[a-zA-Z]/.test(c) && base[i + 1] !== c) while (rest[next] === c) next++;
+    at.push(next);
+  }
+  return ({ text, shared }) => {
+    const swapped = text[shared]; // none when the spelling is the start of the plain word and no more
+    if (shared <= plain && (swapped === undefined || rest.charAt(shared).toLowerCase() === swapped)) return true;
+    if (shared >= at.length) return false;
+    // After a digit the run may end differently than in the plain word: left to the comparison.
+    if (swapped === undefined || (shared > 0 && !/[a-zA-Z]/.test(base[shared - 1]!))) return true;
+    const typed = rest[at[shared]!];
+    return typed === swapped.toLowerCase() || typed === swapped.toUpperCase();
+  };
 }
 
 /** The most single-character edits a word of this many letters may be found through: the swaps tried for its length, and never more than a third of its letters (so a word typed as its initial is not "found" whole with half its letters changed). */
@@ -229,6 +284,8 @@ export function editMatch(rest: string, base: string, max: number): { length: nu
   if (max <= 0 || !base || !/^[a-z0-9]/i.test(rest)) return undefined;
   const b = base.toLowerCase();
   const r = rest.slice(0, base.length + max).toLowerCase();
+  // Too little text left to be the word within that many edits: each character short is one.
+  if (b.length - r.length > max) return undefined;
   // row[j] = edits turning b[0..i) into r[0..j). With no base consumed, only the empty prefix is reachable.
   let row = Array.from({ length: r.length + 1 }, (_, j) => (j === 0 ? 0 : Number.POSITIVE_INFINITY));
   for (let i = 1; i <= b.length; i++) {
@@ -259,10 +316,12 @@ export function editMatch(rest: string, base: string, max: number): { length: nu
  * `plainEdges`, only a reading that starts and ends on a letter or digit:
  * one that leaves a symbol at its edge to be the separator.
  */
-function bestMatch(rest: string, word: string, plainEdges = false): ScoredWord | undefined {
-  const forms = formsOf(word);
+function bestMatch(rest: string, word: string, forms: ReturnType<typeof formsOf>, plainEdges = false): ScoredWord | undefined {
   let best: ScoredWord | undefined;
-  const consider = (c: ScoredWord) => {
+  /** A reading of the first `length` characters of `rest`, where one was found: kept when it beats the best so far. */
+  const consider = (form: WordForm, base: string, length: number | undefined, twists: number) => {
+    if (length === undefined) return;
+    const c: ScoredWord = { word, form, base, text: rest.slice(0, length), twists };
     if (plainEdges && !/^[A-Za-z0-9](?:.*[A-Za-z0-9])?$/s.test(c.text)) return;
     if (
       !best ||
@@ -272,36 +331,38 @@ function bestMatch(rest: string, word: string, plainEdges = false): ScoredWord |
       best = c;
     }
   };
+  /** The word, or its deliberate swap, is there untwisted: nothing beats that. */
+  const untwisted = () => best?.form === 'word' || best?.form === 'eased';
   for (const { base, form } of forms) {
-    if (startsWithFold(rest, base)) consider({ word, form, base, text: rest.slice(0, base.length), twists: 0 });
-    else {
-      // Padding may have repeated a digit or symbol the word itself contains ("st33l" typed as "st33333l"): the longer run is the same word.
-      const n = expandedLength(rest, base);
-      if (n !== undefined) consider({ word, form, base, text: rest.slice(0, n), twists: 0 });
-    }
+    // Padding may have repeated a digit or symbol the word itself contains ("st33l" typed as "st33333l"): the longer run is the same word.
+    consider(form, base, startsWithFold(rest, base) ? base.length : expandedLength(rest, base), 0);
   }
   const initial = word[0]!.toUpperCase();
-  if (/[A-Z]/.test(initial) && rest[0] === initial) consider({ word, form: 'initial', base: initial, text: initial, twists: 0 });
-  // Only look for twisted spellings when the word (or its deliberate swap) is
-  // there untwisted: nothing beats it, and enumerating spellings costs more.
-  if (best?.form === 'word' || best?.form === 'eased') return best;
+  if (/[A-Z]/.test(initial) && rest[0] === initial) consider('initial', initial, 1, 0);
+  // Only look for twisted spellings when it is not: enumerating spellings costs more.
+  if (untwisted()) return best;
+  // A spelling is plain ASCII, so it can only be there when it starts as `rest` does.
+  const first = rest.charAt(0).toLowerCase();
   for (const { base, form } of forms) {
-    if (form === 'number') continue;
-    for (const s of spellingsOf(base, BUILT_IN_MAPPINGS, twistsToTry(base.length))) {
-      if (s.twists === 0) continue;
-      if (startsWithFold(rest, s.text)) consider({ word, form, base, text: rest.slice(0, s.text.length), twists: s.twists });
+    const twists = twistsToTry(base.length);
+    // Nor when it is longer than what is left, as every spelling of a form this long is: its swaps cannot shorten it enough.
+    if (form === 'number' || base.length - twists * MOST_A_SWAP_SHORTENS > rest.length) continue;
+    const twisted = twistedByFirst(spellingsOf(base, BUILT_IN_MAPPINGS, twists)).get(first);
+    if (!twisted) continue;
+    const mayBeThere = mayBeAt(rest, base);
+    for (const s of twisted) {
+      if (!mayBeThere(s)) continue;
+      if (startsWithFold(rest, s.text)) consider(form, base, s.text.length, s.twists);
       // Padding may have repeated a digit or symbol of this spelling; the longer run is the same word.
-      const n = expandedLength(rest, s.text);
-      if (n !== undefined) consider({ word, form, base, text: rest.slice(0, n), twists: s.twists });
+      consider(form, base, expandedLength(rest, s.text), s.twists);
     }
   }
-  const afterTable = best as ScoredWord | undefined; // `best` is set in a closure, which narrowing does not see
-  if (afterTable?.form === 'word' || afterTable?.form === 'eased') return afterTable;
+  if (untwisted()) return best;
   // Any other spelling within a few edits of the whole word (or its deliberate spelling): each edit one step away.
   for (const { base, form } of forms) {
     if (form !== 'word' && form !== 'eased') continue;
     const m = editMatch(rest, base, editsToTry(base.length));
-    if (m) consider({ word, form, base, text: rest.slice(0, m.length), twists: m.edits });
+    if (m) consider(form, base, m.length, m.edits);
   }
   return best;
 }
@@ -320,9 +381,13 @@ function bestMatch(rest: string, word: string, plainEdges = false): ScoredWord |
  * longest match in place.
  */
 function align(password: string, words: readonly string[]): { scored: ScoredWord[]; leftover: string } {
+  /** One step a word: the match and where it starts, or no match for a dropped word. */
+  interface Step {
+    match?: ScoredWord;
+    start: number;
+  }
   interface Path {
-    /** One step a word: the match and where it starts, or no match for a dropped word. */
-    steps: { match?: ScoredWord; start: number }[];
+    steps: Step[];
     dropped: number;
     /** Letters and digits of the password the matches read. */
     covered: number;
@@ -330,6 +395,16 @@ function align(password: string, words: readonly string[]): { scored: ScoredWord
   }
   const isSymbolAt = (i: number) => i < password.length && /[^A-Za-z0-9]/.test(password[i]!);
   const alnum = (text: string) => text.replace(/[^A-Za-z0-9]/g, '').length;
+  // Each word's forms, worked out once: a word is looked for at every place the words before it may end.
+  const formsBy = new Map<string, ReturnType<typeof formsOf>>();
+  for (const word of words) if (!formsBy.has(word)) formsBy.set(word, formsOf(word));
+  // And a word the hint has many times is looked for at the same places each time: what is found there is kept.
+  const found = new Map<string, ScoredWord | undefined>();
+  const matchAt = (start: number, word: string, plainEdges = false) => {
+    const key = `${plainEdges ? 1 : 0}:${start}:${word}`;
+    if (!found.has(key)) found.set(key, bestMatch(password.slice(start), word, formsBy.get(word)!, plainEdges));
+    return found.get(key);
+  };
   // The best way to read words i onward from pos; at most three ways a word, so memoised by (i, pos) it stays small.
   const memo = new Map<string, Path>();
   const walk = (i: number, pos: number): Path => {
@@ -338,33 +413,36 @@ function align(password: string, words: readonly string[]): { scored: ScoredWord
     const hit = memo.get(key);
     if (hit) return hit;
     const word = words[i]!;
-    let match = bestMatch(password.slice(pos), word);
-    let skipped = 0;
-    while (!match && isSymbolAt(pos + skipped)) {
-      skipped++;
-      match = bestMatch(password.slice(pos + skipped), word);
-    }
-    const options: { match?: ScoredWord; start: number }[] = [{ match, start: pos + skipped }];
-    if (match && /^[^A-Za-z0-9]|[^A-Za-z0-9]$/.test(match.text)) {
-      // A match with a symbol at its edge: the word may also be read in place without it ("T", not "T#")...
-      const plain = bestMatch(password.slice(pos + skipped), word, true);
-      if (plain) options.push({ match: plain, start: pos + skipped });
-      // ...or, when it starts on one, past that run of symbols ("High", not "#H").
-      if (skipped === 0 && isSymbolAt(pos)) {
-        for (let k = 1; isSymbolAt(pos + k - 1); k++) {
-          const past = bestMatch(password.slice(pos + k), word);
-          if (past) {
-            options.push({ match: past, start: pos + k });
-            break;
-          }
-        }
+    /** The word read at `from`, or failing that further along the run of symbols there. */
+    const readFrom = (from: number): Step => {
+      for (let start = from; ; start++) {
+        const match = matchAt(start, word);
+        if (match || !isSymbolAt(start)) return { match, start };
+      }
+    };
+    const first = readFrom(pos);
+    const options = [first];
+    const symbolAtEdge = (step: Step) => !!step.match && /^[^A-Za-z0-9]|[^A-Za-z0-9]$/.test(step.match.text);
+    /** A match with a symbol at its edge: the word may also be read in place without it ("T", not "T#"). */
+    const withPlain = (step: Step) => {
+      const plain = symbolAtEdge(step) ? matchAt(step.start, word, true) : undefined;
+      if (plain) options.push({ match: plain, start: step.start });
+    };
+    if (symbolAtEdge(first)) {
+      withPlain(first);
+      // ...or, when it starts on one, past that run of symbols ("High", not "#H"), and that too without a symbol at
+      // its edge: in "E$S$S" the "$" between the initials is the separator, never an "s" of "sweets" swapped (item 7).
+      const past = first.start === pos && isSymbolAt(pos) ? readFrom(pos + 1) : undefined;
+      if (past?.match) {
+        options.push(past);
+        withPlain(past);
       }
     }
     let best: Path | undefined;
     for (const option of options) {
       const rest = walk(i + 1, option.match ? option.start + option.match.text.length : pos);
       const path: Path = {
-        steps: [option.match ? option : { start: pos }, ...rest.steps],
+        steps: [option, ...rest.steps],
         dropped: rest.dropped + (option.match ? 0 : 1),
         covered: rest.covered + alnum(option.match?.text ?? ''),
         twists: rest.twists + (option.match?.twists ?? 0),
@@ -376,44 +454,30 @@ function align(password: string, words: readonly string[]): { scored: ScoredWord
     memo.set(key, best!);
     return best!;
   };
-  const out: ScoredWord[] = [];
-  const covered = new Array<boolean>(password.length).fill(false);
-  walk(0, 0).steps.forEach((step, i) => {
-    if (!step.match) {
-      out.push({ word: words[i]!, form: 'dropped', base: '', text: '', twists: 0 });
-      return;
-    }
-    out.push({ ...step.match });
-    covered.fill(true, step.start, step.start + step.match.text.length);
+  // The password's text that no hint word accounts for: each matched run is blanked out (by code unit) as it is read.
+  let leftover = password;
+  const scored = walk(0, 0).steps.map(({ match, start }, i): ScoredWord => {
+    if (!match) return { word: words[i]!, form: 'dropped', base: '', text: '', twists: 0 };
+    leftover = leftover.slice(0, start) + ' '.repeat(match.text.length) + leftover.slice(start + match.text.length);
+    return { ...match };
   });
-  // The password's text that no hint word accounts for, with the matched runs blanked out (by code unit, as `covered` is indexed).
-  const leftover = password
-    .split('')
-    .map((c, i) => (covered[i] ? ' ' : c))
-    .join('');
-  return { scored: out, leftover };
+  return { scored, leftover };
 }
 
-const poolSets = new Map<string, Set<string>>();
-function inPool(word: string, slot: Slot, comfort: Comfort, minDigits: number, eased = false): boolean {
-  const key = `${comfort}:${minDigits}:${eased ? 1 : 0}:${slot}`;
-  let set = poolSets.get(key);
-  if (!set) {
-    set = new Set(pools(comfort, minDigits, eased)[slot]);
-    poolSets.set(key, set);
-  }
-  return set.has(word);
-}
+const setOf = memo((pool: readonly string[]) => new Set(pool));
+
+/** The tool's full word lists that hold a word, by part of speech. */
+const listSlots = (word: string) => POOL_SLOTS.filter((slot) => isListWord(slot, word));
 
 /** Parts of speech a hint word could fill, from the full word lists. */
 function slotsFor(word: string): Slot[] {
-  if (/^[0-9]+$/.test(word)) return ['num'];
+  // A number of more digits than the tool ever draws is not the tool's: it fills no slot, so the hint is none of the
+  // tool's sentences, and no pool of every number that long is built to look for it.
+  if (/^[0-9]+$/.test(word)) return word.length <= MAX_DIGITS ? ['num'] : [];
   if (word === 'and') return ['and'];
   if (isMadeUpNoun(word)) return ['noun'];
-  return POOL_SLOTS.filter((slot) => inPool(word, slot, 'relaxed', 1));
+  return listSlots(word);
 }
-
-const digitsFor = (word: string) => Math.max(1, word.length);
 
 interface Match {
   template: Slot[];
@@ -435,39 +499,35 @@ const EASE_FAMILIES = [false, true] as const;
 function matchTemplate(words: readonly string[], scored: readonly ScoredWord[]): Match | undefined {
   const options = words.map(slotsFor);
   if (options.some((o) => o.length === 0)) return undefined;
-  const hasNumber = options.some((o) => o[0] === 'num');
   let best: Match | undefined;
-  for (const template of templates()) {
-    for (const shape of hasNumber ? numberPlacements(template) : [template]) {
-      const slots = shape.slots as Slot[];
-      if (slots.length !== words.length || !slots.every((slot, i) => options[i]!.includes(slot))) continue;
-      for (const eased of EASE_FAMILIES) {
-        const match = measureMatch(words, scored, slots, hasNumber ? numberPlacements(template).length : 1, eased);
-        if (match && (!best || match.bits < best.bits)) best = match;
-      }
+  // A hint with a number fits only shapes with a number placed, and one without only the bare templates: a number fills no other slot.
+  for (const { slots, placements } of SHAPES) {
+    if (slots.length !== words.length || !slots.every((slot, i) => options[i]!.includes(slot))) continue;
+    for (const eased of EASE_FAMILIES) {
+      const match = measureMatch(words, scored, slots, placements, eased);
+      if (match && (!best || match.bits < best.bits)) best = match;
     }
   }
   return best;
 }
 
-function measureMatch(words: readonly string[], scored: readonly ScoredWord[], slots: Slot[], placements: number, eased: boolean): Match | undefined {
+function measureMatch(words: readonly string[], scored: readonly ScoredWord[], slots: readonly Slot[], placements: number, eased: boolean): Match | undefined {
+  // The pool word i was drawn from at a comfort level; a number's holds the numbers of as many digits.
+  const poolOf = (i: number, comfort: Comfort) => pools(comfort, slots[i] === 'num' ? words[i]!.length : 1, eased)[slots[i]!];
   // The most restrictive comfort level whose pools contain every word.
   let level = 0;
   for (let i = 0; i < words.length; i++) {
     const word = words[i]!;
-    const slot = slots[i]!;
-    if (slot === 'and' || isMadeUpNoun(word)) continue;
-    const minDigits = slot === 'num' ? digitsFor(word) : 1;
-    const found = COMFORTS.findIndex((c, j) => j >= level && inPool(word, slot, c, minDigits, eased));
+    if (slots[i] === 'and' || isMadeUpNoun(word)) continue;
+    const found = COMFORTS.findIndex((c, j) => j >= level && setOf(poolOf(i, c)).has(word));
     if (found < 0) return undefined;
     level = found;
   }
   const comfort = COMFORTS[level]!;
   const sizes = words.map((word, i) => {
-    const slot = slots[i]!;
-    if (slot === 'and') return 1;
+    if (slots[i] === 'and') return 1;
     if (isMadeUpNoun(word)) return MADE_UP_NOUNS.length;
-    const pool = pools(comfort, slot === 'num' ? digitsFor(word) : 1, eased)[slot];
+    const pool = poolOf(i, comfort);
     const form = scored[i];
     if (form?.form === 'dropped') return 1; // not in the password: adds nothing
     if (form?.form === 'initial') return initialsOf(pool).length;
@@ -475,7 +535,7 @@ function measureMatch(words: readonly string[], scored: readonly ScoredWord[], s
     return pool.length;
   });
   const bits = sizes.reduce((sum, n) => sum + Math.log2(n), 0) + Math.log2(placements);
-  return { template: slots, comfort, sizes, bits };
+  return { template: [...slots], comfort, sizes, bits };
 }
 
 /** Badge colour bands: strength in bits (green from 50, yellow from 40, red below) and memorability out of 100. */
@@ -484,7 +544,7 @@ export const MEMORABILITY_BANDS = { green: 75, yellow: 45 } as const;
 
 /** The smallest of the tool's lists containing a word, or undefined. */
 function smallestPoolFor(word: string): readonly string[] | undefined {
-  const candidates = POOL_SLOTS.filter((slot) => inPool(word, slot, 'relaxed', 1)).map((slot) => pools('relaxed', 1)[slot]);
+  const candidates = listSlots(word).map((slot) => pools('relaxed', 1)[slot]);
   if (isMadeUpNoun(word)) candidates.push(MADE_UP_NOUNS);
   return candidates.sort((a, b) => a.length - b.length)[0];
 }
@@ -514,19 +574,10 @@ const choose = (n: number, k: number) => {
 };
 
 /** A short id for a mapping list, so caches can key on which list was used. */
-const listIds = new WeakMap<readonly Mapping[], number>();
-let nextListId = 1;
-function listId(mappings: readonly Mapping[]): number {
-  let id = listIds.get(mappings);
-  if (id === undefined) {
-    id = nextListId++;
-    listIds.set(mappings, id);
-  }
-  return id;
-}
+let listIds = 0;
+const listId = memo((_mappings: readonly Mapping[]) => ++listIds);
 
-const cache = new Map<string, ColdScore>();
-const CACHE_LIMIT = 400;
+const cache = new Capped<ColdScore>(400);
 
 /**
  * Score a password from its text and hint alone. Deterministic: the same
@@ -535,78 +586,72 @@ const CACHE_LIMIT = 400;
  * figures mean and what they leave out.
  */
 export function scoreCold(password: string, hint: string, mappings: readonly Mapping[] = BUILT_IN_MAPPINGS): ColdScore {
-  const key = `${listId(mappings)}\u0000${password}\u0000${hint}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
+  return cache.take(`${listId(mappings)}\u0000${password}\u0000${hint}`, () => {
+    const words = normalizeSentence(hint);
+    const { scored, leftover } = align(password, words);
+    const match = matchTemplate(words, scored);
+    if (match) {
+      scored.forEach((s, i) => {
+        s.slot = match.template[i]!;
+        s.poolSize = match.sizes[i]!;
+      });
+    }
 
-  const words = normalizeSentence(hint);
-  const { scored, leftover } = align(password, words);
-  const match = matchTemplate(words, scored);
-  if (match) {
-    scored.forEach((s, i) => {
-      s.slot = match.template[i]!;
-      s.poolSize = match.sizes[i]!;
-    });
-  }
+    // Twists: how many distinct ways the ones found could have landed.
+    const twistCount = scored.reduce((n, s) => n + s.twists, 0);
+    let twistOptions = 1;
+    if (twistCount > 0) {
+      const bases = scored.map((s) => s.base);
+      const twistable = (s: ScoredWord) => s.form === 'word' || s.form === 'eased' || s.form === 'short';
+      // The word with the opening capital kept its first letter through the swaps, wherever it is.
+      const capitalAt = scored.findIndex((s) => twistable(s) && /^[A-Z][a-z]/.test(s.text));
+      twistOptions = twistOutcomes(bases, {
+        count: twistCount,
+        mappings,
+        skip: (i) => !twistable(scored[i]!),
+        capitalAt,
+        minDelta: -Infinity,
+        maxDelta: Infinity,
+      }, twistCount);
+    }
+    const twistBits = Math.log2(Math.max(1, twistOptions));
 
-  // Twists: how many distinct ways the ones found could have landed.
-  const twistCount = scored.reduce((n, s) => n + s.twists, 0);
-  let twistOptions = 1;
-  if (twistCount > 0) {
-    const bases = scored.map((s) => s.base);
-    const twistable = (s: ScoredWord) => s.form === 'word' || s.form === 'eased' || s.form === 'short';
-    // The word with the opening capital kept its first letter through the swaps, wherever it is.
-    const capitalAt = scored.findIndex((s) => twistable(s) && /^[A-Z][a-z]/.test(s.text));
-    twistOptions = twistOutcomes(bases, {
-      count: twistCount,
-      mappings,
-      skip: (i) => !twistable(scored[i]!),
-      capitalAt,
-      minDelta: -Infinity,
-      maxDelta: Infinity,
-    }, twistCount);
-  }
-  const twistBits = Math.log2(Math.max(1, twistOptions));
+    // Which words became random initials is a choice too, for every sentence: fitting draws them, from the tool's
+    // sentences as from the user's own. A made-up noun in one of the tool's sentences is never one.
+    const eligible = words.filter((w) => !/^[0-9]+$/.test(w) && !SMALL_WORDS.has(w) && !(match && isMadeUpNoun(w)));
+    const chosen = scored.filter((s) => s.form === 'initial' && eligible.includes(s.word)).length;
+    const initialBits = Math.log2(choose(eligible.length, chosen)); // no initials is one way: no bits
 
-  // Which words became random initials is a choice too, for every sentence: fitting draws them, from the tool's
-  // sentences as from the user's own. A made-up noun in one of the tool's sentences is never one.
-  let initialBits = 0;
-  const eligible = words.filter((w) => !/^[0-9]+$/.test(w) && !SMALL_WORDS.has(w) && !(match && isMadeUpNoun(w)));
-  const chosen = scored.filter((s) => s.form === 'initial' && eligible.includes(s.word)).length;
-  if (chosen > 0) initialBits = Math.log2(choose(eligible.length, chosen));
-
-  // One rule for every password: the exact template figure when the hint is one of the tool's sentences, else each word from its text.
-  const sentenceBits = match ? match.bits : scored.reduce((sum, w) => sum + wordBitsFromText(w), 0);
-  // Letters and digits the hint does not account for are still part of the password: scored as text.
-  const leftoverBits = normalizeSentence(inferredHint(leftover, mappings)).reduce((sum, w) => sum + wordBitsFromText({ word: w, form: 'word', base: w, text: w, twists: 0 }), 0);
-  // A deliberate swap is a fixed function of its word: no bits, and no memory load, since the word brings it with it.
-  const easedCount = scored.filter((s) => s.form === 'eased').length;
-  // A hint can only help an attacker: the figure with it is never above the password's own text reading.
-  const own = inferredHint(password, mappings);
-  const uncapped = sentenceBits + twistBits + initialBits + leftoverBits;
-  const textBits = normalizeSentence(own).join(' ') === words.join(' ') ? uncapped : scoreCold(password, own, mappings).bits;
-  const result: ColdScore = {
-    bits: Math.min(uncapped, textBits),
-    textBits,
-    capped: uncapped > textBits,
-    leftoverBits,
-    sentenceBits,
-    twistBits,
-    initialBits,
-    twistCount,
-    twistOptions,
-    easedCount,
-    template: match?.template,
-    comfort: match?.comfort,
-    aligned: scored.every((s) => s.form !== 'dropped'),
-    words: scored,
-    difficulty: scoreDifficulty(password, words.length + twistCount),
-    typing: typingProfile(password),
-    memorability: memorabilityOf(password, scored),
-  };
-  if (cache.size >= CACHE_LIMIT) cache.clear();
-  cache.set(key, result);
-  return result;
+    // One rule for every password: the exact template figure when the hint is one of the tool's sentences, else each word from its text.
+    const sentenceBits = match ? match.bits : scored.reduce((sum, w) => sum + wordBitsFromText(w), 0);
+    // Letters and digits the hint does not account for are still part of the password: scored as text.
+    const leftoverBits = normalizeSentence(inferredHint(leftover, mappings)).reduce((sum, w) => sum + wordBitsFromText({ word: w, form: 'word', base: w, text: w, twists: 0 }), 0);
+    // A deliberate swap is a fixed function of its word: no bits, and no memory load, since the word brings it with it.
+    const easedCount = scored.filter((s) => s.form === 'eased').length;
+    // A hint can only help an attacker: the figure with it is never above the password's own text reading.
+    const own = inferredHint(password, mappings);
+    const uncapped = sentenceBits + twistBits + initialBits + leftoverBits;
+    const textBits = normalizeSentence(own).join(' ') === words.join(' ') ? uncapped : scoreCold(password, own, mappings).bits;
+    return {
+      bits: Math.min(uncapped, textBits),
+      textBits,
+      capped: uncapped > textBits,
+      leftoverBits,
+      sentenceBits,
+      twistBits,
+      initialBits,
+      twistCount,
+      twistOptions,
+      easedCount,
+      template: match?.template,
+      comfort: match?.comfort,
+      aligned: scored.every((s) => s.form !== 'dropped'),
+      words: scored,
+      difficulty: scoreDifficulty(password, words.length + twistCount),
+      typing: typingProfile(password),
+      memorability: memorabilityOf(password, scored),
+    };
+  });
 }
 
 /** The mapping table read backwards: a spelling fragment and the letters it may stand for, with the non-letter characters a twist can put into a word. */
@@ -614,35 +659,21 @@ interface Reverse {
   swaps: readonly { twisted: string; plain: string }[];
   chars: Set<string>;
 }
-const reverseCache = new WeakMap<readonly Mapping[], Reverse>();
-function reverseOf(mappings: readonly Mapping[]): Reverse {
-  let r = reverseCache.get(mappings);
-  if (!r) {
-    const seen = new Set<string>();
-    const swaps: { twisted: string; plain: string }[] = [];
-    for (const m of mappings) {
-      const key = `${m.to}>${m.from}`;
-      if (m.to && !seen.has(key)) {
-        seen.add(key);
-        swaps.push({ twisted: m.to, plain: m.from });
-      }
-    }
-    r = { swaps, chars: new Set(mappings.flatMap((m) => [...m.to].filter((c) => !/[A-Za-z0-9]/.test(c)))) };
-    reverseCache.set(mappings, r);
-  }
-  return r;
-}
+const reverseOf = memo((mappings: readonly Mapping[]): Reverse => ({
+  // Each swap once, where the list first has it.
+  swaps: [...new Map(mappings.filter((m) => m.to).map((m) => [`${m.to}>${m.from}`, { twisted: m.to, plain: m.from }])).values()],
+  chars: new Set(mappings.flatMap((m) => [...m.to].filter((c) => !/[A-Za-z0-9]/.test(c)))),
+}));
 
 /** A word on one of the tool's word lists; not a made-up noun, which almost any short letter string could be read as. */
-const isListWord = (text: string) => /^[a-z]+$/.test(text) && POOL_SLOTS.some((slot) => inPool(text, slot, 'relaxed', 1));
+const onLists = (text: string) => /^[a-z]+$/.test(text) && listSlots(text).length > 0;
 
 /** What a run of the password could be a twisted spelling of: a word on the lists, or failing that plain letters. */
 interface Recovered {
   list?: string;
   letters?: string;
 }
-const recoverCache = new Map<string, Recovered>();
-const RECOVER_CACHE_LIMIT = 5000;
+const recoverCache = new Capped<Recovered>(5000);
 const RECOVER_FRONTIER_LIMIT = 2000;
 
 /**
@@ -653,43 +684,40 @@ const RECOVER_FRONTIER_LIMIT = 2000;
  */
 function recover(token: string, mappings: readonly Mapping[]): Recovered {
   if (!token || token.length > 24) return {};
-  if (isListWord(token)) return { list: token, letters: token };
-  const key = `${listId(mappings)}:${token}`;
-  const hit = recoverCache.get(key);
-  if (hit) return hit;
-  const { swaps } = reverseOf(mappings);
-  let frontier = new Set([token]);
-  const seen = new Set(frontier);
-  const found: Recovered = /^[a-z]+$/.test(token) ? { letters: token } : {};
-  const max = twistsToTry(token.length);
-  for (let depth = 1; depth <= max && !found.list; depth++) {
-    const next = new Set<string>();
-    const lists: string[] = [];
-    const letters: string[] = [];
-    for (const t of frontier) {
-      // Digits and symbols are undone first; a misspelling only once the spelling is all letters.
-      const plainLetters = /^[a-z]+$/.test(t);
-      for (let i = 0; i < t.length; i++) {
-        for (const { twisted, plain } of swaps) {
-          if (!t.startsWith(twisted, i) || (!plainLetters && /^[a-z]+$/.test(twisted))) continue;
-          const cand = t.slice(0, i) + plain + t.slice(i + twisted.length);
-          if (seen.has(cand)) continue;
-          seen.add(cand);
-          if (isListWord(cand)) lists.push(cand);
-          else {
-            if (/^[a-z]+$/.test(cand)) letters.push(cand);
-            if (next.size < RECOVER_FRONTIER_LIMIT) next.add(cand);
+  if (onLists(token)) return { list: token, letters: token };
+  return recoverCache.take(`${listId(mappings)}:${token}`, () => {
+    const { swaps } = reverseOf(mappings);
+    let frontier = new Set([token]);
+    const seen = new Set(frontier);
+    const found: Recovered = /^[a-z]+$/.test(token) ? { letters: token } : {};
+    const max = twistsToTry(token.length);
+    for (let depth = 1; depth <= max && !found.list; depth++) {
+      const next = new Set<string>();
+      const lists: string[] = [];
+      const letters: string[] = [];
+      for (const t of frontier) {
+        // Digits and symbols are undone first; a misspelling only once the spelling is all letters.
+        const plainLetters = /^[a-z]+$/.test(t);
+        for (let i = 0; i < t.length; i++) {
+          for (const { twisted, plain } of swaps) {
+            if (!t.startsWith(twisted, i) || (!plainLetters && /^[a-z]+$/.test(twisted))) continue;
+            const cand = t.slice(0, i) + plain + t.slice(i + twisted.length);
+            if (seen.has(cand)) continue;
+            seen.add(cand);
+            if (onLists(cand)) lists.push(cand);
+            else {
+              if (/^[a-z]+$/.test(cand)) letters.push(cand);
+              if (next.size < RECOVER_FRONTIER_LIMIT) next.add(cand);
+            }
           }
         }
       }
+      if (lists.length) found.list = lists.sort()[0];
+      if (!found.letters && letters.length) found.letters = letters.sort()[0];
+      frontier = next;
     }
-    if (lists.length) found.list = lists.sort()[0];
-    if (!found.letters && letters.length) found.letters = letters.sort()[0];
-    frontier = next;
-  }
-  if (recoverCache.size >= RECOVER_CACHE_LIMIT) recoverCache.clear();
-  recoverCache.set(key, found);
-  return found;
+    return found;
+  });
 }
 
 /** Pieces of a run between its non-letters that are list words of three or more letters, with the fewest swaps undone. */
@@ -703,7 +731,7 @@ function readRun(run: string, mappings: readonly Mapping[]): string[] {
   if (/^[0-9]+$/.test(run)) return [run]; // a number is a number, never a swapped word ("4" is not "for")
   // Digits against a list word are a number ("cat1", "Blue42"), not a swap in a longer word ("cati").
   const edges = /^([0-9]*)(.*?)([0-9]*)$/.exec(run)! as unknown as [string, string, string, string];
-  if ((edges[1] || edges[3]) && isListWord(edges[2].toLowerCase())) return [edges[1], edges[2].toLowerCase(), edges[3]].filter(Boolean);
+  if ((edges[1] || edges[3]) && onLists(edges[2].toLowerCase())) return [edges[1], edges[2].toLowerCase(), edges[3]].filter(Boolean);
   const whole = recover(run.toLowerCase(), mappings);
   if (whole.list) return [whole.list];
   // Marks around the word, not swaps in it: symbols at the end ("boats!", "sweets!!") and two or more at the start ("!!Sally"). A single opening symbol may be a swap ("$alad").
@@ -732,8 +760,7 @@ function readRun(run: string, mappings: readonly Mapping[]): string[] {
   return around(pieces);
 }
 
-const inferredCache = new Map<string, string>();
-const INFERRED_CACHE_LIMIT = 1000;
+const inferredCache = new Capped<string>(1000);
 
 /**
  * The hint a password carries in its own text, read as this tool would have
@@ -752,26 +779,20 @@ const INFERRED_CACHE_LIMIT = 1000;
  * "naive".
  */
 export function inferredHint(password: string, mappings: readonly Mapping[] = BUILT_IN_MAPPINGS): string {
-  const key = `${listId(mappings)}:${password}`;
-  const hit = inferredCache.get(key);
-  if (hit !== undefined) return hit;
-  const { chars } = reverseOf(mappings);
-  const plain = password.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  // Runs of letters, digits and twist symbols; anything else separates. A capital after a lower-case letter starts a
-  // new run too: a swap never changes case, so "BlueTiger" is two words.
-  const hint = plain
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .split('')
-    .map((c) => (/[A-Za-z0-9]/.test(c) || chars.has(c) ? c : ' '))
-    .join('')
-    .split(' ')
-    .filter(Boolean)
-    .flatMap((run) => readRun(run, mappings))
-    .join(' ')
-    .toLowerCase();
-  if (inferredCache.size >= INFERRED_CACHE_LIMIT) inferredCache.clear();
-  inferredCache.set(key, hint);
-  return hint;
+  return inferredCache.take(`${listId(mappings)}:${password}`, () => {
+    const { chars } = reverseOf(mappings);
+    const plain = password.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    // Runs of letters, digits and twist symbols; anything else separates. A capital after a lower-case letter starts a
+    // new run too: a swap never changes case, so "BlueTiger" is two words.
+    return plain
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/[^A-Za-z0-9]/g, (c) => (chars.has(c) ? c : ' '))
+      .split(' ')
+      .filter(Boolean)
+      .flatMap((run) => readRun(run, mappings))
+      .join(' ')
+      .toLowerCase();
+  });
 }
 
 /**
@@ -786,7 +807,6 @@ export function difficultyAlone(password: string): Difficulty {
 
 export function clearScoreCaches(): void {
   cache.clear();
-  expandCache.clear();
   recoverCache.clear();
   inferredCache.clear();
   clearEaseCache();

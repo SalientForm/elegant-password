@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cachedModelCount, closingSymbol, couldBeDrawn, crackEstimates, DEFAULT_REQUIREMENTS, formatDuration, MODEL_CACHE_LIMIT, NEAREST_WARNING, plan, RequirementsError, trimSeparators, applyUppercase, checkRequirements, countUpper, type Requirements } from './generate';
+import { cachedModelCount, closingSymbol, couldBeDrawn, DEFAULT_REQUIREMENTS, fewerSwapsWarning, MODEL_CACHE_LIMIT, NEAREST_WARNING, plan, RequirementsError, trimSeparators, applyUppercase, checkRequirements, countUpper, type Requirements } from './generate';
 import { generate as fitted, type DrawnSentenceOptions } from './engine';
+import { crackEstimates, formatDuration } from './readings';
 import { seeded } from './testRandom';
 import { BUILT_IN_MAPPINGS, type Mapping } from './twists';
 import { isMadeUpNoun, pools, twoLetter, type Slot } from './grammar';
@@ -104,6 +105,13 @@ describe('generate', () => {
     const result = generate(req({ targetBits: 72, maxLength: 20 }), { rng: seeded() });
     expect(result.plan!.meetsTarget).toBe(false);
     expect(result.warnings[0]).toMatch(/below the 72-bit target/);
+  });
+
+  it('says a password short of a minimum of one swap has none, not "fewer than 1 swaps" (item 34)', () => {
+    const tail = 'not enough swappable letters left. Raise the maximum length, use fewer initials or two-letter words, or enable more mappings.';
+    expect(fewerSwapsWarning(1, 1)).toBe(`One password has no swaps: ${tail}`);
+    expect(fewerSwapsWarning(7, 1)).toBe(`7 passwords have no swaps: ${tail}`);
+    expect(fewerSwapsWarning(2, 3)).toBe(`2 passwords have fewer than 3 swaps: ${tail}`);
   });
 
   it('reads as a sentence: verbs follow nouns, numbers start a noun phrase anywhere', () => {

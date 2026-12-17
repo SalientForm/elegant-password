@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import { LENGTH_TAG_CHOICES, SHRINK_CHOICES } from '../lib/choices';
 import { MIN_WORD, totalTagNumber, type LengthTag } from '../lib/fluff';
 import { lengthTagSymbol, SHRINK_FROM_RANGE, TAG_SYMBOLS, TARGET_LENGTH_RANGE, type SentenceOptions } from '../lib/fromSentence';
-import { comfortableSymbols, type Requirements, type Suggestion } from '../lib/generate';
+import { comfortableSymbols, type Requirements } from '../lib/generate';
 import { MAX_HINT_LENGTH } from '../lib/text';
-import { NumberField } from './NumberField';
-import { observeResize } from './resize';
+import { Check, NumberField, Segmented } from './controls';
+import { observeResize, onEnter, PLAIN_TEXT } from './hooks';
 
 interface FittingProps {
   options: SentenceOptions;
@@ -43,42 +43,12 @@ export function FittingOptions({ options, onOptionsChange, req }: FittingProps) 
           onCommit={(n) => n !== null && onOptionsChange({ ...options, shrinkFrom: n })}
         />
         <span className="field-label">+ letters</span>
-        <div className="segmented">
-          {SHRINK_CHOICES.map((s) => (
-            <button
-              type="button"
-              key={s.value}
-              className={options.shrink === s.value ? 'active' : ''}
-              aria-pressed={options.shrink === s.value}
-              onClick={() => onOptionsChange({ ...options, shrink: s.value })}
-              title={s.hint}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
+        <Segmented options={SHRINK_CHOICES} value={options.shrink} onPick={(shrink) => onOptionsChange({ ...options, shrink })} titles />
       </div>
       <p className="hint">{SHRINK_CHOICES.find((s) => s.value === options.shrink)?.hint}</p>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={options.smallWordInitials}
-          onChange={(e) => onOptionsChange({ ...options, smallWordInitials: e.target.checked })}
-        />
-        Small words become a capital letter (for → F, the → T)
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={options.allowDropping}
-          onChange={(e) => onOptionsChange({ ...options, allowDropping: e.target.checked })}
-        />
-        Short targets may drop words entirely (small words first)
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={options.padding} onChange={(e) => onOptionsChange({ ...options, padding: e.target.checked })} />
-        Pad a sentence that is under the minimum length
-      </label>
+      <Check label="Small words become a capital letter (for → F, the → T)" checked={options.smallWordInitials} onChange={(smallWordInitials) => onOptionsChange({ ...options, smallWordInitials })} />
+      <Check label="Short targets may drop words entirely (small words first)" checked={options.allowDropping} onChange={(allowDropping) => onOptionsChange({ ...options, allowDropping })} />
+      <Check label="Pad a sentence that is under the minimum length" checked={options.padding} onChange={(padding) => onOptionsChange({ ...options, padding })} />
       <label className="field">
         <span>Length tag at the end of the padding</span>
         <select value={options.lengthTag} disabled={!options.padding} onChange={(e) => onOptionsChange({ ...options, lengthTag: e.target.value as LengthTag })}>
@@ -135,6 +105,7 @@ interface SentenceFieldProps {
 /** The one sentence box, generated into or typed in: a box that wraps like the text it holds and grows to fit it. */
 export function SentenceField({ value, onChange, onSubmit, describedBy, ref }: SentenceFieldProps) {
   const own = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(ref, () => own.current!, []);
   const fit = () => {
     const el = own.current;
     if (!el) return;
@@ -161,65 +132,18 @@ export function SentenceField({ value, onChange, onSubmit, describedBy, ref }: S
   }, []);
   return (
     <textarea
-      ref={(el) => {
-        own.current = el;
-        if (typeof ref === 'function') ref(el);
-        else if (ref) ref.current = el;
-      }}
+      ref={own}
       id="sentence"
       className="sentence-text"
       data-testid="sentence"
       rows={1}
-      spellCheck={false}
-      autoComplete="off"
-      autoCorrect="off"
-      autoCapitalize="off"
+      {...PLAIN_TEXT}
       placeholder="Type a sentence of your own, or generate one"
       aria-describedby={describedBy}
       value={value}
       onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, ' '))}
       maxLength={MAX_HINT_LENGTH}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.nativeEvent.isComposing) { // Enter that accepts an IME candidate is the composition's, not a submit
-          e.preventDefault();
-          e.stopPropagation();
-          onSubmit?.();
-        }
-      }}
+      onKeyDown={onEnter(() => onSubmit?.())}
     />
-  );
-}
-
-export function SentenceStrength({ suggestions, sentence, drawn = false }: { suggestions: Suggestion[]; sentence: string; drawn?: boolean }) {
-  const bits = suggestions.map((s) => s.bits);
-  const lo = Math.min(...bits);
-  const hi = Math.max(...bits);
-  return (
-    <section className="panel strength">
-      <h2>{drawn ? 'Bits for this sentence' : 'Bits for your sentence'}</h2>
-      <p className="sentence-text sentence-in-question" data-testid="sentence-in-question">
-        {sentence}
-      </p>
-      <p>
-        Counted from each password and {drawn ? 'its' : 'your'} sentence, for an attacker who knows this tool: a word on this tool's
-        lists counts as one pick from that list, any other word as English-like text, a capital initial as one letter,
-        a number as its digits, and the swaps as the number of ways they could have landed over the swaps in force.
-        That gives {lo === hi ? lo.toFixed(1) : `${lo.toFixed(1)}–${hi.toFixed(1)}`} bits here, this session's figure;
-        the Strength and Raw badges assume an attacker who does not know the tool.
-      </p>
-      {drawn ? (
-        <p className="hint">
-          The tool drew this sentence under earlier rules, and these rules would not draw its shape, so there is no plan
-          to count it against: the passwords are fitted to the rules all the same. Generate a new sentence for one these
-          rules draw.
-        </p>
-      ) : (
-        <p className="hint">
-          It is an estimate of the text, not of how guessable your sentence is to someone who knows you. A private, slightly
-          odd sentence of five or more words is good. Quotes, lyrics, proverbs and anything about you (names, pets, teams)
-          are weak, because attackers try them first, along with the usual swaps like <code>a → @</code>.
-        </p>
-      )}
-    </section>
   );
 }

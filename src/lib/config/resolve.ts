@@ -12,12 +12,12 @@ import { DEFAULT_TYPING_MODE, type TypingMode } from '../difficulty';
 import { DEFAULT_SENTENCE_OPTIONS, type SentenceOptions } from '../fromSentence';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../generate';
 import { DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../mappingSettings';
-import { changedFromProfile, profileValues, PROFILE_KEYS, unusedIn } from '../modeProfiles';
+import { changedFromProfile, modeLabel, profileValues, PROFILE_KEYS, unusedIn } from '../modeProfiles';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../ruleText';
 import { RULE_KEYS, type SitePreset } from '../sitePresets';
-import { fieldsIn, reqField, type ConfigField, type FieldGroup } from './fields';
-import type { ConfigModel } from './model';
-import { SITE_NAMES, siteName } from './names';
+import { lowerFirst } from '../text';
+import { describeValue, fieldsIn, reqField, SITE_NAMES, siteName, type ConfigField, type FieldGroup } from './fields';
+import type { ConfigModel } from './json';
 
 /**
  * Where a value came from: the default, a preset or the rules text chosen
@@ -69,6 +69,10 @@ export interface UnusedOption<S> {
   reason: string;
   source: S;
 }
+
+/** What is worth saying of an unused option set by hand, after `where` it was set: a key, a flag, a file's line. */
+export const unusedNote = (where: string, u: UnusedOption<unknown>, typingMode: TypingMode) =>
+  `${where} sets ${u.field.label} to ${describeValue(u.field, u.value)}, which ${modeLabel(typingMode)} typing has no use for (${lowerFirst(u.reason.replace(/\.$/, ''))}). It still shapes the passwords as set.`;
 
 export interface Layered<S> {
   ok: true;

@@ -31,7 +31,7 @@ alone, `pnpm link:cli` installs, builds and links it in one step ([`src/cli/`](.
   block shifted by 10000 and are not in the hub's manifest: the smoke-test targets in `playwright.config.ts` (14272,
   14273). To try a branch, serve its worktree on the usual port ("Run").
 - **`.env.development`**: `VITE_OWN_HOSTS`, the hosts besides `localhost` and `127.0.0.1` where the dev server is the
-  app's own origin, so My list may be stored (`src/state/origin.ts`).
+  app's own origin, so My list may be stored (`src/state/storage.ts`).
 - **The deploy**: the repository variable `PAGES_DOMAIN` gives the app a domain of its own ("Deploy", below).
 - **`tep`**: `./tep.yml`, written by `tep config` ([`src/cli/`](../src/cli/README.md)).
 

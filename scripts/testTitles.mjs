@@ -1,25 +1,18 @@
 // Collects every unit and smoke test title into src/lib/testTitles.json so the
 // Fun-page prompt can list them: everything a test checks is in the spec.
 // Run with `pnpm test:titles`; a unit test fails when the file is stale.
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { walk } from './walk.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const OUT = join(ROOT, 'src/lib/testTitles.json');
 
-function* walk(dir) {
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) {
-      if (name !== 'node_modules') yield* walk(p);
-    } else if (/\.(test|spec)\.tsx?$/.test(name)) yield p;
-  }
-}
-
 const TITLE = /\b(describe|it|test)(?:\.(?:each|skip|only)\([^)]*\))?\(\s*(['"`])((?:\\.|(?!\2).)*)\2/g;
 
 export function collect() {
-  const files = [...walk(join(ROOT, 'src')), ...walk(join(ROOT, 'e2e'))].sort();
+  const isTest = (name) => /\.(test|spec)\.tsx?$/.test(name);
+  const files = [...walk(join(ROOT, 'src'), isTest), ...walk(join(ROOT, 'e2e'), isTest)].sort();
   return files.map((file) => {
     const text = readFileSync(file, 'utf8');
     const titles = [];

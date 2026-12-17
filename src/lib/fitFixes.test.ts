@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { runInputs, type GenerateInputs } from './engine';
-import { describeFix, fitFixes, type FitFix } from './fitFixes';
-import { DEFAULT_SENTENCE_OPTIONS } from './fromSentence';
+import { describeFix, FIT_FIX_TRIALS, FIT_FIXES_MAX_TRIALS, FIT_FIXES_WORK, fitFixes, type FitFix } from './fitFixes';
+import { DEFAULT_SENTENCE_OPTIONS, FIT_BUDGET } from './fromSentence';
 import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
 import { profileValues } from './modeProfiles';
+import { BUILT_IN_MAPPINGS } from './twists';
 
 /** 4 uppercase letters and 4 digits fit in 10 characters on paper; even the nearest sentence, compressed, makes 11. */
 const base = { ...DEFAULT_REQUIREMENTS, minLength: 8, maxLength: 10, minUppercase: 4, minDigits: 4, minSymbols: 0, allowSpaces: false };
@@ -15,7 +16,7 @@ const applied = (inputs: GenerateInputs, fix: FitFix): GenerateInputs =>
 describe('fitFixes', () => {
   it('finds single changes that make passwords where none could be made, options before rules, each one tried', () => {
     expect(runInputs(tight).ok).toBe(false);
-    const fixes = fitFixes(tight, { budgetMs: 60_000 }); // which fixes, not how fast: a loaded machine would cut the search short
+    const fixes = fitFixes(tight);
     expect(fixes).toContainEqual({ kind: 'req', key: 'separator', value: '' });
     expect(fixes).toContainEqual({ kind: 'req', key: 'maxLength', value: 11 }); // the lowest maximum that works
     const firstRule = fixes.findIndex((f) => f.kind === 'req' && ['maxLength', 'minLength', 'minUppercase', 'minDigits', 'minSymbols', 'minLowercase'].includes(f.key));
@@ -27,8 +28,91 @@ describe('fitFixes', () => {
     expect(fitFixes(tight, { sentenceOptions: false }).every((f) => f.kind === 'req')).toBe(true);
   });
 
-  it('stops at its time budget with what it has found', () => {
-    expect(fitFixes(tight, { budgetMs: 0 })).toEqual([]);
+  it('stops when its tries are spent, with what it has found: counted, never timed', () => {
+    expect(fitFixes(tight, { maxTrials: 0 })).toEqual([]);
+    const counted = (maxTrials?: number) => {
+      let calls = 0;
+      const fixes = fitFixes(tight, { maxTrials, engine: (inputs, rng) => (calls++, runInputs(inputs, rng)) });
+      return { calls, fixes };
+    };
+    const whole = counted();
+    expect(whole.calls).toBeLessThanOrEqual(FIT_FIXES_MAX_TRIALS);
+    expect(whole.fixes).toEqual(fitFixes(tight));
+    // Cut short after the first fix is confirmed: that fix, and no try more.
+    const first = whole.fixes[0]!;
+    const until = (() => {
+      for (let n = 1; ; n++) if (counted(n).fixes.length) return n;
+    })();
+    expect(counted(until)).toEqual({ calls: until, fixes: [first] });
+    expect(until).toBeGreaterThanOrEqual(FIT_FIX_TRIALS);
+  });
+
+  it('finds the same fixes however slow the machine is (item 19: a one-second clock cut the search short under load)', () => {
+    const narrow: GenerateInputs = { req: { ...DEFAULT_REQUIREMENTS, minLength: 1, maxLength: 1, minUppercase: 0, minDigits: 0, minSymbols: 0 }, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS, sentence: null };
+    expect(runInputs(narrow).ok).toBe(false);
+    expect(fitFixes(narrow).map(describeFix)).toEqual(['raise the maximum length to 3']);
+    // A clock that has moved on by an hour each time it is read: however slow the machine, the search finds the same.
+    const realNow = performance.now.bind(performance);
+    let late = 0;
+    performance.now = () => realNow() + (late += 3_600_000);
+    try {
+      expect(fitFixes(narrow).map(describeFix)).toEqual(['raise the maximum length to 3']);
+    } finally {
+      performance.now = realNow;
+    }
+  });
+
+  it("offers the same fixes for the same inputs, every time (item 20: a fix that worked now and then was offered now and then)", () => {
+    // "Turn glue on" makes passwords from this sentence only some of the time: it was offered in 32 searches of 40.
+    const own: GenerateInputs = { req: { ...DEFAULT_REQUIREMENTS, minLength: 1, maxLength: 4 }, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS, sentence: 'sleepy otters swim daily in big lakes' };
+    expect(runInputs(own).ok).toBe(false);
+    const first = fitFixes(own);
+    expect(first.map(describeFix)).toContain('raise the maximum length to 5');
+    for (let i = 0; i < 12; i++) expect(fitFixes(own)).toEqual(first);
+    for (let i = 0; i < 3; i++) expect(fitFixes(tight)).toEqual(fitFixes(tight));
+  }, 30_000); // about 20 whole searches: 3 s alone, more beside other suites
+
+  it('tries a change the same way each time: the engine is handed a source that repeats for the same inputs', () => {
+    const drawn: Record<string, number[]> = {};
+    const engine = (inputs: GenerateInputs, rng: { uint32(): number }) => {
+      (drawn[JSON.stringify([inputs.req, inputs.sentenceOptions])] ??= []).push(rng.uint32());
+      return { ok: true };
+    };
+    fitFixes(tight, { engine });
+    const again: typeof drawn = {};
+    fitFixes(tight, { engine: (inputs, rng) => ((again[JSON.stringify([inputs.req, inputs.sentenceOptions])] ??= []).push(rng.uint32()), { ok: true }) });
+    expect(again).toEqual(drawn);
+    // Two trials of one change draw differently, and so do two changes.
+    const firsts = Object.values(drawn).map((numbers) => numbers[0]);
+    expect(Object.values(drawn).every((numbers) => numbers.length === FIT_FIX_TRIALS && new Set(numbers).size === FIT_FIX_TRIALS)).toBe(true);
+    expect(new Set(firsts).size).toBe(firsts.length);
+  });
+
+  it('spends on fitting, over all its tries, what one batch may: a long sentence under rules nothing meets does not take a budget per try', () => {
+    // 48 words into 6 to 16 characters with a lowercase letter the initials leave no room for: each try alone could
+    // spend most of a batch's budget (the search ran 12 s once its clock was gone). The tries share one allowance,
+    // and once it is spent the rest make nothing.
+    const sixteen = 'sleepy otters swimming daily around bigger lakes without getting tired because swimming makes otters happier';
+    const req = { ...DEFAULT_REQUIREMENTS, minLength: 6, maxLength: 16, minUppercase: 2, minLowercase: 1, minDigits: 1, minSymbols: 2, allowedSymbols: '-', separator: '-', twists: 1, initials: 3 };
+    const inputs: GenerateInputs = { req, sentenceOptions: { ...DEFAULT_SENTENCE_OPTIONS, shrinkFrom: 7 }, mappings: BUILT_IN_MAPPINGS, sentence: `${sixteen} ${sixteen} ${sixteen}` };
+    expect(FIT_FIXES_WORK).toBe(FIT_BUDGET);
+    const search = () => {
+      let least = Infinity;
+      const fixes = fitFixes(inputs, {
+        engine: (tried, rng, work) => {
+          const outcome = runInputs(tried, rng, work);
+          least = Math.min(least, work.left);
+          return outcome;
+        },
+      });
+      return { fixes, least };
+    };
+    const first = search();
+    // Spent, and little more: the try in hand when it ran out ends on its last step.
+    expect(first.least).toBeLessThanOrEqual(0);
+    expect(first.least).toBeGreaterThan(-0.25 * FIT_FIXES_WORK);
+    for (const fix of first.fixes) expect(runInputs(applied(inputs, fix)).ok, describeFix(fix)).toBe(true);
+    expect(search()).toEqual(first);
   });
 
   it('words each fix to follow "Any one of these makes passwords:"', () => {

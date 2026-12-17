@@ -1,19 +1,17 @@
-// tep g's command line: every setting in the field table is a flag
-// (--max-length 20, --spaces / --no-spaces), plus the flags that are not
-// settings (-c, --typing-mode, --site, --format...). Each refusal says which flag,
-// what was wrong with it, and what it takes; Node's own parser errors are
-// reworded in those terms.
+// The command lines, parsed with Node's parseArgs, its errors reworded in
+// tep's terms so Node's own wording never reaches the user. tep g's: every
+// setting in the field table is a flag (--max-length 20, --spaces /
+// --no-spaces), plus the flags that are not settings (-c, --typing-mode,
+// --site, --format...); each refusal says which flag, what was wrong with
+// it, and what it takes. And one parser for the commands that take only a
+// few flags (tep config, tep uninstall).
 
 import { parseArgs } from 'node:util';
-import type { TypingMode } from '../lib/difficulty';
 import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
-import { flagNamed } from './args';
 import { punctuated, usageError } from './errors';
-import { FIELDS, fieldNamed, parseValue } from './fields';
-import { FORMATS, META_FLAGS, SHORT_SETTINGS as SHORT, type Format } from './flagList';
-import { closest, lookup, MODE_NAMES, SITE_NAMES, siteName } from '../lib/config/names';
-import { emptyLayer, type Layer } from './resolve';
-import type { Source } from './sources';
+import { FIELDS, fieldNamed, lookup, meant, META_FLAGS, MODE_NAMES, parseValue, SHORT_SETTINGS as SHORT, SITE_NAMES, siteName, type Named } from './fields';
+import { FORMATS, type Format } from './output';
+import { emptyLayer, type Layer, type Source } from './resolve';
 
 export interface GenerateFlags {
   layer: Layer;
@@ -32,6 +30,11 @@ export interface GenerateFlags {
 
 type Options = NonNullable<Parameters<typeof parseArgs>[0]>['options'];
 
+/** The flag Node's message names, in its long form where it has one ("-h, --help" names --help). */
+function flagNamed(message: string): string | undefined {
+  return message.match(/Option '(?:-\w, )?(--?[^' ]+)/)?.[1] ?? message.match(/Unknown option '([^']+)'/)?.[1];
+}
+
 function options(): Options {
   const out: Record<string, { type: 'string' | 'boolean'; short?: string }> = {};
   for (const f of FIELDS) {
@@ -48,29 +51,21 @@ function options(): Options {
 /** Every flag tep g takes, as typed, for "did you mean". */
 export const ALL_FLAGS = [...FIELDS.flatMap((f) => (f.kind.type === 'bool' ? [`--${f.name}`, `--no-${f.name}`] : [`--${f.name}`])), ...META_FLAGS.map((m) => `--${m.name}`)];
 
+/** The value in an example of a flag that is not a setting, by what the flag takes; anything else takes the rules' wording. */
+const META_EXAMPLES: Record<string, string> = { '<file>': 'bank.yml', '<mode>': 'two-finger', '<preset>': siteName(DEFAULT_SITE_PRESET), '<format>': 'json', '-': '-' };
+/** The value in an example of a setting whose kind has one to show whatever the setting. */
+const KIND_EXAMPLES: Record<string, string> = { symbols: "'!@#$%'", separator: 'space', strength: 'strong', 'target-length': '16' };
+
 /** An example of a flag with a value, for messages. */
 function example(name: string): string {
-  const f = fieldNamed(name);
-  if (!f) {
-    const m = META_FLAGS.find((x) => x.name === name);
-    return m?.value ? `--${name} ${m.value === '<file>' ? 'bank.yml' : m.value === '<mode>' ? 'two-finger' : m.value === '<preset>' ? siteName(DEFAULT_SITE_PRESET) : m.value === '<format>' ? 'json' : m.value === '-' ? '-' : '"8-20 characters"'}` : `--${name}`;
-  }
-  switch (f.kind.type) {
-    case 'int':
-      return `--${name} ${Math.min(f.kind.max, Math.max(f.kind.min, 12))}`;
-    case 'choice':
-      return `--${name} ${f.kind.choices[0]!.value}`;
-    case 'symbols':
-      return `--${name} '!@#$%'`;
-    case 'separator':
-      return `--${name} space`;
-    case 'strength':
-      return `--${name} strong`;
-    case 'target-length':
-      return `--${name} 16`;
-    default:
-      return `--${name}`;
-  }
+  const k = fieldNamed(name)?.kind;
+  const takes = META_FLAGS.find((m) => m.name === name)?.value;
+  let value: unknown;
+  if (k?.type === 'int') value = Math.min(k.max, Math.max(k.min, 12));
+  else if (k?.type === 'choice') value = k.choices[0]!.value;
+  else if (k) value = KIND_EXAMPLES[k.type];
+  else if (takes) value = META_EXAMPLES[takes] ?? '"8-20 characters"';
+  return value === undefined ? `--${name}` : `--${name} ${value}`;
 }
 
 /** Node's parser errors, in tep's terms. */
@@ -87,8 +82,7 @@ function reword(e: unknown, args: string[]): never {
       if (flag.startsWith('--no-') && META_FLAGS.some((m) => m.name === positive && !m.value)) {
         throw usageError(`unknown flag ${flag}.`, `${positive} is off unless --${positive} is given; there is no ${flag}.`);
       }
-      const near = closest(flag, ALL_FLAGS);
-      throw usageError(`unknown flag ${flag}.${near ? ` Did you mean ${near}?` : ''}`, 'Run "tep help g" for every flag.');
+      throw usageError(`unknown flag ${flag}.${meant(flag, ALL_FLAGS)}`, 'Run "tep help g" for every flag.');
     }
     case 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE': {
       const flag = named ?? '?';
@@ -178,17 +172,18 @@ export function parseGenerateArgs(argv: string[]): GenerateFlags {
     layer.values[f.name] = { value: r.value, source: flagSource(f.name) };
   }
 
-  const typingMode = values['typing-mode'];
-  if (typeof typingMode === 'string') {
-    const r = lookup('typing mode', MODE_NAMES, typingMode);
-    if (!r.ok) throw usageError(`--typing-mode ${r.error}`, `For example: ${example('typing-mode')}`);
-    layer.mode = { value: r.value as TypingMode, source: flagSource('typing-mode') };
-  }
-  if (typeof values.site === 'string') {
-    const r = lookup('site preset', SITE_NAMES, values.site);
-    if (!r.ok) throw usageError(`--site ${r.error}`, `For example: ${example('site')}`);
-    layer.site = { value: r.value, source: flagSource('site') };
-  }
+  /** What a flag that takes a name (a typing mode, a site preset) names, when it is given. */
+  const named = <T>(flag: string, what: string, names: readonly Named<T>[]) => {
+    const typed = values[flag];
+    if (typeof typed !== 'string') return undefined;
+    const r = lookup(what, names, typed);
+    if (!r.ok) throw usageError(`--${flag} ${r.error}`, `For example: ${example(flag)}`);
+    return { value: r.value, source: flagSource(flag) };
+  };
+  const mode = named('typing-mode', 'typing mode', MODE_NAMES);
+  if (mode) layer.mode = mode;
+  const site = named('site', 'site preset', SITE_NAMES);
+  if (site) layer.site = site;
   if (typeof values.rules === 'string') layer.rulesText = { value: values.rules, source: flagSource('rules') };
 
   const sentence = values.sentence !== undefined;
@@ -203,10 +198,7 @@ export function parseGenerateArgs(argv: string[]): GenerateFlags {
   let format: Format | undefined;
   if (typeof values.format === 'string') {
     const typed = values.format.toLowerCase();
-    if (!FORMATS.includes(typed as Format)) {
-      const near = closest(typed, FORMATS);
-      throw usageError(`--format must be one of ${FORMATS.join(', ')}; found "${values.format}".${near ? ` Did you mean ${near}?` : ''}`, `For example: ${example('format')}`);
-    }
+    if (!FORMATS.includes(typed as Format)) throw usageError(`--format must be one of ${FORMATS.join(', ')}; found "${values.format}".${meant(typed, FORMATS)}`, `For example: ${example('format')}`);
     format = typed as Format;
   }
   if (values.explain && format === 'plain') {
@@ -225,4 +217,32 @@ export function parseGenerateArgs(argv: string[]): GenerateFlags {
     quiet: values.quiet === true,
     help: values.help === true,
   };
+}
+
+/**
+ * Parse a command's arguments, or throw a usage error (exit 2) that names
+ * the flag at fault and ends with `hint`, how the command is used.
+ */
+export function parseCommandArgs(args: string[], options: Options, command: string, hint: string, allowPositionals = false) {
+  // --no-color is every command's: main reads it, so a command only has to accept it.
+  const all = { ...options, 'no-color': { type: 'boolean' } } satisfies Options;
+  try {
+    const { values, positionals } = parseArgs({ args, options: all, strict: true, allowPositionals });
+    return { values: values as Record<string, string | boolean | undefined>, positionals };
+  } catch (e) {
+    const err = e as { code?: string; message: string };
+    const flag = flagNamed(err.message) ?? '?';
+    switch (err.code) {
+      case 'ERR_PARSE_ARGS_UNKNOWN_OPTION':
+        throw usageError(`unknown flag ${flag}.${meant(flag, Object.keys(all).map((name) => `--${name}`))}`, hint);
+      case 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE':
+        throw usageError(/does not take an argument/.test(err.message) ? `${flag} takes no value.` : `${flag} needs a value.`, hint);
+      case 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL': {
+        const arg = err.message.match(/Unexpected argument '([^']*)'/)?.[1] ?? '';
+        throw usageError(`"${arg}" is not a flag: ${command} takes only flags.`, hint);
+      }
+      default:
+        throw usageError(err.message, hint);
+    }
+  }
 }

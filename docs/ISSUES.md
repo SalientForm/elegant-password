@@ -26,7 +26,7 @@ pasted by mistake later. `docs/decisions.md`, "Input and persistence", has why t
 - **Fix:** the app's own domain (`PAGES_DOMAIN`, `docs/SETUP.md`, "Deploy"), then EP-24
 
 `salientform.github.io` is an origin the organisation's other Pages sites share, so there the app keeps My list and
-the current batch in memory for the visit only (`src/state/origin.ts`). On its own origin the list is kept in
+the current batch in memory for the visit only (`src/state/storage.ts`). On its own origin the list is kept in
 localStorage in plain text.
 
 ## Framing is refused by a script, not a header

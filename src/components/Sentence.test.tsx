@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { DEFAULT_SENTENCE_OPTIONS, fromSentence, type SentenceOptions } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { seeded } from '../lib/testRandom';
-import { FittingOptions, SentenceField, SentenceStrength } from './Sentence';
+import { FittingOptions, SentenceField } from './Sentence';
+import { SentenceStrength } from './StrengthPanel';
 import { MAX_HINT_LENGTH } from '../lib/text';
 
 afterEach(cleanup);

@@ -2,15 +2,14 @@
 // into a message on stderr and an exit code.
 
 import pkg from '../../package.json';
-import { configCommand } from './configCommand';
-import { CliError, EXIT, usageError } from './errors';
+import { configCommand } from './config';
+import { CliError, EXIT, ISSUES, usageError } from './errors';
+import { closest, meant } from './fields';
 import { ALL_FLAGS } from './flags';
 import { generateCommand } from './generate';
 import { CONFIG_HELP, generateHelp, OVERVIEW, UNINSTALL_HELP } from './help';
 import { Cancelled, type Io } from './io';
-import { closest } from '../lib/config/names';
-import { COLOR, PLAIN, useColor } from './output';
-import { renderError } from './report';
+import { COLOR, PLAIN, renderError, useColor } from './output';
 import { uninstallCommand } from './uninstall';
 
 export const VERSION: string = pkg.version;
@@ -52,8 +51,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     if (ALL_FLAGS.includes(command)) throw usageError(`a command comes before the flags, as in: tep g ${argv.join(' ')}`, 'Run "tep help" for the commands.');
     throw usageError(`"${command}" is not a flag of tep.`, 'Run "tep help" for the commands, or "tep help g" for the flags of tep g.');
   }
-  const near = closest(command, COMMANDS.flatMap((x) => x.names));
-  throw usageError(`"${command}" is not a tep command.${near ? ` Did you mean ${near}?` : ''}`, COMMAND_LIST);
+  throw usageError(`"${command}" is not a tep command.${meant(command, COMMANDS.flatMap((x) => x.names))}`, COMMAND_LIST);
 }
 
 /** How errors name the command: "tep g", "tep config", "tep uninstall", "tep help", or "tep". */
@@ -75,7 +73,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
       return e.exitCode;
     }
     const message = e instanceof Error ? (e.stack ?? e.message) : String(e);
-    io.stderr.write(`${p.red(`${name}: error:`)} something went wrong inside tep: this is a bug.\n  ${message.split('\n').join('\n  ')}\n  Please report it at https://github.com/SalientForm/elegant-password/issues with the command you ran.\n`);
+    io.stderr.write(`${p.red(`${name}: error:`)} something went wrong inside tep: this is a bug.\n  ${message.split('\n').join('\n  ')}\n  Please report it at ${ISSUES} with the command you ran.\n`);
     return EXIT.unexpected;
   }
 }

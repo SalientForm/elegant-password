@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { usePasswords } from '../state/PasswordsProvider';
-import { useShownProblems } from './useShownProblems';
+import { currentSlow, dismissSlow, SLOW_MS, subscribeSlow } from '../state/slow';
+import { listen } from './hooks';
+import { useShownProblems } from './RequirementsForm';
 
 /** Controls where Enter already means something else; the global shortcut leaves them alone. */
-const OWN_ENTER = new Set(['BUTTON', 'A', 'SELECT', 'TEXTAREA']);
+const OWN_ENTER = new Set(['BUTTON', 'A', 'SELECT', 'TEXTAREA', 'SUMMARY']);
 
 /** Whether the key went to a text field, where Escape means "leave the field", not "discard the draft". */
 const inTextField = (el: HTMLElement | null) =>
@@ -21,8 +23,8 @@ interface Props {
  * card, 1.5 rem above the bottom, saying so at its left (or naming the first
  * problem, with Show) and holding the two buttons at its right. Discard
  * throws the changes away, Submit changes saves them and regenerates.
- * While they are showing, Enter anywhere submits (except on a button, link
- * or select, where Enter has its own job) and Escape discards; in a text
+ * While they are showing, Enter anywhere submits (except on a button, link,
+ * select or summary, where Enter has its own job) and Escape discards; in a text
  * field Escape means back: it leaves the field and discards nothing, so the
  * next Escape discards. Keys that are part of an IME composition are left
  * alone, and so is every key while another page is showing. Gone as soon as there is nothing to submit. Submitting while a batch is still being
@@ -50,8 +52,7 @@ export function ApplyBar({ onShowProblems, active = true }: Props) {
         else discard();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return listen(window, 'keydown', onKey);
   }, [dirty, active, apply, discard]);
 
   if (!dirty) return null;
@@ -84,6 +85,43 @@ export function ApplyBar({ onShowProblems, active = true }: Props) {
             title={blocked ? 'Fix the problems in the options first' : 'Enter'}
           >
             Submit changes
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+/**
+ * A floating error while some work took longer than SLOW_MS: a snackbar in
+ * the error colour, 1.5 rem above the foot of the page (above the
+ * unapplied-changes bar when both show), naming what was slow and how long
+ * it took, until Dismiss (or Escape inside it). A newer failure replaces it.
+ */
+export function SlowNotice() {
+  const slow = useSyncExternalStore(subscribeSlow, currentSlow);
+  if (!slow) return null;
+  return (
+    <div
+      className="slow-notice"
+      role="region"
+      aria-label="Slow work"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          dismissSlow();
+        }
+      }}
+    >
+      <div className="snackbar failed">
+        <p className="snackbar-text" role="alert">
+          {slow.what} took {seconds(slow.ms)}, over the {seconds(SLOW_MS)} this app allows. Looser settings, shorter text or a faster device make it quicker.
+        </p>
+        <div className="snackbar-actions">
+          <button type="button" className="ghost" onClick={dismissSlow}>
+            Dismiss
           </button>
         </div>
       </div>

@@ -5,11 +5,12 @@
 // them to their neutral value and the form disables them, with the reason.
 // The generator never reads the mode: it reads these options.
 
-import { comfortLabel } from './choices';
-import { TYPING_MODES, type TypingMode } from './difficulty';
-import { DEFAULT_REQUIREMENTS, STRENGTH_PRESETS, type Requirements } from './generate';
+import { comfortLabel, SEPARATOR_KINDS } from './choices';
+import { typingModeLabel, type TypingMode } from './difficulty';
+import { DEFAULT_REQUIREMENTS, FIELD_LABELS, STRENGTH_PRESETS, type Requirements } from './generate';
 import type { Comfort } from './grammar';
 import { settleRules, type Settled } from './sitePresets';
+import { capitalise } from './text';
 
 /** The options a mode sets, in the order the Scoring page lists them. */
 export const PROFILE_KEYS = [
@@ -28,6 +29,11 @@ export const PROFILE_KEYS = [
   'glue',
 ] as const satisfies readonly (keyof Requirements)[];
 export type ProfileKey = (typeof PROFILE_KEYS)[number];
+/** Each option's label: its field's (validation.ts) as a heading, and for the deliberate swaps what they are for. */
+export const PROFILE_LABELS = {
+  ...Object.fromEntries(PROFILE_KEYS.map((key) => [key, capitalise(FIELD_LABELS[key])])),
+  easeSwaps: 'Ease awkward words with deliberate swaps',
+} as Record<ProfileKey, string>;
 export type ProfileFields = Pick<Requirements, ProfileKey>;
 
 /** A profile's separator: Automatic, or a space where the site allows one (else Automatic). */
@@ -45,39 +51,8 @@ export interface ModeProfile {
   unused: readonly Unused[];
 }
 
-export const PROFILE_LABELS: Record<ProfileKey, string> = {
-  targetBits: 'Strength target',
-  shortest: 'Shortest that meets the target',
-  comfort: 'Typing comfort',
-  avoidPinkyStretch: 'Avoid pinky stretches',
-  shiftReach: 'Keep Shift within reach',
-  easeSwaps: 'Ease awkward words with deliberate swaps',
-  separator: 'Separator',
-  includeNumber: 'Include a number',
-  twists: 'Minimum swaps',
-  initials: 'Capital initials',
-  shorthand: 'Two-letter words',
-  madeUp: 'Made-up nouns',
-  glue: 'Glue',
-};
-
-const d = DEFAULT_REQUIREMENTS;
 /** Ten-finger is exactly the defaults: nothing changes for anyone who never picks a mode. */
-const TEN_FINGER: ProfileValues = {
-  targetBits: d.targetBits,
-  shortest: d.shortest,
-  comfort: d.comfort,
-  avoidPinkyStretch: d.avoidPinkyStretch,
-  shiftReach: d.shiftReach,
-  easeSwaps: d.easeSwaps,
-  separator: 'auto',
-  includeNumber: d.includeNumber,
-  twists: d.twists,
-  initials: d.initials,
-  shorthand: d.shorthand,
-  madeUp: d.madeUp,
-  glue: d.glue,
-};
+const TEN_FINGER = { ...Object.fromEntries(PROFILE_KEYS.map((key) => [key, DEFAULT_REQUIREMENTS[key]])), separator: 'auto' } as ProfileValues;
 
 /** The smallest strength preset: just the site's rules, for Minimal-quick. */
 export const MINIMAL_BITS = Math.min(...STRENGTH_PRESETS.map((p) => p.bits));
@@ -135,7 +110,6 @@ export const matchesProfile = (req: Requirements, mode: TypingMode): boolean => 
 /** The options that have no meaning in a mode, with the reason. */
 export const unusedIn = (mode: TypingMode): readonly Unused[] => MODE_PROFILES[mode].unused;
 
-
 /** How a profile's value reads in the Scoring page's table; "—" for an option the mode does not use. */
 export function formatProfileValue(key: ProfileKey, mode: TypingMode): string {
   if (unusedIn(mode).some((u) => u.key === key)) return '—';
@@ -146,24 +120,13 @@ export function formatProfileValue(key: ProfileKey, mode: TypingMode): string {
 
 /** How an option's value reads, as the form shows it: "40 bits (Everyday)", "Strict", "Space", "None", "On". */
 export function optionValueText<K extends ProfileKey>(key: K, value: ProfileFields[K]): string {
-  switch (key) {
-    case 'targetBits': {
-      const preset = STRENGTH_PRESETS.find((p) => p.bits === value);
-      return preset ? `${value} bits (${preset.label})` : `${value} bits`;
-    }
-    case 'comfort':
-      return comfortLabel(value as Comfort);
-    case 'separator':
-      return value === ' ' ? 'Space' : value === 'auto' ? 'Auto' : value === '' ? 'None' : `"${String(value)}"`;
-    case 'initials':
-    case 'shorthand':
-    case 'madeUp':
-      return value === 0 ? 'None' : String(value);
-    case 'twists':
-      return String(value);
-    default:
-      return value ? 'On' : 'Off';
-  }
+  const preset = STRENGTH_PRESETS.find((p) => p.bits === value);
+  if (key === 'targetBits') return preset ? `${value} bits (${preset.label})` : `${value} bits`;
+  if (key === 'comfort') return comfortLabel(value as Comfort);
+  if (key === 'separator') return SEPARATOR_KINDS.find((c) => c.value === value)?.label ?? `"${String(value)}"`;
+  if (key === 'twists') return String(value);
+  if (key === 'initials' || key === 'shorthand' || key === 'madeUp') return value === 0 ? 'None' : String(value);
+  return value ? 'On' : 'Off';
 }
 
 export interface ModeMeasure {
@@ -204,4 +167,4 @@ export const MODE_MEASURES: {
 };
 
 /** A mode's label, for tables and hints. */
-export const modeLabel = (mode: TypingMode) => TYPING_MODES.find((m) => m.id === mode)!.label;
+export const modeLabel = (mode: TypingMode) => typingModeLabel(mode);

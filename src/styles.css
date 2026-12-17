@@ -94,9 +94,8 @@ h3 { font-size: 0.95rem; margin-bottom: 0.5rem; }
 .topbar .credits { flex: none; display: grid; justify-items: end; gap: 0.1rem; }
 .topbar .brand, .topbar .license { font-size: 0.78rem; font-weight: 400; font-style: italic; white-space: nowrap; }
 .topbar .brand { opacity: 0.45; }
-.topbar .license { color: var(--muted); } /* a link people may need: muted, at full contrast (4.5:1 or better on both themes), not faded */
+.topbar .license { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; } /* a link people may need: muted, at full contrast (4.5:1 or better on both themes), not faded */
 .topbar .brand strong { font-weight: 700; }
-.topbar .license { text-decoration: underline; text-underline-offset: 2px; }
 .topbar .license:hover, .topbar .license:focus-visible { color: var(--ink); }
 /* Medium widths and below (1100 px): the credit keeps its place at the right of the title row, and the title, description and credit take fixed sizes. */
 @media (max-width: 1100px) {
@@ -114,7 +113,7 @@ h3 { font-size: 0.95rem; margin-bottom: 0.5rem; }
 }
 
 /* 1 rem between the columns' cards: this gap plus a column's 0.35 rem right and 0.15 rem left padding (room for focus rings at the scroll box's edges). */
-main { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; gap: 0.5rem; align-items: start; }
+main.columns { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; gap: 0.5rem; align-items: start; } /* the Passwords page; Scoring and Fun are main landmarks too */
 /*
  * Desktop: once the header and tabs have scrolled away, each column sticks to
  * the top of the viewport, fills its height, and scrolls on its own, never
@@ -128,8 +127,7 @@ main { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; gap: 0.
  * gone the content starts 1 rem under the top of the window too.
  */
 main.columns:not(.narrow) { --reach: var(--header-gap); margin-top: calc(-1 * var(--reach)); }
-.aside { display: grid; gap: 1rem; align-self: start; }
-main.columns > .sidebar, main.columns > .results, main.columns > .aside {
+main.columns > :is(.sidebar, .results, .aside) {
   position: sticky; top: 0; max-height: 100vh; overflow-y: auto; align-self: start;
   padding: var(--reach, 0px) 0.35rem 0 0.15rem; box-sizing: border-box;
 }
@@ -139,17 +137,16 @@ main.columns > .sidebar, main.columns > .results, main.columns > .aside {
  * padding and most of the gap: still about 1 rem between the cards.
  */
 .classic-scrollbars main.columns:not(.narrow) { gap: 0.15rem; }
-.classic-scrollbars main.columns:not(.narrow) > .sidebar, .classic-scrollbars main.columns:not(.narrow) > .results, .classic-scrollbars main.columns:not(.narrow) > .aside { padding-right: 0; scrollbar-gutter: stable; }
+.classic-scrollbars main.columns:not(.narrow) > :is(.sidebar, .results, .aside) { padding-right: 0; scrollbar-gutter: stable; }
 /*
  * Each column's own 1 rem margin at the bottom, as a real spacer rather than
  * padding (some browsers leave bottom padding out of a scroll container's
  * reach). The negative margin cancels the grid gap before it.
  */
-main.columns > .sidebar::after, main.columns > .results::after, main.columns > .aside::after { content: ''; display: block; height: 1rem; }
+main.columns > :is(.sidebar, .results, .aside)::after { content: ''; display: block; height: 1rem; }
 main.columns > .sidebar::after, main.columns > .aside::after { margin-top: -1rem; }
 main.columns > .results::after { margin-top: -0.9rem; }
 main.columns:has(.apply-bar) > .results::after { height: 7rem; } /* room under the column's end for the snackbar, a problem's two lines included */
-main.columns { padding-bottom: 0; }
 /*
  * Fewer than three columns fit (the app decides): between 800 and 1100 px two
  * columns stay open and stick like the desktop's; at 800 px and below the open
@@ -162,11 +159,9 @@ main.columns.medium.outer-list { grid-template-columns: auto minmax(0, 1fr) 340p
 main.columns.focus-options { grid-template-columns: minmax(0, 1fr) auto auto; }
 main.columns.focus-suggestions { grid-template-columns: auto minmax(0, 1fr) auto; }
 main.columns.focus-list { grid-template-columns: auto auto minmax(0, 1fr); }
-main.columns.narrow > .sidebar, main.columns.narrow > .results, main.columns.narrow > .aside { position: static; max-height: none; overflow: visible; padding: 0; min-width: 0; }
-main.columns.narrow > .sidebar > *, main.columns.narrow > .results > *, main.columns.narrow > .aside > * { min-width: 0; } /* grid items would otherwise grow to their content and run under a strip */
-main.columns.narrow > .sidebar::after, main.columns.narrow > .results::after, main.columns.narrow > .aside::after { display: none; }
-main.columns > [hidden] { display: none; }
-fieldset { min-inline-size: 0; } /* the browser default, min-content, keeps a form from fitting a narrow column */
+main.columns.narrow > :is(.sidebar, .results, .aside) { position: static; max-height: none; overflow: visible; padding: 0; min-width: 0; }
+main.columns.narrow > :is(.sidebar, .results, .aside) > * { min-width: 0; } /* grid items would otherwise grow to their content and run under a strip */
+main.columns > [hidden], main.columns.narrow > :is(.sidebar, .results, .aside)::after, .phone-menu nav[hidden], [role='tabpanel'][hidden], .copy-status:empty { display: none; } /* the phone menu is always in the document, so the hamburger's aria-controls has a target */
 main.columns > div:focus { outline: none; }
 main.columns > .strip { position: sticky; top: 0; height: 100vh; height: 100dvh; width: 2.25rem; display: flex; align-items: center; justify-content: center; align-self: start; }
 .strip-button { writing-mode: vertical-rl; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-weight: 600; font-size: 0.85rem; padding: 0.9rem 0.3rem; border-radius: 999px; min-height: 0; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); opacity: 0.65; }
@@ -186,10 +181,8 @@ main.columns.phone { display: block; }
 .phone-bar { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 2.6rem; align-items: center; gap: 0.4rem; min-height: 3rem; padding: 0.3rem max(0.9rem, env(safe-area-inset-right, 0px)) 0 max(0.9rem, env(safe-area-inset-left, 0px)); margin: 0 calc(50% - 50vw) 0.9rem; background: var(--phone-bar-bg); border-bottom: 1px solid var(--accent); } /* full width, its content lined up with the page's */
 .phone-menu { position: relative; grid-column: 1; justify-self: start; } /* the empty track at the right mirrors it, so the tabs are centred in the bar */
 .phone-menu > button.icon-button, .phone-menu > button.icon-button:hover { background: transparent; border-color: transparent; box-shadow: none; } /* the hamburger is the bare symbol, no button chrome */
-.phone-menu nav[hidden] { display: none; } /* the menu is always in the document, so the hamburger's aria-controls has a target */
 .phone-menu nav { position: absolute; top: calc(100% + 0.3rem); left: 0; z-index: 6; display: grid; min-width: 10rem; padding: 0.3rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
 .phone-menu nav a { padding: 0.55rem 0.8rem; border-radius: 6px; color: var(--ink); font-weight: 600; text-decoration: none; }
-.phone-menu nav a.active { background: var(--accent-soft); color: var(--accent); }
 .phone-bar .section-tabs { grid-column: 2; justify-self: center; align-self: end; display: flex; gap: 0.45rem; max-width: 100%; margin-bottom: -1px; } /* down over the bar's bottom line */
 .phone-bar .section-tabs button { position: relative; padding: 0.3rem 0.75rem 0.35rem; background: transparent; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; box-shadow: none; font-weight: 600; font-size: 0.8rem; color: var(--muted); min-width: 0; white-space: nowrap; }
 .phone-bar .section-tabs button:hover { border-color: transparent; color: var(--ink); }
@@ -203,13 +196,11 @@ main.columns.phone { display: block; }
 @media (max-width: 400px) { .phone-bar { gap: 0.2rem; } .phone-bar .section-tabs { gap: 0.35rem; } .phone-bar .section-tabs button { padding-inline: 0.55rem; font-size: 0.7rem; } } /* the narrowest phones: the three tabs still clear the hamburger */
 @media (max-width: 359px) { .phone-bar { grid-template-columns: 2.6rem minmax(0, 1fr) 0; } .phone-bar .section-tabs { gap: 0.25rem; } .phone-bar .section-tabs button { padding-inline: 0.45rem; } } /* below 360 px the empty track mirroring the hamburger gives its room to the tabs, which sit a little right of centre and closer together */
 @media (max-width: 600px) { main.columns.narrow { gap: 0.6rem; } main.columns > .strip { width: 2rem; } .strip-button { font-size: 0.8rem; padding: 0.8rem 0.25rem; } .segmented > button { min-width: 0; padding-inline: 0.3rem; font-size: 0.8rem; } }
-.segmented.sort { grid-template-columns: repeat(3, 1fr); }
-.scoring { display: grid; gap: 1rem; margin-bottom: 1rem; }
+.scoring, .fun { display: grid; gap: 1rem; margin-bottom: 1rem; }
 .scoring h3 { margin-top: 1rem; }
 .scoring .rubric-modes { grid-template-columns: repeat(4, 1fr); margin-top: 0.8rem; } /* the rubric's four modes in one row, two by two on a phone */
 @media (max-width: 600px) { .scoring .rubric-modes { grid-template-columns: repeat(2, 1fr); } }
 .typing-mode { display: grid; gap: 0.7rem; }
-.typing-mode .hint { margin: 0; }
 /* Beside an option that differs from the typing mode's own: the mode's value and a button that puts it back. */
 .mode-changed { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin: 0.25rem 0 0; color: var(--warn); font-size: 0.85rem; }
 .mode-changed button { font-size: 0.8rem; padding: 0.2rem 0.5rem; color: var(--warn); }
@@ -226,15 +217,15 @@ main.columns.phone { display: block; }
  */
 @media (max-width: 600px) {
   .panel { margin-inline: calc(50% - 50vw); border-width: 0 0 1px; border-color: var(--line-dark); border-radius: 0; padding-inline: max(1.2rem, env(safe-area-inset-left, 0px)) max(1.2rem, env(safe-area-inset-right, 0px)); }
-  main.columns.phone > .sidebar, main.columns.phone > .results, main.columns.phone > .aside, .scoring { gap: 0; }
+  main.columns.phone > :is(.sidebar, .results, .aside), .scoring { gap: 0; }
   main.columns.phone, .scoring { margin-top: -0.9rem; } /* cancels the bar's bottom margin */
 }
 
-.sidebar { display: grid; gap: 1rem; }
-.form, .twists { display: grid; gap: 0.9rem; }
+.sidebar, .aside, .fun-panel { display: grid; gap: 1rem; }
+.form, .twists, .results, .batch { display: grid; gap: 0.9rem; }
 .twists h3 { font-size: 0.78rem; color: var(--muted); font-weight: 600; margin: 0.3rem 0 0.35rem; }
 .count { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 0.3rem; }
-.mappings { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.mappings, .separator-row { display: flex; flex-wrap: wrap; gap: 0.3rem; } /* the separator row: Auto, Space, None, then a box for a symbol of your own; the box wraps below rather than covering a button */
 .mapping {
   font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.78rem; padding: 0.15rem 0.45rem;
   border-radius: 6px; color: var(--muted); background: transparent; border: 1px dashed var(--line);
@@ -251,18 +242,14 @@ main.columns.phone { display: block; }
 .reset { justify-self: start; padding-left: 0; }
 .segmented.four { grid-template-columns: repeat(4, 1fr); }
 .segmented.two { grid-template-columns: repeat(2, 1fr); }
-.separator-row { display: flex; flex-wrap: wrap; gap: 0.3rem; } /* Auto, Space, None, then a box for a symbol of your own; the box wraps below rather than covering a button */
 .separator-row .segmented { flex: 1 1 auto; display: flex; } /* each button as wide as its own label, then sharing what is left, so all four fit one row in the options column */
 .separator-row .segmented > button { flex: 1 0 auto; padding-inline: 0.5rem; } /* a little tighter than other buttons, so the symbol box still fits beside them in the 300 px options column */
 .separator-row .separator-symbol { flex: 0 0 3.4rem; width: 3.4rem; }
 .separator-symbol { text-align: center; }
-.separator-symbol.active { background: var(--accent-soft); border-color: var(--accent); } /* pressed, like the buttons beside it, when the separator is a symbol typed here */
 .field-errors .field-error + .field-error { margin-top: 0.15rem; }
-.bits-label { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
 .chip.twisted { outline: 1.5px solid var(--warn); }
 .twist-list { margin-top: 0.6rem !important; }
-.twist-list small { color: var(--muted); }
-fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.45rem; }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.45rem; min-inline-size: 0; } /* the browser default, min-content, keeps a form from fitting a narrow column */
 legend { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 0.35rem; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .field { display: grid; gap: 0.2rem; font-size: 0.85rem; }
@@ -285,44 +272,37 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.ghost { border-color: transparent; color: var(--muted); }
 
 .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
-.presets > .preset:last-child:nth-child(odd) { grid-column: 1 / -1; } /* an odd fifth preset takes the whole row rather than hanging */
+.presets > .preset:last-child:nth-child(odd), .results-tools > .field-label, .shrink .segmented { grid-column: 1 / -1; } /* the whole row: an odd fifth preset rather than hanging, "Order by", the shrink style's buttons */
 .preset { display: grid; text-align: left; padding: 0.45rem 0.6rem; }
-.preset small { color: var(--muted); }
-.preset.active, .segmented .active { background: var(--accent-soft); border-color: var(--accent); }
+.preset small, .twist-list small { color: var(--muted); }
+.preset.active, .segmented .active, .separator-symbol.active { background: var(--accent-soft); border-color: var(--accent); } /* the symbol box is pressed, like the buttons beside it, when the separator is a symbol typed there */
 .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
 .hint { color: var(--muted); font-size: 0.8rem; margin: 0.2rem 0 0; }
+.typing-mode .hint, .site-rules .preset-note, .panel.fitting > .hint, .dev-stats > p.hint, .dev-stats h3, div.error > p, .typing-result p { margin: 0; } /* text that takes its spacing from the grid or row it is in */
 .site-rules .preset { min-width: 0; overflow-wrap: anywhere; } /* six presets in two columns: a long label wraps inside its half rather than widen the form on a phone */
 .presets-card { display: grid; gap: 1.1rem; } /* the Presets card: Mode, then the site's rules, spaced like the form below it */
-.site-rules { display: grid; gap: 0.6rem; }
-.site-rules .preset-note { margin: 0; }
+.site-rules, .sentence, .panel.fitting, .dev-stats { display: grid; gap: 0.6rem; }
 .presets-card h3 { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0; } /* drawn like the form's fieldset legends */
 .paste-rules { display: grid; gap: 0.4rem; }
 .paste-rules textarea { font: inherit; font-size: 0.85rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 0.4rem 0.55rem; width: 100%; min-width: 0; resize: vertical; } /* pasted rules wrap; only ever taller, never wider */
 .paste-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: start; } /* what was understood beside the button, wrapping as it needs */
 .paste-actions .hint, .paste-actions .field-error { margin: 0; overflow-wrap: anywhere; } /* a long symbol list breaks rather than push the button off */
 
-.results { display: grid; gap: 0.9rem; }
 .results-head { display: flex; justify-content: space-between; align-items: center; }
 /* "Order by" over the three order buttons, and Refresh always at their right: the buttons shrink to make room, at any width, rather than wrap. */
 .results-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.3rem 0.75rem; }
-.results-tools > .field-label { grid-column: 1 / -1; }
-.results-tools .segmented.sort { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .results-tools .segmented.sort > button { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .results-tools .actions { flex-wrap: nowrap; }
-.panel.suggestions { container-type: inline-size; } /* the order row's narrowest rules go by the card's width */
+.panel.suggestions { display: grid; gap: 0.9rem; container-type: inline-size; } /* the order row's narrowest rules go by the card's width */
 .error, .warning { margin: 0; padding: 0.7rem 0.9rem; border-radius: var(--radius); font-size: 0.9rem; }
-.error { background: var(--bad-soft); color: var(--bad); }
 /* A batch that made no passwords: the reason, then the changes that would make some. */
-div.error > p { margin: 0; }
 div.error > * + * { margin-top: 0.4rem; }
 .error .fixes { margin-bottom: 0; padding-left: 1.2rem; }
-.warning { background: var(--warn-soft); color: var(--warn); }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .card-head { display: grid; gap: 0.5rem; padding: 0.9rem 1.1rem; }
 .card-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; min-width: 0; }
-.card-row .actions { flex-wrap: wrap; min-width: 0; }
-.card-buttons { margin-left: auto; }
+.card-row .actions, .entry .actions { flex-wrap: wrap; min-width: 0; } /* badges, bits and buttons wrap onto new lines rather than widen the column */
 /* Every small icon button looks the same: one border colour, a white face and a subtle drop shadow. */
 .icon-button { width: 2rem; height: 2rem; padding: 0; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
 .icon-button.ghost { color: var(--muted); border-color: var(--line); }
@@ -333,8 +313,8 @@ div.error > * + * { margin-top: 0.4rem; }
 /* On a phone an icon button is as tall as a text field (its 0.9 rem line at 1.5, 0.4 rem padding top and bottom, and a 1 px border each side), and as wide, so it is easy to tap. */
 @media (max-width: 600px) { .icon-button { --field-height: calc(0.9rem * 1.5 + 0.8rem + 2px); width: var(--field-height); height: var(--field-height); } }
 /* One line; cut with an ellipsis only when it does not fit (the tip then shows it in full). */
-.password { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 100%; min-width: 0; }
-.card-row > .password { flex: 1 1 auto; min-width: 0; }
+.password { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 100%; min-width: 0; user-select: text; }
+.card-row > .password, .testing-row p { flex: 1 1 auto; min-width: 0; }
 /* Too narrow for the password and its buttons on one row: password, badges and buttons each on a row, centred. */
 .card-head.stacked .card-row { flex-direction: column; align-items: center; justify-content: center; } /* buttons and badges keep their own width, centred */
 .card-head.stacked .card-row > .password { flex: 0 0 auto; width: 100%; } /* the password keeps the full row, so a long one still ends in an ellipsis */
@@ -342,21 +322,21 @@ div.error > * + * { margin-top: 0.4rem; }
 .card-head.stacked .card-buttons { margin-left: 0; }
 .card-head.stacked .actions { justify-content: center; }
 .actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; } /* four badges and the bits figure wrap on a phone */
-.card-buttons { flex-wrap: nowrap; } /* its full width decides whether the card stacks */
+.card-buttons { margin-left: auto; flex-wrap: nowrap; } /* its full width decides whether the card stacks */
 .badge { font-size: 0.72rem; font-weight: 600; padding: 0.15rem 0.55rem; border-radius: 999px; white-space: nowrap; border: 1px solid currentColor; }
 .badge-tip { display: inline-block; }
 /* This session's bits figure: beside the badges, dim, not a score. */
-.bits { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+.bits { font-size: 0.72rem; color: var(--muted); white-space: nowrap; text-align: right; display: grid; }
 .bits.below { color: var(--warn); white-space: normal; } /* below the strength target */
 /* Raw, the naive figure: a quieter badge than the three scores, so it does not compete with them. */
 .badge.raw { font-weight: 400; color: var(--muted); border-color: color-mix(in srgb, currentColor 55%, transparent); } /* gray; its border is thinned to match the light-weight text, which a full-strength line would outweigh */
 /* zxcvbn's reading: the fourth badge, in four words. */
 .badge.zxcvbn { font-weight: 600; }
 .badge.zxcvbn.pending { font-weight: 400; color: var(--muted); border-style: dashed; }
-/* The colour bands (src/lib/readings.ts): which score or level is which band is decided there, never here. */
-.band-high { background: var(--accent-soft); color: var(--accent); }
-.band-mid { background: var(--warn-soft); color: var(--warn); }
-.band-low { background: var(--bad-soft); color: var(--bad); }
+/* The colour bands (src/lib/readings.ts): which score or level is which band is decided there, never here. The sentence's source (Generated in the accent, Custom in the warning colour, so an edit that turns it Custom shows), the chosen tab and page, warnings and errors are drawn in the same three. */
+.band-high, .sentence-source.drawn, .phone-menu nav a.active, .tabs button[aria-selected='true'] { background: var(--accent-soft); color: var(--accent); }
+.band-mid, .sentence-source.own, .warning { background: var(--warn-soft); color: var(--warn); }
+.band-low, .error { background: var(--bad-soft); color: var(--bad); }
 .band-none { background: var(--key); color: var(--muted); }
 .pip { font-size: 0.72rem; font-weight: 600; padding: 0.05rem 0.45rem; border-radius: 999px; }
 table.rubric { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
@@ -381,9 +361,9 @@ table.rubric { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .chip.verb { background: var(--warn-soft); }
 
 .checks { list-style: none; padding: 0 !important; }
-.checks li::before { margin-right: 0.4rem; font-weight: 700; }
-.checks .met::before { content: '✓'; color: var(--accent); }
-.checks .unmet::before { content: '✗'; color: var(--bad); }
+.checks li::before, .typing-stats li::before { margin-right: 0.4rem; font-weight: 700; }
+.checks .met::before, .typing-stats .met::before { content: '✓'; color: var(--accent); }
+.checks .unmet::before, .typing-stats .unmet::before { content: '✗'; color: var(--bad); }
 
 /* The keyboard map scales with the viewport instead of scrolling: keys and gaps are in em. */
 .keyboard { margin-top: 0.8rem; display: grid; gap: 0.3em; font-family: ui-monospace, monospace; font-size: clamp(0.5rem, 2.2vw, 0.75rem); width: max-content; max-width: 100%; }
@@ -395,9 +375,8 @@ table.rubric { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .key.space { width: 13em; margin-left: 2.4em; }
 
 .strength-head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
-.bits { text-align: right; display: grid; }
 .bits strong { font-size: 2rem; line-height: 1; }
-.bits span { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.bits span, .bits-label { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
 .bits.ok strong { color: var(--accent); }
 .bits.low strong { color: var(--warn); }
 .strength table { width: 100%; border-collapse: collapse; margin: 0.9rem 0 0.4rem; font-size: 0.85rem; }
@@ -407,24 +386,20 @@ table.rubric { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .strength tr.minus td { color: var(--warn); }
 .crack { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin: 0.9rem 0 0; }
 .crack div { background: var(--bg); border-radius: 8px; padding: 0.6rem 0.7rem; }
-.crack dt { font-size: 0.75rem; color: var(--muted); }
+.crack dt, .copy-status { font-size: 0.75rem; color: var(--muted); }
 .crack dd { margin: 0.15rem 0 0; font-weight: 600; }
-@media (max-width: 600px) { .crack { grid-template-columns: 1fr; } }
 
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.3rem; }
 .tabs button { border: 0; padding: 0.55rem; font-weight: 600; color: var(--muted); }
-.tabs button[aria-selected='true'] { background: var(--accent-soft); color: var(--accent); }
-.sentence { display: grid; gap: 0.6rem; }
 .sentence-card { display: grid; gap: 0.8rem; }
 /*
  * The suggestion order toggle: a pill on the page background with a darker
  * border, each choice a near-white button with the same darker border, the
  * active one filled.
  */
-.results-tools .segmented.sort { gap: 0.3rem; padding: 0.3rem; background: var(--bg); border: 1px solid var(--line-dark); border-radius: var(--radius); }
+.results-tools .segmented.sort { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.3rem; padding: 0.3rem; background: var(--bg); border: 1px solid var(--line-dark); border-radius: var(--radius); }
 .results-tools .segmented.sort button { border: 1px solid var(--line-dark); background: var(--toggle); padding: 0.5rem; border-radius: 7px; font-weight: 600; color: var(--muted); box-shadow: none; }
 .results-tools .segmented.sort button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.results-tools .segmented.sort button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 600px) { .results-tools .segmented.sort button { padding: 0.45rem 0.25rem; font-size: 0.75rem; } } /* on a phone the order labels are smaller and tighter, so all three fit on one row */
 /* The narrowest rows: each order button takes the width its label needs, out of what is shared, and the labels get smaller, so none is cut short before it has to be. */
 @container (max-width: 22rem) {
@@ -432,22 +407,14 @@ table.rubric { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
   .results-tools .segmented.sort { display: flex; gap: 0.15rem; padding: 0.2rem; }
   .results-tools .segmented.sort > button { flex: 1 1 auto; font-size: 0.7rem; padding-inline: 0.1rem; }
 }
-.panel.suggestions { display: grid; gap: 0.9rem; }
-.panel.suggestions > h2 { margin: 0; }
 .panel.suggestions .card { background: var(--bg); } /* a card inside the suggestions card */
 .sentence-in-question { margin: 0.5rem 0 0.25rem !important; }
-.panel.fitting { display: grid; gap: 0.6rem; }
-.panel.fitting > h2, .panel.fitting > .hint { margin: 0; }
 .sentence-label { display: flex; align-items: center; gap: 0.5rem; }
-/* Where the sentence in the box comes from: Generated in the accent, Custom in the warning colour, so an edit that turns it Custom shows. */
-.sentence-source.drawn { color: var(--accent); background: var(--accent-soft); }
-.sentence-source.own { color: var(--warn); background: var(--warn-soft); }
 .sentence-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .sentence-row .sentence-text { flex: 1 1 0; min-width: 0; }
 .sentence-row .copy-status:not(.sr-only) { flex-basis: 100%; } /* a failed copy's message gets a line of its own under the sentence */
 .sentence-text { margin: 0; font-size: 1.15rem; line-height: 1.4; padding: 0.55rem 0.7rem; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; }
 textarea.sentence-text { display: block; font-family: inherit; color: var(--ink); width: 100%; resize: none; overflow: hidden; } /* typed in or edited in place; it grows to fit the sentence, so it never scrolls */
-.sentence-card > h2 { margin: 0; }
 .strength p { margin: 0.5rem 0 0; }
 .chip.initial { outline: 1.5px solid var(--accent); }
 .field-label { font-size: 0.85rem; }
@@ -467,26 +434,21 @@ textarea.sentence-text { display: block; font-family: inherit; color: var(--ink)
 .topnav { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); }
 .topnav a { padding: 0.5rem 0.9rem; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 0.9rem; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
-.fun { display: grid; gap: 1rem; margin-bottom: 1rem; }
-.fun-panel { display: grid; gap: 1rem; }
 .fun-head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; flex-wrap: wrap; }
 .fun-head > div:first-child { max-width: 60ch; }
-.dev-stats { display: grid; gap: 0.6rem; }
-.dev-stats h3 { margin: 0; }
 .dev-stats dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.6rem; margin: 0; } /* tiles wrap to fit; one per row on a phone */
 .dev-stats dl > div { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.7rem 0.9rem; min-width: 0; }
-.dev-stats dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .dev-stats dd { margin: 0.15rem 0 0; font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
 .dev-stats dd.hint { font-size: 0.78rem; font-weight: 400; } /* the breakdown under each figure */
-.dev-stats > p.hint { margin: 0; }
 .prompt {
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem 1.5rem;
   font-size: 0.92rem; line-height: 1.6; margin: 0; max-width: 100%; overflow-x: auto;
 }
-.prose h1 { font-size: 1.6rem; margin: 0 0 0.75rem; }
-.prose h2 { font-size: 1.2rem; margin: 1.6rem 0 0.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-.prose h3 { font-size: 1rem; margin: 1.1rem 0 0.4rem; }
-.prose p { margin: 0.5rem 0; }
+/* A prompt's headings are drawn one level under the page's title: its own title is an h2, its sections h3, theirs h4. */
+.prose h2 { font-size: 1.6rem; letter-spacing: -0.02em; margin: 0 0 0.75rem; }
+.prose h3 { font-size: 1.2rem; margin: 1.6rem 0 0.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.prose h4 { font-size: 1rem; line-height: 1.2; margin: 1.1rem 0 0.4rem; }
+.prose p { margin: 0.5rem 0; overflow-wrap: anywhere; } /* a test file's path, in bold over its tests, is one long word */
 .prose ul, .prose ol { padding-left: 1.4rem; margin: 0.4rem 0; }
 .prose li { margin: 0.2rem 0; }
 .prose code { font-size: 0.85em; background: var(--key); padding: 0.05rem 0.3rem; border-radius: 4px; }
@@ -494,68 +456,53 @@ textarea.sentence-text { display: block; font-family: inherit; color: var(--ink)
 .prose pre code { background: transparent; padding: 0; }
 .prose table { border-collapse: collapse; width: 100%; margin: 0.6rem 0; font-size: 0.85rem; display: block; overflow-x: auto; }
 .prose th, .prose td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-.prose th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.prose th, .dev-stats dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .prose strong { font-weight: 650; }
 .prose blockquote { margin: 0.5rem 0; padding-left: 0.9rem; border-left: 3px solid var(--line); color: var(--muted); }
 /* In the Options column, which is narrow at every width: the number on one row, the shrink style's buttons on the next. */
 .shrink { display: grid; grid-template-columns: auto 4rem 1fr; gap: 0.5rem; align-items: center; }
-.shrink .segmented { grid-column: 1 / -1; }
-.shrink input { width: 100%; font: inherit; font-size: 0.9rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 0.35rem 0.5rem; }
+.shrink input { padding: 0.35rem 0.5rem; }
 
 /* Saved list, copy status and busy state */
 .selected-list { list-style: none; padding: 0; margin: 0.6rem 0 0; display: grid; gap: 0.6rem; }
-.entry { display: grid; gap: 0.4rem; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.entry { display: grid; gap: 0.4rem; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0; }
 .entry-main { display: grid; gap: 0.2rem; min-width: 0; }
 /* Never scroll sideways: a long password is cut with an ellipsis and shown in full on hover. */
 .entry .entry-password { font-size: 13pt; }
-.entry { min-width: 0; }
 /* The full-password tip: immediate, selectable, and stays while hovered. */
 .pw-tip-anchor { position: relative; display: block; min-width: 0; }
 .pw-tip-anchor:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 6px; } /* a focused badge shows its tip: that is how a keyboard user reads it */
 .tip-group { display: contents; } /* a row of badges is one tab stop, but its badges stay items of the row around it */
-.pw-tip:not(:has(> code)) { white-space: normal; word-break: normal; min-width: 14rem; font-family: inherit; font-size: 0.85rem; }
 /* Rendered at the document level with fixed positioning: nothing clips it, and it is kept inside the viewport. */
-.pw-tip { position: fixed; z-index: 60; padding: 0.5rem 0.65rem; background: var(--panel); color: var(--ink); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.2); max-width: min(60ch, calc(100vw - 16px)); white-space: pre-wrap; word-break: break-all; user-select: text; cursor: text; font-size: 0.95rem; pointer-events: auto; }
-.pw-tip code { background: transparent; }
-/* Badges, bits and buttons in an entry wrap onto new lines rather than widen the column. */
-.entry .actions { flex-wrap: wrap; min-width: 0; }
-.entry .badge, .entry .bits-label, .entry .copy-status { white-space: normal; }
+.pw-tip { position: fixed; z-index: 60; padding: 0.5rem 0.65rem; background: var(--panel); color: var(--ink); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.2); max-width: min(60ch, calc(100vw - 16px)); min-width: 14rem; user-select: text; cursor: text; font-size: 0.85rem; pointer-events: auto; }
+.entry .badge, .entry .copy-status { white-space: normal; }
 .selected .selected-list { overflow-x: clip; }
 .selected { display: grid; }
 .entry-hint { margin: 0; font-size: 0.85rem; color: var(--muted); }
 .hint-line { margin: 0 0 0.5rem !important; }
-.copy-status { font-size: 0.75rem; color: var(--muted); }
-.copy-status:empty { display: none; }
 .copy-status.failed { color: var(--warn); }
-.working { font-size: 0.8rem; color: var(--muted); }
+.working, .zxcvbn-line { font-size: 0.8rem; color: var(--muted); }
 .batch.stale { opacity: 0.6; transition: opacity 0.2s; }
-.batch { display: grid; gap: 0.9rem; }
-.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-[role='tabpanel'][hidden] { display: none; }
-.actions .status { font-size: 0.75rem; }
 
 /* Floating submit / discard buttons: no backdrop, just the two buttons over the page, and what blocks Submit above them */
 /* The unapplied-changes snackbar: a card 1.5 rem above the bottom (plus the safe-area inset), the state or the first problem at its left and the buttons at its right, like a Material snackbar. */
-.apply-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); z-index: 20; width: max-content; max-width: min(48rem, calc(100vw - 2rem)); pointer-events: none; }
+.apply-bar, .slow-notice { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); z-index: 20; width: max-content; max-width: min(48rem, calc(100vw - 2rem)); pointer-events: none; }
 .snackbar { pointer-events: auto; display: flex; align-items: center; gap: 0.5rem 1rem; min-height: 3rem; padding: 0.5rem 0.6rem 0.5rem 1rem; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 1.25rem 12rem rgb(0 0 0 / 0.55), 0 16px 48px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.25); } /* a wide 12 rem blur lifts it well off whatever it floats over */
-.snackbar.blocked { border-color: var(--bad); }
+.snackbar.blocked, .snackbar.failed { border-color: var(--bad); }
 /* The slow-work error: the same card, in the error colour, above the unapplied-changes bar when both show. */
-.slow-notice { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); z-index: 21; width: max-content; max-width: min(48rem, calc(100vw - 2rem)); pointer-events: none; }
-body:has(.apply-bar) .slow-notice { bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
+.slow-notice { z-index: 21; }
+body:has(main:not([hidden]) > .apply-bar) .slow-notice { bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); } /* above the bar, where the bar shows: behind Scoring and Fun the Passwords page is hidden, its bar with it */
 /* Framed by another page, the built app shows only this (src/frameGuard.ts): a card in the middle of the page, the link in the accent colour. */
 .framed-notice { max-width: 34rem; margin: 12vh auto 2rem; padding: 1.5rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .framed-notice h1 { font-size: 1.4rem; }
 .framed-notice p { margin: 0.75rem 0 0; }
 .framed-notice a { color: var(--accent); font-weight: 600; }
 .framed-notice code { overflow-wrap: anywhere; color: var(--muted); }
-.snackbar.failed { border-color: var(--bad); }
-.snackbar.failed .snackbar-text { color: var(--bad); }
 .snackbar-text { margin: 0; flex: 1 1 auto; min-width: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
-.snackbar.blocked .snackbar-text { color: var(--bad); }
+.snackbar.blocked .snackbar-text, .snackbar.failed .snackbar-text, .snackbar.blocked .snackbar-actions button.ghost:first-child { color: var(--bad); } /* the text, and Show, in the problem's colour */
 .snackbar-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; margin-left: auto; flex: 0 1 auto; min-width: 0; } /* on the narrowest phones the buttons wrap rather than run off the screen */
 .snackbar-actions button { font-size: 0.9rem; padding: 0.5rem 0.9rem; min-height: 0; }
 .snackbar-actions button.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--accent); font-weight: 600; } /* a snackbar's text actions */
-.snackbar.blocked .snackbar-actions button.ghost:first-child { color: var(--bad); } /* Show, in the problem's colour */
 @media (max-width: 600px) { .apply-bar, .slow-notice { left: 1rem; right: 1rem; transform: none; width: auto; max-width: none; } .snackbar { flex-wrap: wrap; } .snackbar-actions { max-width: 100%; } }
 @media (max-width: 360px) { .apply-bar, .slow-notice { left: 0.5rem; right: 0.5rem; } .snackbar-actions button { padding: 0.5rem 0.6rem; } } /* 320 px: Show, Discard and Submit changes still fit, or wrap */ /* a phone: the text may take a line of its own, the buttons under it at the right */
 .chip.fluff { background: var(--warn-soft); border: 1px dashed var(--warn); }
@@ -563,22 +510,16 @@ body:has(.apply-bar) .slow-notice { bottom: calc(6.5rem + env(safe-area-inset-bo
 /* Test a password, top of the right column */
 .typing-test { display: grid; gap: 0.55rem; min-width: 0; } /* grid items default to min-width auto, which would let a long password widen the column */
 .typing-test input.masked { -webkit-text-security: disc; } /* hidden without being a password field */
-.typing-test input[type='text'] { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 1rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 0.5rem 0.65rem; width: 100%; }
+.typing-test input[type='text'] { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 1rem; padding: 0.5rem 0.65rem; }
 .typing-test-controls { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
 .typing-result .hint-field { grid-template-columns: 3rem 1fr; }
-.typing-result .hint-field input { font: inherit; font-size: 0.85rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 0.3rem 0.5rem; width: 100%; }
+.typing-result .hint-field input { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.5rem; }
 .typing-result { display: grid; gap: 0.4rem; font-size: 0.85rem; min-width: 0; }
-.typing-result p { margin: 0; }
 .testing-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; }
-.testing-row p { min-width: 0; flex: 1 1 auto; }
 .typing-result .password { font-size: 1rem; }
 .typing-stats { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.15rem; }
-.typing-stats li::before { margin-right: 0.4rem; font-weight: 700; }
-.typing-stats .met::before { content: '✓'; color: var(--accent); }
-.typing-stats .unmet::before { content: '✗'; color: var(--bad); }
 
 /* A password cut short by its column is a button: a click shows the whole of it, wrapped, and the next folds it back. */
-.password { user-select: text; }
 .password.can-reveal { cursor: pointer; }
 .password.can-reveal:hover { color: var(--accent); }
 .password.can-reveal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
@@ -587,18 +528,15 @@ body:has(.apply-bar) .slow-notice { bottom: calc(6.5rem + env(safe-area-inset-bo
 
 /* One open column (800 px and below): nothing scrolls sideways, tables stack, room is left under the page for the floating buttons. */
 @media (max-width: 800px) {
-  .segmented.sort { min-width: 0; }
   .results-tools .segmented.sort { min-width: 0; width: 100%; }
   .table-scroll { overflow-x: visible; }
   /* Tables stack: every cell becomes a labelled line. */
   table.stack, table.stack tbody, table.stack tr { display: block; width: 100%; }
-  table.stack thead { display: none; }
+  table.stack thead, table.stack td:first-child::before { display: none; }
   table.stack tr { padding: 0.45rem 0; border-bottom: 1px solid var(--line); }
   table.stack td { display: grid; grid-template-columns: minmax(5.5rem, 38%) minmax(0, 1fr); gap: 0.5rem; border: 0; padding: 0.1rem 0; text-align: left !important; overflow-wrap: anywhere; }
   table.stack td::before { content: attr(data-label); color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; padding-top: 0.15rem; }
   table.stack td:first-child { grid-template-columns: 1fr; font-weight: 600; }
-  table.stack td:first-child::before { display: none; }
-  .strength td:last-child { text-align: left; }
   .prose table { display: table; table-layout: fixed; width: 100%; overflow: visible; }
   .prose th, .prose td { overflow-wrap: anywhere; padding: 0.25rem 0.3rem; font-size: 0.78rem; }
   .prose pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }
@@ -621,6 +559,5 @@ button.danger { border-color: var(--bad); color: var(--bad); }
 details.more > summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); width: fit-content; }
 details.more > summary:hover { color: var(--ink); }
 details.more[open] > summary { margin-bottom: 0.25rem; }
-.zxcvbn-line { font-size: 0.8rem; color: var(--muted); }
 /* The pasted rules' summary: what was understood, then what was not kept, a little apart. */
 .paste-status { display: grid; gap: 0.25rem; min-width: 0; }

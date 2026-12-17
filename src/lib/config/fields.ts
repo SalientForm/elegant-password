@@ -1,17 +1,116 @@
-// Every setting a configuration can hold, once: its key, its label, what
-// values it accepts, and how a value reads back. The config schema, the
-// package's API, tep's flags, help, messages and wizard, and the Fun page's
-// CLI prompt all read this table, so none of them can disagree with
-// another. tep adds its own output settings (src/cli/fields.ts).
+// A configuration's vocabulary, once. Every setting it can hold: its key, its
+// label, what values it accepts, and how a value reads back. The config
+// schema, the package's API, tep's flags, help, messages and wizard, and the
+// Fun page's CLI prompt all read this table, so none of them can disagree
+// with another. tep adds its own output settings (src/cli/fields.ts). And the
+// names it takes for app modes, typing modes and site presets: derived from
+// the labels in the shared core, never a second list kept by hand, so a
+// preset added to the app is a name tep knows; with "did you mean" for a
+// name that is not one.
 
-import { COMFORT_CHOICES, LENGTH_TAG_CHOICES, SEPARATOR_KINDS, SHRINK_CHOICES, type Choice } from '../choices';
+import { APP_MODES, COMFORT_CHOICES, LENGTH_TAG_CHOICES, SEPARATOR_KINDS, SHRINK_CHOICES, SORT_CHOICES, type AppMode, type Choice } from '../choices';
+import { TYPING_MODES, type TypingMode } from '../difficulty';
 import { SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE, type SentenceOptions } from '../fromSentence';
 import { SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../generate';
 import { lookupKey } from '../keyboard';
 import { PROFILE_LABELS } from '../modeProfiles';
+import { SITE_PRESETS, type SitePreset } from '../sitePresets';
 import { lowerFirst } from '../text';
-import { FIELD_LABELS, isSymbol, MIN_LENGTH, MAX_DIGITS, MAX_INITIALS, MAX_LENGTH, MAX_MADE_UP, MAX_SHORTHAND, MAX_SYMBOLS, MAX_TARGET_BITS, MAX_TWISTS, MAX_LOWERCASE, MAX_UPPERCASE } from '../validation';
-import { closest, slugOf } from './names';
+import { FIELD_LABELS, isSymbol, MIN_LENGTH, MAX_COUNT, MAX_DIGITS, MAX_INITIALS, MAX_LENGTH, MAX_MADE_UP, MAX_SHORTHAND, MAX_SYMBOLS, MAX_TARGET_BITS, MAX_TWISTS, MAX_LOWERCASE, MAX_UPPERCASE, MIN_COUNT } from '../validation';
+
+// ---------------------------------------------------------------- names
+
+/** A label as a name to type: "Short max (16)" -> "short-max-16", "8-20, few symbols" -> "8-20-few-symbols". */
+export const slugOf = (label: string) =>
+  label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+/** Edit distance counting a swap of two neighbouring letters as one edit ("spcae" is one from "space"), for "did you mean". */
+export function distance(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let best = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) best = Math.min(best, d[i - 2]![j - 2]! + 1);
+      d[i]![j] = best;
+    }
+  }
+  return d[a.length]![b.length]!;
+}
+
+/** The candidate `input` is most likely a slip for: within a third of its length in edits, or one it starts. Undefined when none is close. */
+export function closest(input: string, candidates: readonly string[]): string | undefined {
+  const typed = input.toLowerCase();
+  if (!typed) return undefined;
+  // Text over twice as long as every candidate is a slip for none of them (the edits alone pass a third of its
+  // length), and counting them fills a table as large as the text: a megabyte in place of a name took seconds.
+  if (typed.length > 2 * Math.max(...candidates.map((c) => c.length))) return undefined;
+  const prefixed = candidates.filter((c) => c.startsWith(typed));
+  if (prefixed.length === 1) return prefixed[0];
+  let best: string | undefined;
+  let bestD = Infinity;
+  for (const c of candidates) {
+    const d = distance(typed, c);
+    if (d < bestD) {
+      best = c;
+      bestD = d;
+    }
+  }
+  return best !== undefined && bestD <= Math.max(1, Math.floor(Math.max(typed.length, best.length) / 3)) ? best : undefined;
+}
+
+/** " Did you mean x?" for the candidate `input` is most likely a slip for, after `lead`; nothing when none is close. */
+export const meant = (input: string, candidates: readonly string[], lead = ' ') => {
+  const near = closest(input, candidates);
+  return near ? `${lead}Did you mean ${near}?` : '';
+};
+
+export interface Named<T> {
+  name: string;
+  /** Other names that mean the same. */
+  aliases: string[];
+  label: string;
+  value: T;
+}
+
+/** The app modes by id. */
+export const APP_MODE_NAMES: readonly Named<AppMode>[] = APP_MODES.map((m) => ({ name: m.id, aliases: [], label: m.label, value: m.id }));
+
+/** The typing modes: their ids, and their labels where those differ ("minimal-quick" for quick). */
+export const MODE_NAMES: readonly Named<TypingMode>[] = TYPING_MODES.map((m) => ({
+  name: m.id,
+  aliases: slugOf(m.label) === m.id ? [] : [slugOf(m.label)],
+  label: m.label,
+  value: m.id,
+}));
+
+/** The site presets by name. */
+export const SITE_NAMES: readonly Named<SitePreset>[] = SITE_PRESETS.map((p) => ({ name: slugOf(p.label), aliases: [], label: p.label, value: p }));
+
+export type Lookup<T> = { ok: true; value: T; name: string } | { ok: false; error: string };
+
+/** The entry `input` names, or a message listing the names there are and the likeliest one meant. */
+export function lookup<T>(what: string, names: readonly Named<T>[], input: string): Lookup<T> {
+  const typed = input.trim().toLowerCase();
+  const hit = names.find((n) => n.name === typed || n.aliases.includes(typed));
+  if (hit) return { ok: true, value: hit.value, name: hit.name };
+  return {
+    ok: false,
+    error: `"${input}" is not ${/^[aeiou]/.test(what) ? 'an' : 'a'} ${what}. The ${what}s are: ${names.map((n) => (n.aliases.length ? `${n.name} (or ${n.aliases.join(', ')})` : n.name)).join(', ')}.${meant(typed, names.flatMap((n) => [n.name, ...n.aliases]))}`,
+  };
+}
+
+/** An app mode's name as a configuration writes it. */
+export const appModeName = (mode: AppMode) => APP_MODE_NAMES.find((m) => m.value === mode)!.name;
+/** A typing mode's name as a configuration writes it. */
+export const modeName = (mode: TypingMode) => MODE_NAMES.find((m) => m.value === mode)!.name;
+/** A site preset's name as tep writes it. */
+export const siteName = (preset: SitePreset) => SITE_NAMES.find((s) => s.value === preset)!.name;
+
+// ---------------------------------------------------------------- settings
 
 /** Where a setting lives in a configuration. */
 export type FieldGroup = 'rules' | 'options' | 'sentence';
@@ -95,6 +194,15 @@ export const FIELDS: readonly ConfigField[] = [
   { name: 'length-tag', group: 'sentence', target: sentence('lengthTag'), label: 'length tag', description: 'The tag that ends padding', kind: { type: 'choice', choices: LENGTH_TAG_CHOICES } },
 ];
 
+/**
+ * What the keys of a tep.yml's `output` section accept. The section is tep's
+ * own and no part of a configuration, but a file tep config wrote has it:
+ * said here once, so tep, which gives the keys their flags and help
+ * (src/cli/fields.ts), and the package, which reads the file and leaves the
+ * section out, check it the same way.
+ */
+export const OUTPUT_KINDS = { count: int(MIN_COUNT, MAX_COUNT), sort: { type: 'choice', choices: SORT_CHOICES } } satisfies Record<string, FieldKind>;
+
 export const fieldNamed = (name: string) => FIELDS.find((f) => f.name === name);
 export const reqField = (key: keyof Requirements) => FIELDS.find((f) => f.target.kind === 'req' && f.target.key === key);
 export const fieldsIn = (group: FieldGroup) => FIELDS.filter((f) => f.group === group);
@@ -158,32 +266,33 @@ export function shownValue(raw: unknown): string {
  */
 export function parseValue(f: FieldOf, raw: unknown): Parsed<unknown> {
   const shown = shownValue(raw);
+  const fail = (error: string): Parsed<unknown> => ({ ok: false, error });
+  /** The number written: a number as it is, or text that is all `digits`. */
+  const numberAs = (digits: RegExp) => (typeof raw === 'number' ? raw : typeof raw === 'string' && digits.test(raw.trim()) ? Number(raw.trim()) : Number.NaN);
   const k = f.kind;
   switch (k.type) {
     case 'int': {
-      const n = typeof raw === 'number' ? raw : typeof raw === 'string' && /^-?\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN;
-      if (!Number.isInteger(n)) return { ok: false, error: `must be a whole number from ${k.min} to ${k.max}; found ${shown}` };
-      if (n < k.min || n > k.max) return { ok: false, error: `must be from ${k.min} to ${k.max}; found ${n}` };
+      const n = numberAs(/^-?\d+$/);
+      if (!Number.isInteger(n)) return fail(`must be a whole number from ${k.min} to ${k.max}; found ${shown}`);
+      if (n < k.min || n > k.max) return fail(`must be from ${k.min} to ${k.max}; found ${n}`);
       return { ok: true, value: n };
     }
     case 'bool':
-      if (typeof raw === 'boolean') return { ok: true, value: raw };
-      return { ok: false, error: `must be true or false; found ${shown}` };
+      return typeof raw === 'boolean' ? { ok: true, value: raw } : fail(`must be true or false; found ${shown}`);
     case 'choice': {
       const values = k.choices.map((c) => c.value);
-      const typed = typeof raw === 'string' ? raw.trim().toLowerCase() : undefined;
-      if (typed !== undefined && values.includes(typed)) return { ok: true, value: typed };
-      if (typed !== undefined && f.name === 'shrink' && typed === KEEP_NAME) return { ok: true, value: KEEP.value }; // the app's word for it
-      const near = typed !== undefined ? closest(typed, values) : undefined;
-      return { ok: false, error: `must be one of ${values.join(', ')}; found ${shown}${near ? `. Did you mean ${near}?` : ''}` };
+      const typed = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+      if (values.includes(typed)) return { ok: true, value: typed };
+      if (f.name === 'shrink' && typed === KEEP_NAME) return { ok: true, value: KEEP.value }; // the app's word for it
+      return fail(`must be one of ${values.join(', ')}; found ${shown}${meant(typed, values, '. ')}`);
     }
     case 'symbols': {
-      if (typeof raw !== 'string') return { ok: false, error: `must be a string of symbols, such as "!@#$%"; found ${shown}` };
+      if (typeof raw !== 'string') return fail(`must be a string of symbols, such as "!@#$%"; found ${shown}`);
       const seen = new Set<string>();
       for (const c of raw) {
         const problem = symbolProblem(c);
-        if (problem) return { ok: false, error: `cannot include ${describeChar(c)}: ${problem}` };
-        if (seen.has(c)) return { ok: false, error: `lists "${c}" twice` };
+        if (problem) return fail(`cannot include ${describeChar(c)}: ${problem}`);
+        if (seen.has(c)) return fail(`lists "${c}" twice`);
         seen.add(c);
       }
       return { ok: true, value: raw };
@@ -191,34 +300,25 @@ export function parseValue(f: FieldOf, raw: unknown): Parsed<unknown> {
     case 'separator': {
       const named = SEPARATOR_NAMES.find((s) => s.name === raw);
       if (named) return { ok: true, value: named.value };
-      if (typeof raw !== 'string' || [...raw].length !== 1) {
-        const near = typeof raw === 'string' ? closest(raw, separatorNames) : undefined;
-        return { ok: false, error: `must be ${separatorNames.join(', ')}, or one symbol such as "${SEPARATOR_EXAMPLE}"; found ${shown}${near ? `. Did you mean ${near}?` : ''}` };
-      }
+      if (typeof raw !== 'string' || [...raw].length !== 1) return fail(`must be ${separatorNames.join(', ')}, or one symbol such as "${SEPARATOR_EXAMPLE}"; found ${shown}${meant(typeof raw === 'string' ? raw : '', separatorNames, '. ')}`);
       const problem = symbolProblem(raw);
-      if (problem) return { ok: false, error: `must be ${separatorNames.join(', ')}, or one symbol; ${problem}` };
-      return { ok: true, value: raw };
+      return problem ? fail(`must be ${separatorNames.join(', ')}, or one symbol; ${problem}`) : { ok: true, value: raw };
     }
     case 'strength': {
-      const names = STRENGTH_NAMES.map((s) => s.name);
-      if (typeof raw === 'string') {
-        const named = STRENGTH_NAMES.find((s) => s.name === raw)?.bits ?? STRENGTH_ALIASES.get(raw);
-        if (named !== undefined) return { ok: true, value: named };
-        if (!/^\d+(\.\d+)?$/.test(raw.trim())) {
-          const near = closest(raw, STRENGTH_INPUTS);
-          return { ok: false, error: `must be ${names.join(', ')}, or a number of bits from 0 to ${MAX_TARGET_BITS}; found ${shown}${near ? `. Did you mean ${near}?` : ''}` };
-        }
-      }
-      const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.trim()) : Number.NaN;
-      if (!Number.isFinite(n)) return { ok: false, error: `must be ${names.join(', ')}, or a number of bits from 0 to ${MAX_TARGET_BITS}; found ${shown}` };
-      if (n < 0 || n > MAX_TARGET_BITS) return { ok: false, error: `must be from 0 to ${MAX_TARGET_BITS} bits; found ${n}` };
+      const expected = `must be ${STRENGTH_NAMES.map((s) => s.name).join(', ')}, or a number of bits from 0 to ${MAX_TARGET_BITS}; found ${shown}`;
+      const named = typeof raw === 'string' ? (STRENGTH_NAMES.find((s) => s.name === raw)?.bits ?? STRENGTH_ALIASES.get(raw)) : undefined;
+      if (named !== undefined) return { ok: true, value: named };
+      const n = numberAs(/^\d+(\.\d+)?$/);
+      if (typeof raw === 'string' && Number.isNaN(n)) return fail(`${expected}${meant(raw, STRENGTH_INPUTS, '. ')}`);
+      if (!Number.isFinite(n)) return fail(expected);
+      if (n < 0 || n > MAX_TARGET_BITS) return fail(`must be from 0 to ${MAX_TARGET_BITS} bits; found ${n}`);
       return { ok: true, value: n };
     }
     case 'target-length': {
       if (raw === 'none' || raw === 'max' || raw === null) return { ok: true, value: null }; // none: toward the maximum length, as the app's "max" says
       const { min, max } = TARGET_LENGTH_RANGE;
-      const n = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN;
-      if (!Number.isInteger(n) || n < min || n > max) return { ok: false, error: `must be none or a whole number from ${min} to ${max}; found ${shown}` };
+      const n = numberAs(/^\d+$/);
+      if (!Number.isInteger(n) || n < min || n > max) return fail(`must be none or a whole number from ${min} to ${max}; found ${shown}`);
       return { ok: true, value: n };
     }
   }
@@ -229,10 +329,8 @@ export function formatValue(f: FieldOf, value: unknown): string | number | boole
   switch (f.kind.type) {
     case 'separator':
       return SEPARATOR_NAMES.find((s) => s.value === value)?.name ?? String(value);
-    case 'strength': {
-      const preset = STRENGTH_NAMES.find((s) => s.bits === value);
-      return preset ? preset.name : (value as number);
-    }
+    case 'strength':
+      return STRENGTH_NAMES.find((s) => s.bits === value)?.name ?? (value as number);
     case 'target-length':
       return value === null ? 'none' : (value as number);
     default:

@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { inputsKey, runInputs, type GenerateInputs } from './engine';
+import { describe, expect, it, vi } from 'vitest';
+import { generate, inputsKey, runInputs, type GenerateInputs } from './engine';
 import { DEFAULT_SENTENCE_OPTIONS } from './fromSentence';
-import { DEFAULT_REQUIREMENTS, NEAREST_WARNING } from './generate';
+import { DEFAULT_REQUIREMENTS, drawSentence, fittedShortfallWarning, MAX_TARGET_DRAWS, NEAREST_WARNING, shortfallWarning } from './generate';
+import { seeded } from './testRandom';
 import { easedText } from './ease';
 import { isMadeUpNoun } from './grammar';
 import { BUILT_IN_MAPPINGS } from './twists';
@@ -11,6 +12,9 @@ const inOrder = (from: string, word: string) => {
   for (const c of word) if (found < from.length && c === from[found]) found++;
   return found === from.length;
 };
+
+// Sentence draws are spied on, calling through, so the tests below can count them.
+vi.mock('./generate', { spy: true });
 
 const base: GenerateInputs = { req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS };
 
@@ -30,6 +34,36 @@ describe('engine', () => {
     expect(short.warnings[0]).toBe(`Fitted to the rules and the fitting options, these passwords reach at most ${best.toFixed(1)} bits, below the 200-bit target. Use a longer sentence, shrink fewer words, or use fewer initials and two-letter words.`);
     const met = runInputs({ ...base, req: { ...DEFAULT_REQUIREMENTS, targetBits: 0 }, sentence: 'Sally eats sweets on Sundays' });
     expect(met.ok && met.warnings.some((w) => w.includes('-bit target'))).toBe(false);
+  });
+
+  it('draws another sentence when its plan reaches the target but fitting takes every card below it, a few times at most', () => {
+    // Seeds whose first sentence, shortened at the defaults, read below 40 bits: about one batch of one card in 600,
+    // the "at most 39.9 bits, below the 40-bit target" a test of the defaults once met now and then.
+    const one = { ...DEFAULT_REQUIREMENTS, count: 1 };
+    for (const seed of [538, 721, 925, 1228, 1539, 3371, 3626]) {
+      const r = generate(one, { rng: seeded(seed) });
+      expect(r.warnings, `seed ${seed}`).toEqual([]);
+      expect(r.suggestions[0]!.bits, `seed ${seed}`).toBeGreaterThanOrEqual(DEFAULT_REQUIREMENTS.targetBits);
+    }
+    // Fitting options that take every sentence below it: MAX_TARGET_DRAWS sentences, then the warning.
+    const draws = vi.mocked(drawSentence).mock.calls.length;
+    const squeezed = { ...DEFAULT_SENTENCE_OPTIONS, targetLength: 8 };
+    const missed = generate({ ...DEFAULT_REQUIREMENTS, count: 3 }, { rng: seeded(1), sentenceOptions: squeezed });
+    expect(vi.mocked(drawSentence).mock.calls.length - draws).toBe(MAX_TARGET_DRAWS);
+    expect(missed.plan!.meetsTarget).toBe(true);
+    expect(missed.warnings[0]).toMatch(/^Fitted to the rules and the fitting options, these passwords reach at most [0-9.]+ bits, below the 40-bit target\./);
+    // A kept sentence is the user's choice: never drawn again.
+    const kept = generate({ ...DEFAULT_REQUIREMENTS, count: 3 }, { rng: seeded(1), sentenceOptions: squeezed, sentence: missed.sentence });
+    expect(vi.mocked(drawSentence).mock.calls.length - draws).toBe(MAX_TARGET_DRAWS);
+    expect(kept.sentence).toEqual(missed.sentence);
+  });
+
+  it('never says a figure short of the target as the target: one decimal, or more where one would round up to it', () => {
+    const req = { ...DEFAULT_REQUIREMENTS, targetBits: 40 };
+    expect(fittedShortfallWarning(39.966, req)).toMatch(/^Fitted to the rules and the fitting options, these passwords reach at most 39\.97 bits, below the 40-bit target\./);
+    expect(fittedShortfallWarning(39.94, req)).toMatch(/at most 39\.9 bits, below/);
+    expect(fittedShortfallWarning(39.9996, req)).toMatch(/at most 39\.999 bits, below/);
+    expect(shortfallWarning(39.96, req)).toMatch(/^The length limits allow at most 39\.96 bits, below the 40-bit target\./);
   });
 
   it('turns requirement problems into messages and bugs into flagged messages, never throws', () => {

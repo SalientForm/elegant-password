@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { commonPasswordProblem, commonRank } from '../lib/common';
 import { criterionOf, DEFAULT_TYPING_MODE } from '../lib/difficulty';
-import { passwordScores } from '../lib/passwordScores';
+import { passwordScores } from '../lib/readings';
 import { MAX_HINT_LENGTH, plural } from '../lib/text';
 import { MAX_LENGTH } from '../lib/validation';
 import { finishAttempt, nextTarget, pastedTarget, recordChange, recordKey, startRecording, UNNAMED_KEYS, type Attempt, type Recording } from '../lib/typingTest';
 import { usePasswordsOptional } from '../state/PasswordsProvider';
 import { timed } from '../state/slow';
+import { useZxcvbn } from '../state/zxcvbnCheck';
+import { Check, IconButton } from './controls';
+import { onEnter, PLAIN_TEXT } from './hooks';
 import { CancelIcon } from './icons';
-import { PasswordText } from './PasswordText';
-import { ScoreBadges } from './SuggestionCard';
-import { useZxcvbn } from './useZxcvbn';
+import { PasswordText, ScoreBadges } from './SuggestionCard';
 
 /** What the slow-work notice names when scoring the password under test takes too long. */
 const SCORING = 'Scoring the password under test';
@@ -73,30 +74,30 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
   const lastLatest = useRef(latest?.password);
   const lastSize = useRef(listSize);
 
-  // A password just added to the list is the one to practise, hint and all. Only an addition: removing the
-  // last entry must not swap the password under test (and the runs made on it) for an older entry.
-  useEffect(() => {
-    const grew = listSize > lastSize.current;
-    lastSize.current = listSize;
-    if (!latest || latest.password === lastLatest.current || !grew) return;
-    lastLatest.current = latest.password;
-    setTarget(latest.password);
-    setHint(latest.hint);
-    setHintEditable(false);
+  /** Start afresh on a password, or on none, with the hint that came with it. */
+  const retarget = (password?: string, known?: string, editable = false) => {
+    setTarget(password);
+    setHint(known);
+    setHintEditable(editable);
     setAttempts([]);
     recording.current = startRecording();
     setValue('');
+  };
+
+  // A password just added to the list is the one to practise, hint and all. Only an addition: removing the
+  // last entry must not swap the password under test (and the runs made on it) for an older entry. The last
+  // entry is noted after a removal too, so the password removed is an addition like any other when it comes back.
+  useEffect(() => {
+    const added = listSize > lastSize.current && latest !== undefined && latest.password !== lastLatest.current;
+    lastSize.current = listSize;
+    lastLatest.current = latest?.password;
+    if (added) retarget(latest.password, latest.hint);
   }, [latest, listSize]);
 
   /** Make a password the one under test, with the hint that came with it (none: one may be typed in). */
   const testThis = (password: string, known: string | undefined) => {
-    setTarget(password);
-    setHint(known);
-    setHintEditable(known === undefined);
-    setAttempts([]);
     setPasteProblem(undefined);
-    recording.current = startRecording();
-    setValue('');
+    retarget(password, known, known === undefined);
   };
 
   // "Practise" on a card or an entry picks the password to test.
@@ -129,13 +130,8 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
 
   /** Drop the password under test; the next run starts afresh. */
   function clear() {
-    setTarget(undefined);
-    setHint(undefined);
-    setHintEditable(false);
-    setAttempts([]);
     setPasteProblem(undefined);
-    recording.current = startRecording();
-    setValue('');
+    retarget();
   }
 
   /** Pasting selects a password to test, as adding one from the list does; it is not typed into the field. Exactly as pasted, or refused with the reason. */
@@ -199,10 +195,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
         aria-label="Typing test"
         name="practice-text"
         id="practice-text"
-        autoComplete="off"
-        autoCapitalize="off"
-        autoCorrect="off"
-        spellCheck={false}
+        {...PLAIN_TEXT}
         {...MANAGER_OPT_OUT}
         placeholder="type it here, then Enter"
         value={value}
@@ -217,10 +210,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
         </p>
       )}
       <div className="typing-test-controls">
-        <label className="check">
-          <input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} />
-          Show as typed
-        </label>
+        <Check label="Show as typed" checked={shown} onChange={setShown} />
       </div>
       {shownTarget !== undefined && scores && (
         <div className="typing-result" role="status">
@@ -229,9 +219,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
               <span className="field-label">Testing:</span>{' '}
               <PasswordText password={shownTarget} />
             </p>
-            <button type="button" className="icon-button" onClick={clear} aria-label="Clear" title="Clear the password under test">
-              <CancelIcon />
-            </button>
+            <IconButton icon={<CancelIcon />} look="" label="Clear" title="Clear the password under test" onClick={clear} />
           </div>
           {hintEditable ? (
             <label className="field inline hint-field">
@@ -240,20 +228,11 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
                 type="text"
                 aria-label="Hint for the password under test"
                 placeholder="none yet: type one to score memorability"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
+                {...PLAIN_TEXT}
                 value={hint ?? ''}
                 maxLength={MAX_HINT_LENGTH}
                 onChange={(e) => setHint(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    input.current?.focus();
-                  }
-                }}
+                onKeyDown={onEnter(() => input.current?.focus())}
               />
             </label>
           ) : (

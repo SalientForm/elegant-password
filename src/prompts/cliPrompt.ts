@@ -9,30 +9,23 @@
 // Only the CLI's pure modules are imported: the Fun page runs in a browser.
 
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
-import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
+import { MAX_RULES_TEXT_LENGTH, rulesTextLengthProblem } from '../lib/ruleText';
 import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
 import { capitalise } from '../lib/text';
 import { MAX_LENGTH, MAX_TARGET_BITS } from '../lib/validation';
 import { configProblems, drawProblems, warningsOf } from '../lib/consistency';
-import testTitles from '../lib/testTitles.json';
+import { code, table, testList } from './markdown';
 import { clipboardTools } from '../cli/clipboardTools';
-import { emptyModel } from '../cli/configModel';
-import { serializeConfig } from '../cli/configText';
-import { CONFIG_VERSION, MAX_CONFIG_BYTES } from '../lib/config/version';
+import { CONFIG_VERSION, MAX_CONFIG_BYTES } from '../lib/config/json';
 import { fieldShape, LOOSEST, noAnswers, QUESTION_BUDGET_MS, type SelectShape } from '../cli/constraints';
-import { CliError, EXIT, EXIT_MEANINGS } from '../cli/errors';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, FIELDS, fieldNamed, keyPath, SEPARATOR_NAMES, STRENGTH_INPUTS, type CliField } from '../cli/fields';
-import { FORMATS } from '../cli/flagList';
-import { CONFIG_HELP, generateHelp, OVERVIEW } from '../cli/help';
-import { explainWarning, renderExplained } from '../cli/messages';
-import { MODE_NAMES, SITE_NAMES, siteName } from '../lib/config/names';
-import { PLAIN } from '../cli/output';
-import { contradictionError, drawingWarning, renderError, renderNotice } from '../cli/report';
-import { emptyLayer, resolve, type Layer } from '../cli/resolve';
-import type { Source } from '../cli/sources';
+import { EXIT, EXIT_MEANINGS } from '../cli/errors';
+import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, emptyModel, FIELDS, fieldNamed, keyPath, MODE_NAMES, SEPARATOR_NAMES, serializeConfig, SITE_NAMES, siteName, STRENGTH_INPUTS, type CliField } from '../cli/fields';
+import { CONFIG_HELP, generateHelp, OVERVIEW, valueHint } from '../cli/help';
+import { contradictionError, drawingWarning, explainWarning, renderExplained } from '../cli/messages';
+import { FORMATS, PLAIN, renderError, renderNotice } from '../cli/output';
+import { emptyLayer, resolve, rulesTextRefused, type Layer, type Source } from '../cli/resolve';
 import { answersOf, formatReview, reviewLines } from '../cli/wizard';
 
-const code = (s: string) => `\`${s}\``;
 const block = (s: string, lang = '') => `\`\`\`${lang}\n${s.trimEnd()}\n\`\`\``;
 
 /**
@@ -52,11 +45,8 @@ export const SHARED_CORE: readonly { module: string; names: string[]; for: strin
   { module: 'sitePresets', names: ['SITE_PRESETS', 'DEFAULT_SITE_PRESET', 'RULE_KEYS', 'ALL_SYMBOLS'], for: 'the site presets, named by slugs of their labels, and the one that is the defaults' },
   { module: 'modeProfiles', names: ['profileValues', 'unusedIn', 'PROFILE_KEYS', 'PROFILE_LABELS', 'MINIMAL_BITS', 'modeLabel'], for: 'the options each typing mode fills in, and which it has no use for' },
   { module: 'ruleText', names: ['parseRuleText', 'mergeParsedRules'], for: 'rules pasted from a sign-up form, merged in as the web form merges them (never settled: tep reports a contradiction instead)' },
-  { module: 'config/names', names: ['APP_MODE_NAMES', 'MODE_NAMES', 'SITE_NAMES', 'lookup', 'closest', 'slugOf'], for: 'app mode, typing mode, site preset and strength names derived from the core\'s labels; "did you mean"' },
-  { module: 'config/fields', names: ['FIELDS', 'parseValue', 'formatValue', 'describeValue', 'keyPath'], for: 'every configuration setting\'s key, label, accepted values, parsing and wording' },
-  { module: 'config/model', names: ['emptyModel'], for: 'a configuration\'s contents in the engine\'s terms' },
-  { module: 'config/text', names: ['configToText', 'sectionLines'], for: 'writing a configuration as YAML text, the comments in the front end\'s words' },
-  { module: 'config/version', names: ['CONFIG_VERSION', 'MAX_CONFIG_BYTES'], for: 'the format\'s version and the size past which text is not read' },
+  { module: 'config/fields', names: ['APP_MODE_NAMES', 'MODE_NAMES', 'SITE_NAMES', 'lookup', 'closest', 'slugOf', 'FIELDS', 'parseValue', 'formatValue', 'describeValue', 'keyPath', 'OUTPUT_KINDS'], for: 'app mode, typing mode, site preset and strength names derived from the core\'s labels; "did you mean"; every configuration setting\'s key, label, accepted values, parsing and wording; what the keys of tep\'s output section accept, which the package checks the same way when it reads a tep.yml and leaves the section out' },
+  { module: 'config/json', names: ['emptyModel', 'CONFIG_VERSION', 'MAX_CONFIG_BYTES', 'configToText', 'sectionLines'], for: 'a configuration\'s contents in the engine\'s terms, the format\'s version and the size past which text is not read; writing a configuration as YAML text, the comments in the front end\'s words' },
   { module: 'config/check', names: ['checkConfig'], for: 'a configuration as plain data checked with a strict zod schema and the field table: its model, or every problem at its key path; tep passes its output fields to be checked the same way' },
   { module: 'config/yaml', names: ['configFromYaml'], for: 'reading YAML text: anchors, aliases and tags refused, then checkConfig, each problem given its line; a problem whose wording would name tep (an empty file, a newer version, an anchor, an alias) comes with a code for tep to word' },
   { module: 'mappingSettings', names: ['activeMappings', 'mappingSettingsProblems', 'DEFAULT_MAPPING_SETTINGS'], for: 'which swaps are on, and what is wrong with a list of them' },
@@ -70,53 +60,34 @@ export const SHARED_CORE: readonly { module: string; names: string[]; for: strin
 export const CLI_FILES: readonly [string, string][] = [
   ['bin.ts', 'the executable: the real terminal, environment and clipboard, handed to main'],
   ['main.ts', 'the command table: picks the command, prints any error under the command\'s name, returns the exit code'],
-  ['args.ts', 'one parser for the small commands\' flags, Node\'s errors reworded in tep\'s terms'],
   ['errors.ts', 'the exit codes, what each means, and the one error type every command throws'],
-  ['io.ts', 'everything outside: streams, stdin, environment, clock, prompts, clipboard (a fake in tests)'],
-  ['fields.ts', 'the field table: the core\'s configuration settings plus tep\'s output settings (count, sort)'],
-  ['flagList.ts', 'the flags that are not settings'],
-  ['flags.ts', 'tep g\'s parser (node:util parseArgs with tokens), every refusal in tep\'s words'],
-  ['sources.ts', 'where each value came from, and how to change it, in the terms the user used'],
-  ['resolve.ts', 'the layering: defaults, config file, flags; a source per field; nothing fixed'],
+  ['io.ts', 'everything outside: streams, stdin, environment, clock, prompts, clipboard (a fake in tests); and wrapping a line for a box at the terminal, its run-on text kept under its column'],
+  ['fields.ts', 'the field table: the core\'s configuration settings plus tep\'s output settings (count, sort); the flags that are not settings; and the config file\'s model and writer, the core\'s with tep\'s output section and wording'],
+  ['flags.ts', 'tep g\'s parser (node:util parseArgs with tokens), every refusal in tep\'s words; and one parser for the small commands\' flags, Node\'s errors reworded in tep\'s terms'],
+  ['resolve.ts', 'the layering: defaults, config file, flags; a source per field; nothing fixed; and where each value came from, and how to change it, in the terms the user used'],
   ['messages.ts', 'each contradiction and warning worded for the CLI, with fixes the engine finds'],
-  ['report.ts', 'how errors, warnings and notes read on stderr'],
-  ['configModel.ts, configText.ts, config.ts', 'the config file: the core\'s model, writer and reader with tep\'s output section and wording, each problem with its file, line and the line quoted, and atomic write'],
-  ['output.ts', 'table, plain and JSON output, --explain, colour'],
+  ['output.ts', 'table, plain and JSON output, --explain, colour; and how errors, warnings and notes read on stderr'],
+  ['config.ts', 'the config file: the core\'s reader with tep\'s output section and wording, each problem with its file, line and the line quoted, and atomic write; and tep config: load, ask, confirm, write'],
   ['clipboardTools.ts, clipboard.ts', '--copy: which tool, and running it'],
   ['generate.ts', 'tep g'],
   ['constraints.ts', 'each wizard question\'s allowed choices and ranges, and why each other one is not'],
-  ['wrap.ts', 'wraps a line for a box at the terminal, its run-on text kept under its column'],
   ['wizard.ts', 'the questions, the bug path, the review (wrapped to the box\'s width)'],
   ['prompter.ts', '@clack/prompts behind the Prompter interface, drawn on stderr'],
-  ['configCommand.ts', 'tep config: load, ask, confirm, write'],
   ['tepLink.ts', 'what a link to a built tep is, shared with pnpm link:cli'],
   ['uninstall.ts', 'tep uninstall: finds the links to a built tep, asks, removes them'],
   ['help.ts', 'help text, generated from the field table and the flag list'],
 ];
 
-function flagRow(f: CliField): string {
-  const k = f.kind;
-  const takes =
-    k.type === 'bool'
-      ? `${code(`--${f.name}`)} / ${code(`--no-${f.name}`)}`
-      : `${code(`--${f.name} <${k.type === 'int' ? `${k.min}-${k.max}` : k.type === 'choice' ? k.choices.map((c) => c.value).join('|') : k.type === 'symbols' ? 'symbols' : k.type === 'separator' ? [...SEPARATOR_NAMES.map((n) => n.name), 'symbol'].join('|') : k.type === 'strength' ? 'preset|bits' : 'n|none'}>`)}`;
+function flagRow(f: CliField): string[] {
+  const takes = f.kind.type === 'bool' ? `${code(`--${f.name}`)} / ${code(`--no-${f.name}`)}` : code(`--${f.name} ${valueHint(f.kind)}`);
   const target = f.target.kind === 'req' ? `${code(`req.${f.target.key}`)}` : f.target.kind === 'sentence' ? `${code(`sentenceOptions.${f.target.key}`)}` : code(f.target.key);
-  return `| ${takes}${f.name === 'count' ? ` (${code('-n')})` : ''} | ${code(keyPath(f))} | ${target} | ${f.label} | ${f.description} |`;
+  return [`${takes}${f.name === 'count' ? ` (${code('-n')})` : ''}`, code(keyPath(f)), target, f.label, f.description];
 }
 
-/** Flags with a source each, as tep g's parser would give them. */
 /** tep's refusal of a rules text past the core's cap, as `resolve` throws it. */
-const RULES_TOO_LONG = (() => {
-  const layer = emptyLayer();
-  layer.rulesText = { value: 'x'.repeat(MAX_RULES_TEXT_LENGTH + 1), source: { kind: 'flag', flag: '--rules' } };
-  try {
-    resolve(undefined, layer, { tty: true });
-  } catch (e) {
-    return e as CliError;
-  }
-  throw new Error('a rules text past the cap was read');
-})();
+const RULES_TOO_LONG = rulesTextRefused({ kind: 'too-long', source: { kind: 'flag', flag: '--rules' }, text: '', message: rulesTextLengthProblem('x'.repeat(MAX_RULES_TEXT_LENGTH + 1))! });
 
+/** Flags with a source each, as tep g's parser would give them. */
 function flagged(values: Record<string, unknown>, extra: { site?: string; mode?: (typeof MODE_NAMES)[number]['value'] } = {}): Layer {
   const layer = emptyLayer();
   const flag = (name: string): Source => ({ kind: 'flag', flag: `--${name}` });
@@ -145,7 +116,7 @@ function examples(): string {
   const two = contradictionExample(undefined, flagged({ 'min-length': 40, symbols: '', 'min-symbols': 2 }));
   const plan = drawingExample(flagged({ 'min-length': 4, 'max-length': 6, 'min-uppercase': 0, 'min-digits': 0, 'min-symbols': 0 }));
   const short = resolve(undefined, flagged({ strength: 50 }, { site: 'short-max-16' }), { tty: true });
-  const refer = { source: (f: CliField) => short.sources[f.name]! };
+  const refer = (f: CliField) => short.sources[f.name]!;
   const warning = warningsOf(short.generation.req).map((w) => renderNotice('tep g', 'warning', renderExplained(explainWarning(w, short.generation.req, refer)), PLAIN)).join('');
   return [
     `A value from a file and one from a flag (\`tep g --max-length 16\` with ${code('min-length: 20')} on line 3 of tep.yml):`,
@@ -162,7 +133,7 @@ function examples(): string {
 function wizardExamples(): string {
   const answers = answersOf({ ...emptyModel(), typingMode: 'two-finger', site: siteName(DEFAULT_SITE_PRESET) });
   const review = formatReview(reviewLines(answers)).join('\n');
-  const separator = fieldShape(fieldNamed('separator')!, { ...noAnswers(), mode: 'ten-finger', site: 'no-spaces', rulesAnswered: true, optionsHow: 'each' }, { lineOf: () => undefined }) as SelectShape<unknown>;
+  const separator = fieldShape(fieldNamed('separator')!, { ...noAnswers(), typingMode: 'ten-finger', site: 'no-spaces', options: {} }, () => undefined) as SelectShape<unknown>;
   const choices = separator.choices.map((c) => `- ${c.label}${c.blocked ? `: not allowed: ${c.blocked}` : ''}`).join('\n');
   return [
     `The review for Two-finger with the ${DEFAULT_SITE_PRESET.label} preset and the typing mode's options (the sample password under it is random):`,
@@ -185,7 +156,6 @@ export function buildCliPrompt(): string {
     },
     '2026-10-20',
   );
-  const cliTests = testTitles.filter((f) => f.file.startsWith('src/cli/') || f.file === 'src/boundaries.test.ts');
   const tools = [
     ['macOS', clipboardTools('darwin', {})],
     ['Wayland', clipboardTools('linux', { WAYLAND_DISPLAY: '1' })],
@@ -216,9 +186,7 @@ ${CLI_FILES.map(([f, what]) => `- ${code(`src/cli/${f.includes(',') ? f.split(',
 
 ${block(OVERVIEW)}
 
-| Code | Meaning |
-| --- | --- |
-${EXIT_MEANINGS.map((e) => `| ${e.code} | ${e.meaning} |`).join('\n')}
+${table(['Code', 'Meaning'], EXIT_MEANINGS.map((e) => [e.code, e.meaning]))}
 
 Errors print to stderr as ${code('<command>: error: <what is wrong>')} (the command is ${code('tep g')}, ${code('tep config')}, ${code('tep uninstall')}, ${code('tep help')} or ${code('tep')}), then each detail indented two spaces; ${code('tep: error:')} is red at a terminal. Anything thrown that is not tep's own error is exit ${EXIT.unexpected}: "something went wrong inside tep: this is a bug", the stack, and where to report it. Ctrl+C at a prompt prints ${code('<command>: cancelled; nothing was written.')} (${code('removed')}, for ${code('tep uninstall')}) and exits ${EXIT.interrupted}.
 
@@ -238,9 +206,7 @@ ${block(generateHelp())}
 
 Every setting is a row of one table (${code('src/cli/fields.ts')}), which the parser, the config schema, help, messages and the wizard all read:
 
-| Flag | Config key | Engine field | Label in messages | Help |
-| --- | --- | --- | --- | --- |
-${FIELDS.map(flagRow).join('\n')}
+${table(['Flag', 'Config key', 'Engine field', 'Label in messages', 'Help'], FIELDS.map(flagRow))}
 
 Values are parsed by one function for flags and config alike, and refused with what was found and what is expected: whole numbers in range; ${code('true')}/${code('false')} in a file, ${code('--x')}/${code('--no-x')} on the command line; a choice by value, with "Did you mean" for a near miss (edit distance counting a swap of neighbouring letters as one, within a third of the length, or a unique prefix); allowed symbols as keyboard symbols only, each once (a letter, digit, space or off-keyboard character is refused, naming it); a separator as ${SEPARATOR_NAMES.map((n) => code(n.name)).join(', ')} or one keyboard symbol; a strength as a preset name (${STRENGTH_INPUTS.slice(0, -1).map(code).join(', ')} or ${code(STRENGTH_INPUTS.at(-1)!)}) or bits 0-${MAX_TARGET_BITS}; a target length as a number or ${code('none')}. Modes: ${MODE_NAMES.map((m) => code(m.name) + (m.aliases.length ? ` (or ${m.aliases.map(code).join(', ')})` : '')).join(', ')}. Site presets: ${SITE_NAMES.map((s) => code(s.name)).join(', ')} (slugs of the core's labels). Formats: ${FORMATS.map(code).join(', ')}.
 
@@ -251,7 +217,7 @@ The command line itself can contradict: each of these is exit ${EXIT.usage} with
 - Every format says which config file the settings came from: the table's first line, dim (${code('Config: tep.yml (/home/me/x/tep.yml)')}, ${code('Config: none (no tep.yml in /home/me/x)')} or ${code('Config: none (--no-config)')}); a ${code('config')} object in the JSON; a note on stderr when the output is piped plain (${code('--quiet')} hides it).
 - **table** (stdout a terminal): one row per password: index, password, then "Strength n  Raw n  Difficulty n  Memorability n" from ${code('scoreReadings')} (strength and memorability coloured by band, difficulty by level, raw uncoloured), then dim the session's bits ("42.7 bits": counted from the password and its hint, drawn sentence or own, for an attacker who knows tep and the swaps in force; not a score; in yellow with ", below the 50-bit target" when below the strength target, and ${code('belowTarget')} in the JSON), and "hint: ..." under it. ${code('--explain')} with no format and piped output prints the table, since plain output cannot carry the why. Colour only when the stream is a terminal, ${code('NO_COLOR')} is unset and ${code('--no-color')} is not given.
 - **plain** (piped): the passwords alone, one per line, so ${code('tep g | wl-copy')} works.
-- **json**: ${code('{ mode, typingMode, separator, sort, config: { file, path, why }, warnings, suggestions: [{ password, hint, strength, raw, bits, belowTarget, difficulty, difficultyLabel, memorability, readings: { strength, raw, difficulty, memorability } }] }')}; warnings keep their lines, joined with newlines; with ${code('--explain')} also ${code('plan')} and each suggestion's ${code('explain')} lines.
+- **json**: ${code('{ mode, typingMode, separators, sort, config: { file, path, why }, warnings, suggestions: [{ password, hint, separator, strength, raw, bits, belowTarget, difficulty, difficultyLabel, memorability, readings: { strength, raw, difficulty, memorability } }] }')}; ${code('separators')} lists what Automatic draws each password's separator from, or the one chosen separator alone, and a suggestion's ${code('separator')} is its own; warnings keep their lines, joined with newlines; with ${code('--explain')} also ${code('plan')} and each suggestion's ${code('explain')} lines.
 - **--explain**: the plan's exact bits and where they come from, then for each password its words and roles, steps, swaps (${code('twistLine')}), where the swaps landed (${code('twistOptionsLine')}), deliberate swaps (${code('easedLine')}), the "Fast to type" lines (${code('typingLines')}) and every rule check, met or not.
 - Notes, warnings (the engine's, minus its shortfall warning, which tep's own replaces), and the unreachable-target warning go to stderr as ${code('tep g: warning: ...')}; ${code('--quiet')} silences them (they stay in the JSON).
 - ${code('--copy')} copies the first password shown, after printing, and says so on stderr: ${tools.map(([where, t]) => `${where}: ${t.map((x) => code(x.command.join(' '))).join(', ')}`).join('; ')}, the first on the PATH. None found is exit ${EXIT.usage} naming the tools tried and how to install one; a tool that fails is exit ${EXIT.unexpected} with what it said. Stdout closing early (${code('tep g | head -1')}) ends quietly.
@@ -266,7 +232,7 @@ YAML, version ${CONFIG_VERSION}, kebab-case keys from the field table: ${code('v
 
 ${block(sample, 'yaml')}
 
-Reading (the core's ${code('configFromYaml')} with tep's output fields: ${code('parseDocument')} with a line counter, the shape checked with a strict zod schema, every value with the flags' parser; tep adds the file name and words the coded problems) reports **every** problem at once as exit ${EXIT.config}: "<file> is not a valid tep config (n problems):", then for each ${code('<file>:<line>: <what>')} and the line quoted. Problems: YAML that does not parse; a key twice; YAML warnings too, since an unquoted ${code('symbols: !@#$')} is a tag and would silently read as no symbols (say so, and how to quote); an unquoted ${code('#')} that YAML reads as a comment; an empty file; a top level that is not a map; no version, a newer one ("written by a newer tep"), a wrong one; unknown keys with "Did you mean" and the keys allowed there; a section that is not a map; an unknown app mode, typing mode or preset; each bad value; each bad swap (numbered as the file numbers them, duplicates naming the first). A missing ${code('-c')} file, a directory, an unreadable file, or one over ${MAX_CONFIG_BYTES / 1024} KB says which. A file that parses but contradicts itself is exit ${EXIT.contradiction}, its values' sources naming their lines. Writing is atomic: a temporary file beside it, flushed, renamed over it; a symlink is followed and the file it points to is what changes; an existing file keeps its mode, a new one is 0644; a failure says why, naming the file as the user wrote it, and changes nothing. Strings that are not plain lowercase names starting with a letter are written in double quotes, so a symbol is never read as YAML and a swap to "0" never reads back as a number (a bare one is refused with how to quote it). The options the typing mode has no use for are not written, so tep g never warns about a file tep config wrote. A config never holds a sentence, a secret or a password.
+Reading (the core's ${code('configFromYaml')} with tep's output fields: ${code('parseDocument')} with a line counter, reading plain values only, whatever the text says of itself (the core schema even under ${code('%YAML 1.1')}, ${code('resolveKnownTags: false')} so a ${code('!!set')} or an ${code('!!omap')} is an unresolved tag and never a Set or a Map the checker would take for an empty section, ${code('stringKeys')} so every key is a name), the shape checked with a strict zod schema, every value with the flags' parser; tep adds the file name and words the coded problems) reports **every** problem at once as exit ${EXIT.config}: "<file> is not a valid tep config (n problems):", then for each ${code('<file>:<line>: <what>')} and the line quoted (cut to 200 characters; the details are a list, never spread into a call, since a file can have tens of thousands). Problems: YAML that does not parse; a key twice; a key that is a list, a map or a tagged value; a pair with no key or no value (the YAML visitor meets no node there, and must not read one); YAML warnings too, since an unquoted ${code('symbols: !@#$')} is a tag and would silently read as no symbols (say so, and how to quote); an unquoted ${code('#')} that YAML reads as a comment; an empty file; a top level that is not a map; no version, a newer one ("written by a newer tep"), a wrong one; unknown keys with "Did you mean" and the keys allowed there; a section that is not a map; an unknown app mode, typing mode or preset; each bad value; each bad swap (numbered as the file numbers them, duplicates naming the first). A missing ${code('-c')} file, a directory, an unreadable file, or one over ${MAX_CONFIG_BYTES / 1024} KB says which. A file that parses but contradicts itself is exit ${EXIT.contradiction}, its values' sources naming their lines. Writing is atomic: a temporary file beside it, flushed, renamed over it; a symlink is followed and the file it points to is what changes; an existing file keeps its mode, a new one is 0644; a failure says why, naming the file as the user wrote it, and changes nothing. Strings that are not plain lowercase names starting with a letter are written in double quotes, so a symbol is never read as YAML and a swap to "0" never reads back as a number (a bare one is refused with how to quote it). The options the typing mode has no use for are not written, so tep g never warns about a file tep config wrote. A config never holds a sentence, a secret or a password.
 
 ## 6. tep config [file]
 
@@ -285,9 +251,7 @@ Then the review (6.3).
 
 A choice is allowed when the answers so far, the choice, and the loosest value of every question not yet answered pass ${code('configProblems')}; an unanswered glue and separator are tried every way (glue on or off, separator Auto or none), as neither is always looser, and the choice is allowed if any way works. An allowed answer therefore always leaves a way to finish. A choice for which no completion passes ${code('drawProblems')} is allowed, marked "warning: no sentence tep draws fits, so the nearest would be drawn and fitted", and the review says the same with the problem and its fix. The loosest values:
 
-| Setting | Loosest |
-| --- | --- |
-${Object.entries(LOOSEST).map(([name, v]) => `| ${capitalise(fieldNamed(name)!.label)} | ${describeValue(fieldNamed(name)!, v)} |`).join('\n')}
+${table(['Setting', 'Loosest'], Object.entries(LOOSEST).map(([name, v]) => [capitalise(fieldNamed(name)!.label), describeValue(fieldNamed(name)!, v)]))}
 
 - A choice not allowed is shown, dimmed, and cannot be picked, with the reason naming the answer that rules it out ("(from your answer for spaces)" while asking, "(see line 2)" on the review).
 - A question left with one allowed choice is not asked: the wizard states the value and why.
@@ -311,7 +275,7 @@ A fake terminal (captured streams, a scripted prompter that records every questi
 
 ### Every test, by file
 
-${cliTests.map((f) => `**${f.file}**\n${f.titles.map((t) => (t.kind === 'group' ? `- ${t.title}` : `  - ${t.title}`)).join('\n')}`).join('\n\n')}
+${testList((file) => file.startsWith('src/cli/') || file === 'src/boundaries.test.ts')}
 
 ## 8. Acceptance
 

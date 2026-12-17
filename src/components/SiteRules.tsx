@@ -1,8 +1,14 @@
 import { memo, useMemo, useRef, useState } from 'react';
+import { TYPING_MODES } from '../lib/difficulty';
 import type { Requirements } from '../lib/generate';
+import { changedFromProfile } from '../lib/modeProfiles';
 import { applyParsedRules, MAX_RULES_TEXT_LENGTH, parseRuleText, rulesTextLengthProblem, type ParsedRules } from '../lib/ruleText';
 import { applyPreset, matchingPreset, SITE_PRESETS } from '../lib/sitePresets';
+import { usePasswords } from '../state/PasswordsProvider';
 import { timed } from '../state/slow';
+import { Segmented, titled } from './controls';
+
+const PRESETS = SITE_PRESETS.map((p) => ({ value: p, hint: p.hint, label: titled(p.label, p.note) }));
 
 /**
  * The last text read and what it said. A paste fills in and then previews
@@ -58,6 +64,7 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
   const note = presetNote && JSON.stringify(presetNote.made) === JSON.stringify(value) ? presetNote.message : null;
 
   const fill = (source: string) => {
+    setRefused(null); // what is said from here on is about this fill, not about a paste refused before it
     const parsed = read(source);
     const notKept = parsed.unsupported;
     if (!parsed.understood.length) {
@@ -98,25 +105,18 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
   return (
     <section className="site-rules" aria-labelledby="site-rules-heading">
       <h3 id="site-rules-heading">Site rules</h3>
-      <div className="presets">
-        {SITE_PRESETS.map((p) => (
-          <button
-            type="button"
-            key={p.label}
-            className={p === active ? 'preset active' : 'preset'}
-            aria-pressed={p === active}
-            onClick={() => {
-              const { req, notes } = applyPreset(value, p.rules);
-              setPresetNote(notes.length ? { made: req, message: `${p.label}: ${notes.join(', ')}.` } : null);
-              onChange(req);
-            }}
-            title={p.hint}
-          >
-            <strong>{p.label}</strong>
-            <small>{p.note}</small>
-          </button>
-        ))}
-      </div>
+      <Segmented
+        className="presets"
+        buttonClass="preset"
+        options={PRESETS}
+        value={active}
+        titles
+        onPick={(p) => {
+          const { req, notes } = applyPreset(value, p.rules);
+          setPresetNote(notes.length ? { made: req, message: `${p.label}: ${notes.join(', ')}.` } : null);
+          onChange(req);
+        }}
+      />
       {note && (
         <p className="hint preset-note" role="status">
           {note}
@@ -168,3 +168,30 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
     </section>
   );
 });
+
+/**
+ * How the passwords will be typed: the first part of the Presets card. Picking a mode fills in the options that
+ * suit it (strength, comfort and style; never the site's rules) in the
+ * Requirement options, as a draft: every difficulty score on screen (cards,
+ * My list, the typing test) previews the mode at once, and Submit applies
+ * the mode and its options together, drawing a new sentence (the options
+ * reshape it). The options may then be changed freely, even against the
+ * mode: it stays picked, marked as changed ("Ten-finger (changed)"), and
+ * each option that differs says so beside it, with a button that puts it
+ * back (ModeChanged, in RequirementsForm.tsx).
+ */
+export function TypingMode() {
+  const { typingMode, setTypingMode, draft } = usePasswords();
+  const changed = changedFromProfile(draft.req, typingMode).length > 0;
+  return (
+    <section className="typing-mode" aria-labelledby="typing-mode-heading">
+      <h3 id="typing-mode-heading">Typing mode</h3>
+      <Segmented className="segmented two" labelledBy="typing-mode-heading" options={TYPING_MODES.map((m) => ({ value: m.id, label: typingMode === m.id && changed ? `${m.label} (changed)` : m.label }))} value={typingMode} onPick={setTypingMode} />
+      <p className="hint">
+        {TYPING_MODES.find((m) => m.id === typingMode)!.hint} Difficulty scores are for this mode. Picking a mode fills in its options under Requirement
+        options; Submit applies them and generates a new sentence (a custom one stays).
+        {changed && ' Some options differ from this mode\'s: each says so beside it.'}
+      </p>
+    </section>
+  );
+}

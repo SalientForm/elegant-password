@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_REQUIREMENTS } from './generate';
 import { generate } from './engine';
-import { DEFAULT_SORT, sortSuggestions } from './sort';
+import { DEFAULT_SORT, sortSuggestions } from './pipeline';
 import { seeded } from './testRandom';
 
 const s = (strength: number, score: number, memorability: number, id: string) => ({ strength, difficulty: { score } as never, memorability, id });

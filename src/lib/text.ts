@@ -98,6 +98,9 @@ export const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.
 /** The text with its first character in lower case: a sentence carried into another. */
 export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
+/** A table written as "a>@ e>3 ph>f": each pair's two sides, for the swap lists. */
+export const pairsOf = (spec: string): [from: string, to: string][] => spec.trim().split(/\s+/).map((p) => p.split('>') as [string, string]);
+
 /** Join choices in a sentence, preserving the product's conjunction and punctuation. */
 export function wordList(items: readonly string[], conjunction: 'and' | 'or' = 'or'): string {
   if (items.length < 2) return items[0] ?? '';

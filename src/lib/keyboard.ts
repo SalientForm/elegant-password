@@ -14,67 +14,42 @@ export interface Key {
   finger: Finger;
 }
 
-interface RowSpec {
-  base: string;
-  shifted: string;
-  offset: number;
-}
+type Press = { key: Key; shifted: boolean };
 
 // Offsets follow a standard staggered board: Tab is 1.5u, Caps 1.75u, Shift 2.25u.
-const ROWS: readonly RowSpec[] = [
+const ROWS = [
   { base: '`1234567890-=', shifted: '~!@#$%^&*()_+', offset: 0 },
   { base: 'qwertyuiop[]\\', shifted: 'QWERTYUIOP{}|', offset: 1.5 },
   { base: "asdfghjkl;'", shifted: 'ASDFGHJKL:"', offset: 1.75 },
   { base: 'zxcvbnm,./', shifted: 'ZXCVBNM<>?', offset: 2.25 },
 ];
 
-const FINGERS: Record<Finger, string> = {
-  0: '`1qaz',
-  1: '2wsx',
-  2: '3edc',
-  3: '45rtfgvb',
-  4: '67yuhjnm',
-  5: '8ik,',
-  6: '9ol.',
-  7: "0-=p[]\\;'/",
-  8: ' ',
-};
+/** The keys each finger presses, by Finger: left pinky to right pinky, then the thumb. */
+const FINGERS = ['`1qaz', '2wsx', '3edc', '45rtfgvb', '67yuhjnm', '8ik,', '9ol.', "0-=p[]\\;'/", ' '];
 
-const fingerOf = (base: string): Finger => {
-  for (const [finger, keys] of Object.entries(FINGERS)) {
-    if (keys.includes(base)) return Number(finger) as Finger;
-  }
-  throw new Error(`No finger assigned to key ${JSON.stringify(base)}`);
-};
-
-const KEYS = new Map<string, { key: Key; shifted: boolean }>();
-for (const [y, row] of ROWS.entries()) {
+const KEYS = new Map<string, Press>([[' ', { key: { base: ' ', x: 6.5, y: 4, finger: 8 }, shifted: false }]]);
+ROWS.forEach((row, y) =>
   [...row.base].forEach((base, i) => {
-    const key: Key = { base, x: row.offset + i, y, finger: fingerOf(base) };
+    const key: Key = { base, x: row.offset + i, y, finger: FINGERS.findIndex((keys) => keys.includes(base)) as Finger };
     KEYS.set(base, { key, shifted: false });
     KEYS.set(row.shifted[i]!, { key, shifted: true });
-  });
-}
-const SPACE: Key = { base: ' ', x: 6.5, y: 4, finger: 8 };
-KEYS.set(' ', { key: SPACE, shifted: false });
+  }),
+);
 
 /** Keyboard rows for drawing, base characters only. */
-export const KEYBOARD_ROWS: readonly { keys: readonly string[]; offset: number }[] = ROWS.map((r) => ({
-  keys: [...r.base],
-  offset: r.offset,
-}));
+export const KEYBOARD_ROWS: readonly { keys: readonly string[]; offset: number }[] = ROWS.map((r) => ({ keys: [...r.base], offset: r.offset }));
 
-export function lookupKey(char: string): { key: Key; shifted: boolean } | undefined {
-  return KEYS.get(char);
-}
+export const lookupKey = (char: string): Press | undefined => KEYS.get(char);
 
 /**
  * A character the US layout has no key for (é, £, a tab) is charged as a
  * shifted press of the key furthest from home, since it takes a dead key,
  * AltGr or a compose sequence; scoring never throws on text a user pastes.
  */
-export const OFF_MODEL_PRESS: { key: Key; shifted: boolean } = { key: KEYS.get('`')!.key, shifted: true };
-export const pressFor = (char: string): { key: Key; shifted: boolean } => KEYS.get(char) ?? OFF_MODEL_PRESS;
+export const OFF_MODEL_PRESS: Press = { key: KEYS.get('`')!.key, shifted: true };
+export const pressFor = (char: string): Press => KEYS.get(char) ?? OFF_MODEL_PRESS;
+
+export const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // Where each pinky rests on the home row.
 const PINKY_HOME = { 0: lookupKey('a')!.key, 7: lookupKey(';')!.key } as const;
@@ -89,25 +64,17 @@ export const PINKY_REACH = 1.3;
  */
 export function isPinkyStretch(char: string): boolean {
   const k = lookupKey(char)?.key;
-  if (!k || (k.finger !== 0 && k.finger !== 7)) return false;
-  const home = PINKY_HOME[k.finger];
-  return Math.hypot(k.x - home.x, k.y - home.y) > PINKY_REACH;
+  return !!k && (k.finger === 0 || k.finger === 7) && distance(k, PINKY_HOME[k.finger]) > PINKY_REACH;
 }
 
 // Where a pinky holds each Shift key: the part of the key next to "z" and next to "/".
 const SHIFT_KEYS = [
   { x: 1.25, y: 3 },
   { x: 12.25, y: 3 },
-] as const;
+];
 
 /** Furthest a key may be from a Shift key, in key widths, for one hand to hold Shift and press it. */
 export const ONE_HAND_SHIFT_REACH = 4;
-
-/** Distance in key widths from the nearer Shift key to the key that types `char`. */
-export function shiftDistance(char: string): number {
-  const k = pressFor(char).key;
-  return Math.min(...SHIFT_KEYS.map((s) => Math.hypot(k.x - s.x, k.y - s.y)));
-}
 
 /**
  * True for a shifted character one hand cannot type alone: its key is more
@@ -115,7 +82,8 @@ export function shiftDistance(char: string): number {
  * holding Shift cannot reach it. "Z", "Q", "!", "?" and ":" are in reach.
  */
 export function isFarShift(char: string): boolean {
-  return pressFor(char).shifted && shiftDistance(char) > ONE_HAND_SHIFT_REACH;
+  const { key, shifted } = pressFor(char);
+  return shifted && Math.min(...SHIFT_KEYS.map((s) => distance(key, s))) > ONE_HAND_SHIFT_REACH;
 }
 
 export const COST = {
@@ -128,7 +96,6 @@ export const COST = {
   shift: 1.0, // extra cost for a shifted character
 } as const;
 
-/** Cost of moving from one key to the next. Lower is faster. */
 const hand = (k: Key) => (k.finger <= 3 ? 'L' : k.finger <= 7 ? 'R' : 'T');
 
 /**
@@ -140,17 +107,36 @@ export function isRoll(a: Key, b: Key): boolean {
   return a !== b && a.y === b.y && Math.abs(a.x - b.x) === 1 && hand(a) === hand(b) && hand(a) !== 'T';
 }
 
+/** Cost of moving from one key to the next. Lower is faster. */
 export function transitionCost(a: Key, b: Key): number {
   if (a.finger === 8 || b.finger === 8) return COST.thumb;
   if (a === b) return COST.repeat;
   if (isRoll(a, b)) return COST.roll;
-  const dx = a.x - b.x;
-  const dy = a.y - b.y;
-  return (
-    Math.hypot(dx, dy) * COST.distance +
-    Math.abs(dy) * COST.rowChange +
-    (a.finger === b.finger ? COST.sameFinger : 0)
-  );
+  return distance(a, b) * COST.distance + Math.abs(a.y - b.y) * COST.rowChange + (a.finger === b.finger ? COST.sameFinger : 0);
+}
+
+/**
+ * The finger-to-finger moves in a run of keys (the thumb's are apart): how
+ * many, how far between them, and how many stay on one row, roll to the
+ * neighbouring key, or take one finger to another key.
+ */
+export function movesOf(keys: readonly Key[]) {
+  let travel = 0;
+  let moves = 0;
+  let sameRow = 0;
+  let sameFinger = 0;
+  let rolls = 0;
+  for (let i = 1; i < keys.length; i++) {
+    const a = keys[i - 1]!;
+    const b = keys[i]!;
+    if (a.finger === 8 || b.finger === 8) continue;
+    travel += distance(a, b);
+    moves++;
+    if (a.y === b.y) sameRow++;
+    if (isRoll(a, b)) rolls++;
+    else if (a !== b && a.finger === b.finger) sameFinger++;
+  }
+  return { travel, moves, sameRow, sameFinger, rolls };
 }
 
 export interface TypingProfile {
@@ -170,67 +156,37 @@ export interface TypingProfile {
 }
 
 export function typingProfile(text: string): TypingProfile {
-  const presses = [...text].map((c) => {
-    return pressFor(c);
-  });
-
-  let cost = 0;
-  let distance = 0;
-  let distanceCount = 0;
-  let sameRow = 0;
-  let rowPairs = 0;
-  let sameFinger = 0;
-  let rolls = 0;
-  for (let i = 1; i < presses.length; i++) {
-    const a = presses[i - 1]!.key;
-    const b = presses[i]!.key;
-    cost += transitionCost(a, b);
-    if (a.finger !== 8 && b.finger !== 8) {
-      distance += Math.hypot(a.x - b.x, a.y - b.y);
-      distanceCount++;
-      rowPairs++;
-      if (a.y === b.y) sameRow++;
-      if (isRoll(a, b)) rolls++;
-      else if (a !== b && a.finger === b.finger) sameFinger++;
-    }
-  }
+  const presses = [...text].map(pressFor);
+  const keys = presses.map((p) => p.key);
   const shiftPresses = presses.filter((p) => p.shifted).length;
-  cost += shiftPresses * COST.shift;
-
-  let caseChanges = 0;
-  let lastCase: 'upper' | 'lower' | undefined;
-  for (const c of text) {
-    const kind = c >= 'a' && c <= 'z' ? 'lower' : c >= 'A' && c <= 'Z' ? 'upper' : undefined;
-    if (!kind) continue;
-    if (lastCase && kind !== lastCase) caseChanges++;
-    lastCase = kind;
-  }
-
-  const transitions = Math.max(1, presses.length - 1);
+  let cost = 0;
+  for (let i = 1; i < keys.length; i++) cost += transitionCost(keys[i - 1]!, keys[i]!);
+  const { travel, moves, sameRow, sameFinger, rolls } = movesOf(keys);
+  const upper = [...text.replace(/[^a-zA-Z]/g, '')].map((c) => c < 'a');
   return {
-    averageCost: cost / transitions,
-    averageDistance: distanceCount ? distance / distanceCount : 0,
-    sameRowShare: rowPairs ? sameRow / rowPairs : 1,
+    averageCost: (cost + shiftPresses * COST.shift) / Math.max(1, presses.length - 1),
+    averageDistance: moves ? travel / moves : 0,
+    sameRowShare: moves ? sameRow / moves : 1,
     shiftPresses,
     sameFingerPairs: sameFinger,
-    rollShare: rowPairs ? rolls / rowPairs : 0,
-    caseChanges,
+    rollShare: moves ? rolls / moves : 0,
+    caseChanges: upper.filter((u, i) => i > 0 && u !== upper[i - 1]).length,
     rowsUsed: [...new Set(presses.map((p) => p.key.y))].sort(),
   };
 }
 
 /** Mean transition cost inside a single word. Used to rank the word pools. */
-export function wordCost(word: string): number {
-  return typingProfile(word).averageCost;
-}
+export const wordCost = (word: string): number => typingProfile(word).averageCost;
 
-const PRINTABLE = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i));
+/** The printable characters that pass `test`, as the keys sit on the keyboard, left to right ("T G B Y H N U J I", not "B G H I J N T U Y"): the order text names them in. */
+const printable = (test: (c: string) => boolean): readonly string[] =>
+  Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i))
+    .filter(test)
+    .sort((a, b) => pressFor(a).key.x - pressFor(b).key.x);
 const isSymbolChar = (c: string) => /[^A-Za-z0-9]/.test(c);
-/** As the keys sit on the keyboard, left to right ("T G B Y H N U J I", not "B G H I J N T U Y"): the order text names them in. */
-const keyboardOrder = (chars: string[]) => chars.sort((a, b) => pressFor(a).key.x - pressFor(b).key.x);
 /** Every printable symbol a pinky stretches for (isPinkyStretch), in keyboard order: for text that names them. */
-export const PINKY_STRETCH_SYMBOLS: readonly string[] = keyboardOrder(PRINTABLE.filter((c) => isSymbolChar(c) && isPinkyStretch(c)));
+export const PINKY_STRETCH_SYMBOLS = printable((c) => isSymbolChar(c) && isPinkyStretch(c));
 /** Every shifted symbol out of one hand's reach (isFarShift), in keyboard order. */
-export const FAR_SHIFT_SYMBOLS: readonly string[] = keyboardOrder(PRINTABLE.filter((c) => isSymbolChar(c) && isFarShift(c)));
+export const FAR_SHIFT_SYMBOLS = printable((c) => isSymbolChar(c) && isFarShift(c));
 /** Every capital letter out of one hand's reach while holding Shift, in keyboard order. */
-export const FAR_SHIFT_LETTERS: readonly string[] = keyboardOrder(PRINTABLE.filter((c) => /[A-Z]/.test(c) && isFarShift(c)));
+export const FAR_SHIFT_LETTERS = printable((c) => /[A-Z]/.test(c) && isFarShift(c));

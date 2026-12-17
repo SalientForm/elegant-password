@@ -2,15 +2,16 @@
 // have come from are secrets, so they live in sessionStorage: kept through
 // a refresh, gone when the tab closes. The stored outcome carries the key
 // of the inputs that made it, so on reload the app shows it again instead
-// of rolling fresh passwords.
+// of rolling fresh passwords. A batch under way is marked beside it, so a
+// tab that stopped while making one does not make it again on its own.
 
 import { SENTENCE_KINDS, type Outcome, type SentenceKind } from '../lib/engine';
 import type { GeneratedSentence, Suggestion } from '../lib/generate';
-import { isCriterionId, LEVELS, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
+import { isCriterionId, LEVELS, RUBRICS, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
 import { couldBeDrawn, ROLE_LABELS } from '../lib/generate';
 import { SLOT_LABELS } from '../lib/grammar';
 import { MAPPING_KIND_LABELS } from '../lib/twists';
-import { isBoolean, isFiniteNumber, isRecord, isString, readJson, removeKey, writeJson, type KeyValueStore } from './storage';
+import { isBoolean, isFiniteNumber, isRecord, isStoredHint, isStoredPassword, isString, keyOf, listOf, optional, readJson, removeKey, shape, writeJson, type Guard, type KeyValueStore } from './storage';
 
 export const SESSION_KEY = 'elegant-passwords:session:v1';
 
@@ -26,74 +27,43 @@ export interface StoredSession {
   edited?: string;
 }
 
-const isStringArray = (x: unknown): x is string[] => Array.isArray(x) && x.every(isString);
-const isLevel = (x: unknown) => isFiniteNumber(x) && Number.isInteger(x) && x >= 0 && x < LEVELS.length;
+const isStringArray = listOf(isString) as (x: unknown) => x is string[];
+const isLevel: Guard = (x) => isFiniteNumber(x) && Number.isInteger(x) && x >= 0 && x < LEVELS.length;
+/** A count Refresh adds one to: a whole number, and not so large that one more is the same number. */
+const isRound = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0;
 
 /** A swap as the card's "Why?" reads it: its word, its mapping (from, to, a known kind) and the text before and after. */
-const isTwist = (t: unknown): boolean =>
-  isRecord(t) &&
-  isFiniteNumber(t.wordIndex) &&
-  isString(t.before) &&
-  isString(t.after) &&
-  isRecord(t.mapping) &&
-  isString(t.mapping.from) &&
-  isString(t.mapping.to) &&
-  isString(t.mapping.kind) &&
-  Object.hasOwn(MAPPING_KIND_LABELS, t.mapping.kind);
+const isTwist = shape(['before', 'after'], ['wordIndex'], { mapping: shape(['from', 'to'], [], { kind: keyOf(MAPPING_KIND_LABELS) }) });
+
+/** Every criterion some mode scores: what a card's measurements hold, as a card shown in another typing mode is scored again from them. */
+const CRITERION_IDS = [...new Set(Object.values(RUBRICS).flatMap((rubric) => rubric.map((c) => c.id)))];
 
 /** The difficulty fields the badges and the rubric table read: every criterion and every measurement a finite number. */
-const isDifficulty = (d: unknown): boolean =>
-  isRecord(d) &&
-  isFiniteNumber(d.score) &&
-  isLevel(d.level) &&
-  isString(d.label) &&
-  (d.mode === undefined || TYPING_MODE_IDS.includes(d.mode as TypingMode)) && // a mode the core does not know has no rubric to show
-  Array.isArray(d.criteria) &&
-  d.criteria.every((c) => isRecord(c) && isString(c.id) && isCriterionId(c.id) && isFiniteNumber(c.value) && isLevel(c.level) && isFiniteNumber(c.points)) &&
-  isRecord(d.measurements) &&
-  Object.values(d.measurements).every(isFiniteNumber);
+const isDifficulty = shape(['label'], ['score'], {
+  level: isLevel,
+  mode: optional((m) => TYPING_MODE_IDS.includes(m as TypingMode)), // a mode the core does not know has no rubric to show
+  criteria: listOf(shape([], ['value', 'points'], { id: (id) => isString(id) && isCriterionId(id), level: isLevel })),
+  measurements: shape([], CRITERION_IDS),
+});
+
+/** The typing profile fields a card reads; a tampered or outdated record falls back instead of crashing a render. */
+const isTyping = shape([], ['shiftPresses', 'caseChanges', 'sameRowShare', 'averageDistance', 'sameFingerPairs'], { rowsUsed: listOf(isFiniteNumber) });
 
 /**
  * Every field a card reads, nested ones included, so a tampered or outdated
  * record is turned away here rather than crashing a render when "Why?" is
  * opened.
  */
-export function isSuggestion(x: unknown): x is Suggestion {
-  if (!isRecord(x)) return false;
-  return (
-    isString(x.password) &&
-    isString(x.hint) &&
-    Array.isArray(x.words) &&
-    x.words.every((w) => isRecord(w) && isString(w.text) && isString(w.original) && isString(w.slot) && Object.hasOwn(ROLE_LABELS, w.slot)) &&
-    isStringArray(x.steps) &&
-    Array.isArray(x.twists) &&
-    x.twists.every(isTwist) &&
-    isFiniteNumber(x.twistBits) &&
-    isFiniteNumber(x.twistOptions) &&
-    isString(x.separator) &&
-    isFiniteNumber(x.separatorOptions) &&
-    isFiniteNumber(x.separatorBits) &&
-    isFiniteNumber(x.bits) &&
-    isFiniteNumber(x.strength) &&
-    isFiniteNumber(x.raw) &&
-    isTyping(x.typing) &&
-    isDifficulty(x.difficulty) &&
-    isFiniteNumber(x.memorability) &&
-    Array.isArray(x.checks) &&
-    x.checks.every((c) => isRecord(c) && isString(c.rule) && isBoolean(c.met) && isString(c.how))
-  );
-}
-
-/** The typing profile fields a card reads; a tampered or outdated record falls back instead of crashing a render. */
-const isTyping = (t: unknown): boolean =>
-  isRecord(t) &&
-  Array.isArray(t.rowsUsed) &&
-  t.rowsUsed.every(isFiniteNumber) &&
-  isFiniteNumber(t.shiftPresses) &&
-  isFiniteNumber(t.caseChanges) &&
-  isFiniteNumber(t.sameRowShare) &&
-  isFiniteNumber(t.averageDistance) &&
-  isFiniteNumber(t.sameFingerPairs);
+export const isSuggestion = shape(['separator'], ['twistBits', 'twistOptions', 'separatorOptions', 'separatorBits', 'bits', 'strength', 'raw', 'memorability'], {
+  password: isStoredPassword,
+  hint: isStoredHint,
+  words: listOf(shape(['text', 'original'], [], { slot: keyOf(ROLE_LABELS) })),
+  steps: isStringArray,
+  twists: listOf(isTwist),
+  typing: isTyping,
+  difficulty: isDifficulty,
+  checks: listOf(shape(['rule', 'how'], [], { met: isBoolean })),
+}) as (x: unknown) => x is Suggestion;
 
 /**
  * A made-up sentence record's shape: all the outcome's own copy needs, as
@@ -108,25 +78,32 @@ export const isGeneratedSentence = (x: unknown): x is GeneratedSentence =>
   x.words.length > 0 &&
   x.words.length === x.slots.length;
 
+/** The plan as the bits panel reads it: every figure it formats a number, and what it only tests a yes or a no. */
+const isPlan = shape([], ['bits', 'lengthPenaltyBits', 'maxLength'], {
+  meetsTarget: isBoolean,
+  easeSwaps: optional(isBoolean),
+  shortest: optional(isBoolean),
+  breakdown: listOf(shape(['label'], ['poolSize', 'bits'])),
+});
+
+/** A batch that made passwords: all the page reads of it. The engine never returns one with no passwords, which the page would draw as nothing at all. */
+const isBatch = shape([], [], {
+  source: (s) => SENTENCE_KINDS.includes(s as SentenceKind),
+  separators: isStringArray,
+  suggestions: (list) => listOf(isSuggestion)(list) && (list as unknown[]).length > 0,
+  warnings: isStringArray,
+  generated: optional(isGeneratedSentence),
+  typedWords: optional(isStringArray),
+  plan: optional(isPlan),
+});
+
 export function isOutcome(x: unknown): x is Outcome {
   if (!isRecord(x)) return false;
-  if (x.ok === false) return isString(x.error);
-  if (x.ok !== true) return false;
-  return (
-    SENTENCE_KINDS.includes(x.source as SentenceKind) &&
-    isStringArray(x.separators) &&
-    Array.isArray(x.suggestions) &&
-    x.suggestions.every(isSuggestion) &&
-    isStringArray(x.warnings) &&
-    (x.generated === undefined || isGeneratedSentence(x.generated)) &&
-    (x.typedWords === undefined || isStringArray(x.typedWords)) &&
-    (x.plan === undefined ||
-      (isRecord(x.plan) && isFiniteNumber(x.plan.bits) && Array.isArray(x.plan.breakdown) && x.plan.breakdown.every((b) => isRecord(b) && isString(b.label) && isFiniteNumber(b.poolSize) && isFiniteNumber(b.bits))))
-  );
+  return x.ok === false ? isString(x.error) : x.ok === true && isBatch(x);
 }
 
 export function parseSession(raw: unknown): StoredSession | undefined {
-  if (!isRecord(raw) || !isString(raw.key) || !isFiniteNumber(raw.round)) return undefined;
+  if (!isRecord(raw) || !isString(raw.key) || !isRound(raw.round)) return undefined;
   if (raw.outcome !== null && !isOutcome(raw.outcome)) return undefined;
   // A made-up sentence that does not parse, or that the tool could not have drawn (a word off its slot's list, an
   // empty word, a shape it never makes), is dropped on its own, not repaired: the app draws a new one.
@@ -143,4 +120,23 @@ export function loadSession(store: KeyValueStore | undefined): StoredSession | u
   return session;
 }
 export const saveSession = (store: KeyValueStore | undefined, session: StoredSession) => writeJson(store, SESSION_KEY, session);
-export const clearSession = (store: KeyValueStore | undefined) => removeKey(store, SESSION_KEY);
+
+/**
+ * The mark on a batch being made: the key of its inputs, stored only while
+ * the engine has them. A load that finds it is in a tab that stopped in the
+ * middle of that batch (it crashed, ran out of memory or was closed), and
+ * making the same batch again may be what stops it, on every reload.
+ */
+export const RUNNING_KEY = 'elegant-passwords:running:v1';
+export const markRunning = (store: KeyValueStore | undefined, key: string) => writeJson(store, RUNNING_KEY, key);
+export const clearRunning = (store: KeyValueStore | undefined) => removeKey(store, RUNNING_KEY);
+export function loadRunning(store: KeyValueStore | undefined): string | undefined {
+  const raw = readJson(store, RUNNING_KEY);
+  return isString(raw) ? raw : undefined;
+}
+
+/** Forget the session: its record, and the mark on a batch it never finished. */
+export function clearSession(store: KeyValueStore | undefined): void {
+  removeKey(store, SESSION_KEY);
+  clearRunning(store);
+}
