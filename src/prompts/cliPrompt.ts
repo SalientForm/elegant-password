@@ -136,7 +136,7 @@ function examples(): string {
 function wizardExamples(): string {
   const answers = answersOf({ ...emptyModel(), typingMode: 'two-finger', site: siteName(DEFAULT_SITE_PRESET) });
   const review = formatReview(reviewLines(answers)).join('\n');
-  const separator = fieldShape(fieldNamed('separator')!, { ...noAnswers(), mode: 'ten-finger', site: 'no-spaces', optionsHow: 'each' }, () => undefined) as SelectShape<unknown>;
+  const separator = fieldShape(fieldNamed('separator')!, { ...noAnswers(), typingMode: 'ten-finger', site: 'no-spaces', options: {} }, () => undefined) as SelectShape<unknown>;
   const choices = separator.choices.map((c) => `- ${c.label}${c.blocked ? `: not allowed: ${c.blocked}` : ''}`).join('\n');
   return [
     `The review for Two-finger with the ${DEFAULT_SITE_PRESET.label} preset and the typing mode's options (the sample password under it is random):`,

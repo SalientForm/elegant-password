@@ -82,7 +82,6 @@ export interface Resolved {
   generation: GenerationSettings;
   typingMode: TypingMode;
   sort: SortOrder;
-  count: number;
   /** Where each field's value came from, by field name, plus "mode" for the typing mode. */
   sources: Record<string, Source>;
   /** What the rules text was read as, to say on stderr. */
@@ -104,10 +103,9 @@ export function resolve(file: Layer | undefined, flags: Layer, env: ResolveEnv):
   const { req, typingMode } = layered;
   // Output: what the flags state, else what the file does, else the default.
   const stated = (name: 'count' | 'sort') => flags.values[name] ?? file?.values[name];
-  const count = (stated('count')?.value as number | undefined) ?? (env.tty ? COUNT_AT_TERMINAL : COUNT_PIPED);
+  req.count = (stated('count')?.value as number | undefined) ?? (env.tty ? COUNT_AT_TERMINAL : COUNT_PIPED);
   const sort = (stated('sort')?.value as SortOrder | undefined) ?? DEFAULT_SORT;
   const sources: Record<string, Source> = { ...layered.sources, count: stated('count')?.source ?? { kind: 'terminal', tty: env.tty }, sort: stated('sort')?.source ?? { kind: 'default' } };
-  req.count = count;
 
   const notes = layered.rulesRead.map((r) => `Read the rules text (${describeSource(r.source)}) as: ${r.understood.join('; ')}.`);
   const warnings = layered.unused.filter((u) => isExplicit(u.source)).map((u) => unusedNote(describeSource(u.source), u, typingMode));
@@ -121,7 +119,6 @@ export function resolve(file: Layer | undefined, flags: Layer, env: ResolveEnv):
     },
     typingMode,
     sort,
-    count,
     sources,
     notes,
     warnings,

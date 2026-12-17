@@ -32,7 +32,7 @@ import { TARGET_LENGTH_RANGE } from './fromSentence';
 import { DEFAULT_REQUIREMENTS, STRENGTH_PRESETS as STRENGTH_PRESET_LIST, type GeneratedSentence, type RequirementCheck, type Requirements } from './generate';
 import { passwordScores } from './passwordScores';
 import { inputsFor, presentSuggestions, type GenerationSettings } from './pipeline';
-import { scoreReadings, type ScoreReadings } from './readings';
+import { scoreReadings, type Band, type Reading, type ScoreReadings } from './readings';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from './ruleText';
 import { rulesOf } from './sitePresets';
 import { DEFAULT_SORT } from './sort';
@@ -40,8 +40,7 @@ import { capitalise, sentenceProblem } from './text';
 import { MAX_COUNT, MAX_TARGET_BITS, MIN_COUNT } from './validation';
 
 export { CONFIG_VERSION };
-export type { Config, ConfigValue, RequirementCheck };
-export type { Band, Reading } from './readings';
+export type { Band, Config, ConfigValue, Reading, RequirementCheck };
 
 /** Freeze plain data all the way down: a caller cannot change the package's lists by accident. */
 function frozen<T>(value: T): T {

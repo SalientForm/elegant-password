@@ -22,9 +22,9 @@ describe('reqOf', () => {
   });
 
   it('takes the mode\'s preset when options follow it, or the options set', () => {
-    const preset = reqOf(answers({ mode: 'two-finger', site: 'typical-site', optionsHow: 'preset' }));
+    const preset = reqOf(answers({ typingMode: 'two-finger', site: 'typical-site', options: 'preset' }));
     expect(preset).toMatchObject(profileValues('two-finger', { allowSpaces: true }));
-    expect(reqOf(answers({ optionsHow: 'each', options: { swaps: 3 } })).twists).toBe(3);
+    expect(reqOf(answers({ options: { swaps: 3 } })).twists).toBe(3);
   });
 });
 
@@ -53,12 +53,12 @@ describe('the questions', () => {
   it('modes: all allowed while options are not chosen; with the preset, a mode whose preset contradicts the rules is not', () => {
     expect(modeShape(noAnswers(), none).choices.every((c) => !c.blocked)).toBe(true);
     // No symbols at all and one required: every preset still works, as they set no rules.
-    const shape = modeShape(answers({ site: 'typical-site', optionsHow: 'preset' }), none);
+    const shape = modeShape(answers({ site: 'typical-site', options: 'preset' }), none);
     expect(shape.choices.every((c) => !c.blocked)).toBe(true);
   });
 
   it('site presets: one that contradicts an option answered is not allowed, with why', () => {
-    const a = answers({ mode: 'ten-finger', optionsHow: 'each', options: { separator: ' ' } });
+    const a = answers({ typingMode: 'ten-finger', options: { separator: ' ' } });
     const shape = rulesHowShape(a, none);
     const noSpaces = shape.choices.find((c) => c.label === 'No spaces')!;
     expect(noSpaces.blocked).toBe('The separator is a space, but spaces are not allowed (from your answer for separator)');
@@ -68,7 +68,7 @@ describe('the questions', () => {
 
   it('options: the mode\'s preset is not allowed when it contradicts the rules', () => {
     // Only "!" allowed, and the separator a space the rules forbid would come from the preset; two-finger resolves it to Auto, so it fits.
-    const shape = optionsHowShape(answers({ mode: 'two-finger', site: 'no-spaces' }), none);
+    const shape = optionsHowShape(answers({ typingMode: 'two-finger', site: 'no-spaces' }), none);
     expect(shape.choices.find((c) => c.value === 'preset')!.blocked).toBeUndefined();
   });
 
@@ -86,7 +86,7 @@ describe('the questions', () => {
 
   it('counts: a count no sentence can be drawn for is allowed, with a warning', () => {
     // ";" is the only symbol and also the separator: it cannot close a drawn password, so only so many symbols can be drawn for.
-    const a = answers({ rules: { symbols: ';', 'max-length': 20 }, optionsHow: 'each', options: { separator: ';' } });
+    const a = answers({ rules: { symbols: ';', 'max-length': 20 }, options: { separator: ';' } });
     const shape = fieldShape(F('min-symbols'), a, none) as SelectShape<number>;
     expect(shape.choices.filter((c) => c.blocked)).toEqual([]);
     const warned = shape.choices.filter((c) => c.warning === DRAWING_WARNING).map((c) => c.value);
@@ -96,7 +96,7 @@ describe('the questions', () => {
   });
 
   it('reasons name the review line on the review, and the question before it', () => {
-    const a = answers({ site: 'no-spaces', optionsHow: 'each', options: {} });
+    const a = answers({ site: 'no-spaces', options: {} });
     const problems = problemsWith(withField(a, F('separator'), ' '));
     expect(reasonFor(problems, withField(a, F('separator'), ' '), ['separator'], none)).toBe('The separator is a space, but spaces are not allowed (from your answer for spaces)');
     expect(reasonFor(problems, withField(a, F('separator'), ' '), ['separator'], (f) => (f.name === 'spaces' ? 2 : undefined))).toBe('The separator is a space, but spaces are not allowed (see line 2)');
@@ -115,10 +115,10 @@ describe('number ranges', () => {
   const states: Answers[] = [
     noAnswers(),
     answers({ rules: { 'min-length': 30 } }),
-    answers({ rules: { 'max-length': 14 }, optionsHow: 'each', options: { 'made-up': 3, comfort: 'strict' } }),
+    answers({ rules: { 'max-length': 14 }, options: { 'made-up': 3, comfort: 'strict' } }),
     answers({ rules: { 'min-uppercase': 8, 'min-digits': 4, 'min-symbols': 8 } }),
-    answers({ site: 'typical-site', mode: 'quick', optionsHow: 'preset', rules: {} }),
-    answers({ rules: { symbols: ';', 'min-symbols': 3 }, optionsHow: 'each', options: { separator: ';' } }),
+    answers({ site: 'typical-site', typingMode: 'quick', options: 'preset', rules: {} }),
+    answers({ rules: { symbols: ';', 'min-symbols': 3 }, options: { separator: ';' } }),
   ];
 
   it('the binary search finds exactly the lengths a scan of every value finds: the allowed lengths are one unbroken range', () => {

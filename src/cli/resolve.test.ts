@@ -28,7 +28,6 @@ describe('resolve: the layers', () => {
 
   it('makes 1 password when output is piped, and says the default came from that', () => {
     const r = resolve(undefined, emptyLayer(), { tty: false });
-    expect(r.count).toBe(1);
     expect(r.generation.req.count).toBe(1);
     expect(r.sources.count).toEqual({ kind: 'terminal', tty: false });
   });
@@ -96,7 +95,6 @@ describe('resolve: the layers', () => {
   it('applies sentence options and output from the file, then the flags', () => {
     const r = resolve(fileLayer({ 'sentence.shrink': 'ends', 'output.count': 7, 'output.sort': 'strength' }), flagsLayer({ count: 2, padding: false }), tty);
     expect(r.generation.sentenceOptions).toMatchObject({ shrink: 'ends', padding: false });
-    expect(r.count).toBe(2);
     expect(r.generation.req.count).toBe(2);
     expect(r.sort).toBe('strength');
   });

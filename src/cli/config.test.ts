@@ -68,7 +68,7 @@ output:
     const r = resolve(layer, flagsLayer({}), { tty: true });
     expect(r.generation.req).toMatchObject({ minLength: 8, maxLength: 14, allowedSymbols: '!@#', twists: 3, separator: ' ' });
     expect(r.generation.mappingSettings).toEqual({ disabled: ['a>@'], custom: [{ from: 'cat', to: 'k@' }] });
-    expect(r.count).toBe(2);
+    expect(r.generation.req.count).toBe(2);
   });
 
   it('reads version 2 the same, the typing mode\'s source naming its key as the file has it', () => {

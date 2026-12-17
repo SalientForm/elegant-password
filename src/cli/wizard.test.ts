@@ -235,7 +235,7 @@ describe('tep config: Esc means back', () => {
 
 describe('tep config: what it writes', () => {
   it('leaves out the options the typing mode has no use for, so tep g never warns about its own file', async () => {
-    const answers = { ...answersOf({ typingMode: 'two-finger', site: 'typical-site', rules: {}, options: 'preset', sentence: {}, output: {} }), optionsHow: 'each' as const, options: {} };
+    const answers = { ...answersOf({ typingMode: 'two-finger', site: 'typical-site', rules: {}, options: 'preset', sentence: {}, output: {} }), options: {} };
     const model = modelOf(answers);
     expect(Object.keys(model.options)).not.toContain('avoid-pinky'); // two index fingers have no pinky to stretch
     expect(Object.keys(model.options)).toContain('comfort');
@@ -450,7 +450,7 @@ describe('tep config: an existing file', () => {
     expect(reviewLines(a).length).toBeGreaterThan(10);
     expect(drawProblems(g)).toEqual([]);
     expect(a.rules['max-length']).toBe(20);
-    expect(a.options.swaps).toBe(3);
+    expect(a.options).toMatchObject({ swaps: 3 });
   });
 });
 
