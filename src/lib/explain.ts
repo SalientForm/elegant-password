@@ -34,7 +34,7 @@ export function shiftReasons(password: string, words: readonly { text: string }[
     pos = i + w.text.length;
     if (/^[A-Z]$/.test(w.text)) initials++;
     else if (typed.length > 1 && /[A-Z]/.test(typed) && typed === typed.toUpperCase()) capsWords.push(typed);
-    else if (/^[A-Z][a-z]/.test(typed)) opening++;
+    else if (/^[A-Z]/.test(typed)) opening++; // "B2b" too: a digit after the capital
   }
   const reasons = [
     ...(initials ? [`${initials} capital initial${initials > 1 ? 's' : ''}`] : []),
@@ -64,11 +64,12 @@ export const capitalInitials = (words: Suggestion['words']) => words.filter((w) 
 /** The "Fast to type" lines, in the card's order. */
 export function typingLines(s: Pick<Suggestion, 'password' | 'words' | 'separator' | 'separatorOptions'> & { typing: TypingProfile }): string[] {
   const { typing, password } = s;
+  const why = typing.shiftPresses ? shiftReasons(password, s.words) : '';
   const letterRows = typing.rowsUsed.filter((r) => r > 0 && r < 4);
   return [
     typing.shiftPresses === 0
       ? 'All lowercase: no Shift key at all.'
-      : `${typing.shiftPresses} Shift press${typing.shiftPresses > 1 ? 'es' : ''} (${shiftReasons(password, s.words)}).${typing.caseChanges <= 1 ? ' Case never alternates.' : ` Capital initials flip the case ${typing.caseChanges} times.`}`,
+      : `${typing.shiftPresses} Shift press${typing.shiftPresses > 1 ? 'es' : ''}${why ? ` (${why})` : ''}.${typing.caseChanges <= 1 ? ' Case never alternates.' : ` Capital initials flip the case ${typing.caseChanges} times.`}`,
     `${Math.round(typing.sameRowShare * 100)}% of letter-to-letter moves stay on the same keyboard row.`,
     `Average reach is ${typing.averageDistance.toFixed(1)} key widths, with ${typing.sameFingerPairs} same-finger${typing.sameFingerPairs === 1 ? ' pair' : ' pairs'}.`,
     `Letters come from the ${letterRows.map((r) => ROW_NAMES[r]).join(', ')}${typing.rowsUsed.includes(0) ? ', plus short trips to the number row' : ''}.`,
