@@ -5,7 +5,7 @@
 
 import { parseArgs } from 'node:util';
 import { usageError } from './errors';
-import { closest } from '../lib/config/names';
+import { meant } from '../lib/config/names';
 
 export type ArgOptions = NonNullable<Parameters<typeof parseArgs>[0]>['options'];
 
@@ -36,10 +36,8 @@ export function parseCommandArgs(args: string[], options: ArgOptions, command: s
     const err = e as { code?: string; message: string };
     const flag = flagNamed(err.message) ?? '?';
     switch (err.code) {
-      case 'ERR_PARSE_ARGS_UNKNOWN_OPTION': {
-        const near = closest(flag, flagsOf(all).filter((f) => f.startsWith('--')));
-        throw usageError(`unknown flag ${flag}.${near ? ` Did you mean ${near}?` : ''}`, hint);
-      }
+      case 'ERR_PARSE_ARGS_UNKNOWN_OPTION':
+        throw usageError(`unknown flag ${flag}.${meant(flag, flagsOf(all).filter((f) => f.startsWith('--')))}`, hint);
       case 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE':
         throw usageError(/does not take an argument/.test(err.message) ? `${flag} takes no value.` : `${flag} needs a value.`, hint);
       case 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL': {

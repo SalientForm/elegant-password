@@ -115,7 +115,7 @@ export function generate(settings: Settings, request: GenerateRequest = {}): Out
       password: s.password,
       hint: s.hint,
       checks: s.checks.map((c) => ({ ...c })),
-      readings: scoreReadings({ strength: s.strength, raw: s.raw, difficulty: s.difficulty, memorability: s.memorability }),
+      readings: scoreReadings(s),
       bits: s.bits,
     }),
   );

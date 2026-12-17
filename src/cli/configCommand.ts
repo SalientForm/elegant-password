@@ -51,14 +51,8 @@ export async function configCommand(argv: string[], io: Io, hooks?: WizardHooks)
 
   const prompter = io.prompter();
   prompter.info(exists ? `Editing ${file}: every answer is below, ready to change.` : `Writing ${file}. Ctrl+C stops at any point without writing anything.`);
-  const wizard = new Wizard({
-    prompter,
-    file,
-    ...(hooks ? { hooks } : {}),
-    ...(exists
-      ? { confirmSave: () => prompter.confirm({ message: `Overwrite ${file}? Comments added to it by hand are not kept.`, initialValue: true }) }
-      : {}),
-  });
+  const confirmSave = exists ? () => prompter.confirm({ message: `Overwrite ${file}? Comments added to it by hand are not kept.`, initialValue: true }) : undefined;
+  const wizard = new Wizard({ prompter, file, hooks, confirmSave });
   const result = await wizard.run(start);
   if (result.kind === 'quit') {
     prompter.info('Quit; nothing was written.');

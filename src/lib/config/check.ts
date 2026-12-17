@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { mappingSettingsProblems, type MappingSettings } from '../mappingSettings';
 import { fieldsIn, parseValue, shownValue, type FieldGroup, type FieldOf } from './fields';
 import { emptyModel, type ConfigModel } from './model';
-import { APP_MODE_NAMES, closest, lookup, MODE_NAMES, SITE_NAMES, type Named } from './names';
+import { APP_MODE_NAMES, lookup, meant, MODE_NAMES, SITE_NAMES, type Named } from './names';
 import { CONFIG_VERSION, READ_VERSIONS, VERSIONS_READ } from './version';
 
 /** Where a problem is: ["rules", "max-length"], ["swaps", "custom", 1, "to"]; [] for the configuration as a whole. */
@@ -85,18 +85,21 @@ export function checkConfig<G extends string = never>(input: unknown, extra?: Ex
   }
 
   // The shape, with zod: which keys may be where, and which must be maps.
-  const section = (fields: readonly FieldOf[]) => z.strictObject(Object.fromEntries(fields.map((f) => [f.name, z.unknown().optional()]))).nullable();
+  const any = z.unknown().optional();
+  const keys = (names: readonly string[]) => Object.fromEntries(names.map((name) => [name, any]));
+  const section = (fields: readonly FieldOf[]) => z.strictObject(keys(fields.map((f) => f.name))).nullish();
+  const list = z.array(z.unknown()).nullish();
   const shape = z.strictObject({
-    version: z.unknown().optional(),
-    ...Object.fromEntries(modeKeys.map((key) => [key, z.unknown().optional()])),
-    site: z.unknown().optional(),
-    rules: section(fieldsIn('rules')).optional(),
-    options: z.unknown().optional(),
-    sentence: section(fieldsIn('sentence')).optional(),
-    swaps: z.strictObject({ off: z.array(z.unknown()).nullable().optional(), custom: z.array(z.unknown()).nullable().optional() }).nullable().optional(),
-    ...Object.fromEntries(Object.entries(extras).map(([name, fields]) => [name, section(fields).optional()])),
+    version: any,
+    ...keys(modeKeys),
+    site: any,
+    rules: section(fieldsIn('rules')),
+    options: any,
+    sentence: section(fieldsIn('sentence')),
+    swaps: z.strictObject({ off: list, custom: list }).nullish(),
+    ...Object.fromEntries(Object.entries(extras).map(([name, fields]) => [name, section(fields)])),
   });
-  const topKeys = [...Object.keys(shape.shape)];
+  const topKeys = Object.keys(shape.shape);
   const checked = shape.safeParse(shaped);
   if (!checked.success) {
     problems.push(...renamed);
@@ -220,10 +223,7 @@ export function valueAt(data: unknown, path: KeyPath): unknown {
   return value;
 }
 
-const unknownKey = (key: string, where: string, allowed: readonly string[]) => {
-  const near = closest(key, allowed);
-  return `unknown key "${key}" in ${where}.${near ? ` Did you mean ${near}?` : ''} The keys there are: ${allowed.join(', ')}.`;
-};
+const unknownKey = (key: string, where: string, allowed: readonly string[]) => `unknown key "${key}" in ${where}.${meant(key, allowed)} The keys there are: ${allowed.join(', ')}.`;
 
 /** What was found, as a message says it: "a list", "the text "one"", "12", "nothing". */
 function described(value: unknown): string {

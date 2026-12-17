@@ -10,9 +10,8 @@ import { DEFAULT_TYPING_MODE } from '../lib/difficulty';
 import { runInputs } from '../lib/engine';
 import { fitFixes } from '../lib/fitFixes';
 import { DEFAULT_SENTENCE_OPTIONS, type SentenceOptions } from '../lib/fromSentence';
-import type { Requirements } from '../lib/generate';
 import { DEFAULT_MAPPING_SETTINGS } from '../lib/mappingSettings';
-import { modeLabel, unusedIn } from '../lib/modeProfiles';
+import { modeLabel } from '../lib/modeProfiles';
 import { inputsFor, presentSuggestions } from '../lib/pipeline';
 import { scoreReadings } from '../lib/readings';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../lib/ruleText';
@@ -23,25 +22,30 @@ import type { ConfigModel } from './configModel';
 import {
   bitsShape,
   fieldShape,
+  kept,
   modeShape,
+  noAnswers,
   optionsHowShape,
   OTHER_BITS,
   outputHowShape,
+  presetReq,
   problemsWith,
-  reasonFor,
   reqOf,
   rulesHowShape,
   rulesOf,
+  unusedOptions,
   valueIn,
+  valuesOf,
+  whyNot,
   type Answers,
-  type Choice,
   type NumberShape,
+  type Question,
   type SelectShape,
   type TextShape,
   type Where,
 } from './constraints';
 import { CliError, EXIT, ISSUES } from './errors';
-import { COUNT_PIPED, describeValue, fieldNamed, fieldsIn, reqField, type CliField } from './fields';
+import { COUNT_PIPED, describeValue, fieldNamed, fieldsIn, type CliField } from './fields';
 import { Cancelled, type Prompter } from './io';
 import { explainProblem, explainWarning, FIT_FIXES_INTRO, fitFixLines, type Refer } from './messages';
 import { SITE_NAMES, siteName } from '../lib/config/names';
@@ -76,7 +80,8 @@ export interface ReviewLine {
   n: number;
   label: string;
   value: string;
-  edit: { kind: 'mode' } | { kind: 'rules-how' } | { kind: 'options-how' } | { kind: 'field'; field: CliField };
+  /** The question that changes it: the typing mode's, where the rules or the options come from, or one field's. */
+  edit: 'mode' | 'rules-how' | 'options-how' | CliField;
   /** The fields this line stands for, for naming it in reasons. */
   fields: string[];
 }
@@ -86,8 +91,10 @@ export function reviewLines(a: Answers): ReviewLine[] {
   const lines: Omit<ReviewLine, 'n'>[] = [];
   const req = reqOf(a);
   const value = (f: CliField) => describeValue(f, f.target.kind === 'req' ? req[f.target.key] : f.target.key === 'count' ? req.count : (a.output.sort ?? DEFAULT_SORT));
-  const mode = a.mode ?? DEFAULT_TYPING_MODE;
-  lines.push({ label: 'Typing mode', value: modeLabel(mode), edit: { kind: 'mode' }, fields: ['mode'] });
+  const names = (fields: readonly CliField[]) => fields.map((f) => f.name);
+  const fieldLine = (f: CliField, label = `  ${capitalise(f.label)}`, shown = value(f)) => ({ label, value: shown, edit: f, fields: [f.name] });
+  const mode = modeLabel(a.mode ?? DEFAULT_TYPING_MODE);
+  lines.push({ label: 'Typing mode', value: mode, edit: 'mode', fields: ['mode'] });
 
   const rules = fieldsIn('rules');
   const preset = a.site ? SITE_NAMES.find((s) => s.name === a.site)! : undefined;
@@ -95,27 +102,19 @@ export function reviewLines(a: Answers): ReviewLine[] {
   lines.push({
     label: 'Site rules',
     value: preset ? `${preset.label} (${preset.value.note})${ruleLines.length ? ', with:' : ''}` : 'set one by one:',
-    edit: { kind: 'rules-how' },
-    fields: rules.filter((f) => !ruleLines.includes(f)).map((f) => f.name),
+    edit: 'rules-how',
+    fields: names(rules.filter((f) => !ruleLines.includes(f))),
   });
-  for (const f of ruleLines) lines.push({ label: `  ${capitalise(f.label)}`, value: value(f), edit: { kind: 'field', field: f }, fields: [f.name] });
+  lines.push(...ruleLines.map((f) => fieldLine(f)));
 
   const options = fieldsIn('options');
-  const unused = new Set(unusedIn(mode).map((u) => reqField(u.key)!.name));
-  if (a.optionsHow === 'each') {
-    lines.push({ label: 'Options', value: 'set one by one:', edit: { kind: 'options-how' }, fields: options.filter((f) => unused.has(f.name)).map((f) => f.name) });
-    for (const f of options.filter((x) => !unused.has(x.name))) lines.push({ label: `  ${capitalise(f.label)}`, value: value(f), edit: { kind: 'field', field: f }, fields: [f.name] });
-  } else {
-    const summary = options
-      .filter((f) => !unused.has(f.name))
-      .map((f) => `${f.label} ${value(f)}`)
-      .join(', ');
-    lines.push({ label: 'Options', value: `the ${modeLabel(mode)} preset: ${summary}`, edit: { kind: 'options-how' }, fields: options.map((f) => f.name) });
-  }
-  for (const f of fieldsIn('output')) lines.push({ label: capitalise(f.name === 'count' ? 'count' : f.label), value: f.name === 'count' && !('count' in a.output) ? `${value(f)} at a terminal, ${COUNT_PIPED} when piped` : value(f), edit: { kind: 'field', field: f }, fields: [f.name] });
+  const unused = unusedOptions(a);
+  const used = options.filter((f) => !unused.has(f.name));
+  if (a.optionsHow === 'each') lines.push({ label: 'Options', value: 'set one by one:', edit: 'options-how', fields: names(options.filter((f) => unused.has(f.name))) }, ...used.map((f) => fieldLine(f)));
+  else lines.push({ label: 'Options', value: `the ${mode} preset: ${used.map((f) => `${f.label} ${value(f)}`).join(', ')}`, edit: 'options-how', fields: names(options) });
+  for (const f of fieldsIn('output')) lines.push(fieldLine(f, capitalise(f.name === 'count' ? 'count' : f.label), f.name === 'count' && !('count' in a.output) ? `${value(f)} at a terminal, ${COUNT_PIPED} when piped` : value(f)));
   return lines.map((l, i) => ({ ...l, n: i + 1 }));
 }
-
 
 /** The review's lines as shown: number, label and value in columns, a value that runs past `width` wrapped under its column. */
 export function formatReview(lines: ReviewLine[], width = Number.POSITIVE_INFINITY): string[] {
@@ -137,21 +136,22 @@ export function reviewPrompt(count: number, noteWidth: number): string {
   return full.length + 3 <= noteWidth + 6 ? full : `Change a line (1-${count}), s save, q quit`;
 }
 
+/** Text after its lead ("Warning: ", an indent), wrapped to `width` with the lines after the first under the text. */
+const hang = (lead: string, text: string, width: number) => wrapHanging(lead + text, width, lead.length);
+
 /** Where each field is on the review screen. */
 const whereIn = (lines: ReviewLine[]): Where => ({ lineOf: (f) => lines.find((l) => l.fields.includes(f.name))?.n });
 const BEFORE_REVIEW: Where = { lineOf: () => undefined };
 
 /** Preserve explicit options from the loaded file, including overrides hidden by this mode. */
 export function modelOf(a: Answers): ConfigModel {
-  const mode = a.mode ?? DEFAULT_TYPING_MODE;
-  const unused = new Set(unusedIn(mode).map((u) => reqField(u.key)!.name));
-  const req = reqOf(a);
+  const unused = unusedOptions(a);
   return {
     appMode: a.appMode ?? DEFAULT_APP_MODE,
-    typingMode: mode,
+    typingMode: a.mode ?? DEFAULT_TYPING_MODE,
     ...(a.site ? { site: a.site } : {}),
     rules: a.site ? { ...a.rules } : rulesOf(a),
-    options: a.optionsHow === 'each' ? Object.fromEntries(fieldsIn('options').filter((f) => !unused.has(f.name) || a.loadedOptions?.includes(f.name)).map((f) => [f.name, req[f.target.key as keyof Requirements]])) : 'preset',
+    options: a.optionsHow === 'each' ? valuesOf(fieldsIn('options').filter((f) => !unused.has(f.name) || a.loadedOptions?.includes(f.name)), reqOf(a)) : 'preset',
     sentence: { ...a.sentence },
     ...(a.swaps ? { swaps: a.swaps } : {}),
     output: { ...a.output },
@@ -163,25 +163,18 @@ export function answersOf(model: ConfigModel): Answers {
   const a: Answers = {
     mode: model.typingMode ?? DEFAULT_TYPING_MODE,
     ...(model.appMode ? { appMode: model.appMode } : {}),
-    rules: {},
+    ...(model.site ? { site: model.site } : {}),
+    rules: { ...(model.site ? {} : rulesOf({ ...noAnswers(), site: DEFAULT_SITE })), ...model.rules },
     rulesAnswered: true,
+    optionsHow: model.options === 'preset' ? 'preset' : 'each',
     options: {},
     output: { ...model.output },
     sentence: { ...model.sentence },
     ...(model.swaps ? { swaps: model.swaps } : {}),
   };
-  if (model.site) {
-    a.site = model.site;
-    a.rules = { ...model.rules };
-  } else {
-    a.rules = { ...rulesOf({ ...a, rules: {}, site: DEFAULT_SITE }), ...model.rules };
-  }
-  if (model.options === 'preset') a.optionsHow = 'preset';
-  else {
-    a.optionsHow = 'each';
-    const preset = reqOf({ ...a, optionsHow: 'preset' });
+  if (model.options !== 'preset') {
     a.loadedOptions = Object.keys(model.options);
-    a.options = { ...Object.fromEntries(fieldsIn('options').map((f) => [f.name, preset[f.target.key as keyof Requirements]])), ...model.options };
+    a.options = { ...valuesOf(fieldsIn('options'), presetReq(a)), ...model.options };
   }
   return a;
 }
@@ -200,74 +193,57 @@ export class Wizard {
 
   /** Ask everything, from the start or from a loaded file, then review until saved or quit. */
   async run(start?: Answers): Promise<WizardResult> {
-    let a: Answers;
-    if (!start) a = await this.firstPass({ rules: {}, rulesAnswered: false, options: {}, output: {}, sentence: {} });
-    else a = await this.repair(start);
-    return this.review(a);
+    return this.review(start ? await this.repair(start) : await this.firstPass(noAnswers()));
   }
 
   // ------------------------------------------------------------ asking
 
-  /** The bug message, said the moment a contradiction gets through a question. */
-  private bug(a: Answers, label: string, chosen: string, where: Where, own: string[] = []) {
-    const problems = problemsWith(a);
-    this.p.error(
-      `${label}: ${chosen} contradicts your other answers: ${reasonFor(problems, a, own, where)}. ` +
-        `This is a bug in tep: the question should not have offered it. Please report it at ${ISSUES}. Pick something else.`,
-    );
+  /**
+   * The answers with a question's answer taken. One that lets a contradiction through is refused with the bug
+   * message, said at once, and nothing is returned: the question is asked again without it.
+   */
+  private take<T>(a: Answers, shape: Question<T>, value: T, shown: string, where: Where): Answers | undefined {
+    const next = shape.apply(a, value);
+    const why = whyNot(next, shape.own ?? [], where);
+    if (why === undefined) return next;
+    this.p.error(`${shape.message}: ${shown} contradicts your other answers: ${why}. This is a bug in tep: the question should not have offered it. Please report it at ${ISSUES}. Pick something else.`);
+    return undefined;
   }
 
   /**
    * Ask a select, keeping what it shapes: a question left with one allowed
-   * choice is stated, not asked; one with none is a bug. Answers that let a
-   * contradiction through are refused at once and the question asked again.
+   * choice is stated, not asked; one with none is a bug.
    */
-  private async select<T>(a: Answers, shape: SelectShape<T>, where: Where, opts: { review?: boolean } = {}): Promise<{ answers: Answers; value: T }> {
-    const excluded: { value: T; reason: string }[] = [];
+  private async select<T>(a: Answers, shape: SelectShape<T>, where: Where, review = false): Promise<{ answers: Answers; value: T }> {
+    const excluded = new Set<T>();
     for (;;) {
-      const choices: Choice<T>[] = shape.choices.map((c) => {
-        const ex = excluded.find((e) => e.value === c.value);
-        return ex ? { ...c, blocked: ex.reason } : c;
-      });
+      const choices = shape.choices.map((c) => (excluded.has(c.value) ? { ...c, blocked: 'it contradicts your other answers (a bug in tep)' } : c));
       const allowed = choices.filter((c) => !c.blocked);
       if (!allowed.length) throw this.deadEnd(shape.message, choices);
-      if (allowed.length === 1 && choices.length > 1 && !opts.review) {
-        const only = allowed[0]!;
+      const only = allowed.length === 1 && choices.length > 1 && !review ? allowed[0]! : undefined;
+      if (only) {
         const why = choices.find((c) => c.blocked)?.blocked;
         this.p.info(`${shape.message}: ${only.label}, the only choice left${why ? `: the others are ruled out (${lowerFirst(why)})` : ''}.`);
-        return this.accept(a, shape, only.value, only.label, where);
       }
-      const initial = allowed.some((c) => c.value === shape.initial) ? shape.initial : allowed[0]!.value;
-      const value = await this.p.select<T>({
-        message: shape.message,
-        options: choices.map((c) => ({
-          value: c.value,
-          label: c.label,
-          ...(c.blocked ? { hint: `not allowed: ${c.blocked}`, disabled: true } : c.warning ? { hint: `warning: ${c.warning}` } : c.hint ? { hint: c.hint } : {}),
-        })),
-        ...(initial !== undefined ? { initialValue: initial } : {}),
-      });
-      const chosen = choices.find((c) => c.value === value)!;
-      const next = shape.apply(a, value);
-      if (problemsWith(next).length) {
-        this.bug(next, shape.message, chosen.label, where, shape.own);
-        excluded.push({ value, reason: 'it contradicts your other answers (a bug in tep)' });
-        continue;
-      }
-      return { answers: next, value };
+      const value = only
+        ? only.value
+        : await this.p.select<T>({
+            message: shape.message,
+            options: choices.map((c) => ({
+              value: c.value,
+              label: c.label,
+              ...(c.blocked ? { hint: `not allowed: ${c.blocked}`, disabled: true } : c.warning ? { hint: `warning: ${c.warning}` } : c.hint ? { hint: c.hint } : {}),
+            })),
+            initialValue: allowed.some((c) => c.value === shape.initial) ? shape.initial : allowed[0]!.value,
+          });
+      const answers = this.take(a, shape, value, choices.find((c) => c.value === value)!.label, where);
+      if (answers) return { answers, value };
+      if (only) throw this.deadEnd(shape.message, []);
+      excluded.add(value);
     }
   }
 
-  private accept<T>(a: Answers, shape: SelectShape<T>, value: T, label: string, where: Where) {
-    const next = shape.apply(a, value);
-    if (problemsWith(next).length) {
-      this.bug(next, shape.message, label, where, shape.own);
-      throw this.deadEnd(shape.message, []);
-    }
-    return { answers: next, value };
-  }
-
-  private deadEnd(message: string, choices: Choice<unknown>[]) {
+  private deadEnd(message: string, choices: { label: string; blocked?: string }[]) {
     return new CliError(EXIT.unexpected, `"${message}" has no answer that fits the others. This is a bug in tep.`, [
       ...choices.filter((c) => c.blocked).map((c) => `${c.label}: ${c.blocked}`),
       `Please report it at ${ISSUES}. Nothing was written.`,
@@ -278,40 +254,32 @@ export class Wizard {
     if (shape.min > shape.max) throw this.deadEnd(shape.message, []);
     const excluded = new Set<number>();
     for (;;) {
-      if (shape.min === shape.max && !excluded.has(shape.min)) {
-        this.p.info(`${shape.message}: ${shape.min}, the only value that fits${shape.above ? ` (${lowerFirst(shape.above)})` : shape.below ? ` (${lowerFirst(shape.below)})` : ''}.`);
-        const next = shape.apply(a, shape.min);
-        if (!problemsWith(next).length) return next;
-        this.bug(next, shape.message, String(shape.min), where, shape.own);
-        throw this.deadEnd(shape.message, []);
-      }
-      const raw = await this.p.text({
-        message: `${shape.message} (${shape.min}-${shape.max})`,
-        ...(shape.initial !== undefined ? { initialValue: String(shape.initial) } : {}),
-        validate: (v) => {
-          const t = v.trim();
-          if (!/^\d+$/.test(t)) return `Type a whole number from ${shape.min} to ${shape.max}.`;
-          const n = Number(t);
-          if (n < shape.limits.min || n > shape.limits.max) return `${n} is out of range: it must be from ${shape.min} to ${shape.max}.`;
-          if (n < shape.min || n > shape.max) {
-            // The reason for the value typed, not for the value just outside the range, so no number the user never typed is quoted.
-            const tried = shape.apply(a, n);
-            const problems = problemsWith(tried);
-            const why = problems.length ? lowerFirst(reasonFor(problems, tried, shape.own ?? [], where)) : undefined;
-            return n < shape.min ? `${n} is too low${why ? `: ${why}` : ''}. The lowest that fits is ${shape.min}.` : `${n} is too high${why ? `: ${why}` : ''}. The highest that fits is ${shape.max}.`;
-          }
-          if (excluded.has(n)) return `${n} contradicts your other answers (a bug in tep); pick another.`;
-          return undefined;
-        },
-      });
+      const only = shape.min === shape.max && !excluded.has(shape.min);
+      if (only) this.p.info(`${shape.message}: ${shape.min}, the only value that fits${shape.above ? ` (${lowerFirst(shape.above)})` : shape.below ? ` (${lowerFirst(shape.below)})` : ''}.`);
+      const raw = only
+        ? String(shape.min)
+        : await this.p.text({
+            message: `${shape.message} (${shape.min}-${shape.max})`,
+            initialValue: String(shape.initial),
+            validate: (v) => {
+              const t = v.trim();
+              if (!/^\d+$/.test(t)) return `Type a whole number from ${shape.min} to ${shape.max}.`;
+              const n = Number(t);
+              if (n < shape.limits.min || n > shape.limits.max) return `${n} is out of range: it must be from ${shape.min} to ${shape.max}.`;
+              if (n < shape.min || n > shape.max) {
+                // The reason for the value typed, not for the value just outside the range, so no number the user never typed is quoted.
+                const why = whyNot(shape.apply(a, n), shape.own ?? [], where);
+                const because = why ? `: ${lowerFirst(why)}` : '';
+                return n < shape.min ? `${n} is too low${because}. The lowest that fits is ${shape.min}.` : `${n} is too high${because}. The highest that fits is ${shape.max}.`;
+              }
+              return excluded.has(n) ? `${n} contradicts your other answers (a bug in tep); pick another.` : undefined;
+            },
+          });
       const n = Number(raw.trim());
-      const next = shape.apply(a, n);
-      if (problemsWith(next).length) {
-        this.bug(next, shape.message, String(n), where, shape.own);
-        excluded.add(n);
-        continue;
-      }
-      return next;
+      const next = this.take(a, shape, n, String(n), where);
+      if (next) return next;
+      if (only) throw this.deadEnd(shape.message, []);
+      excluded.add(n);
     }
   }
 
@@ -320,17 +288,13 @@ export class Wizard {
     for (;;) {
       const raw = await this.p.text({
         message: shape.message,
-        ...(shape.initial !== undefined ? { initialValue: shape.initial } : {}),
-        ...(shape.placeholder ? { placeholder: shape.placeholder } : {}),
+        initialValue: shape.initial,
+        placeholder: shape.placeholder,
         validate: (v) => (excluded.has(v) ? 'That contradicts your other answers (a bug in tep); type something else.' : shape.validate(v)),
       });
-      const next = shape.apply(a, raw);
-      if (problemsWith(next).length) {
-        this.bug(next, shape.message, `"${raw}"`, where, shape.own);
-        excluded.add(raw);
-        continue;
-      }
-      return next;
+      const next = this.take(a, shape, raw, `"${raw}"`, where);
+      if (next) return next;
+      excluded.add(raw);
     }
   }
 
@@ -338,7 +302,7 @@ export class Wizard {
   private async field(a: Answers, f: CliField, where: Where, defaults: Record<string, unknown> = {}, review = false, from = 'the file'): Promise<Answers> {
     const shape = this.shapeField(f, a, where, defaults);
     const wanted = defaults[f.name];
-    if (wanted !== undefined && !(f.name in (f.group === 'rules' ? a.rules : f.group === 'options' ? a.options : a.output))) {
+    if (wanted !== undefined && !(f.name in kept(a, f))) {
       const reason =
         shape.kind === 'number'
           ? typeof wanted === 'number' && (wanted < shape.min || wanted > shape.max)
@@ -354,12 +318,8 @@ export class Wizard {
     }
     if (shape.kind === 'number') return this.number(a, shape, where);
     if (shape.kind === 'text') return this.text(a, shape, where);
-    const r = await this.select(a, shape, where, { review });
-    if (f.name === 'strength' && r.value === OTHER_BITS) {
-      const current = reqOf(a).targetBits;
-      return this.number(a, bitsShape(current), where);
-    }
-    return r.answers;
+    const r = await this.select(a, shape, where, review);
+    return f.name === 'strength' && r.value === OTHER_BITS ? this.number(a, bitsShape(reqOf(a).targetBits), where) : r.answers;
   }
 
   // ------------------------------------------------------------ the first pass
@@ -382,9 +342,8 @@ export class Wizard {
   /** Where the site's rules come from, and then any rule to ask. */
   private async askRules(a: Answers, where: Where, defaults: Record<string, unknown> = {}): Promise<Answers> {
     const r = await this.select(a, rulesHowShape(a, where), where);
-    const how = r.value;
-    if (how.kind === 'site') return r.answers;
-    if (how.kind === 'paste') return this.paste(r.answers, where);
+    if (r.value.kind === 'site') return r.answers;
+    if (r.value.kind === 'paste') return this.paste(r.answers, where);
     return this.askEachRule({ ...r.answers, site: undefined, rules: {} }, where, defaults);
   }
 
@@ -412,15 +371,14 @@ export class Wizard {
     const parsed = parseRuleText(text);
     // What the text does not say stays as it was: the rules so far, or the Typical site's before any.
     const from = a.site || Object.keys(a.rules).length ? a : { ...a, site: DEFAULT_SITE, rules: {} };
-    const merged = mergeParsedRules(reqOf(from), parsed).rules;
-    const values: Record<string, unknown> = Object.fromEntries(fieldsIn('rules').map((f) => [f.name, merged[f.target.key as keyof Requirements]]));
+    const values = valuesOf(fieldsIn('rules'), mergeParsedRules(reqOf(from), parsed).rules);
     this.p.info(`Read as: ${parsed.understood.join('; ')}.`);
     // What the text says that the tool cannot keep is dropped, and said, never applied cut down.
     if (parsed.unsupported.length) this.p.warn(`Dropped, as this tool cannot keep ${parsed.unsupported.length === 1 ? 'it' : 'them'}: ${parsed.unsupported.join('; ')}.`);
     const next: Answers = { ...a, site: undefined, rules: values, rulesAnswered: true };
-    const problems = problemsWith(next);
-    if (!problems.length) return next;
-    this.p.warn(`Those rules do not fit together: ${reasonFor(problems, next, [], where)}. Asking each rule, starting from what the text said where that fits; a rule that cannot be kept is named as it is dropped.`);
+    const why = whyNot(next, [], where);
+    if (why === undefined) return next;
+    this.p.warn(`Those rules do not fit together: ${why}. Asking each rule, starting from what the text said where that fits; a rule that cannot be kept is named as it is dropped.`);
     return this.askEachRule({ ...a, site: undefined, rules: {} }, where, values, 'the pasted rules');
   }
 
@@ -428,11 +386,8 @@ export class Wizard {
     const r = await this.select(a, optionsHowShape(a, where), where);
     let x = r.answers;
     if (r.value === 'preset') return x;
-    const unused = new Set(unusedIn(x.mode ?? DEFAULT_TYPING_MODE).map((u) => reqField(u.key)!.name));
-    for (const f of fieldsIn('options')) {
-      if (unused.has(f.name)) continue;
-      x = await this.field(x, f, where, defaults);
-    }
+    const unused = unusedOptions(x);
+    for (const f of fieldsIn('options')) if (!unused.has(f.name)) x = await this.field(x, f, where, defaults);
     return x;
   }
 
@@ -444,12 +399,10 @@ export class Wizard {
     if (!problems.length) return a;
     const rulesAlone: Answers = { ...a, optionsHow: undefined, options: {} };
     const stage = problemsWith(rulesAlone).length ? 'rules' : 'options';
-    const where = whereIn(reviewLines(a));
-    const e = explainProblem(problems[0]!, reqOf(a), { source: (f) => ({ kind: 'wizard', line: where.lineOf(f) ?? 0, label: f.label }) });
+    const e = explainProblem(problems[0]!, reqOf(a), this.refer(reviewLines(a)));
     this.p.warn(`${this.opts.file} contradicts itself: ${e.title} Asking the ${stage === 'rules' ? 'site\'s rules' : 'options'} again, starting from the file's values where they fit.`);
     const defaults = stage === 'rules' ? { ...rulesOf(a), ...a.options } : { ...a.options };
-    const start: Answers = stage === 'rules' ? { ...a, site: undefined, rules: {}, rulesAnswered: false, optionsHow: undefined, options: {} } : { ...a, optionsHow: undefined, options: {} };
-    return this.firstPass(start, stage, defaults);
+    return this.firstPass(stage === 'rules' ? { ...rulesAlone, site: undefined, rules: {}, rulesAnswered: false } : rulesAlone, stage, defaults);
   }
 
   // ------------------------------------------------------------ review
@@ -466,22 +419,22 @@ export class Wizard {
     const req = reqOf(a);
     const refer = this.refer(lines);
     const sample = this.sample(a, refer);
+    const warn = (title: string, fix: string) => body.push('', ...hang('Warning: ', title, width), ...hang('  ', fix, width));
     // No sentence can be drawn for these answers: not a contradiction, since tep draws the nearest and fits it.
     // When even the nearest cannot be fitted, the problem below says so and what to change instead.
     for (const problem of sample.ok ? drawProblems(req) : []) {
       const e = explainProblem(problem, req, refer);
-      body.push('', ...wrapHanging(`Warning: no sentence tep draws fits these answers, so the nearest is drawn and fitted to them. ${e.title}`, width, 'Warning: '.length), ...wrapHanging(`  ${e.fix}`, width, 2));
+      warn(`no sentence tep draws fits these answers, so the nearest is drawn and fitted to them. ${e.title}`, e.fix);
     }
     for (const w of warningsOf(req)) {
       const e = explainWarning(w, req, refer);
-      body.push('', ...wrapHanging(`Warning: ${e.title}`, width, 'Warning: '.length), ...wrapHanging(`  ${e.fix}`, width, 2));
+      warn(e.title, e.fix);
     }
-    const dropped = (a.dropped ?? []).filter((d) => valueIn(a, fieldNamed(d.field)!) !== d.value);
-    for (const d of dropped) {
+    for (const d of a.dropped ?? []) {
       const f = fieldNamed(d.field)!;
-      body.push('', ...wrapHanging(`Dropped: ${f.label} ${describeValue(f, d.value)} (${d.from} asked for it): ${lowerFirst(d.reason)}.`, width, 'Dropped: '.length));
+      if (valueIn(a, f) !== d.value) body.push('', ...hang('Dropped: ', `${f.label} ${describeValue(f, d.value)} (${d.from} asked for it): ${lowerFirst(d.reason)}.`, width));
     }
-    if (sample.ok) body.push('', ...wrapHanging(`Sample: ${sample.password}   ${sample.badges}`, width, 'Sample: '.length), ...wrapHanging(`        hint: ${sample.hint}`, width, '        hint: '.length));
+    if (sample.ok) body.push('', ...hang('Sample: ', `${sample.password}   ${sample.badges}`, width), ...hang('        hint: ', sample.hint, width));
     else body.push('', ...this.failureLines(sample, width));
     this.p.note(body.join('\n'), `Your answers, for ${this.opts.file}`);
   }
@@ -489,8 +442,8 @@ export class Wizard {
   /** Why no password can be made, and the lines to change: the review's problem, and the refusal to save. */
   private failureLines(f: Failed, width: number): string[] {
     return [
-      ...wrapHanging(`Problem: tep g can make no passwords from these answers. ${f.error}`, width, 'Problem: '.length),
-      ...(f.fixes.length ? [...wrapHanging(`  ${FIT_FIXES_INTRO}`, width, 2), ...f.fixes.flatMap((l) => wrapHanging(`    ${l}`, width, 4))] : []),
+      ...hang('Problem: ', `tep g can make no passwords from these answers. ${f.error}`, width),
+      ...(f.fixes.length ? [...hang('  ', FIT_FIXES_INTRO, width), ...f.fixes.flatMap((l) => hang('    ', l, width))] : []),
     ];
   }
 
@@ -512,7 +465,7 @@ export class Wizard {
       return failed;
     }
     const [s] = presentSuggestions(outcome.suggestions, a.mode ?? DEFAULT_TYPING_MODE, (a.output.sort as SortOrder | undefined) ?? DEFAULT_SORT);
-    return { ok: true, password: s!.password, hint: s!.hint, badges: badges(scoreReadings({ strength: s!.strength, raw: s!.raw, difficulty: s!.difficulty, memorability: s!.memorability }), PLAIN) };
+    return { ok: true, password: s!.password, hint: s!.hint, badges: badges(scoreReadings(s!), PLAIN) };
   }
 
   private async review(start: Answers): Promise<WizardResult> {
@@ -541,11 +494,10 @@ export class Wizard {
       }
       if (choice === 'q') return { kind: 'quit' };
       if (choice === 's') {
-        const problems = problemsWith(a);
-        if (problems.length) {
+        const why = whyNot(a, [], whereIn(lines));
+        if (why !== undefined) {
           // Every question kept this from happening; if it did, saving it would write a contradiction.
-          const where = whereIn(lines);
-          this.p.error(`Not saved: ${reasonFor(problems, a, [], where)}. This is a bug in tep; please report it at ${ISSUES}. Change one of the lines named.`);
+          this.p.error(`Not saved: ${why}. This is a bug in tep; please report it at ${ISSUES}. Change one of the lines named.`);
           continue;
         }
         // A file tep g makes no passwords from is not worth writing: the review has said why, and which lines to change.
@@ -569,62 +521,41 @@ export class Wizard {
   /** Change one review line: its question again, shaped by every other line. */
   private async edit(a: Answers, line: ReviewLine, lines: ReviewLine[]): Promise<Answers> {
     const where = whereIn(lines);
-    const blocked = (shape: SelectShape<unknown>, current: unknown) => {
+    const blocked = <T>(shape: SelectShape<T>, current: unknown) => {
       const others = shape.choices.filter((c) => c.value !== current);
       return others.length > 0 && others.every((c) => c.blocked) ? others[0]!.blocked : undefined;
     };
-    const holdIt = (reason: string) => this.p.warn(`Line ${line.n} cannot be changed: every other choice contradicts another line. ${reason}. Change that line first.`);
+    /** The line stays as it is, with why. */
+    const holdIt = (reason: string) => {
+      this.p.warn(`Line ${line.n} cannot be changed: every other choice contradicts another line. ${reason}. Change that line first.`);
+      return a;
+    };
 
-    switch (line.edit.kind) {
-      case 'mode': {
-        const shape = modeShape(a, where) as SelectShape<unknown>;
-        const why = blocked(shape, a.mode ?? DEFAULT_TYPING_MODE);
-        if (why) {
-          holdIt(why);
-          return a;
+    if (line.edit === 'mode') {
+      const shape = modeShape(a, where);
+      const why = blocked(shape, a.mode ?? DEFAULT_TYPING_MODE);
+      if (why) return holdIt(why);
+      let next = (await this.select(a, shape, where, true)).answers;
+      if (next.optionsHow === 'each' && next.mode !== a.mode) {
+        const presetShape = optionsHowShape(next, where, true);
+        const preset = presetShape.choices.find((c) => c.value === 'preset')!;
+        if (preset.blocked) this.p.info(`The ${modeLabel(next.mode!)} preset does not fit these rules (${lowerFirst(preset.blocked)}), so your options stay as they are.`);
+        else if (await this.p.confirm({ message: `Take the ${modeLabel(next.mode!)} preset for the options? It replaces the options you set one by one.`, initialValue: false })) {
+          next = presetShape.apply(next, 'preset');
         }
-        const r = await this.select(a, shape, where, { review: true });
-        let next = r.answers;
-        if (next.optionsHow === 'each' && next.mode !== a.mode) {
-          const presetShape = optionsHowShape(next, where, true);
-          const preset = presetShape.choices.find((c) => c.value === 'preset')!;
-          if (preset.blocked) this.p.info(`The ${modeLabel(next.mode!)} preset does not fit these rules (${lowerFirst(preset.blocked)}), so your options stay as they are.`);
-          else if (await this.p.confirm({ message: `Take the ${modeLabel(next.mode!)} preset for the options? It replaces the options you set one by one.`, initialValue: false })) {
-            next = presetShape.apply(next, 'preset');
-          }
-        }
-        return next;
       }
-      case 'rules-how': {
-        const shape = rulesHowShape(a, where);
-        const r = await this.select(a, shape, where, { review: true });
-        if (r.value.kind === 'paste') return this.paste(r.answers, where);
-        return r.answers;
-      }
-      case 'options-how': {
-        const shape = optionsHowShape(a, where, true);
-        return (await this.select(a, shape, where, { review: true })).answers;
-      }
-      case 'field': {
-        const f = line.edit.field;
-        const shape = this.shapeField(f, a, where);
-        if (shape.kind === 'select') {
-          const why = blocked(shape, shape.initial);
-          if (why) {
-            holdIt(why);
-            return a;
-          }
-        }
-        if (shape.kind === 'number' && shape.min === shape.max) {
-          holdIt(shape.above ?? shape.below ?? 'Nothing else fits');
-          return a;
-        }
-        return this.field(a, f, where, {}, true);
-      }
+      return next;
     }
+    if (line.edit === 'rules-how') {
+      const r = await this.select(a, rulesHowShape(a, where), where, true);
+      return r.value.kind === 'paste' ? this.paste(r.answers, where) : r.answers;
+    }
+    if (line.edit === 'options-how') return (await this.select(a, optionsHowShape(a, where, true), where, true)).answers;
+    const shape = this.shapeField(line.edit, a, where);
+    const why = shape.kind === 'select' ? blocked(shape, shape.initial) : shape.kind === 'number' && shape.min === shape.max ? (shape.above ?? shape.below ?? 'Nothing else fits') : undefined;
+    return why ? holdIt(why) : this.field(a, line.edit, where, {}, true);
   }
 }
-
 
 /** The command to run once a file is saved. */
 export const runHint = (file: string) => (file === 'tep.yml' ? 'tep g' : `tep g -c ${file}`);

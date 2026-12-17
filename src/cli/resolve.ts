@@ -5,14 +5,12 @@
 // terminal, and its own words for what the layering found. Nothing is
 // fixed to fit: what contradicts itself is reported by the caller, in full.
 
-import { emptyLayer as coreEmptyLayer, layerSettings, type Layer as CoreLayer, type RulesTextRefusal, type Sourced as CoreSourced } from '../lib/config/resolve';
+import { emptyLayer as coreEmptyLayer, layerSettings, unusedNote, type Layer as CoreLayer, type RulesTextRefusal, type Sourced as CoreSourced } from '../lib/config/resolve';
 import type { TypingMode } from '../lib/difficulty';
-import { modeLabel } from '../lib/modeProfiles';
 import type { GenerationSettings } from '../lib/pipeline';
 import { DEFAULT_SORT, type SortOrder } from '../lib/sort';
-import { lowerFirst } from '../lib/text';
 import { usageError } from './errors';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, describeValue, fieldsIn } from './fields';
+import { COUNT_AT_TERMINAL, COUNT_PIPED } from './fields';
 import { describeSource, isExplicit, type Given, type Source } from './sources';
 
 export type Sourced<T> = CoreSourced<T, Source>;
@@ -46,30 +44,15 @@ export function resolve(file: Layer | undefined, flags: Layer, env: ResolveEnv):
   const layered = layerSettings<Given>(file, flags);
   if (!layered.ok) throw refused(layered.refused);
   const { req, typingMode } = layered;
-  const sources: Record<string, Source> = { ...layered.sources, count: { kind: 'terminal', tty: env.tty }, sort: { kind: 'default' } };
-
-  // Output: the file first, the flags over it.
-  let sort: SortOrder = DEFAULT_SORT;
-  let count = env.tty ? COUNT_AT_TERMINAL : COUNT_PIPED;
-  for (const layer of [file, flags]) {
-    if (!layer) continue;
-    for (const f of fieldsIn('output')) {
-      const v = layer.values[f.name];
-      if (!v) continue;
-      if (f.target.kind === 'output' && f.target.key === 'count') count = v.value as number;
-      else sort = v.value as SortOrder;
-      sources[f.name] = v.source;
-    }
-  }
+  // Output: what the flags state, else what the file does, else the default.
+  const stated = (name: 'count' | 'sort') => flags.values[name] ?? file?.values[name];
+  const count = (stated('count')?.value as number | undefined) ?? (env.tty ? COUNT_AT_TERMINAL : COUNT_PIPED);
+  const sort = (stated('sort')?.value as SortOrder | undefined) ?? DEFAULT_SORT;
+  const sources: Record<string, Source> = { ...layered.sources, count: stated('count')?.source ?? { kind: 'terminal', tty: env.tty }, sort: stated('sort')?.source ?? { kind: 'default' } };
   req.count = count;
 
   const notes = layered.rulesRead.map((r) => `Read the rules text (${describeSource(r.source)}) as: ${r.understood.join('; ')}.`);
-  const warnings = layered.unused
-    .filter((u) => isExplicit(u.source))
-    .map(
-      (u) =>
-        `${describeSource(u.source)} sets ${u.field.label} to ${describeValue(u.field, u.value)}, which ${modeLabel(typingMode)} typing has no use for (${lowerFirst(u.reason.replace(/\.$/, ''))}). It still shapes the passwords as set.`,
-    );
+  const warnings = layered.unused.filter((u) => isExplicit(u.source)).map((u) => unusedNote(describeSource(u.source), u, typingMode));
 
   return {
     generation: {

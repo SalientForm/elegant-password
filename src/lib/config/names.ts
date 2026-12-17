@@ -45,6 +45,12 @@ export function closest(input: string, candidates: readonly string[]): string | 
   return best !== undefined && bestD <= Math.max(1, Math.floor(Math.max(typed.length, best.length) / 3)) ? best : undefined;
 }
 
+/** " Did you mean x?" for the candidate `input` is most likely a slip for, after `lead`; nothing when none is close. */
+export const meant = (input: string, candidates: readonly string[], lead = ' ') => {
+  const near = closest(input, candidates);
+  return near ? `${lead}Did you mean ${near}?` : '';
+};
+
 export interface Named<T> {
   name: string;
   /** Other names that mean the same. */
@@ -74,11 +80,9 @@ export function lookup<T>(what: string, names: readonly Named<T>[], input: strin
   const typed = input.trim().toLowerCase();
   const hit = names.find((n) => n.name === typed || n.aliases.includes(typed));
   if (hit) return { ok: true, value: hit.value, name: hit.name };
-  const all = names.flatMap((n) => [n.name, ...n.aliases]);
-  const near = closest(typed, all);
   return {
     ok: false,
-    error: `"${input}" is not ${/^[aeiou]/.test(what) ? 'an' : 'a'} ${what}. The ${what}s are: ${names.map((n) => (n.aliases.length ? `${n.name} (or ${n.aliases.join(', ')})` : n.name)).join(', ')}.${near ? ` Did you mean ${near}?` : ''}`,
+    error: `"${input}" is not ${/^[aeiou]/.test(what) ? 'an' : 'a'} ${what}. The ${what}s are: ${names.map((n) => (n.aliases.length ? `${n.name} (or ${n.aliases.join(', ')})` : n.name)).join(', ')}.${meant(typed, names.flatMap((n) => [n.name, ...n.aliases]))}`,
   };
 }
 

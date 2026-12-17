@@ -4,9 +4,9 @@
 // result's settings are opaque: they go to `generate`.
 
 import { checkConfig, type KeyPath } from '../config/check';
-import { describeValue, formatValue, keyPath, reqField } from '../config/fields';
+import { formatValue, keyPath, reqField } from '../config/fields';
 import { configToJson, type Config, type ConfigValue } from '../config/json';
-import { changedOptions, emptyLayer, layerSettings, configLayer } from '../config/resolve';
+import { changedOptions, emptyLayer, layerSettings, configLayer, unusedNote } from '../config/resolve';
 import { configToText } from '../config/text';
 import { configFromYaml as readYaml } from '../config/yaml';
 import { configProblems, drawProblems, warningsOf } from '../consistency';
@@ -14,10 +14,8 @@ import type { TypingMode } from '../difficulty';
 import type { SentenceOptions } from '../fromSentence';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../generate';
 import type { MappingSettings } from '../mappingSettings';
-import { modeLabel } from '../modeProfiles';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../ruleText';
 import { rulesOf } from '../sitePresets';
-import { lowerFirst } from '../text';
 
 /** A problem or a warning: the config keys it is about ("rules.max-length"), none for the configuration as a whole, and why. */
 export interface Message {
@@ -82,12 +80,7 @@ export function resolveConfig(config: unknown): Resolved {
   const warnings: Message[] = [
     ...drawProblems(req).map((p) => ({ keys: keysOf(p.fields), message: `No sentence the tool draws fits these rules exactly, so generate draws the nearest one and fits it. ${p.message}` })),
     ...warningsOf(req).map((w) => ({ keys: keysOf(['targetBits', 'maxLength']), message: w.message })),
-    ...layered.unused
-      .filter((u) => u.source.kind === 'key')
-      .map((u) => ({
-        keys: [keyPath(u.field)],
-        message: `${keyPath(u.field)} sets ${u.field.label} to ${describeValue(u.field, u.value)}, which ${modeLabel(typingMode)} typing has no use for (${lowerFirst(u.reason.replace(/\.$/, ''))}). It still shapes the passwords as set.`,
-      })),
+    ...layered.unused.filter((u) => u.source.kind === 'key').map((u) => ({ keys: [keyPath(u.field)], message: unusedNote(keyPath(u.field), u, typingMode) })),
   ];
   const notes = (config as { version?: unknown }).version === 1 ? ['This is a version 1 configuration: its mode was read as typing-mode. Written again, it is version 2.'] : [];
   const settings: SettingsData = { req, sentenceOptions: layered.sentenceOptions, mappingSettings: layered.mappingSettings, typingMode };
