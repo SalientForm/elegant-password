@@ -8,10 +8,10 @@ import { ZXCVBN_LABELS } from '../catalog/schema';
 import { catalog, derived } from './catalog';
 import { difficultyIn, typingModeLabel, type Difficulty, type TypingMode } from './difficulty';
 import { bands, difficultyAlone, scoreCold } from './score';
-import { plain } from './messages';
+import { formatNumber, plain } from './messages';
 import { rawBits, strengthBits } from './strength';
-import { wordList } from './text';
-import type { ZxcvbnLabel } from './zxcvbnReading';
+import { lowerCase, wordList } from './text';
+import type { ZxcvbnLabel, ZxcvbnReading } from './zxcvbnReading';
 
 /** zxcvbn's four words, weakest first: the reading's crack time (zxcvbnBand) picks one. */
 export { ZXCVBN_LABELS };
@@ -19,6 +19,12 @@ export const isZxcvbnLabel = (x: unknown): x is ZxcvbnLabel => (ZXCVBN_LABELS as
 
 /** zxcvbn's four words in the app's colour bands (scoring.json): strong and good green, weak yellow, very weak red. */
 export const zxcvbnBands = (): Readonly<Record<ZxcvbnLabel, Band>> => catalog().shared.scoring.zxcvbn.bands;
+
+/** zxcvbn's word for a reading, as the app says it ("very weak"). */
+export const zxcvbnWord = (label: ZxcvbnLabel): string => plain(`core.zxcvbn.word.${label.replace(' ', '-')}`);
+
+/** One line for a reading: "zxcvbn: strong (centuries to crack)". The crack time is zxcvbn's own words, in English. */
+export const zxcvbnLine = (r: Pick<ZxcvbnReading, 'label' | 'crackTime'>) => plain('core.zxcvbn.line', { word: zxcvbnWord(r.label), crackTime: r.crackTime });
 
 /** The crack times each word covers (scoring.json), weakest first. */
 export const zxcvbnLevels = (): Readonly<Record<ZxcvbnLabel, string>> =>
@@ -84,7 +90,7 @@ export interface ScoreReadings {
 // key widths", "100 billion guesses", "a, b and c".
 
 /** A count as it reads in a sentence: a word up to the language's last number word, twelve ("three", "six"), figures above ("65"). */
-export const numberWord = (n: number) => catalog().language.language.numberWords[n] ?? n.toLocaleString('en');
+export const numberWord = (n: number) => catalog().language.language.numberWords[n] ?? formatNumber(n);
 
 /** The language's words for large figures, largest first (language.json). */
 const scales = () => catalog().language.language.scales;
@@ -92,13 +98,14 @@ const scales = () => catalog().language.language.scales;
 /** A large figure in words: "10", "100,000", "100 billion". */
 export function largeNumber(n: number): string {
   const scale = scales().find(({ size }) => n >= size);
-  return scale ? `${(n / scale.size).toLocaleString('en')} ${scale.word}` : n.toLocaleString('en');
+  return scale ? plain('core.number.scaled', { n: n / scale.size, scale: scale.word }) : formatNumber(n);
 }
 
 /** Items joined as in a sentence: "a", "a and b", "a, b and c". */
 export const andList = (items: readonly string[]) => wordList(items, 'and');
 
-export const READING_LABELS = { strength: 'Strength', raw: 'Raw', difficulty: 'Difficulty', memorability: 'Memorability' } as const;
+/** Each badge's word: "Strength", "Raw", "Difficulty", "Memorability". */
+export const readingLabel = (reading: keyof ScoreReadings): string => plain(`core.reading.${reading}.label`);
 
 /** The badges in the order they are shown. */
 export const READING_ORDER = ['strength', 'raw', 'difficulty', 'memorability'] as const satisfies readonly (keyof ScoreReadings)[];
@@ -118,32 +125,30 @@ export function scoreReadings({
   const shown = Math.round(strength);
   return {
     strength: {
-      label: READING_LABELS.strength,
+      label: readingLabel('strength'),
       value: String(shown),
       band: strengthLevel(shown),
-      text: `Strength ${shown} bits, ${strengthWord(shown)}: for an attacker who knows English and the usual habits but not this tool; from the password alone`,
+      text: plain('core.reading.strength.text', { bits: shown, word: strengthWord(shown) }),
     },
     raw: {
-      label: READING_LABELS.raw,
+      label: readingLabel('raw'),
       value: String(Math.round(raw)),
       band: null,
-      text: `Raw ${Math.round(raw)} bits: brute force over the characters used, a repeated character counted once; what a naive meter reads`,
+      text: plain('core.reading.raw.text', { bits: Math.round(raw) }),
     },
     difficulty: {
-      label: READING_LABELS.difficulty,
+      label: readingLabel('difficulty'),
       value: String(difficulty.score),
       band: difficultyBand(difficulty.level),
       level: difficulty.level,
-      text: `Difficulty ${difficulty.score}, ${difficulty.label.toLowerCase()} (${typingModeLabel(difficulty.mode).toLowerCase()})`,
+      text: plain('core.reading.difficulty.text', { score: difficulty.score, level: lowerCase(difficulty.label), mode: lowerCase(typingModeLabel(difficulty.mode)) }),
     },
     memorability: {
-      label: READING_LABELS.memorability,
+      label: readingLabel('memorability'),
       value: memorability === undefined ? 'n/a' : String(memorability),
       band: memorability === undefined ? null : memorabilityLevel(memorability),
       text:
-        memorability === undefined
-          ? 'Memorability needs a hint: it measures how closely the password still looks like its sentence'
-          : `Memorability ${memorability} of 100: how closely it still looks like its hint`,
+        memorability === undefined ? plain('core.reading.memorability.noHint') : plain('core.reading.memorability.text', { score: memorability }),
     },
   };
 }
@@ -161,15 +166,15 @@ export function crackEstimates(bits: number): { scenario: string; guessesPerSeco
 const UNITS = Object.entries({ year: 365.25 * 24 * 3600, day: 24 * 3600, hour: 3600, minute: 60, second: 1 });
 
 export function formatDuration(seconds: number): string {
-  if (seconds < 1) return 'instantly';
+  if (seconds < 1) return plain('core.duration.instantly');
   const [unit, size] = UNITS.find(([, s]) => seconds >= s)!;
   const n = seconds / size;
   // Years from the smallest large figure up (a million) read in its words: "3 billion years".
   const scale = unit === 'year' ? scales().find((s) => n >= s.size) : undefined;
   if (scale) {
     const v = n / scale.size;
-    return `${v >= 1000 ? v.toExponential(1) : Math.round(v)} ${scale.word} years`;
+    return plain('core.duration.scaledYears', { n: v >= 1000 ? v.toExponential(1) : Math.round(v), scale: scale.word });
   }
   const rounded = n < 10 ? Math.round(n * 10) / 10 : Math.round(n);
-  return `${rounded.toLocaleString('en')} ${unit}${rounded === 1 ? '' : 's'}`;
+  return plain(`core.duration.${unit}`, { n: rounded });
 }

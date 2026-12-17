@@ -17,7 +17,7 @@ import { commonPasswordCount, commonPasswordProblem, commonRank } from './common
 import { comforts, type Comfort } from './grammar';
 import { lookupKey } from './keyboard';
 import { plain } from './messages';
-import { capitalise, plural, wordList } from './text';
+import { andEach, capitalise } from './text';
 
 /** The requirement fields, in the form's order: the code reads each one. */
 export { REQUIREMENT_KEYS };
@@ -156,16 +156,22 @@ export function ignoredSymbols(allowedSymbols: string): string[] {
   return [...new Set(allowedSymbols)].filter((c) => !isSymbol(c) || !lookupKey(c));
 }
 
-/** Why a separator cannot be used, or undefined when it can. 'auto' and '' (none) always can. */
-export function separatorProblem(separator: string, req: Pick<Requirements, 'allowSpaces' | 'allowedSymbols'>): string | undefined {
+/**
+ * Why a separator cannot be used, and whether the rules rule it out (`allowed` false: a space or symbol they do not
+ * allow) or it could never be one; undefined when it can be used. 'auto' and '' (none) always can.
+ */
+function separatorIssue(separator: string, req: Pick<Requirements, 'allowSpaces' | 'allowedSymbols'>): { message: string; notAllowed: boolean } | undefined {
   if (separator === 'auto' || separator === '') return undefined;
-  if ([...separator].length !== 1) return 'The separator must be a single character.';
-  if (separator === ' ') return req.allowSpaces ? undefined : 'Space is chosen as the separator, but spaces are not allowed.';
-  if (!isSymbol(separator)) return 'The separator must be a symbol or a space, not a letter or digit.';
-  if (!lookupKey(separator)) return `"${separator}" is not on a standard keyboard.`;
-  if (![...req.allowedSymbols].includes(separator)) return `"${separator}" is chosen as the separator, but it is not an allowed symbol.`;
+  if ([...separator].length !== 1) return { message: plain('core.separator.notOneCharacter'), notAllowed: false };
+  if (separator === ' ') return req.allowSpaces ? undefined : { message: plain('core.separator.spaceNotAllowed'), notAllowed: true };
+  if (!isSymbol(separator)) return { message: plain('core.separator.notSymbol'), notAllowed: false };
+  if (!lookupKey(separator)) return { message: plain('core.separator.offKeyboard', { separator }), notAllowed: false };
+  if (![...req.allowedSymbols].includes(separator)) return { message: plain('core.separator.notAllowed', { separator }), notAllowed: true };
   return undefined;
 }
+
+/** Why a separator cannot be used, or undefined when it can. 'auto' and '' (none) always can. */
+export const separatorProblem = (separator: string, req: Pick<Requirements, 'allowSpaces' | 'allowedSymbols'>): string | undefined => separatorIssue(separator, req)?.message;
 
 export const countUpper = (text: string) => text.replace(/[^A-Z]/g, '').length;
 export const countLower = (text: string) => text.replace(/[^a-z]/g, '').length;
@@ -177,22 +183,30 @@ export type CountKey = 'minUppercase' | 'minLowercase' | 'minDigits' | 'minSymbo
 export interface MustContain {
   key: CountKey;
   label: string;
-  /** One of what it counts: "uppercase letter". */
-  one: string;
   max: number;
   count: (text: string) => number;
 }
 
-/** The "must contain" counts, in form order: the field, its label, one of what it counts, its most, and the count in a text. */
+/**
+ * A count of what a "must contain" field counts, as a message says it, by
+ * the field: `count` "3 uppercase letters" (or "1 uppercase letter"), `a`
+ * "an uppercase letter" for one and "3 uppercase letters" for more, `rule`
+ * the check's "Uppercase letter" or "At least 3 uppercase letters",
+ * `atMost` the fix "require at most 1 uppercase letter" (or "require no
+ * uppercase letters").
+ */
+export const countWords = (key: CountKey, form: 'count' | 'a' | 'rule' | 'atMost', n: number): string => plain(`core.kind.${key}.${form}`, { n });
+
+/** The "must contain" counts, in form order: the field, its label, its most, and the count in a text. */
 export const mustContain = (): readonly MustContain[] =>
   derived('validation.mustContain', (c) => {
     const labels = fieldLabels();
     const { maxUppercase, maxLowercase, maxSymbols } = c.shared.limits;
     return [
-      { key: 'minUppercase', label: capitalise(labels.minUppercase), one: 'uppercase letter', max: maxUppercase, count: countUpper },
-      { key: 'minLowercase', label: capitalise(labels.minLowercase), one: 'lowercase letter', max: maxLowercase, count: countLower },
-      { key: 'minDigits', label: capitalise(labels.minDigits), one: 'digit', max: c.language.grammar.maxDigits, count: countDigits },
-      { key: 'minSymbols', label: capitalise(labels.minSymbols), one: 'symbol', max: maxSymbols, count: countSymbols },
+      { key: 'minUppercase', label: capitalise(labels.minUppercase), max: maxUppercase, count: countUpper },
+      { key: 'minLowercase', label: capitalise(labels.minLowercase), max: maxLowercase, count: countLower },
+      { key: 'minDigits', label: capitalise(labels.minDigits), max: c.language.grammar.maxDigits, count: countDigits },
+      { key: 'minSymbols', label: capitalise(labels.minSymbols), max: maxSymbols, count: countSymbols },
     ];
   });
 
@@ -231,18 +245,18 @@ export function ruleProblems(req: Requirements): RuleProblem[] {
   const labels = fieldLabels();
   const must = mustContain();
   const add = (code: RuleProblemCode, message: string, ...fields: (keyof Requirements)[]) => out.push({ code, fields, message });
-  /** Whether a field is a whole number in its range; when not, the problem that says so, the field named as `subject`. */
-  const inRange = (key: keyof Requirements, lo: number, hi: number, subject = capitalise(labels[key])) => {
+  /** Whether a field is a whole number in its range; when not, the problem that says so, the field named by its label or, with `the`, as "the" label. */
+  const inRange = (key: keyof Requirements, lo: number, hi: number, the = false) => {
     const ok = whole(req[key], lo, hi);
-    if (!ok) add('range', `${subject} must be a whole number from ${lo} to ${hi}.`, key);
+    if (!ok) add('range', the ? plain('core.rules.rangeThe', { label: labels[key], lo, hi }) : plain('core.rules.range', { label: capitalise(labels[key]), lo, hi }), key);
     return ok;
   };
 
   // Length.
-  const minOk = inRange('minLength', L.minLength, L.maxLength, `The ${labels.minLength}`);
-  const maxOk = inRange('maxLength', L.minLength, L.maxLength, `The ${labels.maxLength}`);
+  const minOk = inRange('minLength', L.minLength, L.maxLength, true);
+  const maxOk = inRange('maxLength', L.minLength, L.maxLength, true);
   if (minOk && maxOk && req.minLength > req.maxLength) {
-    add('min-above-max', `The minimum length (${req.minLength}) is above the maximum (${req.maxLength}).`, 'minLength', 'maxLength');
+    add('min-above-max', plain('core.rules.minAboveMax', { min: req.minLength, max: req.maxLength }), 'minLength', 'maxLength');
   }
 
   // Must contain: each count in range (the first that is not is the one named), and together within the maximum (one character can meet only one of them).
@@ -250,38 +264,32 @@ export function ruleProblems(req: Requirements): RuleProblem[] {
     const needed = must.filter(({ key }) => req[key] > 0);
     const sum = needed.reduce((n, { key }) => n + req[key], 0);
     if (sum > req.maxLength) {
-      add('counts-exceed-max', `${needed.map(({ key, one }) => plural(req[key], one)).join(' + ')} need at least ${sum} characters, more than the maximum of ${req.maxLength}.`, 'maxLength', ...needed.map(({ key }) => key));
+      add('counts-exceed-max', plain('core.rules.countsExceedMax', { counts: needed.map(({ key }) => countWords(key, 'count', req[key])).join(' + '), sum, max: req.maxLength }), 'maxLength', ...needed.map(({ key }) => key));
     }
   }
 
   // Site allows: required symbols need at least one the tool can type.
-  if (typeof req.allowedSymbols !== 'string') add('range', `The ${labels.allowedSymbols} must be text.`, 'allowedSymbols');
+  if (typeof req.allowedSymbols !== 'string') add('range', plain('core.rules.notText', { label: labels.allowedSymbols }), 'allowedSymbols');
   else if (whole(req.minSymbols, 1, L.maxSymbols) && allowedSymbolSet(req).length === 0) {
-    const listed = req.allowedSymbols.trim() ? ` (none of ${req.allowedSymbols.trim()} is a keyboard symbol)` : '';
-    add(
-      'symbols-none-allowed',
-      `${req.minSymbols === 1 ? 'A symbol is' : `${req.minSymbols} symbols are`} required, but no symbols are allowed${listed}. ` +
-        `List the symbols the site accepts, or untick ${capitalise(labels.minSymbols)} under Must contain.`,
-      'allowedSymbols',
-      'minSymbols',
-    );
+    const listed = req.allowedSymbols.trim();
+    const params = { n: req.minSymbols, label: capitalise(labels.minSymbols), symbols: listed };
+    add('symbols-none-allowed', plain(listed ? 'core.rules.symbolsNoneAllowedListed' : 'core.rules.symbolsNoneAllowed', params), 'allowedSymbols', 'minSymbols');
   }
 
   // Strength and comfort.
   if (!(typeof req.targetBits === 'number' && req.targetBits >= 0 && req.targetBits <= L.maxTargetBits)) {
-    add('range', `The ${labels.targetBits} must be from 0 to ${L.maxTargetBits} bits.`, 'targetBits');
+    add('range', plain('core.rules.targetBits', { label: labels.targetBits, max: L.maxTargetBits }), 'targetBits');
   }
-  if (!comforts().includes(req.comfort)) add('range', `${capitalise(labels.comfort)} must be ${wordList(comforts())}.`, 'comfort');
+  if (!comforts().includes(req.comfort)) add('range', plain('core.rules.comfort', { label: capitalise(labels.comfort), comforts: comforts() }), 'comfort');
 
   // Style.
-  if (typeof req.separator !== 'string') add('separator-invalid', `The ${labels.separator} must be text.`, 'separator');
+  if (typeof req.separator !== 'string') add('separator-invalid', plain('core.rules.notText', { label: labels.separator }), 'separator');
   else if (typeof req.allowedSymbols === 'string') {
-    const problem = separatorProblem(req.separator, req);
-    const notAllowed = /not allowed|not an allowed/.test(problem ?? '');
-    if (problem) add(notAllowed ? 'separator-not-allowed' : 'separator-invalid', notAllowed ? `${problem} Choose Auto to use one the site allows.` : problem, 'separator');
+    const issue = separatorIssue(req.separator, req);
+    if (issue) add(issue.notAllowed ? 'separator-not-allowed' : 'separator-invalid', issue.notAllowed ? plain('core.separator.chooseAuto', { problem: issue.message }) : issue.message, 'separator');
   }
   for (const [key, max] of [['initials', L.maxInitials], ['shorthand', L.maxShorthand], ['madeUp', L.maxMadeUp], ['twists', L.maxTwists]] as const) inRange(key, 0, max);
-  inRange('count', L.minCount, L.maxCount, `The ${labels.count}`);
+  inRange('count', L.minCount, L.maxCount, true);
   return out;
 }
 
@@ -308,26 +316,29 @@ export function checkRequirements(password: string, req: Requirements, ctx?: Che
   const rank = commonRank(password);
   /** How each "must contain" rule was met by the `n` it counts: as fitting says it did it, else the usual way. */
   const how: Record<CountKey, (n: number) => string> = {
-    minUppercase: (n) => ctx?.uppercaseHow ?? (req.minUppercase === 1 ? 'one word starts with a capital, one Shift press, like the start of a sentence' : `${n} capitals from writing ${n > 8 ? 'whole words' : 'a whole word'} in capitals: hold Shift once, no back-and-forth`),
-    minLowercase: (n) => `${plural(n, 'lowercase letter')}: the words not in capitals`,
-    minDigits: () => ctx?.digitsHow ?? (req.minDigits === 1 ? 'a number counts something in the sentence' : `a ${req.minDigits}-digit number counts something in the sentence`),
-    minSymbols: (n) => [ctx && isSymbol(ctx.separator) ? `words are separated by "${ctx.separator}"` : '', ctx?.symbolsHow ?? '', ctx?.endSymbol ? `the sentence ends with "${ctx.endSymbol}"` : ''].filter(Boolean).join(' and ') || `uses ${n} symbols`,
+    minUppercase: (n) => ctx?.uppercaseHow ?? (req.minUppercase === 1 ? plain('core.check.upper.one') : plain(n > 8 ? 'core.check.upper.words' : 'core.check.upper.word', { n })),
+    minLowercase: (n) => plain('core.check.lower', { n }),
+    minDigits: () => ctx?.digitsHow ?? (req.minDigits === 1 ? plain('core.check.digits.one') : plain('core.check.digits.many', { n: req.minDigits })),
+    minSymbols: (n) => {
+      const ways = [ctx && isSymbol(ctx.separator) ? plain('core.check.symbols.separator', { separator: ctx.separator }) : '', ctx?.symbolsHow ?? '', ctx?.endSymbol ? plain('core.check.symbols.end', { symbol: ctx.endSymbol }) : ''].filter(Boolean);
+      return ways.length ? andEach(ways) : plain('core.check.symbols.count', { n });
+    },
   };
   return [
-    { rule: `${req.minLength}-${req.maxLength} characters`, met: len >= req.minLength && len <= req.maxLength, how: `${len} characters` },
+    { rule: plain('core.check.length.rule', { min: req.minLength, max: req.maxLength }), met: len >= req.minLength && len <= req.maxLength, how: plain('core.check.length.how', { n: len }) },
     {
-      rule: 'Only allowed symbols',
+      rule: plain('core.check.allowed.rule'),
       met: symbols.every((c) => allowed.has(c)) && (req.allowSpaces || !password.includes(' ')),
-      how: symbols.length ? `uses ${[...new Set(symbols)].map((c) => `"${c}"`).join(' ')}` : 'no symbols used',
+      how: symbols.length ? plain('core.check.allowed.uses', { symbols: [...new Set(symbols)].map((c) => plain('core.text.quote', { text: c })).join(' ') }) : plain('core.check.allowed.none'),
     },
-    ...mustContain().filter(({ key }) => req[key] > 0).map(({ key, one, count }) => {
+    ...mustContain().filter(({ key }) => req[key] > 0).map(({ key, count }) => {
       const n = count(password);
-      return { rule: req[key] === 1 ? capitalise(one) : `At least ${req[key]} ${one}s`, met: n >= req[key], how: how[key](n) };
+      return { rule: countWords(key, 'rule', req[key]), met: n >= req[key], how: how[key](n) };
     }),
     {
-      rule: 'Not a common password',
+      rule: plain('core.check.common.rule'),
       met: rank === undefined,
-      how: rank === undefined ? `not one of the ${commonPasswordCount().toLocaleString('en')} most common passwords` : commonPasswordProblem(rank),
+      how: rank === undefined ? plain('core.check.common.notOne', { count: commonPasswordCount() }) : commonPasswordProblem(rank),
     },
   ];
 }

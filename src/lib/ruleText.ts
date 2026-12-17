@@ -35,7 +35,7 @@ import { expandPattern, joined, type Alternatives } from '../catalog/patterns';
 import { catalog, derived, limits } from './catalog';
 import type { Requirements } from './generate';
 import { settleRules, type RuleFields, type RuleKey } from './sitePresets';
-import { wordList } from './text';
+import { plain } from './messages';
 
 /**
  * Why a rules text is too long to read, or undefined when it is not: the
@@ -44,7 +44,7 @@ import { wordList } from './text';
  */
 export function rulesTextLengthProblem(text: string): string | undefined {
   const most = limits().maxRulesTextLength;
-  return text.length > most ? `The rules text is ${text.length} characters; ${most} is the most this tool reads. Copy just the password rules.` : undefined;
+  return text.length > most ? plain('core.ruleText.tooLong', { length: text.length, most }) : undefined;
 }
 
 export interface ParsedRules {
@@ -322,17 +322,14 @@ function ownPolarity(before: string, after: string, v: Vocabulary): Polarity | u
 
 const choiceKind = (k: Kind): ChoiceKind | undefined => (k === 'list' ? 'symbol' : k === 'space' ? undefined : k);
 
-/** How each kind is said: in a choice's list ("uppercase"), and as a count of one ("an uppercase letter") or several ("2 uppercase letters"); the last also names it in a rule this tool cannot keep. */
-const KIND_WORDS: Record<ChoiceKind, { listed: string; one: string; many: string }> = {
-  upper: { listed: 'uppercase', one: 'an uppercase letter', many: 'uppercase letters' },
-  lower: { listed: 'lowercase', one: 'a lowercase letter', many: 'lowercase letters' },
-  digit: { listed: 'digits', one: 'a digit', many: 'digits' },
-  symbol: { listed: 'symbols', one: 'a symbol', many: 'symbols' },
-  letter: { listed: 'letters', one: 'a letter', many: 'letters' },
-};
+/**
+ * How a kind is said (core.ruleText.kind.*): in a choice's list ("uppercase"), as the kind ("uppercase letters"),
+ * which also names it in a rule this tool cannot keep, and letters as one ("a letter").
+ */
+const kindWord = (k: ChoiceKind, form: 'listed' | 'many' | 'one') => plain(`core.ruleText.kind.${k}.${form}`);
 const COUNT_FIELDS = { upper: 'minUppercase', lower: 'minLowercase', digit: 'minDigits', symbol: 'minSymbols' } as const;
 /** A count of a kind as it is said: "a digit", with its article, or "2 digits". */
-const counting = (k: CountKind, n: number) => (n === 1 ? KIND_WORDS[k].one : `${n} ${KIND_WORDS[k].many}`);
+const counting = (k: CountKind, n: number) => plain(`core.ruleText.kind.${k}.count`, { n });
 /** A mention that can be one of a choice's kinds: a kind it can keep, not "no", "optional" or "at most". */
 const canChoose = (m: Mention) => choiceKind(m.kind) !== undefined && m.pol?.kind !== 'neg' && m.pol?.kind !== 'opt' && m.pol?.kind !== 'max';
 
@@ -369,7 +366,7 @@ interface Found {
  */
 export function parseRuleText(input: string): ParsedRules {
   if (input.length > limits().maxRulesTextLength) {
-    return { rules: {}, excludedSymbols: '', understood: [], unsupported: [`a text of ${input.length} characters: this tool reads at most ${limits().maxRulesTextLength}`] };
+    return { rules: {}, excludedSymbols: '', understood: [], unsupported: [plain('core.ruleText.unsupported.tooLong', { length: input.length, most: limits().maxRulesTextLength })] };
   }
   return READERS[catalog().language.language.hooks](input);
 }
@@ -494,7 +491,7 @@ function readChoices(clause: string, raw: string, live: Mention[], f: Found, v: 
 function settleChoice(d: ChoiceDraft, f: Found, { usualKinds }: Vocabulary) {
   if (!d.mentions.length) {
     if (d.named && (d.total === undefined || d.total === usualKinds.length)) f.choices.push({ n: d.n, kinds: new Map(usualKinds.map((k) => [k, 1])) });
-    else f.unsupported.push(d.named ? `at least ${d.n} of ${d.total} kinds: the text does not name them` : `at least ${d.n} of the kinds listed: this tool recognised none of them`);
+    else f.unsupported.push(d.named ? plain('core.ruleText.unsupported.unnamedKinds', { n: d.n, total: d.total! }) : plain('core.ruleText.unsupported.noKindsKnown', { n: d.n }));
   } else if (d.kinds.size >= 2) {
     // A list inside a choice ("special characters (!@#$%^&*)") is still the set the site accepts; examples only describe the kind.
     for (const m of d.mentions) {
@@ -504,7 +501,7 @@ function settleChoice(d: ChoiceDraft, f: Found, { usualKinds }: Vocabulary) {
     f.choices.push(d);
   }
   // One kind it knows under "3 of the following:": the others are kinds it cannot read, so the choice cannot be kept.
-  else if (d.n >= 2) f.unsupported.push(`at least ${d.n} of the kinds listed: this tool recognised only ${KIND_WORDS[[...d.kinds.keys()][0]!].listed}`);
+  else if (d.n >= 2) f.unsupported.push(plain('core.ruleText.unsupported.onlyKnown', { n: d.n, kinds: [kindWord([...d.kinds.keys()][0]!, 'listed')] }));
   else for (const m of d.mentions) record(m, false, f); // "1 of the following:" over one kind: that kind
 }
 
@@ -513,11 +510,14 @@ function record(m: Mention, hasList: boolean, f: Found) {
   const pol: Polarity | undefined = m.pol ?? (m.list ? { kind: 'allow' } : undefined); // a list on its own is what the site accepts
   const kind = choiceKind(m.kind);
   if (!pol) return;
-  if (pol.kind === 'max') f.unsupported.push(`at most ${pol.n} ${m.list ? `symbols from ${m.list.chars}` : kind ? KIND_WORDS[kind].many : 'spaces'}: this tool cannot set a maximum count`);
+  if (pol.kind === 'max') {
+    const what = m.list ? plain('core.ruleText.symbolsFrom', { chars: m.list.chars }) : kind ? kindWord(kind, 'many') : plain('core.ruleText.spaces');
+    f.unsupported.push(plain('core.ruleText.unsupported.max', { n: pol.n, what }));
+  }
   if (m.list) (pol.kind === 'neg' ? f.excluded : m.list.example ? f.examples : f.allowed).push(m.list.chars);
   if (!kind) f.spaces = pol.kind !== 'neg' && f.spaces !== false; // "no spaces" anywhere wins
   else if (kind === 'letter') {
-    if (pol.kind === 'neg') f.unsupported.push(`no ${KIND_WORDS.letter.many}: every password this tool makes is built from words`);
+    if (pol.kind === 'neg') f.unsupported.push(plain('core.ruleText.unsupported.noLetters'));
   } else if (pol.kind === 'req') f.req[kind] = Math.max(f.req[kind] ?? 0, pol.n);
   else if (m.list) return;
   else if (pol.kind === 'opt') f.opt.add(kind);
@@ -539,18 +539,19 @@ function keepChoices(f: Found, { saidOrder, cheapest }: Vocabulary): { kept: Par
   const unsupported: string[] = [];
   const met = (k: ChoiceKind) => k === 'letter' || (f.req[k] ?? 0) > 0 || kept[k] !== undefined;
   const ruledOut = (k: ChoiceKind) => k !== 'letter' && f.ruledOut.has(k) && !f.req[k];
-  const counted = (c: Choice, k: ChoiceKind) => (k === 'letter' ? KIND_WORDS.letter.many : counting(k, c.kinds.get(k)!));
+  const counted = (c: Choice, k: ChoiceKind) => (k === 'letter' ? kindWord('letter', 'many') : counting(k, c.kinds.get(k)!));
   for (const c of f.choices) {
     const listed = saidOrder.filter((k) => c.kinds.has(k));
-    const named = (ks: ChoiceKind[]) => wordList(ks.map((k) => KIND_WORDS[k].listed), 'and');
-    const said = c.n === 1 ? wordList(listed.map((k) => (k === 'letter' ? KIND_WORDS.letter.one : counted(c, k))), 'or') : `at least ${c.n} of ${named(listed)}`;
+    const named = (ks: ChoiceKind[]) => ks.map((k) => kindWord(k, 'listed'));
+    const said =
+      c.n === 1 ? plain('core.ruleText.anyOf', { kinds: listed.map((k) => (k === 'letter' ? kindWord('letter', 'one') : counted(c, k))) }) : plain('core.ruleText.atLeastOf', { n: c.n, kinds: named(listed) });
     if (listed.length < c.n) {
-      unsupported.push(`at least ${c.n} of the kinds listed: this tool recognised only ${named(listed)}`);
+      unsupported.push(plain('core.ruleText.unsupported.onlyKnown', { n: c.n, kinds: named(listed) }));
       continue;
     }
     const open = listed.filter((k) => !ruledOut(k));
     if (open.length < c.n) {
-      unsupported.push(`${said}: the text rules out ${named(listed.filter(ruledOut))}`);
+      unsupported.push(plain('core.ruleText.unsupported.ruledOut', { said, kinds: named(listed.filter(ruledOut)) }));
       continue;
     }
     const chosen = [...open].sort((a, b) => Number(met(b)) - Number(met(a)) || cheapest.indexOf(a) - cheapest.indexOf(b)).slice(0, c.n);
@@ -558,7 +559,7 @@ function keepChoices(f: Found, { saidOrder, cheapest }: Vocabulary): { kept: Par
     const into = chosen.length === listed.length ? f.req : kept;
     for (const k of chosen) if (k !== 'letter') into[k] = Math.max(into[k] ?? 0, c.kinds.get(k)!);
     if (into === f.req || chosen.every((k) => k === 'letter')) continue; // met by every password: nothing to keep, nothing to say
-    lines.push(`${said} (kept as ${wordList(saidOrder.filter((k) => chosen.includes(k)).map((k) => counted(c, k)), 'and')})`);
+    lines.push(plain('core.ruleText.choiceKept', { said, kinds: saidOrder.filter((k) => chosen.includes(k)).map((k) => counted(c, k)) }));
   }
   return { kept, lines, unsupported };
 }
@@ -572,18 +573,32 @@ function finish(l: Lengths, f: Found, v: Vocabulary): ParsedRules {
   let stated = l.maxes.length ? Math.min(...l.maxes) : undefined;
   // A maximum below the minimum is a slip in the text: the minimum stands and the maximum is raised to it, never swapped.
   let max = min !== undefined && stated !== undefined && min > stated ? min : stated;
-  const said = () => (min === undefined ? `at most ${max} characters` : max === undefined ? `at least ${min} characters` : min === max ? `exactly ${min} characters` : `${min}-${max} characters`);
+  const said = () =>
+    min === undefined
+      ? plain('core.ruleText.length.max', { max: max! })
+      : max === undefined
+        ? plain('core.ruleText.length.min', { min })
+        : min === max
+          ? plain('core.ruleText.length.exactly', { min })
+          : plain('core.ruleText.length.range', { min, max });
   // A minimum past what the tool makes cannot be met: the length is not kept at all, rather than cut to fit and claimed.
   const most = limits().maxLength; // the form's own limit
   if (min !== undefined && min > most) {
-    unsupported.push(`${said()}: this tool makes at most ${most}`);
+    unsupported.push(plain('core.ruleText.unsupported.pastMost', { said: said(), most }));
     min = max = stated = undefined;
   }
   if (min !== undefined) rules.minLength = min;
   // A maximum past the tool's own is no limit on it: every password it makes is shorter, so the site's rule is kept, and the line says so.
   if (max !== undefined) rules.maxLength = Math.min(max, most);
-  const note = stated !== max ? ` (a maximum of ${stated} is below the minimum of ${min}, so the minimum stands)` : max !== undefined && max > most ? ` (this tool makes at most ${most})` : '';
-  if (min !== undefined || max !== undefined) understood.push(said() + note);
+  if (min !== undefined || max !== undefined) {
+    understood.push(
+      stated !== max
+        ? plain('core.ruleText.length.maxBelowMin', { said: said(), stated: stated!, min: min! })
+        : max !== undefined && max > most
+          ? plain('core.ruleText.length.pastMost', { said: said(), most })
+          : said(),
+    );
+  }
 
   const choices = keepChoices(f, v);
   unsupported.push(...choices.unsupported);
@@ -592,7 +607,7 @@ function finish(l: Lengths, f: Found, v: Vocabulary): ParsedRules {
     const n = f.req[key];
     if (n === undefined && choices.kept[key] === undefined && !f.opt.has(key)) return undefined;
     rules[COUNT_FIELDS[key]] = Math.max(n ?? 0, choices.kept[key] ?? 0);
-    return n !== undefined ? counting(key, n) : choices.kept[key] === undefined ? `${KIND_WORDS[key].listed} optional` : undefined;
+    return n !== undefined ? counting(key, n) : choices.kept[key] === undefined ? plain('core.ruleText.optional', { kind: kindWord(key, 'listed') }) : undefined;
   };
   understood.push(...(['upper', 'lower', 'digit'] as const).flatMap((key) => counted(key) ?? []), ...choices.lines);
 
@@ -600,27 +615,29 @@ function finish(l: Lengths, f: Found, v: Vocabulary): ParsedRules {
   const symbol = counted('symbol');
   if (allowed) {
     rules.allowedSymbols = allowed;
-    understood.push(symbol && rules.minSymbols ? `${symbol} from ${allowed}` : symbol ? `${symbol}, from ${allowed}` : `symbols ${allowed}`);
+    understood.push(symbol && rules.minSymbols ? plain('core.ruleText.symbols.requiredFrom', { count: symbol, allowed }) : symbol ? plain('core.ruleText.symbols.from', { count: symbol, allowed }) : plain('core.ruleText.symbols.allowed', { allowed }));
   } else if (f.ruledOut.has('symbol') && !rules.minSymbols) {
     rules.allowedSymbols = '';
     rules.minSymbols = 0;
-    understood.push('no symbols');
+    understood.push(plain('core.ruleText.symbols.none'));
   } else {
     const examples = unique(f.examples);
-    if (symbol || examples) understood.push([symbol, examples && `such as ${examples}`].filter(Boolean).join(', ').replace(/^such/, 'symbols such'));
+    if (symbol && examples) understood.push(plain('core.ruleText.symbols.countSuchAs', { count: symbol, examples }));
+    else if (symbol) understood.push(symbol);
+    else if (examples) understood.push(plain('core.ruleText.symbols.suchAs', { examples }));
   }
   const excluded = [...unique(f.excluded)].filter((c) => !allowed.includes(c)).join('');
-  if (excluded) understood.push(`not ${[...excluded].join(' ')}`);
+  if (excluded) understood.push(plain('core.ruleText.symbols.not', { symbols: [...excluded].join(' ') }));
 
   // A space is neither a letter nor a number: "letters and numbers only" rules spaces out too, unless the text says
   // otherwise. "No special characters" says nothing about spaces, so it leaves them as they were.
   if (f.alnumOnly && f.spaces === undefined) f.spaces = false;
   if (f.spaces !== undefined) {
     rules.allowSpaces = f.spaces;
-    understood.push(f.spaces ? 'spaces allowed' : 'no spaces');
+    understood.push(plain(f.spaces ? 'core.ruleText.spaces.allowed' : 'core.ruleText.spaces.none'));
   }
   for (const kind of f.ruledOut) {
-    if (kind !== 'symbol' && !f.req[kind]) unsupported.push(`no ${KIND_WORDS[kind].many}: this tool cannot leave ${KIND_WORDS[kind].many} out`);
+    if (kind !== 'symbol' && !f.req[kind]) unsupported.push(plain('core.ruleText.unsupported.cannotRuleOut', { kind: kindWord(kind, 'many') }));
   }
   return { rules, excludedSymbols: excluded, understood, unsupported: [...new Set([...unsupported, ...f.unsupported])] };
 }

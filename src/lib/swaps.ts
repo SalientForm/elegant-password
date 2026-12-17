@@ -41,12 +41,14 @@ export interface SwapSet {
   kind: SwapKind;
   /** Its heading: "Symbol swaps". */
   label: string;
+  /** One of its swaps, as a card names a swap's kind: "symbol swap". */
+  one: string;
   rules: readonly SwapRule[];
 }
 
 /** Every swap set of the installed catalogue, in its order. */
 export const swapSets = (): readonly SwapSet[] =>
-  derived('swaps.sets', (c) => c.language.swaps.sets.map((s): SwapSet => ({ id: s.id, kind: s.kind, label: plain(s.label), rules: parseRules(s.rules) })));
+  derived('swaps.sets', (c) => c.language.swaps.sets.map((s): SwapSet => ({ id: s.id, kind: s.kind, label: plain(s.label), one: plain(s.one), rules: parseRules(s.rules) })));
 
 /** A set by its id; throws for one the catalogue does not have. */
 export function swapSet(id: string): SwapSet {
@@ -79,6 +81,9 @@ export const easeRules = (): readonly SwapRule[] => derived('swaps.ease', () => 
 /** A kind's label: the first of its sets' ("Symbol swaps", "Your mappings"). */
 export const kindLabel = (kind: MappingKind): string => swapSets().find((s) => s.kind === kind)!.label;
 
+/** One swap of a kind, as a card names it: "symbol swap", "misspelling". */
+export const kindOne = (kind: MappingKind): string => swapSets().find((s) => s.kind === kind)!.one;
+
 /** A swap's key, as `swaps.off` and the stored settings name it: "a>@". */
 export const mappingKey = (m: Pick<Mapping, 'from' | 'to'>) => `${m.from}>${m.to}`;
 
@@ -100,13 +105,13 @@ export const endPreference = (): readonly string[] => catalog().language.swaps.e
 export function validateMapping(from: string, to: string): string | undefined {
   // The most characters either side may have (limits.json's maxMappingLength): Replace is 1 to that many lowercase letters, With at most that many characters.
   const most = limits().maxMappingLength;
-  if (!/^[a-z]+$/.test(from) || from.length > most) return `Replace: 1-${most} lowercase letters.`;
-  if (to.length > most) return `With: at most ${most} characters.`;
-  if (to === from) return 'Replace and With are the same.';
+  if (!/^[a-z]+$/.test(from) || from.length > most) return plain('core.swaps.custom.from', { most });
+  if (to.length > most) return plain('core.swaps.custom.toLong', { most });
+  if (to === from) return plain('core.swaps.custom.same');
   for (const c of to) {
-    if (c === ' ') return 'With: spaces are not allowed.';
-    if (/[A-Z]/.test(c)) return 'With: lowercase letters only, so the case never alternates inside a word.';
-    if (!lookupKey(c)) return `With: "${c}" is not on a standard keyboard.`;
+    if (c === ' ') return plain('core.swaps.custom.space');
+    if (/[A-Z]/.test(c)) return plain('core.swaps.custom.capital');
+    if (!lookupKey(c)) return plain('core.swaps.custom.offKeyboard', { symbol: c });
   }
   return undefined;
 }
@@ -170,9 +175,9 @@ function problemWith(m: { from: string; to: string }, firstListed: (key: string)
   const problem = validateMapping(m.from, m.to);
   if (problem) return { kind: 'invalid', message: problem };
   const key = mappingKey(m);
-  if (isBuiltInKey(key)) return { kind: 'built-in', message: `${key} is a built-in swap already, so it needs no custom entry.` };
+  if (isBuiltInKey(key)) return { kind: 'built-in', message: plain('core.swaps.custom.builtIn', { key }) };
   const first = firstListed(key);
-  if (first >= 0) return { kind: 'duplicate', message: `${key} is listed twice.`, duplicateOf: first };
+  if (first >= 0) return { kind: 'duplicate', message: plain('core.swaps.custom.twice', { key }), duplicateOf: first };
   return undefined;
 }
 
@@ -184,7 +189,7 @@ function problemWith(m: { from: string; to: string }, firstListed: (key: string)
 export function mappingSettingsProblems(settings: MappingSettings): MappingProblem[] {
   const out: MappingProblem[] = [];
   settings.disabled.forEach((key, i) => {
-    if (!isBuiltInKey(key)) out.push({ path: ['disabled', i], message: `"${key}" is not a built-in swap. Built-in swaps are written "from>to", such as "a>@" or "ph>f".` });
+    if (!isBuiltInKey(key)) out.push({ path: ['disabled', i], message: plain('core.swaps.notBuiltIn', { key }) });
   });
   // Where each swap was first listed, filled in as the list is read: looking back over the list for every entry was
   // quadratic, 11 s for 30,000 custom swaps on a page load.

@@ -6,6 +6,7 @@
 // an exact match counts: "Password1" is not "password1".
 
 import { catalog, derived } from './catalog';
+import { plain } from './messages';
 
 /** Each password's place on the list, 1 for the most common. */
 const ranks = () => derived('common.ranks', (c) => new Map(c.language.commonPasswords.passwords.map((p, i) => [p, i + 1])));
@@ -17,5 +18,4 @@ export const commonRank = (password: string): number | undefined => ranks().get(
 export const commonPasswordCount = (): number => catalog().language.commonPasswords.passwords.length;
 
 /** What the app says about a password on the list. */
-export const commonPasswordProblem = (rank: number) =>
-  `Not allowed: number ${rank.toLocaleString('en')} of the ${commonPasswordCount().toLocaleString('en')} most common passwords, which attackers try first`;
+export const commonPasswordProblem = (rank: number) => plain('core.common.problem', { rank, count: commonPasswordCount() });

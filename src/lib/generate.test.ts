@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cachedModelCount, closingSymbol, couldBeDrawn, defaultRequirements, fewerSwapsWarning, MODEL_CACHE_LIMIT, NEAREST_WARNING, plan, RequirementsError, trimSeparators, applyUppercase, checkRequirements, countUpper, type Requirements } from './generate';
+import { cachedModelCount, closingSymbol, couldBeDrawn, defaultRequirements, fewerSwapsWarning, MODEL_CACHE_LIMIT, nearestWarning, plan, RequirementsError, trimSeparators, applyUppercase, checkRequirements, countUpper, type Requirements } from './generate';
 import { generate as fitted, type DrawnSentenceOptions } from './engine';
 import { crackEstimates, formatDuration } from './readings';
 import { seeded } from './testRandom';
@@ -170,7 +170,7 @@ describe('generate', () => {
     }
     // Rules no drawn sentence fits are no contradiction: the nearest is drawn and fitted, with a warning.
     const tiny = generate(req({ minLength: 1, maxLength: 4 }), { rng: seeded() });
-    expect(tiny.warnings).toContain(NEAREST_WARNING);
+    expect(tiny.warnings).toContain(nearestWarning());
     for (const s of tiny.suggestions) expect(s.checks.every((c) => c.met), s.password).toBe(true);
   });
 });

@@ -342,7 +342,10 @@ function messageIdProblems(catalog: Catalog, parts: CatalogParts): CatalogProble
   for (const [label, words] of Object.entries(scoring.zxcvbn.levels)) check(shared('scoring'), `zxcvbn.levels.${label}`, words);
   catalog.layout.typing.rowNames.forEach((n, i) => check(fileOf(parts.layout.folder, 'typing'), `rowNames[${i}]`, n));
   for (const [slot, label] of Object.entries(catalog.language.grammar.slotLabels)) check(fileOf(parts.language.folder, 'grammar'), `slotLabels.${slot}`, label);
-  catalog.language.swaps.sets.forEach((s, i) => check(fileOf(parts.language.folder, 'swaps'), `sets[${i}].label`, s.label));
+  catalog.language.swaps.sets.forEach((s, i) => {
+    check(fileOf(parts.language.folder, 'swaps'), `sets[${i}].label`, s.label);
+    check(fileOf(parts.language.folder, 'swaps'), `sets[${i}].one`, s.one);
+  });
   return problems;
 }
 

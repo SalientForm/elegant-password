@@ -8,7 +8,7 @@ import { resolve as resolvePath } from 'node:path';
 import { configProblems, drawProblems, warningsOf } from '../lib/consistency';
 import { runInputs } from '../lib/engine';
 import { fitFixes } from '../lib/fitFixes';
-import { NEAREST_WARNING, shortfallWarning } from '../lib/generate';
+import { nearestWarning, shortfallWarning } from '../lib/generate';
 import { inputsFor, presentSuggestions } from '../lib/pipeline';
 import { sentenceProblem } from '../lib/text';
 import { copyToClipboard } from './clipboard';
@@ -113,7 +113,7 @@ export async function generateCommand(argv: string[], io: Io): Promise<number> {
   // The engine's own shortfall warning says less than tep's, which names the sources and the length that would reach the target.
   const shortfall = outcome.plan && !outcome.plan.meetsTarget ? shortfallWarning(outcome.plan.bits, req) : undefined;
   // The engine's note that the nearest sentence was drawn says less than tep's, which names the rules and the fixes.
-  const engineWarnings = outcome.warnings.filter((w) => w !== shortfall && !(drawn && w === NEAREST_WARNING));
+  const engineWarnings = outcome.warnings.filter((w) => w !== shortfall && !(drawn && w === nearestWarning()));
   const shown = {
     outcome,
     suggestions: presentSuggestions(outcome.suggestions, r.typingMode, r.sort),

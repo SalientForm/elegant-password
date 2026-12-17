@@ -19,7 +19,7 @@
 import { catalog } from './catalog';
 import { wordsByLength } from './lengthModel';
 import { randomInt, type RandomSource } from './random';
-import { plural } from './text';
+import { commas, plain } from './messages';
 
 export type LengthTag = 'total' | 'factor' | 'none';
 
@@ -166,12 +166,12 @@ export function applyRepeat(text: string, char: string, extra: string): string {
 }
 
 const SAID: Record<FluffPiece['kind'], (p: FluffPiece) => string> = {
-  word: (p) => `the word “${p.text}”`,
-  repeat: (p) => `“${p.char}” repeated ${plural(p.text.length, 'more time')}`,
-  sequence: (p) => `the digits ${p.text}`,
-  marks: (p) => `“${p.text}” at the end`,
-  tag: (p) => (p.text.startsWith('@') ? `“${p.text}” (${p.number} divides the length before it)` : `“${p.text}” (the whole password is ${p.number} characters)`),
+  word: (p) => plain('core.fluff.word', { text: p.text }),
+  repeat: (p) => plain('core.fluff.repeat', { char: p.char!, n: p.text.length }),
+  sequence: (p) => plain('core.fluff.sequence', { text: p.text }),
+  marks: (p) => plain('core.fluff.marks', { text: p.text }),
+  tag: (p) => plain(p.text.startsWith('@') ? 'core.fluff.factor' : 'core.fluff.total', { text: p.text, n: p.number! }),
 };
 
 /** Plain-language description of a plan, for the card's steps. */
-export const describeFluff = (plan: FluffPlan, min: number): string => `padded to the ${min}-character minimum with ${plan.pieces.map((p) => SAID[p.kind](p)).join(', ')}`;
+export const describeFluff = (plan: FluffPlan, min: number): string => plain('core.fluff.padded', { min, pieces: commas(plan.pieces.map((p) => SAID[p.kind](p))) });

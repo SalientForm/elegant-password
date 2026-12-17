@@ -36,7 +36,9 @@ import { Capped } from './cache';
 import { derived } from './catalog';
 import { keySeconds } from './difficulty';
 import { distance, isRoll, lookupKey, pressFor } from './keyboard';
+import { plain } from './messages';
 import { easeRules, type SwapRule } from './swaps';
+import { andEach } from './text';
 
 /** A reach this many key widths or longer between consecutive keys is awkward. */
 export const LONG_REACH = 6;
@@ -152,8 +154,8 @@ export const plainOf = (text: string): string => listEases().plain.get(text) ?? 
 
 /** What a swap took away, in words: "the long reach w-i", "the same-finger jump e-c". */
 export function describeRemoved(e: Ease): string {
-  const moves = e.removed.map((m) => `the ${m.kind === 'same finger' ? 'same-finger jump' : 'long reach'} ${m.keys[0]}-${m.keys[1]}`);
-  return moves.join(' and ') || 'an awkward move';
+  const moves = e.removed.map((m) => plain(m.kind === 'same finger' ? 'core.ease.removed.sameFinger' : 'core.ease.removed.longReach', { from: m.keys[0]!, to: m.keys[1]! }));
+  return moves.length ? andEach(moves) : plain('core.ease.removed.awkward');
 }
 
 export const clearEaseCache = (): void => ownCache().clear();

@@ -113,6 +113,12 @@ export const capitalise = (text: string) => text.charAt(0).toLocaleUpperCase(cat
 /** The text with its first character in lower case, in the language's locale: a sentence carried into another. */
 export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase(catalog().language.language.locale) + text.slice(1);
 
+/** Items each joined to the next by "and": "a and b and c" (the language's core.text.and). */
+export const andEach = (items: readonly string[]): string => (items.length ? items.reduceRight((rest, first) => plain('core.text.and', { first, rest })) : '');
+
+/** The text in lower case, in the language's locale: a label carried into a sentence ("Ten-finger" in "(ten-finger)"). */
+export const lowerCase = (text: string) => text.toLocaleLowerCase(catalog().language.language.locale);
+
 /** Join choices in a sentence with the language's list words ({name, list} in a message): "a, b or c", no Oxford comma. */
 export const wordList = (items: readonly string[], conjunction: 'and' | 'or' = 'or'): string => joinList(items, conjunction);
 

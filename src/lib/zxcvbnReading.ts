@@ -71,6 +71,3 @@ export function readingOf(result: ZxcvbnResult, password: string): ZxcvbnReading
     checkedAt: new Date().toISOString(),
   };
 }
-
-/** One line for a reading: "zxcvbn: strong (centuries to crack)". */
-export const zxcvbnLine = (r: Pick<ZxcvbnReading, 'label' | 'crackTime'>) => `zxcvbn: ${r.label} (${r.crackTime} to crack)`;

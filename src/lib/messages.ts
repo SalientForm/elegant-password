@@ -57,6 +57,9 @@ export function joinList(items: readonly string[], style: 'and' | 'or' = 'and'):
   return `${items.slice(0, -1).join(list.separator)}${list[style]}${items.at(-1)}`;
 }
 
+/** Items joined with the language's list separator alone, for a run of items with no "and": "a, b, c". */
+export const commas = (items: readonly string[]): string => items.join(formats().list.separator);
+
 /** A number in the language's locale: 10001 -> "10,001". */
 export const formatNumber = (n: number): string => formats().number.format(n);
 

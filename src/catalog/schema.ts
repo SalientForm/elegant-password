@@ -625,6 +625,8 @@ export const swapsFileSchema = z.strictObject({
         kind: z.enum(SWAP_KINDS),
         /** The set's heading in the swaps panel and the prompt documents ("Symbol swaps"): a message id. */
         label: text,
+        /** One swap of the set, as a card names a swap's kind ("symbol swap"): a message id. */
+        one: text,
         /** Its rules in the swap notation (swapRules.ts): "a>@ at>@", "s^>z", "c!eiyhk>k". */
         rules: z.string(),
       }),

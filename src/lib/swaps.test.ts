@@ -203,8 +203,8 @@ describe('a catalogue with a swap set of its own', () => {
         ...BUNDLED_PARTS.language,
         files: {
           ...files,
-          swaps: { ...swaps, sets: [...swaps.sets.slice(0, 1), { id: 'leet', kind: 'symbol', label: 'core.swaps.set.leet', rules: 'o>() u>|_|' }, ...swaps.sets.slice(1)] },
-          messages: { ...messages, core: { ...messages.core, 'swaps.set.leet': 'Leet swaps' } },
+          swaps: { ...swaps, sets: [...swaps.sets.slice(0, 1), { id: 'leet', kind: 'symbol', label: 'core.swaps.set.leet', one: 'core.swaps.set.leet.one', rules: 'o>() u>|_|' }, ...swaps.sets.slice(1)] },
+          messages: { ...messages, core: { ...messages.core, 'swaps.set.leet': 'Leet swaps', 'swaps.set.leet.one': 'leet swap' } },
         },
       },
     });

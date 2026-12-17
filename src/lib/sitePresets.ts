@@ -59,10 +59,10 @@ export interface Settled {
   notes: string[];
 }
 
-const shown = (separator: string) => (separator === ' ' ? 'a space' : separator === '' ? 'none' : `"${separator}"`);
+const shown = (separator: string) => (separator === ' ' ? plain('core.separator.aSpace') : separator === '' ? plain('core.separator.none') : plain('core.text.quote', { text: separator }));
 
 /** What Auto uses under these rules: one separator, or a symbol drawn at random from several. */
-const shownAuto = (choices: readonly string[]) => (choices.length > 1 ? `a symbol drawn at random from ${choices.map(shown).join(' ')}` : shown(choices[0]!));
+const shownAuto = (choices: readonly string[]) => (choices.length > 1 ? plain('core.separator.drawnFrom', { symbols: choices.map(shown).join(' ') }) : shown(choices[0]!));
 
 /**
  * New site rules (from a preset or pasted text) made consistent with the
@@ -79,25 +79,25 @@ export function settleRules(req: Requirements, stated: ReadonlySet<keyof Require
   for (const { key, max } of mustContain()) {
     if (next[key] > max) {
       next[key] = max;
-      notes.push(`${labels[key]} capped at ${max}`);
+      notes.push(plain('core.settle.capped', { label: labels[key], max }));
     }
   }
   if (next.minLength > next.maxLength) {
     if (!stated.has('maxLength')) {
       next.maxLength = next.minLength;
-      notes.push(`maximum raised to ${next.maxLength} to fit`);
+      notes.push(plain('core.settle.maxRaised', { n: next.maxLength }));
     } else if (!stated.has('minLength')) {
       next.minLength = next.maxLength;
-      notes.push(`minimum lowered to ${next.minLength} to fit`);
+      notes.push(plain('core.settle.minLowered', { n: next.minLength }));
     }
   }
   if (next.minSymbols > 0 && allowedSymbolSet(next).length === 0) {
     if (!stated.has('allowedSymbols')) {
       next.allowedSymbols = defaultRequirements().allowedSymbols;
-      notes.push(`symbols ${next.allowedSymbols} allowed, as none were`);
+      notes.push(plain('core.settle.symbolsAllowed', { symbols: next.allowedSymbols }));
     } else if (!stated.has('minSymbols')) {
       next.minSymbols = 0;
-      notes.push('symbols no longer required, as none are allowed');
+      notes.push(plain('core.settle.symbolsNotRequired'));
     }
   }
   // Required characters beyond the maximum: lower the counts the rules did not set, the largest first, then raise an unstated maximum.
@@ -108,17 +108,18 @@ export function settleRules(req: Requirements, stated: ReadonlySet<keyof Require
     const lowered = Math.max(0, next[key] - over);
     if (lowered === next[key]) continue;
     next[key] = lowered;
-    notes.push(lowered ? `${labels[key]} lowered to ${lowered} to fit` : `${labels[key]} no longer required, to fit`);
+    notes.push(lowered ? plain('core.settle.lowered', { label: labels[key], n: lowered }) : plain('core.settle.notRequired', { label: labels[key] }));
   }
   if (total() > next.maxLength && !stated.has('maxLength')) {
     next.maxLength = total();
-    notes.push(`maximum raised to ${next.maxLength} to fit`);
+    notes.push(plain('core.settle.maxRaised', { n: next.maxLength }));
   }
   // A separator the new rules rule out becomes Automatic, which always picks one they allow.
   if (separatorProblem(next.separator, next)) {
     const was = next.separator;
     next.separator = 'auto';
-    notes.push(`separator set to Auto (${shownAuto(separatorsFor(next))}), as ${was === ' ' ? 'spaces are' : `${shown(was)} is`} not allowed`);
+    const auto = shownAuto(separatorsFor(next));
+    notes.push(was === ' ' ? plain('core.settle.separatorAutoSpaces', { auto }) : plain('core.settle.separatorAuto', { auto, separator: shown(was) }));
   }
   return { req: next, notes };
 }

@@ -78,15 +78,16 @@ export interface SeparatorChoice extends Choice<string> {
 /** Every separator these rules could take: Auto, Space, None, then each allowed keyboard symbol, each with why it cannot be used, if it cannot. */
 export function separatorChoices(req: Pick<Requirements, 'allowSpaces' | 'allowedSymbols'>): SeparatorChoice[] {
   const kinds = separatorKinds().map(({ value, label, hint }) => ({ value, label, hint, problem: separatorProblem(value, req) }));
-  const symbols = allowedSymbolSet(req).map((c) => ({ value: c, label: `"${c}"`, hint: `Words are joined with "${c}"`, problem: separatorProblem(c, req) }));
+  const symbols = allowedSymbolSet(req).map((c) => ({ value: c, label: plain('core.text.quote', { text: c }), hint: plain('core.separator.joinedWith', { separator: c }), problem: separatorProblem(c, req) }));
   return [...kinds, ...symbols];
 }
 
 /** How a separator reads in a sentence. */
-export const describeSeparator = (separator: string) => (separator === ' ' ? 'a space' : separator === '' ? 'none, so the words run together' : `"${separator}"`);
+export const describeSeparator = (separator: string) =>
+  separator === ' ' ? plain('core.separator.aSpace') : separator === '' ? plain('core.separator.noneRunTogether') : plain('core.text.quote', { text: separator });
 
 /** Symbols as a sentence lists them: "\";\" \".\" \",\"". */
-const quoted = (symbols: readonly string[]) => symbols.map((c) => `"${c}"`).join(' ');
+const quoted = (symbols: readonly string[]) => symbols.map((c) => plain('core.text.quote', { text: c })).join(' ');
 
 export interface SeparatorNote {
   text: string;
@@ -101,17 +102,17 @@ export function separatorNote(req: Requirements): SeparatorNote {
     const drawable = autoSymbols(req);
     const under =
       choices.length > 1
-        ? `one of ${choices.length} symbols under these rules, which adds ${separatorBits(choices).toFixed(1)} bits`
-        : `${describeSeparator(choices[0]!)} under these rules`;
-    const text = `Auto: ${under}. It is a symbol drawn at random, once for each password, from those the site allows that are comfortable to type and that do not read as a vowel (${drawable.length ? quoted(drawable) : 'none here'}), else a space, else none.`;
+        ? plain('core.separator.note.autoMany', { n: choices.length, bits: separatorBits(choices).toFixed(1) })
+        : plain('core.separator.note.autoOne', { separator: describeSeparator(choices[0]!) });
+    const text = plain('core.separator.note.auto', { under, symbols: drawable.length ? quoted(drawable) : plain('core.separator.note.noneHere') });
     return { text, kind: 'auto' };
   }
-  if (req.separator === ' ') return { text: 'A space: typed with the thumb.', kind: 'space' };
-  if (req.separator === '') return { text: 'None: the words run together.', kind: 'none' };
+  if (req.separator === ' ') return { text: plain('core.separator.note.space'), kind: 'space' };
+  if (req.separator === '') return { text: plain('core.separator.note.none'), kind: 'none' };
   // Anything else is a symbol.
-  if (req.avoidPinkyStretch && isPinkyStretch(req.separator)) return { text: `"${req.separator}" is a pinky stretch; kept because you chose it.`, kind: 'stretch' };
-  if (req.shiftReach && isFarShift(req.separator)) return { text: `"${req.separator}" needs a Shift key out of one hand's reach; kept because you chose it.`, kind: 'far' };
-  return { text: `Words are joined with "${req.separator}".`, kind: 'symbol' };
+  if (req.avoidPinkyStretch && isPinkyStretch(req.separator)) return { text: plain('core.separator.note.stretch', { separator: req.separator }), kind: 'stretch' };
+  if (req.shiftReach && isFarShift(req.separator)) return { text: plain('core.separator.note.far', { separator: req.separator }), kind: 'far' };
+  return { text: plain('core.separator.note.symbol', { separator: req.separator }), kind: 'symbol' };
 }
 
 /** The orders suggestions can be shown in, with the toggle's words. */

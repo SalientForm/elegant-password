@@ -10,6 +10,7 @@
 
 import { catalog, limits } from './catalog';
 import { plan, planProblem, type PlanProblem, type Requirements } from './generate';
+import { plain } from './messages';
 import { ruleProblems, type RuleProblem } from './validation';
 
 export type Problem = (RuleProblem & { source: 'rules' }) | (Omit<PlanProblem, 'code'> & { source: 'plan'; code: PlanProblem['code']; fields: (keyof Requirements)[] });
@@ -49,7 +50,7 @@ export function warningsOf(req: Requirements): TargetWarning[] {
       code: 'target-unreachable',
       target: req.targetBits,
       reached: p.bits,
-      message: `The target of ${req.targetBits} bits is out of reach: these rules allow at most ${p.bits.toFixed(1)} bits, so the strongest passwords they allow are made instead.`,
+      message: plain('core.warning.targetUnreachable', { target: req.targetBits, bits: p.bits.toFixed(1) }),
     },
   ];
 }

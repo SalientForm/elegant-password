@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inputsKey, runInputs, type GenerateInputs, type Outcome } from '../lib/engine';
 import { defaultSentenceOptions } from '../lib/fromSentence';
-import { defaultRequirements, NEAREST_WARNING } from '../lib/generate';
+import { defaultRequirements, nearestWarning } from '../lib/generate';
 import { activeMappings, builtInMappings, mappingKey } from '../lib/swaps';
 import { CONFIG_KEY, EARLIER_KEYS, loadSettings, REQUIREMENTS_KEY, saveSettings } from './configStore';
 import { SELECTED_KEY } from './selectedStore';
@@ -432,7 +432,7 @@ describe('PasswordsProvider', () => {
     expect(text('error')).toBe('');
     expect(text('sentence')).toBe(sentence); // kept, and fitted like any other
     fireEvent.click(screen.getByText('new-sentence'));
-    await waitFor(() => expect(text('warnings')).toContain(NEAREST_WARNING));
+    await waitFor(() => expect(text('warnings')).toContain(nearestWarning()));
     expect(text('error')).toBe('');
   });
 

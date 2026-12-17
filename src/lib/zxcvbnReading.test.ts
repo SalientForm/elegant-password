@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { scorePassword } from './index';
 
 import { zxcvbnReading } from './zxcvbnEntry';
-import { zxcvbnBand, zxcvbnLine } from './zxcvbnReading';
+import { zxcvbnLine } from './readings';
+import { zxcvbnBand } from './zxcvbnReading';
 import { zxcvbnBands, ZXCVBN_LABELS } from './readings';
 import { limits } from './catalog';
 

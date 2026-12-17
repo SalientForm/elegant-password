@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scoreDifficulty } from './difficulty';
 import { strengthPresets } from './generate';
-import { andList, difficultyBand, largeNumber, memorabilityLevel, numberWord, READING_LABELS, READING_ORDER, scoreReadings, strengthWords, strengthLevel, strengthWord } from './readings';
+import { andList, difficultyBand, largeNumber, memorabilityLevel, numberWord, readingLabel, READING_ORDER, scoreReadings, strengthWords, strengthLevel, strengthWord } from './readings';
 
 describe('memorability badge colours', () => {
   it('is green above 75, yellow above 45, red at or below 45', () => {
@@ -70,7 +70,7 @@ describe('score readings', () => {
   });
 
   it('keeps the labels the web badges and the CLI table both print', () => {
-    expect(READING_LABELS).toEqual({ strength: 'Strength', raw: 'Raw', difficulty: 'Difficulty', memorability: 'Memorability' });
+    expect(Object.fromEntries(READING_ORDER.map((r) => [r, readingLabel(r)]))).toEqual({ strength: 'Strength', raw: 'Raw', difficulty: 'Difficulty', memorability: 'Memorability' });
     expect(READING_ORDER).toEqual(['strength', 'raw', 'difficulty', 'memorability']);
   });
 });

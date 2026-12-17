@@ -96,21 +96,21 @@ export const unusedIn = (mode: TypingMode): readonly Unused[] => modeProfiles()[
 
 /** How a profile's value reads in the Scoring page's table; "—" for an option the mode does not use. */
 export function formatProfileValue(key: ProfileKey, mode: TypingMode): string {
-  if (unusedIn(mode).some((u) => u.key === key)) return '—';
+  if (unusedIn(mode).some((u) => u.key === key)) return plain('core.profile.unused');
   const value = modeProfiles()[mode].values[key];
-  if (key === 'separator') return value === 'space-if-allowed' ? 'Space if allowed, else Auto' : 'Auto';
+  if (key === 'separator') return plain(value === 'space-if-allowed' ? 'core.profile.spaceIfAllowed' : 'core.profile.auto');
   return optionValueText(key, value as never);
 }
 
 /** How an option's value reads, as the form shows it: "40 bits (Everyday)", "Strict", "Space", "None", "On". */
 export function optionValueText<K extends ProfileKey>(key: K, value: ProfileFields[K]): string {
   const preset = strengthPresets().find((p) => p.bits === value);
-  if (key === 'targetBits') return preset ? `${value} bits (${preset.label})` : `${value} bits`;
+  if (key === 'targetBits') return preset ? plain('core.profile.bitsPreset', { bits: value as number, preset: preset.label }) : plain('core.profile.bits', { bits: value as number });
   if (key === 'comfort') return comfortLabel(value as Comfort);
-  if (key === 'separator') return separatorKinds().find((c) => c.value === value)?.label ?? `"${String(value)}"`;
+  if (key === 'separator') return separatorKinds().find((c) => c.value === value)?.label ?? plain('core.text.quote', { text: String(value) });
   if (key === 'twists') return String(value);
-  if (key === 'initials' || key === 'shorthand' || key === 'madeUp') return value === 0 ? 'None' : String(value);
-  return value ? 'On' : 'Off';
+  if (key === 'initials' || key === 'shorthand' || key === 'madeUp') return value === 0 ? plain('core.profile.none') : String(value);
+  return plain(value ? 'core.profile.on' : 'core.profile.off');
 }
 
 export interface ModeMeasure {

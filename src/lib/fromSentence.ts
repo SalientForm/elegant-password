@@ -88,11 +88,12 @@ import {
 } from './generate';
 import { isListWord, isMadeUpNoun, madeUpNouns, pools } from './grammar';
 import { twoLetter } from './language';
+import { commas, plain } from './messages';
 import { farShiftLetters, isFarShift } from './keyboard';
 import { cryptoRandom, everyOutcome, randomInt, type RandomSource } from './random';
 import { scoreCold } from './score';
 import { rawBits, strengthBits } from './strength';
-import { dropVowels, letterCount, normalizeSentence, plural, sentenceLengthProblem, smallWords, trimInterior, wordSpans } from './text';
+import { dropVowels, letterCount, normalizeSentence, sentenceLengthProblem, smallWords, trimInterior, wordSpans } from './text';
 import { builtInMappings, tagSymbols, type Mapping } from './swaps';
 import { applyTwists, type AppliedTwist } from './twists';
 
@@ -202,7 +203,9 @@ export const MAX_RULE_TWISTS = 3;
 
 const toInitial = (t: Token): Token => ({ ...t, text: t.original[0]!.toUpperCase(), kind: 'initial' });
 const isNumber = (w: string) => /^[0-9]+$/.test(w);
-const describeTwist = (t: AppliedTwist) => `${t.mapping.from} → ${t.mapping.to || '–'} in “${t.before}”`;
+const describeTwist = (t: AppliedTwist) => plain('core.fit.twist', { from: t.mapping.from, to: t.mapping.to || '–', word: t.before });
+/** A word and what it is typed as: “sweets” → “swts”. */
+const retypedAs = (from: string, to: string) => plain('core.fit.retyped', { from, to });
 /** Letters the uppercase rule can count on: a made-up noun is never recased, so only its capitals count. Counted once per token, which is never changed: the ladder asks at every step. */
 const lettersOf = memo((t: Token) => (t.kind === 'madeUp' ? countUpper(t.text) : letterCount(t.text)));
 const tokenLetters = (ts: readonly Token[]) => ts.reduce((n, t) => n + lettersOf(t), 0);
@@ -496,12 +499,12 @@ function attempt(ctx: Context): Fitted {
   const shrinkableOf = (whole: Token[]) => longestFirst(whole, (t) => t.kind === 'word' && t.text.length >= opts.shrinkFrom && shrink(t.text) !== t.text);
   const shaped = (whole: Token[], keepWhole: number) => changed(whole, shrinkableOf(whole), keepWhole, req.minUppercase, (t) => ({ ...t, text: shrink(t.text) }));
   const typedForms = (initials: number, shorthand: number) => randomShorthand(randomInitials(start, initials, minLetters, rng), shorthand, minLetters, rng);
-  let result: Fitted = { problem: 'Could not fit this sentence to the requirements.' };
+  let result: Fitted = { problem: plain('core.fit.failed') };
   /** One step of backing off, fitted: these typed forms with the `keepWhole` longest words whole. True when it is not too short. */
   const backOff = (formed: Token[], keepWhole: number, count: number, short: number) => {
     result = fitLength(shaped(formed, keepWhole), ctx);
-    const backedOff = [keepWhole > 0 && 'kept some long words whole', short < req.shorthand && 'typed fewer words as two letters', count < req.initials && 'used fewer random initials'];
-    for (const what of backedOff) if (what) result.draft?.steps.push(`${what} to reach the minimum length`);
+    const backedOff = [keepWhole > 0 && 'core.fit.step.keptWhole', short < req.shorthand && 'core.fit.step.fewerShorthand', count < req.initials && 'core.fit.step.fewerInitials'];
+    for (const what of backedOff) if (what) result.draft?.steps.push(plain(what));
     return !result.tooShort;
   };
   // 7. The sentence cannot supply the minimum on its own: keep every word
@@ -593,7 +596,7 @@ function fitLength(start: Token[], ctx: Context, pad = false): Fitted {
   }
   if (!best) return short && !broken?.common ? { problem: short.problem, tooShort: true } : { problem: broken!.problem };
   if (best.length! > req.maxLength) {
-    return { problem: `Even compressed, ${ctx.own ? 'your' : 'the'} sentence makes ${best.length} characters, over the ${req.maxLength} maximum. ${ctx.own ? 'Use fewer words or raise the maximum' : 'Raise the maximum, or require fewer characters'}.` };
+    return { problem: plain(ctx.own ? 'core.fit.overMax.own' : 'core.fit.overMax.drawn', { length: best.length!, max: req.maxLength }) };
   }
   // 7a. Shortest, with no length to compress toward (which wins): further down the ladder while the figure still
   // reaches the target. The figure falls as the ladder compresses, so the search is binary, and asks each state once.
@@ -611,7 +614,7 @@ function fitLength(start: Token[], ctx: Context, pad = false): Fitted {
       else b = mid - 1;
     }
     const { draft, length } = fin(a);
-    if (a > bestAt) return { draft: { ...draft!, steps: [...draft!.steps, `compressed to ${length} characters, the shortest that still reaches the ${req.targetBits}-bit target`] } };
+    if (a > bestAt) return { draft: { ...draft!, steps: [...draft!.steps, plain('core.fit.step.shortest', { length: length!, target: req.targetBits })] } };
   }
   return { draft: best.draft, missedTarget: opts.targetLength !== null && best.length! > limit };
 }
@@ -660,7 +663,7 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
       const inFront = randomInt(2, rng) === 0;
       tokens = inFront ? [numberToken(n), ...tokens] : [...tokens, numberToken(n)];
       hint = inFront ? `${n} ${hint}` : `${hint} ${n}`;
-      added.push(`added ${n} ${inFront ? 'in front' : 'at the end'} for the digit rule`);
+      added.push(plain(inFront ? 'core.fit.step.digitsInFront' : 'core.fit.step.digitsAtEnd', { n }));
     }
   }
 
@@ -725,24 +728,24 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
     if (remembered.length) hint = `${hint} ${remembered.join(' ')}`;
   }
   const length = [...password].length;
-  const the = own ? 'Your' : 'The';
-  if (length < req.minLength) return { problem: `${the} sentence makes ${length} characters, under the ${req.minLength} minimum. ${own ? 'Add a few words' : 'Turn padding on'} or lower the minimum.`, tooShort: true };
+  const whose = own ? 'own' : 'drawn';
+  if (length < req.minLength) return { problem: plain(`core.fit.underMin.${whose}`, { length, min: req.minLength }), tooShort: true };
   if (countUpper(password) < req.minUppercase) {
-    return { problem: `${the} sentence does not have ${req.minUppercase} letters to capitalise. ${own ? 'Add a word' : 'Raise the maximum length or use fewer initials and two-letter words'}.`, length };
+    return { problem: plain(`core.fit.tooFewCapitals.${whose}`, { n: req.minUppercase }), length };
   }
   if (countLower(password) < req.minLowercase) {
-    return { problem: `${the} sentence does not leave ${plural(req.minLowercase, 'lowercase letter')} beside its ${plural(req.minUppercase, 'capital')}. ${own ? 'Add a word' : 'Raise the maximum length'}, or require fewer capitals.`, length };
+    return { problem: plain(`core.fit.tooFewLowercase.${whose}`, { lower: req.minLowercase, upper: req.minUppercase }), length };
   }
   const rank = commonRank(password);
   if (rank !== undefined) {
-    return { problem: `${the} sentence makes "${password}". ${commonPasswordProblem(rank)}. ${own ? 'Use a longer or less usual sentence' : 'Generate a new sentence'}.`, length, common: true };
+    return { problem: plain(`core.fit.common.${whose}`, { password, problem: commonPasswordProblem(rank) }), length, common: true };
   }
 
-  const quoted = (words: readonly string[]) => words.map((w) => `“${w}”`).join(', ');
+  const quoted = (words: readonly string[]) => commas(words.map((word) => plain('core.fit.quoted', { word })));
   /** "shortened: “sweets” → “swts”": the state's tokens that pass, each with what it is typed as, or nothing when there are none. */
-  const retyped = (label: string, pass: (t: Token) => boolean) => {
-    const as = state.filter(pass).map((t) => `“${t.original}” → “${t.text}”`);
-    return as.length ? `${label}: ${as.join(', ')}` : '';
+  const retyped = (id: string, pass: (t: Token) => boolean) => {
+    const as = state.filter(pass).map((t) => retypedAs(t.original, t.text));
+    return as.length ? plain(id, { words: commas(as) }) : '';
   };
   const inits = state.filter((t) => t.kind === 'initial');
   const capitals = state.filter((t) => t.kind === 'madeUp' && countUpper(t.text) > 0);
@@ -750,13 +753,13 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
   const forced = [...digitTwists, ...symbolTwists];
   const steps = [
     ...ctx.sentenceSteps,
-    retyped('shortened', (t) => (t.kind === 'word' || t.kind === 'number') && t.text !== t.original),
-    retyped('capital initials', (t) => t.kind === 'initial'),
-    retyped('typed as two letters, first and last consonant', (t) => t.kind === 'shorthand'),
-    dropped.length ? `dropped to fit: ${quoted(dropped)}` : '',
+    retyped('core.fit.step.shortened', (t) => (t.kind === 'word' || t.kind === 'number') && t.text !== t.original),
+    retyped('core.fit.step.initials', (t) => t.kind === 'initial'),
+    retyped('core.fit.step.twoLetters', (t) => t.kind === 'shorthand'),
+    dropped.length ? plain('core.fit.step.dropped', { words: quoted(dropped) }) : '',
     ...added,
-    forced.length ? `for the ${[digitTwists.length && 'digit', symbolTwists.length && 'symbol'].filter(Boolean).join(' and ')} rule: ${forced.map(describeTwist).join(', ')}` : '',
-    endSymbol ? `ended with “${endSymbol}” for the symbol rule` : '',
+    forced.length ? plain(digitTwists.length && symbolTwists.length ? 'core.fit.step.forced.both' : digitTwists.length ? 'core.fit.step.forced.digit' : 'core.fit.step.forced.symbol', { twists: commas(forced.map(describeTwist)) }) : '',
+    endSymbol ? plain('core.fit.step.ended', { symbol: endSymbol }) : '',
     fluff ? describeFluff(fluff, req.minLength) : '',
   ].filter(Boolean);
 
@@ -769,9 +772,9 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
       steps,
       twists,
       endSymbol: ending,
-      uppercaseHow: inits.length ? `capital initials: ${inits.map((t) => t.text).join(' ')}` : capitals.length ? `made-up nouns in capitals: ${capitals.map((t) => t.text).join(' ')}` : undefined,
-      digitsHow: digitTwists.length ? `twisted ${digitTwists.map(describeTwist).join(', ')}` : undefined,
-      symbolsHow: symbolTwists.length ? `twisted ${symbolTwists.map(describeTwist).join(', ')}` : undefined,
+      uppercaseHow: inits.length ? plain('core.fit.how.initials', { letters: inits.map((t) => t.text).join(' ') }) : capitals.length ? plain('core.fit.how.madeUpCapitals', { words: capitals.map((t) => t.text).join(' ') }) : undefined,
+      digitsHow: digitTwists.length ? plain('core.fit.how.twisted', { twists: commas(digitTwists.map(describeTwist)) }) : undefined,
+      symbolsHow: symbolTwists.length ? plain('core.fit.how.twisted', { twists: commas(symbolTwists.map(describeTwist)) }) : undefined,
     },
   };
 }
@@ -809,11 +812,9 @@ export function fromSentence(sentence: string, req: Requirements, opts: Sentence
   if (tooLong) throw new RequirementsError(tooLong);
   const words = normalizeSentence(sentence);
   if (words.length === 0) {
-    throw new RequirementsError(
-      sentence.trim() ? 'The sentence has no words made of the letters a-z or digits, which are what the keyboard model types; letters with accents are fine.' : 'Type a sentence to turn into a password.',
-    );
+    throw new RequirementsError(plain(sentence.trim() ? 'core.fit.noWords' : 'core.fit.empty'));
   }
-  const warnings = words.length < 4 ? ['Short sentences are easier to guess. Four or more words, ideally not a famous quote or lyric, is much safer.'] : [];
+  const warnings = words.length < 4 ? [plain('core.warning.shortSentence')] : [];
   // The hint is the sentence as the user typed it, with whitespace tidied: what they should remember.
   return fit(words, words.map(() => 'yours'), sentence.trim().replace(/\s+/g, ' '), true, req, opts, options, warnings);
 }
@@ -846,7 +847,7 @@ function sentenceLevel(words: readonly string[], roles: readonly WordRole[], hin
     w = [n, ...w];
     r = ['num', ...r];
     hint = `${n} ${hint}`;
-    steps.push(`added ${n} in front: a leading number`);
+    steps.push(plain('core.fit.step.leadingNumber', { n }));
   }
   const need = req.madeUp - w.filter((x, i) => madeUpAt(x, r[i]!)).length;
   if (need > 0) {
@@ -857,16 +858,15 @@ function sentenceLevel(words: readonly string[], roles: readonly WordRole[], hin
     for (const i of chosen) {
       const noun = nounsMadeUp[randomInt(nounsMadeUp.length, rng)]!;
       hint = swapInHint(hint, i, noun);
-      made.push(`“${w[i]}” → “${noun}”`);
+      made.push(retypedAs(w[i]!, noun));
       w[i] = noun;
       if (r[i] === 'yours') r[i] = 'noun';
     }
-    if (made.length) steps.push(`made-up nouns from key rolls: ${made.join(', ')}`);
+    if (made.length) steps.push(plain('core.fit.step.madeUp', { words: commas(made) }));
     if (chosen.length < need) {
       // Counted over the whole sentence: the made-up nouns it already held (a drawn sentence's) and those swapped in now.
       const used = req.madeUp - need + chosen.length;
-      const outcome = used > 0 ? `only ${used} of the ${req.madeUp} made-up nouns asked for ${used === 1 ? 'was' : 'were'} used` : req.madeUp === 1 ? 'the made-up noun asked for was not used' : `none of the ${req.madeUp} made-up nouns asked for were used`;
-      warnings.push(`This sentence has no ${used > 0 ? 'more ' : ''}nouns on the tool's noun list to replace, so ${outcome}.`);
+      warnings.push(plain(used > 0 ? 'core.warning.madeUp.some' : req.madeUp === 1 ? 'core.warning.madeUp.one' : 'core.warning.madeUp.none', { used, asked: req.madeUp }));
     }
   }
   return { words: w, roles: r, hint, steps };
@@ -892,14 +892,14 @@ function fit(
   const separators = contexts.map((c) => c.separator);
 
   if (req.twists > 0 && contexts.every((c) => c.mappings.all.length === 0)) {
-    const because = COMFORT_RULES.filter((rule) => req[rule.on]).map((rule) => rule.why);
-    warnings.push(`Twists are on, but every enabled mapping uses a symbol this site does not allow${because.length ? ` or that ${because.join(' or ')}` : ''}.`);
+    const because = COMFORT_RULES.filter((rule) => req[rule.on]).map((rule) => plain(rule.why));
+    warnings.push(because.length ? plain('core.warning.twistsBlockedBecause', { because }) : plain('core.warning.twistsBlocked'));
   }
   if (req.separator === 'auto' && separators[0] === '' && words.length > 1 && !req.glue) {
-    warnings.push('No separator is available, so the words run together. Spaces or a symbol make it easier to read.');
+    warnings.push(plain('core.warning.noSeparator'));
   }
   if (req.shiftReach && req.minUppercase > 0 && !words.some((w, i) => /[a-z]/.test(w) && !madeUpAt(w, roles[i]!) && !isFarShift(w.match(/[a-z]/)![0]!.toUpperCase()))) {
-    warnings.push(`No word in this sentence starts with a letter one hand can capitalise while holding Shift (${farShiftLetters().join(' ')} are out of reach).`);
+    warnings.push(plain('core.warning.noReachableCapital', { letters: farShiftLetters().join(' ') }));
   }
 
   const suggestions: Suggestion[] = [];
@@ -934,20 +934,19 @@ function fit(
     if (everyVersion) for (const [i, found] of versions.entries()) for (const a of found!) if (suggestions.length < req.count) keep(a, contexts[i]!);
   }
   if (options.work) options.work.left -= budget - work.left;
-  if (suggestions.length === 0) throw new RequirementsError(problem ?? 'Could not fit this sentence to the requirements.');
+  if (suggestions.length === 0) throw new RequirementsError(problem ?? plain('core.fit.failed'));
   // A closing mark is drawn among the comfortable symbols; when none is comfortable, the one used says so. In the
   // order the site's symbols are listed, not the order the draws happened to use them (item 22).
   for (const end of [...endings].sort((a, b) => req.allowedSymbols.indexOf(a) - req.allowedSymbols.indexOf(b))) {
     const why = uncomfortable(end, req);
-    if (why) warnings.push(`Every allowed symbol ${why}, so the sentence ends with "${end}".`);
+    if (why) warnings.push(plain('core.warning.uncomfortableEnd', { why, symbol: end }));
   }
   const short = suggestions.filter((s) => s.twists.length < req.twists).length;
   if (short) warnings.push(fewerSwapsWarning(short, req.twists));
-  if (missedTarget) warnings.push(`Some versions could not get down to ${opts.targetLength} characters while keeping the required digits and symbols.`);
+  if (missedTarget) warnings.push(plain('core.warning.missedTarget', { length: opts.targetLength! }));
   if (suggestions.length < req.count) {
     // Every version walked: these are all there are. Else what is known is how many came up, in how many attempts.
-    const found = everyVersion ? (suggestions.length === 1 ? 'fits' : 'fit') : `came up in ${plural(attempts, 'attempt')}`;
-    warnings.push(`Only ${plural(suggestions.length, 'different version')} ${found}; add twists or initials for more variety.`);
+    warnings.push(plain(everyVersion ? 'core.warning.fewVersions.all' : 'core.warning.fewVersions.attempts', { count: suggestions.length, attempts }));
   }
   return { words, separators, suggestions, warnings };
 }

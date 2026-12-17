@@ -17,8 +17,8 @@ import { derived, limits } from './catalog';
 import type { SentenceOptions } from './fromSentence';
 import type { FitWork, Requirements } from './generate';
 import { repeatableRandom, type RandomSource } from './random';
-import { plural } from './text';
-import { fieldLabels, mustContain } from './validation';
+import { plain } from './messages';
+import { countWords, fieldLabels, mustContain } from './validation';
 
 /** One change that makes passwords: a requirement or a fitting option set to a value. */
 export type FitFix =
@@ -155,32 +155,25 @@ function nearest(from: number, to: number, works: (n: number) => boolean): numbe
   return good;
 }
 
-const SENTENCE_LABELS: Record<keyof SentenceOptions, string> = {
-  shrink: 'shrinking',
-  shrinkFrom: 'shrink words from',
-  allowDropping: 'dropping words',
-  smallWordInitials: 'small-word initials',
-  targetLength: 'compress toward',
-  padding: 'padding',
-  lengthTag: 'length tag',
-};
+/** A switch's fix: "turn padding on". */
+const turn = (label: string, on: unknown) => plain(on ? 'core.fix.turnOn' : 'core.fix.turnOff', { label });
 
 /** How each requirement's fix reads, given the value it is set to. */
 const reqFixes = (): Partial<Record<keyof Requirements, (v: never) => string>> =>
   derived('fitFixes.reqFixes', () => ({
-    maxLength: (v: number) => `raise the maximum length to ${v}`,
-    minLength: (v: number) => `lower the minimum length to ${v}`,
-    ...Object.fromEntries(mustContain().map(({ key, one }) => [key, (v: number) => (v === 0 ? `require no ${one}s` : `require at most ${plural(v, one)}`)])),
-    separator: (v: string) => (v === '' ? 'set the separator to none' : `set the separator to "${v}"`),
-    glue: (v: boolean) => `turn ${fieldLabels().glue} ${v ? 'on' : 'off'}`,
-    includeNumber: (v: boolean) => `turn ${fieldLabels().includeNumber} ${v ? 'on' : 'off'}`,
-    madeUp: (v: number) => (v === 0 ? 'use no made-up nouns' : `use ${plural(v, 'made-up noun')}`),
-    initials: (v: number) => `use ${plural(v, 'capital initial')}`,
-    shorthand: (v: number) => `use ${plural(v, 'two-letter word')}`,
+    maxLength: (v: number) => plain('core.fix.maxLength', { n: v }),
+    minLength: (v: number) => plain('core.fix.minLength', { n: v }),
+    ...Object.fromEntries(mustContain().map(({ key }) => [key, (v: number) => countWords(key, 'atMost', v)])),
+    separator: (v: string) => (v === '' ? plain('core.fix.separatorNone') : plain('core.fix.separator', { separator: v })),
+    glue: (v: boolean) => turn(fieldLabels().glue, v),
+    includeNumber: (v: boolean) => turn(fieldLabels().includeNumber, v),
+    madeUp: (v: number) => plain('core.fix.madeUp', { n: v }),
+    initials: (v: number) => plain('core.fix.initials', { n: v }),
+    shorthand: (v: number) => plain('core.fix.shorthand', { n: v }),
   }));
 
 /** A fix as a phrase that follows "To make passwords, …": "raise the maximum length to 11". Front ends add where to change it. */
 export function describeFix(fix: FitFix): string {
-  if (fix.kind === 'req') return reqFixes()[fix.key]?.(fix.value as never) ?? `set ${fix.key} to ${String(fix.value)}`;
-  return fix.key === 'shrink' ? 'shrink long words to their first and last letters' : `turn ${SENTENCE_LABELS[fix.key]} ${fix.value ? 'on' : 'off'}`;
+  if (fix.kind === 'req') return reqFixes()[fix.key]?.(fix.value as never) ?? plain('core.fix.set', { key: fix.key, value: String(fix.value) });
+  return fix.key === 'shrink' ? plain('core.fix.shrinkEnds') : turn(plain(`core.fix.sentence.${fix.key}`), fix.value);
 }

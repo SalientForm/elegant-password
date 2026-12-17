@@ -9,7 +9,7 @@ import {
   drawSentence,
   fittedShortfallWarning,
   keptDraw,
-  NEAREST_WARNING,
+  nearestWarning,
   RequirementsError,
   shortfallWarning,
   type FitWork,
@@ -20,6 +20,7 @@ import {
   type Requirements,
   type Suggestion,
 } from './generate';
+import { plain } from './messages';
 import { cryptoRandom, type RandomSource } from './random';
 import { type Mapping, mappingKey } from './swaps';
 
@@ -45,7 +46,7 @@ function fittedShortfall(suggestions: readonly Suggestion[], req: Requirements, 
 export function generate(req: Requirements, options: DrawnSentenceOptions = {}): GenerateResult {
   const { rng = cryptoRandom, sentence: kept, sentenceOptions = defaultSentenceOptions() } = options;
   if (kept && !couldBeDrawn(kept.slots, kept.words)) {
-    throw new RequirementsError('The kept sentence is not one this tool makes: its shape, or a word in it, is not from the tool\'s lists. Generate a new sentence with the button beside it.');
+    throw new RequirementsError(plain('core.engine.keptNotDrawn'));
   }
   for (let i = 1; ; i++) {
     const draw = kept ? keptDraw(kept, req) : drawSentence(req, rng);
@@ -56,7 +57,7 @@ export function generate(req: Requirements, options: DrawnSentenceOptions = {}):
       // The plan reached the target and fitting took every card below it: another sentence, a few times at most.
       if (!kept && !planShort && !draw.nearest && fittedShort.length && i < limits().maxTargetDraws) continue;
       const warnings = [
-        ...(draw.nearest ? [NEAREST_WARNING] : []),
+        ...(draw.nearest ? [nearestWarning()] : []),
         ...(planShort ? [shortfallWarning(draw.plan!.bits, req)] : fittedShort),
         ...fitted.warnings,
       ];

@@ -30,6 +30,7 @@ import { defaultSort, inputsFor, presentSuggestions, type GenerationSettings } f
 import { passwordScores, scoreReadings, type Band, type Reading, type ScoreReadings } from './readings';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from './ruleText';
 import { rulesOf } from './sitePresets';
+import { plain } from './messages';
 import { capitalise, sentenceProblem } from './text';
 import { limits } from './catalog';
 import { maxMadeHintLength } from './validation';
@@ -150,7 +151,7 @@ function fieldOf(f: ConfigField): Field {
           : k.type === 'strength'
             ? { kind: 'strength', ...range(0, limits().maxTargetBits), choices: strengthNames().map((s) => ({ value: s.name, label: s.label, hint: strengthPresets().find((p) => p.id === s.name)!.hint })) }
             : k.type === 'target-length'
-              ? { kind: 'target-length', ...range(limits().targetLength.min, limits().targetLength.max), choices: [{ value: 'none', label: 'None', hint: 'Toward the maximum length' }] }
+              ? { kind: 'target-length', ...range(limits().targetLength.min, limits().targetLength.max), choices: [{ value: 'none', label: plain('core.targetLength.none.label'), hint: plain('core.targetLength.none.hint') }] }
               : { kind: k.type };
   return {
     key: `${f.group}.${f.name}`,
@@ -220,11 +221,11 @@ export function resolveConfig(config: unknown): Resolved {
   if (problems.length) return { ok: false, problems: problems.map((p) => ({ keys: keysOf(p.fields), message: p.message })) };
 
   const warnings: Message[] = [
-    ...drawProblems(req).map((p) => ({ keys: keysOf(p.fields), message: `No sentence the tool draws fits these rules exactly, so generate draws the nearest one and fits it. ${p.message}` })),
+    ...drawProblems(req).map((p) => ({ keys: keysOf(p.fields), message: plain('core.package.drawNearest', { problem: p.message }) })),
     ...warningsOf(req).map((w) => ({ keys: keysOf(['targetBits', 'maxLength']), message: w.message })),
     ...layered.unused.filter((u) => u.source.kind === 'key').map((u) => ({ keys: [keyPath(u.field)], message: unusedNote(keyPath(u.field), u, typingMode) })),
   ];
-  const notes = (config as { version?: unknown }).version === 1 ? ['This is a version 1 configuration: its mode was read as typing-mode. Written again, it is version 2.'] : [];
+  const notes = (config as { version?: unknown }).version === 1 ? [plain('core.package.version1')] : [];
   const settings: SettingsData = { req, sentenceOptions: layered.sentenceOptions, mappingSettings: layered.mappingSettings, typingMode };
   return { ok: true, settings: settings as unknown as Settings, warnings, notes, changed: changedOptions(req, typingMode) };
 }
@@ -346,7 +347,7 @@ export function generate(settings: Settings, request: GenerateRequest = {}): Out
   const { req, sentenceOptions, mappingSettings, typingMode } = settings as unknown as SettingsData;
   const count = request.count ?? 1;
   const { minCount, maxCount } = limits();
-  if (!Number.isInteger(count) || count < minCount || count > maxCount) return failed(`count must be a whole number from ${minCount} to ${maxCount}; found ${String(count)}.`);
+  if (!Number.isInteger(count) || count < minCount || count > maxCount) return failed(plain('core.package.count', { min: minCount, max: maxCount, found: String(count) }));
 
   const given = request.sentence;
   const own = typeof given === 'string' ? given : undefined;
@@ -354,7 +355,7 @@ export function generate(settings: Settings, request: GenerateRequest = {}): Out
     const problem = sentenceProblem(own);
     if (problem) return failed(problem);
   } else if (given !== undefined && !isDrawn(given)) {
-    return failed('sentence must be a string, or a DrawnSentence from an earlier outcome.');
+    return failed(plain('core.package.sentence'));
   }
   const drawn = own === undefined && given !== undefined ? (given as unknown as DrawnData) : null;
 

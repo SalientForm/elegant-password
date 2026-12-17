@@ -8,9 +8,10 @@ import { catalog } from './catalog';
 import { describeRemoved, easeOf, type Ease } from './ease';
 import type { Suggestion } from './generate';
 import { isPinkyStretch, lookupKey, type TypingProfile } from './keyboard';
-import { plain } from './messages';
+import { commas, plain } from './messages';
 import { scoreCold, type ScoredWord } from './score';
-import { kindLabel } from './swaps';
+import { kindOne } from './swaps';
+import { andEach } from './text';
 import type { AppliedTwist } from './twists';
 import { isSymbol } from './validation';
 
@@ -38,25 +39,26 @@ export function shiftReasons(password: string, words: readonly { text: string }[
     else if (/^[A-Z]/.test(typed)) opening++; // "B2b" too: a digit after the capital
   }
   const reasons = [
-    ...(initials ? [`${initials} capital initial${initials > 1 ? 's' : ''}`] : []),
-    ...(capsWords.length ? [`held once for the word${capsWords.length > 1 ? 's' : ''} in capitals (${capsWords.join(' ')})`] : []),
-    ...(opening === 1 ? ['the opening capital'] : opening > 1 ? [`capitals on ${opening} words`] : []),
+    ...(initials ? [plain('core.explain.shift.initials', { n: initials })] : []),
+    ...(capsWords.length ? [plain('core.explain.shift.capsWords', { n: capsWords.length, words: capsWords.join(' ') })] : []),
+    ...(opening === 1 ? [plain('core.explain.shift.opening')] : opening > 1 ? [plain('core.explain.shift.openings', { n: opening })] : []),
   ];
   const shiftedSymbols = [...new Set(password)].filter((c) => isSymbol(c) && lookupKey(c)?.shifted);
-  if (shiftedSymbols.length) reasons.push(shiftedSymbols.map((c) => `"${c}"`).join(' '));
-  return reasons.join(' and ');
+  if (shiftedSymbols.length) reasons.push(shiftedSymbols.map((c) => plain('core.text.quote', { text: c })).join(' '));
+  return andEach(reasons);
 }
 
 /** What the separator does for typing, and what its draw adds when Auto drew it from several (`options`). */
 export function separatorPhrase(sep: string, options = 1): string {
-  if (sep === ' ') return 'Spaces between words go to your thumb, so your fingers never leave the letters.';
-  if (sep === '') return 'Words run together with no separator keys at all.';
-  const stretch = isPinkyStretch(sep) ? ' It is a pinky stretch, kept because you chose it.' : '';
-  const drawn =
-    options > 1
-      ? ` Auto drew it at random, once for the whole password, from the ${options} symbols the site allows that are comfortable to type, which adds ${Math.log2(options).toFixed(1)} bits.`
-      : '';
-  return `Words are joined with "${sep}", the same key every time, so it becomes a rhythm.${stretch}${drawn}`;
+  if (sep === ' ') return plain('core.explain.separator.space');
+  if (sep === '') return plain('core.explain.separator.none');
+  return [
+    plain('core.explain.separator.symbol', { separator: sep }),
+    isPinkyStretch(sep) ? plain('core.explain.separator.stretch') : '',
+    options > 1 ? plain('core.explain.separator.drawn', { options, bits: Math.log2(options).toFixed(1) }) : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** Words typed as one capital letter. */
@@ -69,13 +71,17 @@ export function typingLines(s: Pick<Suggestion, 'password' | 'words' | 'separato
   const { layout: { rows }, typing: { rowNames } } = catalog().layout;
   // The rows past the first (the number row) and before the space bar's.
   const letterRows = typing.rowsUsed.filter((r) => r > 0 && r < rows.length);
+  const shift = () =>
+    [
+      plain(why ? 'core.explain.typing.shiftWhy' : 'core.explain.typing.shift', { n: typing.shiftPresses, why }),
+      typing.caseChanges <= 1 ? plain('core.explain.typing.caseSteady') : plain('core.explain.typing.caseFlips', { n: typing.caseChanges }),
+    ].join(' ');
+  const rowsSaid = commas(letterRows.map((r) => plain(rowNames[r]!)));
   return [
-    typing.shiftPresses === 0
-      ? 'All lowercase: no Shift key at all.'
-      : `${typing.shiftPresses} Shift press${typing.shiftPresses > 1 ? 'es' : ''}${why ? ` (${why})` : ''}.${typing.caseChanges <= 1 ? ' Case never alternates.' : ` Capital initials flip the case ${typing.caseChanges} times.`}`,
-    `${Math.round(typing.sameRowShare * 100)}% of letter-to-letter moves stay on the same keyboard row.`,
-    `Average reach is ${typing.averageDistance.toFixed(1)} key widths, with ${typing.sameFingerPairs} same-finger${typing.sameFingerPairs === 1 ? ' pair' : ' pairs'}.`,
-    `Letters come from the ${letterRows.map((r) => plain(rowNames[r]!)).join(', ')}${typing.rowsUsed.includes(0) ? ', plus short trips to the number row' : ''}.`,
+    typing.shiftPresses === 0 ? plain('core.explain.typing.noShift') : shift(),
+    plain('core.explain.typing.sameRow', { percent: Math.round(typing.sameRowShare * 100) }),
+    plain('core.explain.typing.reach', { reach: typing.averageDistance.toFixed(1), pairs: typing.sameFingerPairs }),
+    plain(typing.rowsUsed.includes(0) ? 'core.explain.typing.rowsAndNumbers' : 'core.explain.typing.rows', { rows: rowsSaid }),
     separatorPhrase(s.separator, s.separatorOptions),
   ];
 }
@@ -90,16 +96,16 @@ export const easedOf = (words: readonly ScoredWord[]): Ease[] => words.flatMap((
 export const easedIn = (password: string, hint: string): Ease[] => easedOf(scoreCold(password, hint).words);
 
 /** A deliberate swap as a sentence: "i → y in "wise" (wyse) removes the same-finger jump e-d". */
-export const easedLine = (e: Ease) => `${e.rule.from} → ${e.rule.to} in "${e.word}" (${e.text}) removes ${describeRemoved(e)} (deliberate swap)`;
+export const easedLine = (e: Ease) => plain('core.explain.eased', { from: e.rule.from, to: e.rule.to, word: e.word, text: e.text, removed: describeRemoved(e) });
 
 /** A swap's kind as the card names it: "symbol swap", "number swap", "misspelling"... */
-export const twistKind = (t: AppliedTwist) => kindLabel(t.mapping.kind).toLowerCase().replace(/s$/, '');
+export const twistKind = (t: AppliedTwist) => kindOne(t.mapping.kind);
 
 /** A random swap as a sentence: "a → @ in "cat" (symbol swap)". */
-export const twistLine = (t: AppliedTwist) => `${t.mapping.from} → ${t.mapping.to || '–'} in "${t.before}" (${twistKind(t)})`;
+export const twistLine = (t: AppliedTwist) => plain('core.explain.twist', { from: t.mapping.from, to: t.mapping.to || '–', word: t.before, kind: twistKind(t) });
 
 /** Where the random swaps landed, when that adds strength. */
 export const twistOptionsLine = (s: Pick<Suggestion, 'twistOptions' | 'twistBits'>) =>
   s.twistOptions > 1
-    ? `Remember the sentence first, then the swaps. Where they landed was one of ${s.twistOptions.toLocaleString('en')} possibilities, which adds ${s.twistBits.toFixed(1)} bits.`
+    ? plain('core.explain.twistOptions', { n: s.twistOptions, bits: s.twistBits.toFixed(1) })
     : undefined;

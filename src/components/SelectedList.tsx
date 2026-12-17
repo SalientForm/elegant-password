@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ZXCVBN_URL, zxcvbnLine } from '../lib/zxcvbnReading';
+import { zxcvbnLine } from '../lib/readings';
+import { ZXCVBN_URL } from '../lib/zxcvbnReading';
 import { usePasswords } from '../state/PasswordsProvider';
 import { useConfirm } from './hooks';
 import { ListEntry } from './SuggestionCard';

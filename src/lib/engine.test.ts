@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { generate, inputsKey, runInputs, type GenerateInputs } from './engine';
 import { defaultSentenceOptions } from './fromSentence';
-import { defaultRequirements, drawSentence, fittedShortfallWarning, NEAREST_WARNING, shortfallWarning } from './generate';
+import { defaultRequirements, drawSentence, fittedShortfallWarning, nearestWarning, shortfallWarning } from './generate';
 import { seeded } from './testRandom';
 import { easedText } from './ease';
 import { isMadeUpNoun } from './grammar';
@@ -80,7 +80,7 @@ describe('engine', () => {
   it('draws the nearest sentence and fits it when no sentence the tool draws fits the rules', () => {
     const tight = runInputs({ ...base, req: { ...defaultRequirements(), minLength: 4, maxLength: 8 } });
     if (!tight.ok) throw new Error(tight.error);
-    expect(tight.warnings).toContain(NEAREST_WARNING);
+    expect(tight.warnings).toContain(nearestWarning());
     for (const s of tight.suggestions) expect(s.password.length).toBeLessThanOrEqual(8);
   });
 
@@ -92,11 +92,11 @@ describe('engine', () => {
     expect(drawn.plan.meetsTarget).toBe(false); // drawn under rules with no target, judged against the user's
     const kept = runInputs({ ...base, req, sentence: drawn.generated });
     if (!kept.ok) throw new Error(kept.error);
-    expect(kept.warnings).toContain(NEAREST_WARNING);
+    expect(kept.warnings).toContain(nearestWarning());
     expect(kept.plan).toEqual(drawn.plan);
     // Rules a sentence can be drawn for say nothing of the nearest, kept or drawn.
     const loose = runInputs({ ...base, sentence: drawn.generated });
-    expect(loose.ok && loose.warnings).not.toContain(NEAREST_WARNING);
+    expect(loose.ok && loose.warnings).not.toContain(nearestWarning());
   });
 
   it('fits a drawn sentence with the fitting options: compress toward a length, and no shrinking', () => {
