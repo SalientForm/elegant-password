@@ -477,6 +477,28 @@ describe('App: order and pages', () => {
     expect(screen.getByText(/600 suggestions per mode/)).toBeTruthy();
   });
 
+  it('has one main landmark and one level-1 heading, the title, on each page: the page showing is the main one, and the Passwords page behind is hidden', async () => {
+    render(<App />);
+    const TITLE = '7he Eleg@nt Pa$$word!';
+    const landmarks = () => ({
+      main: screen.getAllByRole('main').map((m) => m.className.split(' ')[0]),
+      notHidden: [...document.querySelectorAll('main:not([hidden])')].map((m) => m.className.split(' ')[0]),
+      titles: screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent),
+    });
+    expect(landmarks()).toEqual({ main: ['columns'], notHidden: ['columns'], titles: [TITLE] });
+    for (const [hash, heading, page] of [['#/scoring', 'Strength, Raw and bits', 'scoring'], ['#/fun', 'Rebuild this app from two prompts', 'fun']] as const) {
+      window.location.hash = hash;
+      fireEvent(window, new Event('hashchange'));
+      const shown = await screen.findByRole('heading', { name: heading });
+      expect(landmarks(), page).toEqual({ main: [page], notHidden: [page], titles: [TITLE] });
+      expect(shown.closest('main')!.className, 'the page is inside its landmark').toBe(page);
+      expect(document.querySelectorAll('main').length, 'the Passwords page stays mounted behind').toBe(2);
+    }
+    window.location.hash = '';
+    fireEvent(window, new Event('hashchange'));
+    expect(landmarks()).toEqual({ main: ['columns'], notHidden: ['columns'], titles: [TITLE] });
+  });
+
   it('shows the title above the tabs with the description beside it and the SalientForm credit', () => {
     render(<App />);
     const title = screen.getByRole('heading', { level: 1 });

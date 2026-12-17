@@ -44,7 +44,8 @@ const COPY_FAILED = 'Could not copy. The text is selected: copy it from the sele
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Pages' });
 const pageLink = (page: Page, name: PageName) => nav(page).getByRole('link', { name, exact: true });
-const main = (page: Page) => page.locator('main');
+/** The Passwords page: the main landmark while it shows, mounted and hidden behind the other two pages. */
+const main = (page: Page) => page.locator('main.columns');
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 /** That page is the one on screen, marked current, and the other two are not showing. */
@@ -76,8 +77,8 @@ const rowsOf = (table: Locator) =>
 
 // ---------- the Scoring page ----------
 
-/** The Scoring page has no landmark or name of its own. */
-const scoring = (page: Page) => page.locator('.scoring');
+/** The Scoring page: the main landmark while it shows. */
+const scoring = (page: Page) => page.locator('main.scoring');
 const rubricTable = (page: Page) => scoring(page).getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Weight', exact: true }) });
 const rubricModes = (page: Page) => scoring(page).getByRole('group', { name: 'Typing mode', exact: true });
 
@@ -212,12 +213,14 @@ const promptTab = (page: Page, id: PromptId) => page.getByRole('tablist', { name
 const promptPanel = (page: Page) => page.getByRole('tabpanel');
 /** The prompt rendered as a document. */
 const prose = (page: Page) => promptPanel(page).locator('.prose');
+/** A prompt is drawn one heading level under the page's title: its "#" title at level 2, its "##" sections at 3, their "###" parts at 4. */
+const PROMPT_LEVEL = { title: 2, section: 3, part: 4 } as const;
 /** The Copy button's message: empty (and not displayed) until a copy succeeds or fails. */
 const copyStatus = (scope: Locator) => scope.getByRole('status', { includeHidden: true });
 
 async function openFun(page: Page) {
   await page.goto('/#/fun');
-  await expect(prose(page).getByRole('heading', { level: 1 })).toHaveText(PROMPTS.app.title);
+  await expect(prose(page).getByRole('heading', { level: PROMPT_LEVEL.title })).toHaveText(PROMPTS.app.title);
 }
 
 /** Presses "Download .md" and reads the file it saves. */
@@ -883,7 +886,7 @@ test.describe('Fun page', () => {
       await expect(promptTab(page, other)).toHaveAttribute('tabindex', '-1');
       // One panel shows, named by its tab; the other is in the document, hidden and empty.
       await expect(page.getByRole('tabpanel', { name: PROMPTS[id].tab, exact: true })).toHaveAttribute('id', `prompt-panel-${id}`);
-      await expect(prose(page).getByRole('heading', { level: 1 })).toHaveText(PROMPTS[id].title);
+      await expect(prose(page).getByRole('heading', { level: PROMPT_LEVEL.title })).toHaveText(PROMPTS[id].title);
       await expect(page.locator(`#prompt-panel-${other}`)).toBeHidden();
       await expect(page.locator(`#prompt-panel-${other}`)).toBeEmpty();
       await expect(page.locator(`#prompt-panel-${other}`)).toHaveAttribute('aria-labelledby', `prompt-tab-${other}`);
@@ -910,22 +913,22 @@ test.describe('Fun page', () => {
   test('the web app prompt reads as a document: its title, eighteen numbered sections, tables, and the algorithm flow with its diagrams as code', { tag: '@feature:fun' }, async ({ page }) => {
     await openFun(page);
     await expect(promptPanel(page)).toContainText('Every option and feature of this app and how each works, with the shared core every algorithm lives in.');
-    const sections = await prose(page).getByRole('heading', { level: 2 }).allTextContents();
+    const sections = await prose(page).getByRole('heading', { level: PROMPT_LEVEL.section }).allTextContents();
     expect(sections).toHaveLength(18);
     for (const [i, section] of sections.entries()) expect(section).toMatch(new RegExp(`^${i + 1}\\. \\S`));
     expect([sections[0], sections[2], sections[10], sections[14], sections[16], sections[17]]).toEqual(['1. Principles', '3. Pages and layout', '11. Difficulty rubric (0-100)', '15. Algorithm flow (validation)', '17. Tests', '18. Acceptance']);
 
     // The algorithm flow is the validation section: its own numbered steps, between sections 15 and 16.
     const outline = await prose(page).getByRole('heading').evaluateAll((all) => all.map((h) => `${h.tagName} ${h.textContent}`));
-    expect(outline.slice(outline.indexOf('H2 15. Algorithm flow (validation)') + 1, outline.indexOf('H2 16. Security and accessibility'))).toEqual([
-      'H3 1. The criteria',
-      'H3 1a. Rules that contradict each other',
-      'H3 1b. Pasted rules: a choice of kinds',
-      'H3 2. Drawing a sentence (Generated)',
-      'H3 3. Fitting (every sentence)',
-      'H3 4. Scoring a password cold',
-      'H3 5. When the flow runs',
-      'H3 6. Guarantees that tests hold',
+    expect(outline.slice(outline.indexOf('H3 15. Algorithm flow (validation)') + 1, outline.indexOf('H3 16. Security and accessibility'))).toEqual([
+      'H4 1. The criteria',
+      'H4 1a. Rules that contradict each other',
+      'H4 1b. Pasted rules: a choice of kinds',
+      'H4 2. Drawing a sentence (Generated)',
+      'H4 3. Fitting (every sentence)',
+      'H4 4. Scoring a password cold',
+      'H4 5. When the flow runs',
+      'H4 6. Guarantees that tests hold',
     ]);
     const diagrams = prose(page).locator('pre > code.language-mermaid');
     await expect(diagrams).toHaveCount(3);
@@ -947,7 +950,7 @@ test.describe('Fun page', () => {
 
   test('the web app prompt lists every test by file, the smoke tests by their titles among them', { tag: '@feature:fun' }, async ({ page }) => {
     await openFun(page);
-    await expect(prose(page).getByRole('heading', { level: 3, name: 'Every test, by file', exact: true })).toBeVisible();
+    await expect(prose(page).getByRole('heading', { level: PROMPT_LEVEL.part, name: 'Every test, by file', exact: true })).toBeVisible();
     // Each file is a line in bold with its titles as a list beneath.
     const files = await prose(page).locator('p > strong:only-child').allTextContents();
     const specs = files.filter((file) => /\.(test|spec)\.tsx?$/.test(file));
@@ -1004,9 +1007,9 @@ test.describe('Fun page', () => {
   test('the command-line prompt is a document of its own: its title, eight sections, a config file in YAML and the command-line tests', { tag: '@feature:fun' }, async ({ page }) => {
     await openFun(page);
     await promptTab(page, 'cli').click();
-    await expect(prose(page).getByRole('heading', { level: 1 })).toHaveText(PROMPTS.cli.title);
+    await expect(prose(page).getByRole('heading', { level: PROMPT_LEVEL.title })).toHaveText(PROMPTS.cli.title);
     await expect(promptPanel(page)).toContainText('tep, the command line: built after the web app, on its shared core, which it reuses by name instead of redefining.');
-    await expect(prose(page).getByRole('heading', { level: 2 })).toHaveText(['1. Principles', '2. Layout', '3. Commands and exit codes', '4. tep g', '5. The config file', '6. tep config [file]', '7. Tests', '8. Acceptance']);
+    await expect(prose(page).getByRole('heading', { level: PROMPT_LEVEL.section })).toHaveText(['1. Principles', '2. Layout', '3. Commands and exit codes', '4. tep g', '5. The config file', '6. tep config [file]', '7. Tests', '8. Acceptance']);
     const config = prose(page).locator('pre > code.language-yaml');
     await expect(config).toHaveCount(1);
     await expect(config).toContainText(/^typing-mode: (two-finger|ten-finger|one-handed|quick)\b/m);
@@ -1025,7 +1028,7 @@ test.describe('Fun page', () => {
     for (const id of ['app', 'cli'] as const) {
       await test.step(PROMPTS[id].file, async () => {
         await promptTab(page, id).click();
-        await expect(prose(page).getByRole('heading', { level: 1 })).toHaveText(PROMPTS[id].title);
+        await expect(prose(page).getByRole('heading', { level: PROMPT_LEVEL.title })).toHaveText(PROMPTS[id].title);
         const file = await downloadMarkdown(page);
         expect(file.name).toBe(PROMPTS[id].file);
         await promptPanel(page).getByRole('button', { name: 'Copy prompt', exact: true }).click();
@@ -1036,7 +1039,7 @@ test.describe('Fun page', () => {
         const text = file.bytes.toString('utf8');
         expect(text.startsWith(`# ${PROMPTS[id].title}\n\n`)).toBe(true);
         expect(text).not.toContain('\r');
-        expect(text.match(/^## .+$/gm)).toEqual((await prose(page).getByRole('heading', { level: 2 }).allTextContents()).map((title) => `## ${title}`));
+        expect(text.match(/^## .+$/gm)).toEqual((await prose(page).getByRole('heading', { level: PROMPT_LEVEL.section }).allTextContents()).map((title) => `## ${title}`));
         // And the word count beside the buttons is this text's.
         await expect(promptPanel(page).getByText(/^[\d,]+ words$/)).toHaveText(`${text.split(/\s+/).length.toLocaleString('en')} words`);
         saved.push(file.bytes);
@@ -1104,7 +1107,7 @@ test.describe('Fun page', () => {
 });
 
 test.describe('Accessibility and keyboard', () => {
-  test('every page has one banner and one navigation named Pages; only the Passwords page has a main landmark', { tag: '@feature:passwords' }, async ({ page }) => {
+  test('every page has one banner, one navigation named Pages and one main landmark, which holds the page', { tag: '@feature:passwords' }, async ({ page }) => {
     await start(page);
     for (const name of PAGES) {
       await visit(page, name);
@@ -1112,8 +1115,9 @@ test.describe('Accessibility and keyboard', () => {
       await expect(page.getByRole('navigation')).toHaveCount(1);
       await expect(nav(page)).toBeVisible();
       await expect(page.getByRole('banner').getByRole('navigation', { name: 'Pages' })).toHaveCount(1); // the page links are part of the header
-      // As built today: the Scoring and Fun pages are not inside a main landmark (reported as a suspected bug).
-      await expect(page.getByRole('main')).toHaveCount(name === 'Passwords' ? 1 : 0);
+      await expect(page.getByRole('main')).toHaveCount(1);
+      await expect(page.getByRole('main').getByRole('heading', { name: HEADING[name], exact: true })).toBeVisible();
+      await expect(page.locator('main:not([hidden])'), 'the Passwords page behind is a hidden main').toHaveCount(1);
     }
     // The cards of the Passwords page are regions by their headings, so each can be reached by name.
     await visit(page, 'Passwords');
@@ -1122,7 +1126,7 @@ test.describe('Accessibility and keyboard', () => {
     }
   });
 
-  test('headings run in order with no level skipped: one title, sections beneath it, and on the Fun page the prompt starting again at a title of its own', { tag: '@feature:passwords' }, async ({ page }) => {
+  test('headings run in order with no level skipped: one title, sections beneath it, and on the Fun page the prompt under a title of its own one level down', { tag: '@feature:passwords' }, async ({ page }) => {
     const outline = () => page.getByRole('heading').evaluateAll((all) => all.map((h) => ({ level: Number(h.tagName.slice(1)), text: (h.textContent ?? '').trim() })));
     const sections = (list: { level: number; text: string }[]) => list.filter((h) => h.level === 2).map((h) => h.text);
     const skips = (list: { level: number; text: string }[]) => list.filter((h, i) => i > 0 && h.level - (list[i - 1]?.level ?? 0) > 1).map((h) => h.text);
@@ -1143,17 +1147,16 @@ test.describe('Accessibility and keyboard', () => {
     expect(skips(second)).toEqual([]);
 
     await visit(page, 'Fun');
-    await expect(prose(page).getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(prose(page).getByRole('heading', { level: PROMPT_LEVEL.title })).toBeVisible();
     const third = await outline();
     expect(third.slice(0, 5)).toEqual([
       { level: 1, text: TITLE },
       { level: 2, text: HEADING.Fun },
       { level: 3, text: 'How this app was made' },
-      // As built today: the rendered prompt brings a second h1 (reported as a suspected bug).
-      { level: 1, text: PROMPTS.app.title },
-      { level: 2, text: '1. Principles' },
+      { level: PROMPT_LEVEL.title, text: PROMPTS.app.title },
+      { level: PROMPT_LEVEL.section, text: '1. Principles' },
     ]);
-    expect(third.filter((h) => h.level === 1)).toHaveLength(2);
+    expect(third.filter((h) => h.level === 1)).toHaveLength(1);
     expect(skips(third)).toEqual([]);
   });
 
@@ -1271,7 +1274,7 @@ test.describe('Accessibility and keyboard', () => {
         await page.evaluate(() => {
           const el = document.activeElement;
           if (!el || el === document.body) return '(the page)';
-          return el.closest('main') ? `inside the Passwords page: ${el.outerHTML.slice(0, 80)}` : (el.textContent ?? '').trim();
+          return el.closest('main.columns') ? `inside the Passwords page: ${el.outerHTML.slice(0, 80)}` : (el.textContent ?? '').trim();
         }),
       );
     }

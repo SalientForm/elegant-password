@@ -109,7 +109,7 @@ const LEVEL_TOTALS = LEVELS.map((label, level) => {
 /** The Scoring page: how difficulty and strength are scored, in one place. */
 export function ScoringPage() {
   return (
-    <div className="scoring">
+    <main className="scoring">
       <section className="panel">
         <h2>Strength, Raw and bits</h2>
         <p>
@@ -276,6 +276,6 @@ export function ScoringPage() {
           {MEMORABILITY_BANDS.yellow}, and red at {MEMORABILITY_BANDS.yellow} or below.
         </p>
       </section>
-    </div>
+    </main>
   );
 }

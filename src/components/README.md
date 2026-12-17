@@ -97,6 +97,10 @@
 ## Accessibility
 
 - **Accessible.**
+  - Each page is a `main` landmark under one level-1 heading, the app's title in the header. The Passwords page stays
+    mounted behind the other two, its `main` hidden.
+  - The Fun page draws a prompt one heading level down, its `#` title as a level-2 heading with its sections beneath
+    it. The markdown that Copy and Download give keeps its own levels.
   - The section tabs on a phone and the Fun page's tabs are real tab lists (arrow keys, Home, End).
   - Each row of score badges is one tab stop the same keys move along.
   - Toggles report their pressed state, and status text is announced.

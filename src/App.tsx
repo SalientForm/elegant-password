@@ -447,7 +447,9 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   // nothing in them is lost.
   const firstOpen = COLUMNS.findIndex((c) => isOpen(c.id));
   return (
-    <main ref={columns} className={medium ? `columns medium outer-${outer}` : narrow ? `columns narrow${phone ? ' phone' : ''} focus-${column}` : 'columns'}>
+    // Each page is a main landmark of its own. This one stays mounted behind Scoring and Fun, hidden, so the page
+    // showing is the document's one main that is not.
+    <main ref={columns} hidden={!active} className={medium ? `columns medium outer-${outer}` : narrow ? `columns narrow${phone ? ' phone' : ''} focus-${column}` : 'columns'}>
       {COLUMNS.map(({ id, label, className }, i) => (
         <Fragment key={id}>
           {/* A strip left of the open columns reads bottom to top, one right of them top to bottom (like a book spine either side). */}

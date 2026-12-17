@@ -113,7 +113,7 @@ h3 { font-size: 0.95rem; margin-bottom: 0.5rem; }
 }
 
 /* 1 rem between the columns' cards: this gap plus a column's 0.35 rem right and 0.15 rem left padding (room for focus rings at the scroll box's edges). */
-main { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; gap: 0.5rem; align-items: start; }
+main.columns { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; gap: 0.5rem; align-items: start; } /* the Passwords page; Scoring and Fun are main landmarks too */
 /*
  * Desktop: once the header and tabs have scrolled away, each column sticks to
  * the top of the viewport, fills its height, and scrolls on its own, never
@@ -444,9 +444,10 @@ textarea.sentence-text { display: block; font-family: inherit; color: var(--ink)
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem 1.5rem;
   font-size: 0.92rem; line-height: 1.6; margin: 0; max-width: 100%; overflow-x: auto;
 }
-.prose h1 { font-size: 1.6rem; margin: 0 0 0.75rem; }
-.prose h2 { font-size: 1.2rem; margin: 1.6rem 0 0.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-.prose h3 { font-size: 1rem; margin: 1.1rem 0 0.4rem; }
+/* A prompt's headings are drawn one level under the page's title: its own title is an h2, its sections h3, theirs h4. */
+.prose h2 { font-size: 1.6rem; letter-spacing: -0.02em; margin: 0 0 0.75rem; }
+.prose h3 { font-size: 1.2rem; margin: 1.6rem 0 0.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.prose h4 { font-size: 1rem; line-height: 1.2; margin: 1.1rem 0 0.4rem; }
 .prose p { margin: 0.5rem 0; }
 .prose ul, .prose ol { padding-left: 1.4rem; margin: 0.4rem 0; }
 .prose li { margin: 0.2rem 0; }

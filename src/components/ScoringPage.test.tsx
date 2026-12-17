@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { generate } from '../lib/engine';
@@ -38,6 +38,15 @@ describe('the figures the Scoring page names', () => {
     const plan = generate({ ...DEFAULT_REQUIREMENTS, count: 1 }).plan!;
     const text = textOf(render(<StrengthPanel plan={plan} target={DEFAULT_REQUIREMENTS.targetBits} />).container);
     expect(text).toContain('at 10, 100,000 and 100 billion guesses per second.');
+  });
+});
+
+describe('the Scoring page', () => {
+  it('is the main landmark of its page, with its sections as level-2 headings under the app\'s title', () => {
+    render(<ScoringPage />);
+    const main = screen.getByRole('main');
+    expect(within(main).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Strength, Raw and bits', 'Difficulty, 0 to 100', 'Memorability, 0 to 100']);
+    expect(screen.queryAllByRole('heading', { level: 1 })).toEqual([]);
   });
 });
 
