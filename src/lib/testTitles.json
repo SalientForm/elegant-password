@@ -2154,6 +2154,14 @@
       },
       {
         "kind": "test",
+        "title": "names a message that is not written in the message format, a message file it does not know, and a missing one"
+      },
+      {
+        "kind": "test",
+        "title": "names a message id the data names that is not a message, or a message that takes values the code does not fill in"
+      },
+      {
+        "kind": "test",
         "title": "names a part that is missing"
       }
     ]
@@ -5859,6 +5867,59 @@
       {
         "kind": "test",
         "title": "counts and samples the same over a shared pool as over a copy of it"
+      }
+    ]
+  },
+  {
+    "file": "src/lib/messages.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "a message filled in"
+      },
+      {
+        "kind": "test",
+        "title": "puts each value in where it is named, as it is"
+      },
+      {
+        "kind": "test",
+        "title": "picks the plural case by the language's rule, an exact number first, # the number as it is"
+      },
+      {
+        "kind": "test",
+        "title": "writes {n, number} in the locale, as toLocaleString does"
+      },
+      {
+        "kind": "test",
+        "title": "joins a list with the language's words, without the Oxford comma"
+      },
+      {
+        "kind": "test",
+        "title": "keeps tags for the web with msg, and takes them out with plain"
+      },
+      {
+        "kind": "test",
+        "title": "reads a backslash as making the next character itself, and leaves values unread"
+      },
+      {
+        "kind": "test",
+        "title": "throws for a message that is not there, and for a value it needs and was not given or was given as the wrong kind"
+      },
+      {
+        "kind": "test",
+        "title": "follows the installed catalogue"
+      },
+      {
+        "kind": "group",
+        "title": "a message as it is written"
+      },
+      {
+        "kind": "test",
+        "title": "reads every message of the bundled catalogue"
+      },
+      {
+        "kind": "test",
+        "title": "refuses %s"
       }
     ]
   },

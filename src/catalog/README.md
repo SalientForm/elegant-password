@@ -7,7 +7,7 @@ which say *which* preset or swap a user chose; the catalogue says what the prese
 
 The data moves in phase by phase (EP-M2.1, `docs/plans/2026-12-17-configuration-library-plan.md`). Today it holds the
 schema, the loader and the three parts: the language's words and lexicons, its grammar, its swap sets, its common
-passwords and its rules-text vocabulary, the keyboard layout with its typing figures, and the shared presets, scoring tables, measures and limits.
+passwords, its rules-text vocabulary and its messages, the keyboard layout with its typing figures, and the shared presets, scoring tables, measures and limits.
 
 ## Parts
 
@@ -18,7 +18,7 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
 | --- | --- | --- |
 | `shared/` | Data that is the same in every language: limits, presets, scoring tables, measures | `limits.json`, `presets.json`, `scoring.json`, `measures.json` (below) |
 | `layouts/<id>/` | A keyboard layout | `layout.json`, `typing.json` (below) |
-| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `grammar.json`, `swaps.json`, `common-passwords.json`, `rule-text.json` (below) |
+| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `grammar.json`, `swaps.json`, `common-passwords.json`, `rule-text.json`, `messages/core.json` (below) |
 
 ### shared/
 
@@ -31,7 +31,7 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
   is in `schema.ts`. Cache sizes are tuning and stay code. The core reads them through `limits()`.
 - `presets.json`: what a user starts from and picks from:
   - `requirementFields`: every requirement field in the form's order, with its default, its label (how messages name
-    it) and, where it differs, its heading (`DEFAULT_REQUIREMENTS` and `FIELD_LABELS` in the package);
+    it) and, where it differs, its heading, both message ids (`DEFAULT_REQUIREMENTS` and `FIELD_LABELS` in the package);
   - `strengthPresets` (weakest first), `sitePresets` (the first, Typical, the defaults: it states no rules; a rule
     another leaves out is the default's; `{lengths}` in a note or hint is its length range, and its symbols may be
     the layout's, `{ "layout": "allSymbols" }`), `typingModes` and `defaultTypingMode`;
@@ -45,13 +45,14 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
     the loosest values and variants its questions are checked with, and the values in examples of flags.
 
   Every id and alias is a name a configuration may use (decision 5): `options.strength: master` is Master password.
-  The ids the code acts on (the typing modes, comforts, sort orders...) are the code's, listed in `schema.ts`; the
-  labels stay English until messages come into the catalogue (phase 7).
+  The ids the code acts on (the typing modes, comforts, sort orders...) are the code's, listed in `schema.ts`. Every
+  label, hint, note and heading is a message id (`core.site.typical.label`), so the words are in `messages/core.json`.
 - `scoring.json`: the difficulty rubric and the scores' tables: the `levels` and `levelWidth`, each criterion's name,
   what it measures, how its value reads and its standard (ten-finger) cut-points, each typing mode's `rubrics`
   (weights adding up to 100, in display order, and the criteria it reads its own way), the `memorability` weights,
   the badges' `bands`, `strengthWords`, the `attackScenarios`, zxcvbn's words' bands and crack times, Strength's
-  figures and the fields each planning problem comes down to.
+  figures and the fields each planning problem comes down to. The names, measures, level and strength words, attack
+  scenarios and zxcvbn's words are message ids.
 - `measures.json`: what each typing mode's options measure at the Typical site rules. `pnpm measure:modes` writes it;
   never edit it by hand.
 
@@ -74,7 +75,7 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
   - `classSizes`, how many characters each class holds for Raw's alphabet (`src/lib/strength.ts`);
   - `allSymbols`, every symbol on the layout (what a site accepts when it accepts anything), and
     `defaultAllowedSymbols`, the symbols a site is taken to accept when it says nothing;
-  - `rowNames`, each row's name and the space bar's, as the card's "Why?" names them.
+  - `rowNames`, each row's name and the space bar's, as the card's "Why?" names them (message ids).
 
 Nothing else holds the rows. The rows of letters a walk runs along (`qwertyuiop`, `asdfghjkl`, `zxcvbnm`) and the
 halves of them a key roll runs along (`qwert`, `yuiop`, ...) are derived from `rows` and `fingers`, with the letters
@@ -94,7 +95,9 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
   - `numberWords` (a count as a sentence spells it, to twelve) and `scales` (large figures' words);
   - `ruleNumberWords`, `units` and `tens`, the number words the rules-text reader turns into figures;
   - `paddingSequences`, padding's memorable runs of digits by length (the first list one digit long, and so on);
-  - `memorableDigitSets`, the runs Strength reads as one pick besides repeats and steps of one.
+  - `memorableDigitSets`, the runs Strength reads as one pick besides repeats and steps of one;
+  - `list`, how a list is joined (`separator` `, `, `and` ` and `, `or` ` or `: no Oxford comma), and
+    `indefiniteArticle`, the word before a noun (`a`, or `an` before one of its `vowels`).
 - `words.json`: the sentence grammar's six word lists and `wordLength`, the 3-8 letters every word has.
 - `grammar.json`: the sentence grammar (`src/lib/grammar.ts` builds the templates and shapes from it). Every
   sentence is a clause, or two joined by the joiner, with a number before one of its noun phrases or none:
@@ -110,7 +113,7 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
   - `pools`, the word list each word slot draws from;
   - `slotPriorities`: `small`, the slots whose initials glue onto the next word; `initial` and `shorthand`, the
     order slots become capital initials and two-letter words in;
-  - `slotLabels`, each slot's name in the plan's breakdown and on the word chips (message ids from phase 7).
+  - `slotLabels`, each slot's name in the plan's breakdown and on the word chips (message ids).
 
   The slots themselves are the code's (`SLOTS` in `schema.ts`): the code places the number and the joiner, and types
   each slot.
@@ -121,6 +124,8 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
   `pnpm common:passwords` (`scripts/commonPasswords.mjs`) from SecLists' `10k-most-common.txt`; never edit it by hand.
 - `rule-text.json`: the vocabulary the rules-text reader (`src/lib/ruleText.ts`) reads a site's pasted rules with
   (below).
+- `messages/core.json`: every sentence the core says, by key (below). `messages/` has one file a front end or area:
+  `core` today (`MESSAGE_FILES` in `schema.ts`).
 
 Seeded draws index into the lists, so their order is part of the data: a word moved changes every password drawn after
 it.
@@ -147,7 +152,8 @@ enough, so they stay out.
 
 ### The swap sets
 
-Each set is an `id`, a `kind`, a `label` (its heading in the swaps panel; a message id from phase 7) and its `rules`.
+Each set is an `id`, a `kind`, a `label` (its heading in the swaps panel), `one` (one of its swaps, as a sentence
+names it: "a symbol swap") and its `rules`; `label` and `one` are message ids.
 The kind says what the set is for:
 
 | Kind | Sets in English | What it is |
@@ -226,6 +232,41 @@ has; they are the same in every language and are not the layout's (a layout's sy
 reader), so their character classes stay in the reader (`ruleText.ts`), as do the quotes and brackets round a list,
 the bullets and list markers, and the punctuation that ends a clause.
 
+### Messages
+
+Every sentence, label, hint, warning, step and problem the core returns is a message: `messages/core.json` maps a key
+(`warning.noSwaps`) to its text, and the code names it by id, the file's name and the key (`core.warning.noSwaps`).
+The data names messages the same way: a label in `presets.json` is `core.site.typical.label`. `src/lib/messages.ts`
+formats them: `msg(id, params)` keeps the tags, `plain(id, params)` drops them; a missing message or parameter
+throws.
+
+A message is text with arguments in braces, a small part of ICU MessageFormat:
+
+| Written | Gives |
+| --- | --- |
+| `{name}` | the parameter as it is (text, or a number as `String` gives it) |
+| `{n, number}` | a number in the language's locale (`Intl.NumberFormat`): `10,001` |
+| `{items, list}`, `{items, list, or}` | a list joined with `language.json`'s list words: `a, b and c`, `a, b or c` |
+| `{n, plural, =0 {none} one {# word} other {# words}}` | the case for the number: an exact `=N` first, then the language's plural category (`Intl.PluralRules`); `other` is required; cases may hold arguments and plurals of their own |
+| `#` in a plural case | the case's number, as `String` gives it (`1000`): write `{n, number}` for `1,000` |
+| `<code>`, `<strong>`, `<em>`, `<a href="{url}">` | tags, which must close in order: `msg` keeps them, `plain` drops them |
+
+Escaping: a backslash makes the next character literal, so `\{`, `\}`, `\#`, `\<` and `\\` are a brace, a hash,
+an angle bracket and a backslash (in the JSON file, `"\\{"`). Apostrophes are always literal (unlike ICU), and a `<`
+that starts no known tag is text. A parameter's value is never read as a message, so a user's sentence or password
+can hold anything.
+
+The loader reads every message and refuses one that does not parse, and checks that every id the data names is in a
+message file and takes only the parameters its reader passes (a site's note `{lengths}`, a comfort's hint `{share}`
+and `{dropped}`, a typing mode's and a measure's `{oneHandShiftReach}`).
+
+What stays English in the code: an error thrown for a caller's mistake (a `TypeError` or `RangeError` the front ends
+prevent before calling, such as an unknown swap set's id or a password past the longest scored) or for a broken
+invariant, the formatter's own errors, and identifiers that are stored or compared (zxcvbn's estimator name, problem
+codes, ids). These are for the developer reading a stack trace, not the person using the app, so they are not
+messages. Anything a front end shows is: a returned problem, warning, step, note, label or hint, and every
+`RequirementsError`.
+
 ## Files
 
 - `schema.ts`: one zod schema per file, grouped by part, and the `Catalog` type. Every object is strict: a key the
@@ -235,6 +276,8 @@ the bullets and list markers, and the punctuation that ends a clause.
   manager (`src/lib/swaps.ts`).
 - `patterns.ts`: how the rules-text vocabulary's patterns are written (`expandPattern`: pieces and alternatives),
   shared by the loader's check and the rules-text reader (`src/lib/ruleText.ts`).
+- `messageFormat.ts`: the message syntax's reader (`parseMessage` into parts, `MessageSyntaxError` naming the
+  character it stopped at, `messageArgs`), shared by the loader's check and `src/lib/messages.ts`.
 - `load.ts`:
   - `loadCatalog(parts)` checks each part's files with its schema, then the files against each other, and returns the
     catalogue frozen. A language's words, small words and vowels must be spelled in its alphabet, each list word must
@@ -255,11 +298,14 @@ the bullets and list markers, and the punctuation that ends a clause.
     of criteria it weighs, cut-points in order, green above yellow, memorability's weights adding up to 1. Across the
     parts, every swap's `to` is on the layout, and so are the presets' symbols. The rules-text vocabulary: every pattern,
     its pieces put in, compiles, no piece names one that is not there or itself, each pattern captures the groups
-    the reader takes from it, and the orders of kinds name each kind once, the said and cheapest orders every one;
+    the reader takes from it, and the orders of kinds name each kind once, the said and cheapest orders every one.
+    Every message parses, and every message id the data names is in a message file and takes only the parameters
+    its reader passes;
   - a failure throws a `CatalogError` naming each problem's file and path (`languages/en/language.json at locale`);
   - `bundled()` is the English catalogue, built once.
 - `load.test.ts`: the bundled catalogue passes; broken ones fail with their file and path, the swap sets', the
-  layout's, the grammar's, the presets', the limits', the scoring tables' and the rules-text vocabulary's included.
+  layout's, the grammar's, the presets', the limits', the scoring tables', the rules-text vocabulary's and the
+  messages' included.
 - `words.test.ts`: the English word lists hold only lowercase words of 3-8 letters, once each, and a broken list fails.
 
 ## How it is read
@@ -267,7 +313,9 @@ the bullets and list markers, and the punctuation that ends a clause.
 - The core reads only through `src/lib/catalog.ts`:
   - `catalog()` is the installed catalogue, or the bundled one when none was installed;
   - `derived(key, build)` is a table built from it, once for each catalogue;
-  - `limits()` is its `limits.json`, read often enough to have an accessor of its own.
+  - `limits()` is its `limits.json`, read often enough to have an accessor of its own;
+  - its messages are formatted by `src/lib/messages.ts` (`msg`, `plain`, `joinList`, `formatNumber`), which reads
+    each message once for each catalogue, when it is first said.
 - Each entry point installs the catalogue with `useCatalog` before anything else:
   - the web app's `src/main.tsx`, which shows the error page when the check fails;
   - `tep`'s `main` (from `src/cli/bin.ts`), which exits with code 4;

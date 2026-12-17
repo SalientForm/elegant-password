@@ -256,6 +256,10 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   when another is installed. The presets, choices, rubric, bands and limits are the catalogue's (`shared/*.json`):
   the modules below read them through functions (`defaultRequirements()`, `strengthPresets()`, `rubrics()`), never
   module-level constants
+- `messages.ts`: every sentence the core returns, formatted from the catalogue's messages
+  (`languages/en/messages/core.json`): `msg(id, params)` keeps the tags, `plain` drops them, `joinList`, `commas`
+  and `formatNumber` join and write in the language's way. The syntax is in `src/catalog/README.md`. Only errors
+  thrown for a caller's mistake stay English in the code
 - `keyboard.ts`: the keyboard model built from the catalogue's layout (`layouts/us-qwerty/layout.json`): each key's
   place and finger, the pinky stretches and far Shift keys, the rows of letters walks and key rolls run along, typing
   cost (`typing.json`), and the one walk over a text's key moves
