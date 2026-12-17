@@ -2018,8 +2018,7 @@ test.describe('tep g: config files', () => {
       ['version: 2\nrules:\n  symbols: *&^\n', [[3, `"*&^" ${noAlias} ${QUOTE_IT} symbols: "!@#$%".`]]],
       [
         'version: 2\noptions:\n  separator: #\n',
-        // The two full stops are as tep prints them.
-        [[3, `options.separator must be auto, space, none, or one symbol such as ";"; found null. A "#" after a space starts a comment in YAML, so the value was read as nothing. ${QUOTE_IT} options.separator: ";"..`]],
+        [[3, `options.separator must be auto, space, none, or one symbol such as ";"; found null. A "#" after a space starts a comment in YAML, so the value was read as nothing. ${QUOTE_IT} options.separator: ";".`]],
       ],
     ]);
   });
@@ -2060,8 +2059,7 @@ test.describe('tep g: config files', () => {
           [11, 'options.strength must be minimal, everyday, strong, very-strong, master-password, or a number of bits from 0 to 256; found "huge".'],
           [12, 'options.comfort must be one of strict, balanced, relaxed; found "easy".'],
           [13, 'options.separator must be auto, space, none, or one symbol such as ";"; found "ab".'],
-          // The question mark and full stop together are as tep prints them.
-          [15, 'sentence.shrink must be one of none, vowels, ends; found "nope". Did you mean none?.'],
+          [15, 'sentence.shrink must be one of none, vowels, ends; found "nope". Did you mean none?'],
           [16, 'sentence.target-length must be none or a whole number from 1 to 128; found 999.'],
           [18, 'output.count must be from 1 to 20; found 99.'],
           [19, 'output.sort must be one of memorability, difficulty, strength; found "random".'],
@@ -2670,7 +2668,9 @@ test.describe('tep uninstall, and the link pnpm link:cli makes', () => {
       const r = run(['uninstall', '--yes'], { env: { HOME: home, PATH: dirs.locked! } });
       expect({ code: r.code, stdout: r.stdout }).toEqual({ code: EXIT.failed, stdout: '' });
       const [title, ...details] = linesOf(r.stderr);
-      expect(title!.startsWith(`tep uninstall: error: ${link} could not be removed: EACCES`), title).toBe(true);
+      // Why is in Node's words (its code, then "permission denied" one way or another), and the link is named once.
+      expect(title).toMatch(/ could not be removed: EACCES[:,] permission denied[^']*\.$/i);
+      expect(title!.split(link)).toEqual(['tep uninstall: error: ', expect.stringMatching(/^ could not be removed: EACCES/)]);
       expect(details).toEqual(['  Remove it by hand, or run tep uninstall as a user who can.']);
       expect(isLink(link)).toBe(true);
     } finally {
@@ -3131,8 +3131,7 @@ test.describe('the library', () => {
       { keys: ['typing-mode'], message: `typing-mode: "three-finger" is not a typing mode. ${TYPING_MODE_NAMES} Did you mean ten-finger?` },
       { keys: ['site'], message: `site: "x" is not a site preset. ${SITE_NAMES}` },
       { keys: ['rules.min-digits'], message: 'rules.min-digits must be from 0 to 4; found 9.' },
-      // The question mark and full stop together are as the library gives them.
-      { keys: ['sentence.shrink'], message: 'sentence.shrink must be one of none, vowels, ends; found "no". Did you mean none?.' },
+      { keys: ['sentence.shrink'], message: 'sentence.shrink must be one of none, vowels, ends; found "no". Did you mean none?' },
       { keys: ['options.strength'], message: 'options.strength must be minimal, everyday, strong, very-strong, master-password, or a number of bits from 0 to 256; found "huge".' },
     ]);
   });

@@ -139,6 +139,9 @@ swaps:
     expect(problems('version: 1\noptions:\n  separator: #\n')[0]!.message).toMatch(
       /^options\.separator must be auto, space, none, or one symbol such as ";"; found null\. A "#" after a space starts a comment in YAML, so the value was read as nothing\. Symbols such as .* as in options\.separator: ";"/,
     );
+    // The hint is a sentence with its own full stop: it ends the problem, with no second one.
+    expect(problems('version: 2\nrules:\n  symbols: #\n')[0]!.message).toMatch(/so the value was read as nothing\. Symbols such as [^.]* as in rules\.symbols: "!@#\$%"\.$/);
+    expect(problems('version: 2\noptions:\n  separator: #\n')[0]!.message).toMatch(/ as in options\.separator: ";"\.$/);
     expect(configFromYaml('version: 1\nrules:\n  symbols: null\n').ok).toBe(false);
     expect(problems('version: 1\nrules:\n  max-length: null\n')[0]!.message).toBe('rules.max-length must be a whole number from 1 to 128; found null.'); // not a symbol setting: no hint
   });

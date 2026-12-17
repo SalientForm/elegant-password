@@ -109,7 +109,7 @@ export function configFromYaml<G extends string = never>(text: string, extra?: E
     let message = rest.message;
     // An unquoted "#" after a space starts a comment, so `separator: #` reads as nothing: say so, with how to quote it.
     if ((field?.kind.type === 'symbols' || field?.kind.type === 'separator') && valueAt(data, path) === null) {
-      message += ` A "#" after a space starts a comment in YAML, so the value was read as nothing. ${quoteHint(path.join('.'))}.`;
+      message += ` A "#" after a space starts a comment in YAML, so the value was read as nothing. ${quoteHint(path.join('.'))}`;
     }
     problems.push({ ...rest, ...(path.length ? { path: path.join('.') } : {}), line, message });
   }

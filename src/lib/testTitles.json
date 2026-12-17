@@ -4018,6 +4018,10 @@
       },
       {
         "kind": "test",
+        "title": "a value close to a choice: the question of which was meant ends the problem, no full stop after it"
+      },
+      {
+        "kind": "test",
         "title": "options as a map: each value checked, in the field table's order, the preset left behind"
       },
       {

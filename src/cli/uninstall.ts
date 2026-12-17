@@ -70,7 +70,9 @@ export async function uninstallCommand(argv: string[], io: Io): Promise<number> 
     try {
       rmSync(link);
     } catch (e) {
-      throw new CliError(EXIT.unexpected, `${link} could not be removed: ${(e as Error).message}`, ['Remove it by hand, or run tep uninstall as a user who can.']);
+      // Node's message names the link again, twice over ("EACCES, Permission denied: /…/tep '/…/tep'"): here it is named once.
+      const why = (e as Error).message.replaceAll(link, '').replace(/[\s:,']+$/, '');
+      throw new CliError(EXIT.unexpected, `${link} could not be removed: ${why}.`, ['Remove it by hand, or run tep uninstall as a user who can.']);
     }
     say(`Removed ${link}.`);
   }

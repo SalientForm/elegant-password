@@ -119,6 +119,14 @@ describe('checkConfig: a configuration as plain data', () => {
     ]);
   });
 
+  it('a value close to a choice: the question of which was meant ends the problem, no full stop after it', () => {
+    expect(problems({ version: 2, sentence: { shrink: 'nope' }, options: { separator: 'non', strength: 'stron' } })).toEqual([
+      { path: ['sentence', 'shrink'], message: 'sentence.shrink must be one of none, vowels, ends; found "nope". Did you mean none?' },
+      { path: ['options', 'strength'], message: 'options.strength must be minimal, everyday, strong, very-strong, master-password, or a number of bits from 0 to 256; found "stron". Did you mean strong?' },
+      { path: ['options', 'separator'], message: 'options.separator must be auto, space, none, or one symbol such as ";"; found "non". Did you mean none?' },
+    ]);
+  });
+
   it('options as a map: each value checked, in the field table\'s order, the preset left behind', () => {
     expect(checkConfig({ version: 1, options: { glue: true } })).toEqual({ ok: true, config: { ...emptyModel(), options: { glue: true } } });
     expect(problems({ version: 1, options: { glue: 'yes', initials: 99 } }).map((p) => p.path.join('.'))).toEqual(['options.initials', 'options.glue']);

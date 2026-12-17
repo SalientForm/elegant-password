@@ -150,7 +150,8 @@ export function checkConfig<G extends string = never>(input: unknown, extra?: Ex
       if (!(f.name in values)) continue;
       const r = parseValue(f, values[f.name]);
       if (r.ok) into[f.name] = r.value;
-      else add([name, f.name], `${name}.${f.name} ${r.error}.`, { field: f });
+      // A value close to a choice ends in the question of which was meant: that mark ends the problem, with no full stop.
+      else add([name, f.name], `${name}.${f.name} ${r.error}${r.error.endsWith('?') ? '' : '.'}`, { field: f });
     }
   };
   readSection('rules', model.rules);

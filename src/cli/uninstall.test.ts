@@ -1,4 +1,4 @@
-import {existsSync, lstatSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EXIT } from './errors';
@@ -129,6 +129,25 @@ describe('tep uninstall', () => {
     expect(code).toBe(EXIT.usage);
     expect(io.err()).toBe('tep uninstall: error: it asks before removing anything, so it needs a terminal, and stdin is not one.\n  Run it in a terminal, or say yes up front: tep uninstall --yes\n');
     expect(there(link)).toBe(true);
+  });
+
+  // Root removes any file, so there the link is never left.
+  it.skipIf(process.getuid?.() === 0)('a link it cannot remove: exit code 1, the link named once with why, and what to do', async () => {
+    const locked = join(root, 'locked');
+    const link = linkIn(locked);
+    chmodSync(locked, 0o555);
+    try {
+      const { code, io } = await uninstall(['--yes'], { stdinTTY: false, env: { PATH: locked } });
+      expect(code).toBe(EXIT.unexpected);
+      // Why is in Node's words, which differ between its versions: its code, then anything but the link again.
+      const [title, ...details] = io.err().split('\n');
+      expect(title).toMatch(/^tep uninstall: error: \S+ could not be removed: EACCES[:,] permission denied[^']*\.$/i);
+      expect(title!.split(link)).toEqual(['tep uninstall: error: ', expect.stringMatching(/^ could not be removed: EACCES/)]);
+      expect(details).toEqual(['  Remove it by hand, or run tep uninstall as a user who can.', '']);
+      expect(there(link)).toBe(true);
+    } finally {
+      chmodSync(locked, 0o755);
+    }
   });
 
   it('says so when there is nothing to remove, and leaves a tep that is not a link alone', async () => {
