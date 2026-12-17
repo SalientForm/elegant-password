@@ -18,7 +18,7 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
 | --- | --- | --- |
 | `shared/` | Data that is the same in every language: limits, presets, scoring tables, measures | `limits.json`, `presets.json`, `scoring.json`, `measures.json` (below) |
 | `layouts/<id>/` | A keyboard layout | `layout.json`, `typing.json` (below) |
-| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `grammar.json`, `swaps.json`, `common-passwords.json`, `rule-text.json`, `messages/core.json` (below) |
+| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `grammar.json`, `swaps.json`, `common-passwords.json`, `rule-text.json`, `messages/core.json`, `messages/config.json`, `messages/cli.json` (below) |
 
 ### shared/
 
@@ -97,7 +97,10 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
   - `paddingSequences`, padding's memorable runs of digits by length (the first list one digit long, and so on);
   - `memorableDigitSets`, the runs Strength reads as one pick besides repeats and steps of one;
   - `list`, how a list is joined (`separator` `, `, `and` ` and `, `or` ` or `: no Oxford comma), and
-    `indefiniteArticle`, the word before a noun (`a`, or `an` before one of its `vowels`).
+    `indefiniteArticle`, the word before a noun (`a`, or `an` before one of its `vowels`);
+  - `fullStop`, the mark that ends a sentence (`.`, left out when a sentence is carried into another as a clause:
+    `asClause` and `withoutFullStop` in `text.ts`), and `sentenceEnds`, the marks a sentence may already end with
+    (`.?!`: `asSentence` adds the full stop only when none is there).
 - `words.json`: the sentence grammar's six word lists and `wordLength`, the 3-8 letters every word has.
 - `grammar.json`: the sentence grammar (`src/lib/grammar.ts` builds the templates and shapes from it). Every
   sentence is a clause, or two joined by the joiner, with a number before one of its noun phrases or none:
@@ -124,8 +127,10 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
   `pnpm common:passwords` (`scripts/commonPasswords.mjs`) from SecLists' `10k-most-common.txt`; never edit it by hand.
 - `rule-text.json`: the vocabulary the rules-text reader (`src/lib/ruleText.ts`) reads a site's pasted rules with
   (below).
-- `messages/core.json`: every sentence the core says, by key (below). `messages/` has one file a front end or area:
-  `core` today (`MESSAGE_FILES` in `schema.ts`).
+- `messages/core.json`, `messages/config.json`, `messages/cli.json`: every sentence the core, a configuration
+  (`src/lib/config/`: the settings' descriptions, value errors, the checker's and the YAML reader's problems, the
+  YAML text's comments) and tep (`src/cli/`: help, flags, errors, the wizard, output) say, by key (below).
+  `messages/` has one file a front end or area (`MESSAGE_FILES` in `schema.ts`).
 
 Seeded draws index into the lists, so their order is part of the data: a word moved changes every password drawn after
 it.
@@ -234,8 +239,11 @@ the bullets and list markers, and the punctuation that ends a clause.
 
 ### Messages
 
-Every sentence, label, hint, warning, step and problem the core returns is a message: `messages/core.json` maps a key
-(`warning.noSwaps`) to its text, and the code names it by id, the file's name and the key (`core.warning.noSwaps`).
+Every sentence, label, hint, warning, step and problem the core and tep give is a message: `messages/core.json` maps
+a key (`warning.noSwaps`) to its text, and the code names it by id, the file's name and the key
+(`core.warning.noSwaps`); `config.json` holds `config.*` and `cli.json` `cli.*`. tep formats with `plain`: a terminal
+shows no tags. A layout (help's columns, the review screen, the example config) stays code, and takes each paragraph,
+cell and comment from a message.
 The data names messages the same way: a label in `presets.json` is `core.site.typical.label`. `src/lib/messages.ts`
 formats them: `msg(id, params)` keeps the tags, `plain(id, params)` drops them; a missing message or parameter
 throws.
@@ -265,7 +273,11 @@ prevent before calling, such as an unknown swap set's id or a password past the 
 invariant, the formatter's own errors, and identifiers that are stored or compared (zxcvbn's estimator name, problem
 codes, ids). These are for the developer reading a stack trace, not the person using the app, so they are not
 messages. Anything a front end shows is: a returned problem, warning, step, note, label or hint, and every
-`RequirementsError`.
+`RequirementsError`. Also left as they are: words the code only quotes from elsewhere (Node's and the YAML reader's
+error text, zod's for a shape problem its schema never makes), and in `tep`, the error when its catalogue fails the
+check (there is no catalogue to read it from) and the last-resort report of a bug (it must hold even when the bug is
+in reading a message). Command, flag and key names (`tep g`, `--max-length`, `rules.max-length`, the YAML in help's
+example config) are identifiers, not words.
 
 ## Files
 

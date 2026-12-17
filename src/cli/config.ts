@@ -12,7 +12,7 @@ import { basename, dirname, join, resolve as resolvePath } from 'node:path';
 import { CONFIG_VERSION, versionsRead } from '../lib/config/json';
 import { configLayer } from '../lib/config/resolve';
 import { configFromYaml, type YamlProblem } from '../lib/config/yaml';
-import { plural } from '../lib/text';
+import { plain } from '../lib/messages';
 import { CliError, configError, EXIT, usageError } from './errors';
 import { fieldsIn, serializeConfig, type ConfigModel } from './fields';
 import { parseCommandArgs } from './flags';
@@ -40,7 +40,7 @@ export function parseConfig(text: string, file: string): LoadedConfig {
   const read = configFromYaml(text, { output: fieldsIn('output') });
   if (read.ok) return { model: read.config, lines: read.lines, file };
   for (const p of read.problems) {
-    if (p.code === 'empty') throw configError(`${file} is empty.`, `A tep config starts with "version: ${CONFIG_VERSION}". Run tep config to write one, or delete ${file}.`);
+    if (p.code === 'empty') throw configError(plain('cli.config.empty', { file }), plain('cli.config.emptyHow', { file, version: CONFIG_VERSION }));
     if (p.code === 'too-big') throw tooBig(file, p.bytes);
   }
   // Every problem, in line order as the core gives them, each with its line quoted. A file of one long line can have
@@ -49,8 +49,8 @@ export function parseConfig(text: string, file: string): LoadedConfig {
   const lines = text.split(/\r?\n/).map((line) => (line.length > MAX_QUOTED_LINE ? `${line.slice(0, MAX_QUOTED_LINE - 3)}...` : line));
   throw new CliError(
     EXIT.config,
-    `${file} is not a valid tep config (${plural(read.problems.length, 'problem')}):`,
-    read.problems.flatMap((p) => [`${file}:${p.line}: ${worded(p)}`, `    ${String(p.line).padStart(3)} | ${lines[p.line - 1] ?? ''}`]),
+    plain('cli.config.invalid', { file, n: read.problems.length }),
+    read.problems.flatMap((p) => [plain('cli.config.problemAt', { file, line: p.line, problem: worded(p) }), `    ${String(p.line).padStart(3)} | ${lines[p.line - 1] ?? ''}`]),
   );
 }
 
@@ -58,11 +58,11 @@ export function parseConfig(text: string, file: string): LoadedConfig {
 function worded(p: YamlProblem): string {
   switch (p.code) {
     case 'newer-version':
-      return `version ${p.version} was written by a newer tep; this one reads ${versionsRead()}. Upgrade tep, or run tep config to write a version ${CONFIG_VERSION} file.`;
+      return plain('cli.config.newerVersion', { version: p.version, read: versionsRead(), current: CONFIG_VERSION });
     case 'anchor':
-      return `"&${p.name}" is a YAML anchor, and anchors are not supported in a tep config. Take it out.${p.hint ? ` ${p.hint}` : ''}`;
+      return plain(p.hint ? 'cli.config.anchorHint' : 'cli.config.anchor', { name: p.name, hint: p.hint ?? '' });
     case 'alias':
-      return `"*${p.name}" is a YAML alias, and aliases are not supported in a tep config. Write the value itself.${p.hint ? ` ${p.hint}` : ''}`;
+      return plain(p.hint ? 'cli.config.aliasHint' : 'cli.config.alias', { name: p.name, hint: p.hint ?? '' });
     default:
       return p.message;
   }
@@ -70,7 +70,7 @@ function worded(p: YamlProblem): string {
 
 /** A file far too big to be a config, by its size in bytes. */
 const tooBig = (display: string, bytes: number) =>
-  configError(`${display} is ${Math.round(bytes / 1024)} KB, too big to be a tep config (they are a few hundred bytes).`, 'Check that this is the file you meant.');
+  configError(plain('cli.config.tooBig', { file: display, kb: Math.round(bytes / 1024) }), plain('cli.config.tooBigHow'));
 
 /** The layer a config file adds to the flags, with each value's source: the file and line. */
 export function layerOf(loaded: LoadedConfig): Layer {
@@ -88,7 +88,7 @@ export function layerOf(loaded: LoadedConfig): Layer {
 export function readConfigFile(path: string, display = path): string {
   try {
     const st = nodeFs.statSync(path);
-    if (st.isDirectory()) throw configError(`${display} is a directory, not a config file.`, `Name the file itself, as in -c ${join(display, DEFAULT_CONFIG_FILE)}.`);
+    if (st.isDirectory()) throw configError(plain('cli.config.directory', { file: display }), plain('cli.config.directoryHow', { path: join(display, DEFAULT_CONFIG_FILE) }));
     if (st.size > limits().maxConfigBytes) throw tooBig(display, st.size);
     return nodeFs.readFileSync(path, 'utf8');
   } catch (e) {
@@ -98,9 +98,10 @@ export function readConfigFile(path: string, display = path): string {
 
 function fsError(e: unknown, display: string) {
   const code = (e as NodeJS.ErrnoException).code;
-  if (code === 'ENOENT') return configError(`${display} does not exist.`, `Check the path, or run "tep config ${display}" to write it.`);
-  if (code === 'EACCES' || code === 'EPERM') return configError(`${display} cannot be read: permission denied.`, `Check its permissions (ls -l ${display}).`);
-  return configError(`${display} cannot be read: ${(e as Error).message}`);
+  if (code === 'ENOENT') return configError(plain('cli.config.missing', { file: display }), plain('cli.config.missingHow', { file: display }));
+  if (code === 'EACCES' || code === 'EPERM') return configError(plain('cli.config.unreadable', { file: display, why: plain('cli.config.why.permission') }), plain('cli.config.permissionHow', { file: display }));
+  // The system's own words for any other failure.
+  return configError(plain('cli.config.unreadable', { file: display, why: (e as Error).message }));
 }
 
 /** Load and check a config file. */
@@ -154,10 +155,8 @@ export function writeAtomic(path: string, text: string, fs: WriteFs = nodeFs, di
       // Preserve the original write error.
     }
     const code = (e as NodeJS.ErrnoException).code;
-    throw configError(
-      `${display} could not be written: ${code === 'EACCES' || code === 'EPERM' ? 'permission denied' : code === 'ENOSPC' ? 'the disk is full' : code === 'ENOENT' ? 'its directory does not exist' : (e as Error).message}.`,
-      'Nothing was changed.',
-    );
+    const why = code === 'EACCES' || code === 'EPERM' ? plain('cli.config.why.permission') : code === 'ENOSPC' ? plain('cli.config.why.diskFull') : code === 'ENOENT' ? plain('cli.config.why.noDirectory') : (e as Error).message;
+    throw configError(plain('cli.config.notWritten', { file: display, why }), plain('cli.config.nothingChanged'));
   }
 }
 
@@ -167,26 +166,23 @@ export function writeAtomic(path: string, text: string, fs: WriteFs = nodeFs, di
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export async function configCommand(argv: string[], io: Io, hooks?: WizardHooks): Promise<number> {
-  const parsed = parseCommandArgs(argv, { help: { type: 'boolean', short: 'h' } }, 'tep config', 'tep config takes a file name and nothing else: tep config bank.yml', true);
+  const parsed = parseCommandArgs(argv, { help: { type: 'boolean', short: 'h' } }, 'tep config', plain('cli.config.usage'), true);
   if (parsed.values.help) {
     io.stdout.write(configHelp());
     return EXIT.ok;
   }
   if (parsed.positionals.length > 1) {
-    throw usageError(`it takes one file name; found ${parsed.positionals.length}: ${parsed.positionals.join(' ')}.`, 'Write one file at a time: tep config bank.yml');
+    throw usageError(plain('cli.config.oneFile', { n: parsed.positionals.length, files: parsed.positionals.join(' ') }), plain('cli.config.oneFileHow'));
   }
   const file = parsed.positionals[0] ?? DEFAULT_CONFIG_FILE;
   if (!io.stdin.isTTY) {
-    throw usageError(
-      'it asks questions, so it needs a terminal, and stdin is not one.',
-      `Run it in a terminal, or write ${file} by hand: "tep help config" shows the format, and tep g checks it.`,
-    );
+    throw usageError(plain('cli.config.noTerminal'), plain('cli.config.noTerminalHow', { file }));
   }
 
   const abs = resolvePath(io.cwd, file);
-  if (!nodeFs.existsSync(dirname(abs))) throw configError(`${file} cannot be written: the directory ${dirname(file)} does not exist.`, 'Make the directory first, or name a file in one that exists.');
+  if (!nodeFs.existsSync(dirname(abs))) throw configError(plain('cli.config.noDirectory', { file, directory: dirname(file) }), plain('cli.config.noDirectoryHow'));
   const exists = nodeFs.existsSync(abs);
-  if (exists && nodeFs.statSync(abs).isDirectory()) throw configError(`${file} is a directory, not a config file.`, `Name a file, as in tep config ${file.replace(/\/$/, '')}/${DEFAULT_CONFIG_FILE}`);
+  if (exists && nodeFs.statSync(abs).isDirectory()) throw configError(plain('cli.config.directory', { file }), plain('cli.config.directoryName', { path: `${file.replace(/\/$/, '')}/${DEFAULT_CONFIG_FILE}` }));
 
   let start;
   if (exists) {
@@ -194,22 +190,22 @@ export async function configCommand(argv: string[], io: Io, hooks?: WizardHooks)
       start = answersOf(loadConfig(abs, file).model);
     } catch (e) {
       if (e instanceof CliError && e.exitCode === EXIT.config) {
-        throw new CliError(EXIT.config, e.title, [...e.details, `tep config does not overwrite a file it cannot read: fix ${file}, or move it aside and run tep config again.`]);
+        throw new CliError(EXIT.config, e.title, [...e.details, plain('cli.config.noOverwrite', { file })]);
       }
       throw e;
     }
   }
 
   const prompter = io.prompter();
-  prompter.info(exists ? `Editing ${file}: every answer is below, ready to change.` : `Writing ${file}. Ctrl+C stops at any point without writing anything.`);
-  const confirmSave = exists ? () => prompter.confirm({ message: `Overwrite ${file}? Comments added to it by hand are not kept.`, initialValue: true }) : undefined;
+  prompter.info(plain(exists ? 'cli.config.editing' : 'cli.config.writing', { file }));
+  const confirmSave = exists ? () => prompter.confirm({ message: plain('cli.config.overwrite', { file }), initialValue: true }) : undefined;
   const wizard = new Wizard({ prompter, file, hooks, confirmSave });
   const result = await wizard.run(start);
   if (result.kind === 'quit') {
-    prompter.info('Quit; nothing was written.');
+    prompter.info(plain('cli.config.quit'));
     return EXIT.ok;
   }
   writeAtomic(abs, serializeConfig(modelOf(result.answers), isoDay(io.now())), undefined, file);
-  prompter.info(`Saved ${file}. Make passwords with: ${runHint(file)}`);
+  prompter.info(plain('cli.config.saved', { file, run: runHint(file) }));
   return EXIT.ok;
 }

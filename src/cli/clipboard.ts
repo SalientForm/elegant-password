@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import { commas, plain } from '../lib/messages';
 import { clipboardTools } from './clipboardTools';
 import { CliError, EXIT } from './errors';
 
@@ -40,16 +41,15 @@ export function copyToClipboard(text: string, platform: NodeJS.Platform, env: Re
   const tools = clipboardTools(platform, env);
   const tool = tools.find((t) => runner.exists(t.command[0]!, env));
   if (!tool) {
-    const tried = tools.length ? `Tried ${tools.map((t) => `${t.command[0]} (${t.when})`).join(', ')}; none is installed.` : 'This session has no display (neither WAYLAND_DISPLAY nor DISPLAY is set), so there is no clipboard to copy to.';
-    throw new CliError(EXIT.usage, '--copy found no clipboard tool, so nothing was copied.', [
-      tried,
-      platform === 'darwin' ? 'pbcopy comes with macOS; check that /usr/bin is on your PATH.' : 'Install wl-clipboard (Wayland) or xclip (X11), or leave out --copy and pipe instead: tep g | wl-copy',
-    ]);
+    const tried = tools.length ? plain('cli.clipboard.tried', { tools: commas(tools.map((t) => plain('cli.clipboard.tool', { command: t.command[0]!, when: t.when }))) }) : plain('cli.clipboard.noDisplay');
+    throw new CliError(EXIT.usage, plain('cli.clipboard.none'), [tried, plain(platform === 'darwin' ? 'cli.clipboard.macosHow' : 'cli.clipboard.linuxHow')]);
   }
   const r = runner.run(tool.command, text);
   if (r.error || r.status !== 0) {
-    throw new CliError(EXIT.unexpected, `--copy: ${tool.command[0]} failed, so nothing was copied.`, [
-      r.error ? r.error.message : `${tool.command.join(' ')} exited with status ${r.status}${r.stderr ? `: ${r.stderr}` : ''}.`,
+    // The system's own words when the tool could not be run.
+    const params = { command: tool.command.join(' '), status: String(r.status), stderr: r.stderr };
+    throw new CliError(EXIT.unexpected, plain('cli.clipboard.failed', { tool: tool.command[0]! }), [
+      r.error ? r.error.message : plain(r.stderr ? 'cli.clipboard.exitedSaying' : 'cli.clipboard.exited', params),
     ]);
   }
   return tool.command[0]!;

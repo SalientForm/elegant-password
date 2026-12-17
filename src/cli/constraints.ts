@@ -16,7 +16,8 @@ import { defaultRequirements, type Requirements } from '../lib/generate';
 import { minimalBits, modeLabel, profileValues, PROFILE_KEYS, unusedIn } from '../lib/modeProfiles';
 import { catalog, derived, limits } from '../lib/catalog';
 import { RULE_KEYS } from '../lib/sitePresets';
-import { capitalise } from '../lib/text';
+import { commas, plain } from '../lib/messages';
+import { capitalise, withoutFullStop } from '../lib/text';
 
 import { bound, explainProblem } from './messages';
 import { countAtTerminal, countPiped, defaultSortHint, describeValue, fieldNamed, fieldsIn, modeNames, parseValue, reqField, siteNames, strengthNames, type CliField, type ConfigField, type ConfigModel } from './fields';
@@ -41,8 +42,11 @@ export interface Answers extends Omit<ConfigModel, 'options'> {
   /** Explicit keys retained when a loaded file has options hidden in the current mode. */
   loadedOptions?: string[];
   /** Values the pasted rules or a loaded file asked for that could not be kept, for the review to show; never saved. */
-  dropped?: { field: string; value: unknown; from: string; reason: string }[];
+  dropped?: { field: string; value: unknown; from: DroppedFrom; reason: string }[];
 }
+
+/** What asked for a value that was dropped: a loaded file, or pasted rules. */
+export type DroppedFrom = 'file' | 'paste';
 
 export const noAnswers = (): Answers => ({ rules: {}, output: {}, sentence: {} });
 
@@ -193,8 +197,8 @@ export function whyNot(a: Answers, own: readonly string[], where: Where): string
     .filter((f): f is ConfigField => !!f && !own.includes(f.name) && isAnswered(a, f));
   const lines = [...new Set(blocking.map(where).filter((n) => n !== undefined))];
   const labels = [...new Set(blocking.map((f) => f.label))];
-  if (lines.length) return `${title.replace(/\.$/, '')} (see line ${lines.join(', ')})`;
-  if (labels.length) return `${title.replace(/\.$/, '')} (from your answer for ${labels.join(', ')})`;
+  if (lines.length) return plain('cli.why.seeLines', { problem: withoutFullStop(title), lines: commas(lines.map(String)) });
+  if (labels.length) return plain('cli.why.fromAnswers', { problem: withoutFullStop(title), labels: commas(labels) });
   return title;
 }
 
@@ -247,7 +251,7 @@ export interface TextShape extends Question<string> {
 export type Shape = SelectShape<unknown> | NumberShape | TextShape;
 
 /** The warning on a choice no sentence can be drawn for. */
-export const DRAWING_WARNING = 'no sentence tep draws fits, so the nearest would be drawn and fitted';
+export const drawingWarning = () => plain('cli.question.drawingWarning');
 
 /** Mark each choice: blocked with the reason when it leads to a contradiction; warned when no sentence can be drawn for it. */
 function check<T>(a: Answers, choices: Omit<Choice<T>, 'blocked'>[], apply: (a: Answers, v: T) => Answers, own: readonly string[], where: Where): Choice<T>[] {
@@ -256,7 +260,7 @@ function check<T>(a: Answers, choices: Omit<Choice<T>, 'blocked'>[], apply: (a: 
     const next = apply(a, c.value);
     const blocked = whyNot(next, own, where);
     if (blocked) return { ...c, blocked };
-    return !c.warning && drawingWith(next).length ? { ...c, warning: DRAWING_WARNING } : c;
+    return !c.warning && drawingWith(next).length ? { ...c, warning: drawingWarning() } : c;
   });
 }
 
@@ -266,7 +270,7 @@ export function modeShape(a: Answers, where: Where): SelectShape<TypingMode> {
   const modes = modeNames().map((m) => ({ value: m.value, label: m.label, hint: typingModes().find((t) => t.id === m.value)!.hint }));
   return {
     kind: 'select',
-    message: 'How will you type it?',
+    message: plain('cli.question.mode'),
     choices: check(a, modes, apply, ['mode'], where),
     initial: a.typingMode ?? defaultTypingMode(),
     apply,
@@ -283,11 +287,11 @@ export function rulesHowShape(a: Answers, where: Where): SelectShape<RulesHow> {
   const own = fieldsIn('rules').map((f) => f.name);
   return {
     kind: 'select',
-    message: 'The site\'s rules',
+    message: plain('cli.question.rules'),
     choices: [
       ...check(a, presets, apply, own, where),
-      { value: { kind: 'paste' }, label: 'Paste the site\'s rules', hint: 'the wording from its sign-up form' },
-      { value: { kind: 'each' }, label: 'Set each rule', hint: 'length, required characters, symbols, spaces' },
+      { value: { kind: 'paste' }, label: plain('cli.question.rules.paste'), hint: plain('cli.question.rules.pasteHint') },
+      { value: { kind: 'each' }, label: plain('cli.question.rules.each'), hint: plain('cli.question.rules.eachHint') },
     ],
     initial: presets.find((p) => p.value.site === a.site)?.value,
     apply,
@@ -313,10 +317,10 @@ export function optionsHowShape(a: Answers, where: Where, prefill = false): Sele
   const mode = modeLabel(a.typingMode ?? defaultTypingMode());
   return {
     kind: 'select',
-    message: 'Options',
+    message: plain('cli.question.options'),
     choices: [
-      ...check(a, [{ value: 'preset' as const, label: `Use the ${mode} preset`, hint: 'the options that suit the mode, as tep measures them' }], (x) => apply(x, 'preset'), fieldsIn('options').map((f) => f.name), where),
-      { value: 'each' as const, label: 'Set each option', hint: 'strength, comfort, separator, swaps and the rest' },
+      ...check(a, [{ value: 'preset' as const, label: plain('cli.question.options.preset', { mode }), hint: plain('cli.question.options.presetHint') }], (x) => apply(x, 'preset'), fieldsIn('options').map((f) => f.name), where),
+      { value: 'each' as const, label: plain('cli.question.options.each'), hint: plain('cli.question.options.eachHint') },
     ],
     initial: typeof a.options === 'object' ? 'each' : a.options,
     apply,
@@ -357,14 +361,16 @@ export function fieldShape(f: CliField, a: Answers, where: Where, defaults: Reco
     case 'strength': {
       // What the rules reach with the answers so far and, for options not yet asked, the mode's preset: the values they start from.
       const reach = reachFor(reqOf(apply(a, minimalBits()), { ...loosestValues(), ...valuesOf(fieldsIn('options'), presetReq(a)) }));
-      const rest = unanswered(apply(a, minimalBits())).size ? ` with your answers so far and the ${modeLabel(a.typingMode ?? defaultTypingMode())} preset for the rest` : '';
+      const withPreset = unanswered(apply(a, minimalBits())).size > 0;
+      // The bits to one decimal place, as the table shows them.
+      const warning = (bits: number) => plain(withPreset ? 'cli.question.strength.beyondWithPreset' : 'cli.question.strength.beyond', { bits: bits.toFixed(1), mode: modeLabel(a.typingMode ?? defaultTypingMode()) });
       options = strengthNames().map((s) => ({
         value: s.bits,
-        label: `${s.label} (${s.bits} bits)`,
-        ...(reach !== undefined && s.bits > reach ? { warning: `these rules reach at most ${reach.toFixed(1)} bits${rest}, so you would get the strongest they allow` } : {}),
+        label: plain('config.describe.strengthPreset', { label: s.label, bits: s.bits }),
+        ...(reach !== undefined && s.bits > reach ? { warning: warning(reach) } : {}),
       }));
-      if (typeof fallback === 'number' && !strengthNames().some((s) => s.bits === fallback)) options.push({ value: fallback, label: `${fallback} bits` });
-      options.push({ value: OTHER_BITS, label: 'Another number of bits', hint: `0 to ${limits().maxTargetBits}` });
+      if (typeof fallback === 'number' && !strengthNames().some((s) => s.bits === fallback)) options.push({ value: fallback, label: plain('config.describe.bits', { bits: fallback }) });
+      options.push({ value: OTHER_BITS, label: plain('cli.question.strength.other'), hint: plain('cli.question.strength.otherHint', { max: limits().maxTargetBits }) });
       break;
     }
     case 'symbols':
@@ -420,12 +426,12 @@ function symbolsShape(f: CliField, a: Answers, where: Where, message: string, fa
   return {
     kind: 'text',
     own: [f.name],
-    message: `${message} (type them together, such as !@#$%; leave empty for none)`,
+    message: plain('cli.question.symbols', { question: message }),
     initial: fallback,
-    placeholder: 'none',
+    placeholder: plain('cli.question.symbols.placeholder'),
     validate(value) {
-      const parsed = parseValue(f, value);
-      if (!parsed.ok) return `The symbols ${parsed.error.replace('with --spaces (spaces: true)', 'by the Spaces question')}.`;
+      const parsed = parseValue(f, value, plain('cli.question.symbols.spacesHow'));
+      if (!parsed.ok) return plain('cli.question.symbols.invalid', { problem: parsed.error });
       return whyNot(apply(a, value), [f.name], where);
     },
     apply,
@@ -438,17 +444,17 @@ export const OTHER_BITS = -1;
 /** A number of bits for the strength target: any from 0 to limits.json's maxTargetBits (a target out of reach is a warning, not a contradiction). */
 export function bitsShape(initial: number): NumberShape {
   const f = fieldNamed('strength')!;
-  return { kind: 'number', own: [f.name], message: 'Strength target, in bits', min: 0, max: limits().maxTargetBits, initial, limits: { min: 0, max: limits().maxTargetBits }, apply: (x, n) => withField(x, f, n) };
+  return { kind: 'number', own: [f.name], message: plain('cli.question.bits'), min: 0, max: limits().maxTargetBits, initial, limits: { min: 0, max: limits().maxTargetBits }, apply: (x, n) => withField(x, f, n) };
 }
 
 /** Change the count and order from their defaults? */
 export function outputHowShape(): SelectShape<boolean> {
   return {
     kind: 'select',
-    message: `Output: ${countAtTerminal()} passwords at a terminal (${countPiped()} when piped), ${defaultSortHint()}`,
+    message: plain('cli.question.output', { terminal: countAtTerminal(), piped: countPiped(), sort: defaultSortHint() }),
     choices: [
-      { value: false, label: 'Keep these' },
-      { value: true, label: 'Change them' },
+      { value: false, label: plain('cli.question.output.keep') },
+      { value: true, label: plain('cli.question.output.change') },
     ],
     initial: false,
     apply: (a) => a,

@@ -528,6 +528,8 @@ export const languageFileSchema = z.strictObject({
   indefiniteArticle: z.strictObject({ other: word, beforeVowel: word, vowels: letters }),
   /** The mark that ends a sentence ("."): a sentence carried into another as a clause leaves it out. */
   fullStop: z.string().min(1),
+  /** The marks that end a sentence, the full stop among them: a text ending in one is a sentence already. */
+  sentenceEnds: z.string().min(1),
 });
 
 /** The word lists of words.json, by their key. */

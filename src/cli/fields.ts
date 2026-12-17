@@ -20,7 +20,8 @@ import {
 } from '../lib/config/fields';
 import { configToText, emptyModel as emptyConfigModel, sectionLines, type ConfigModel as CoreConfigModel } from '../lib/config/json';
 import { defaultSort } from '../lib/pipeline';
-import { lowerFirst, wordList } from '../lib/text';
+import { commas, plain } from '../lib/messages';
+import { lowerFirst } from '../lib/text';
 import { fieldLabels } from '../lib/validation';
 
 // Parsing, formatting and describing a value, the key path, the names and "did you mean" are the core's, for tep's settings too.
@@ -73,8 +74,8 @@ export const cliFields = (): readonly CliField[] =>
     return [
       ...configFields(),
       // Output.
-      { name: 'count', group: 'output', target: { kind: 'output', key: 'count' }, label: fieldLabels().count, description: `How many passwords (${L.minCount}-${L.maxCount}); ${countAtTerminal()} at a terminal, ${countPiped()} when piped`, kind: outputKinds().count },
-      { name: 'sort', group: 'output', target: { kind: 'output', key: 'sort' }, label: 'order', description: `Order: ${wordList(orders.map((c) => `${c.value} (${lowerFirst(c.hint)})`))}`, kind: outputKinds().sort },
+      { name: 'count', group: 'output', target: { kind: 'output', key: 'count' }, label: fieldLabels().count, description: plain('cli.field.count.description', { min: L.minCount, max: L.maxCount, terminal: countAtTerminal(), piped: countPiped() }), kind: outputKinds().count },
+      { name: 'sort', group: 'output', target: { kind: 'output', key: 'sort' }, label: plain('cli.field.sort.label'), description: plain('cli.field.sort.description', { orders: orders.map((c) => plain('cli.field.sort.order', { value: c.value, hint: lowerFirst(c.hint) })) }), kind: outputKinds().sort },
     ];
   });
 
@@ -84,41 +85,30 @@ export const fieldsIn = (group: FieldGroup) => cliFields().filter((f) => f.group
 /** Short forms of the settings' flags: -n for --count. */
 export const SHORT_SETTINGS: Record<string, string> = { count: 'n' };
 
+/** A flag's description, read when shown (cli.flag.<name>), as the catalogue installed then names the modes, the presets and the cap. */
+const described = <const N extends string, const S extends string | undefined, const V extends string>(name: N, value: V, short?: S, params?: () => Record<string, string | number>) => ({
+  name,
+  ...(short === undefined ? {} : { short: short as Exclude<S, undefined> }),
+  value,
+  get description() {
+    return plain(`cli.flag.${name}`, params?.());
+  },
+});
+
 /** The flags of tep g that are not settings, with what each takes, for help and for messages. */
 export const META_FLAGS = [
-  { name: 'config', short: 'c', value: '<file>', description: 'Read settings from this config file instead of ./tep.yml' },
-  { name: 'no-config', value: '', description: 'Read no config file, not even ./tep.yml' },
-  // Read when shown, as the catalogue installed then names the modes, the presets and the cap.
-  {
-    name: 'typing-mode',
-    short: 'm',
-    value: '<mode>',
-    get description() {
-      return `Typing mode: ${modeNames().map((m) => m.name).join(', ')}; fills in the options that suit it`;
-    },
-  },
-  {
-    name: 'site',
-    short: 's',
-    value: '<preset>',
-    get description() {
-      return `Site rules preset: ${siteNames().map((s) => s.name).join(', ')}`;
-    },
-  },
-  {
-    name: 'rules',
-    value: '<text>',
-    get description() {
-      return `The site's rules as written on its sign-up form ("8-20 characters, one number"), at most ${limits().maxRulesTextLength} characters`;
-    },
-  },
-  { name: 'sentence', value: '-', description: 'Use your own sentence, read from stdin (or typed, hidden, at a terminal)' },
-  { name: 'format', short: 'f', value: '<format>', description: 'table (at a terminal), plain (piped: passwords only) or json' },
-  { name: 'copy', value: '', description: 'Also copy the first password to the clipboard' },
-  { name: 'explain', value: '', description: 'Say why each password is what it is: words, swaps, rules met' },
-  { name: 'no-color', value: '', description: 'No colour (also when NO_COLOR is set or output is not a terminal)' },
-  { name: 'quiet', short: 'q', value: '', description: 'No warnings or notes on stderr' },
-  { name: 'help', short: 'h', value: '', description: 'This help' },
+  described('config', '<file>', 'c'),
+  described('no-config', ''),
+  described('typing-mode', '<mode>', 'm', () => ({ modes: commas(modeNames().map((m) => m.name)) })),
+  described('site', '<preset>', 's', () => ({ presets: commas(siteNames().map((s) => s.name)) })),
+  described('rules', '<text>', undefined, () => ({ max: limits().maxRulesTextLength })),
+  described('sentence', '-'),
+  described('format', '<format>', 'f'),
+  described('copy', ''),
+  described('explain', ''),
+  described('no-color', ''),
+  described('quiet', '', 'q'),
+  described('help', '', 'h'),
 ] as const;
 
 /** A config file's contents in the engine's terms: the core's configuration and tep's own output section. Only what the file states. */
@@ -132,8 +122,8 @@ export const emptyModel = (): ConfigModel => ({ ...emptyConfigModel(), output: {
 export function serializeConfig(model: ConfigModel, today: string): string {
   const output = sectionLines('output', fieldsIn('output'), model.output);
   return configToText(model, {
-    header: [`tep config, written by \`tep config\` on ${today}.`, 'Run `tep g` in this directory, or `tep g -c <this file>`. Edit it by hand or run `tep config` again.'],
-    presetNote: (label) => `the ${label} options as tep sets them, now and as they change`,
+    header: [plain('cli.yaml.written', { today }), plain('cli.yaml.use')],
+    presetNote: (label) => plain('cli.yaml.presetNote', { mode: label }),
     afterOptions: output.length ? ['', ...output] : [],
   });
 }

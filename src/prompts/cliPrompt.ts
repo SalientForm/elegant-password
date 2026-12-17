@@ -18,9 +18,9 @@ import { code, table, testList } from './markdown';
 import { clipboardTools } from '../cli/clipboardTools';
 import { CONFIG_VERSION } from '../lib/config/json';
 import { fieldShape, loosestValues, noAnswers, QUESTION_BUDGET_MS, type SelectShape } from '../cli/constraints';
-import { EXIT, EXIT_MEANINGS } from '../cli/errors';
+import { EXIT, exitMeanings } from '../cli/errors';
 import { countAtTerminal, countPiped, defaultSortHint, describeValue, emptyModel, cliFields, fieldNamed, keyPath, modeNames, separatorNames, serializeConfig, siteNames, siteName, strengthInputs, type CliField } from '../cli/fields';
-import { configHelp, generateHelp, OVERVIEW, valueHint } from '../cli/help';
+import { configHelp, generateHelp, overview, valueHint } from '../cli/help';
 import { contradictionError, drawingWarning, explainWarning, renderExplained } from '../cli/messages';
 import { FORMATS, PLAIN, renderError, renderNotice } from '../cli/output';
 import { emptyLayer, resolve, rulesTextRefused, type Layer, type Source } from '../cli/resolve';
@@ -194,9 +194,9 @@ ${CLI_FILES.map(([f, what]) => `- ${code(`src/cli/${f.includes(',') ? f.split(',
 
 ## 3. Commands and exit codes
 
-${block(OVERVIEW)}
+${block(overview())}
 
-${table(['Code', 'Meaning'], EXIT_MEANINGS.map((e) => [e.code, e.meaning]))}
+${table(['Code', 'Meaning'], exitMeanings().map((e) => [e.code, e.meaning]))}
 
 Errors print to stderr as ${code('<command>: error: <what is wrong>')} (the command is ${code('tep g')}, ${code('tep config')}, ${code('tep uninstall')}, ${code('tep help')} or ${code('tep')}), then each detail indented two spaces; ${code('tep: error:')} is red at a terminal. Anything thrown that is not tep's own error is exit ${EXIT.unexpected}: "something went wrong inside tep: this is a bug", the stack, and where to report it. Ctrl+C at a prompt prints ${code('<command>: cancelled; nothing was written.')} (${code('removed')}, for ${code('tep uninstall')}) and exits ${EXIT.interrupted}.
 

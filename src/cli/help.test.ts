@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { CliError } from './errors';
 import { cliFields, fieldsIn } from './fields';
 import { parseGenerateArgs } from './flags';
-import { configHelp, generateHelp, OVERVIEW } from './help';
+import { configHelp, generateHelp, overview } from './help';
 import { appModeNames, lookup, modeNames, siteNames } from '../lib/config/fields';
 
 describe('help and examples', () => {
   it('name only app modes, typing modes and site presets that exist', () => {
-    const commands = [OVERVIEW, generateHelp()].join('\n').split('\n').filter((l) => /^\s+tep /.test(l)).join('\n');
+    const commands = [overview(), generateHelp()].join('\n').split('\n').filter((l) => /^\s+tep /.test(l)).join('\n');
     const named = [...commands.matchAll(/--(typing-mode|site) (\S+)/g), ...configHelp().matchAll(/^\s+(app-mode|typing-mode|site): (\S+)/gm)];
     expect(named.length).toBeGreaterThanOrEqual(5);
     for (const [, what, name] of named) {

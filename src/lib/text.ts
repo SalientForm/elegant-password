@@ -103,7 +103,7 @@ export const letterCount = (text: string) => text.replace(/[^a-zA-Z]/g, '').leng
 /**
  * A count and the noun that agrees with it: "1 digit", "3 digits", "2 fixes" (with `many`).
  * English only: a message says it with {n, plural, one {# digit} other {# digits}}. Left for
- * tep's messages until they move into the catalogue (EP-M2.1 phase 7, part 2).
+ * the web's typing test until its text moves into the catalogue (EP-M2.1 phase 8).
  */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -117,6 +117,12 @@ export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase(cat
 export function withoutFullStop(sentence: string): string {
   const { fullStop } = catalog().language.language;
   return sentence.endsWith(fullStop) ? sentence.slice(0, -fullStop.length) : sentence;
+}
+
+/** The text as a sentence: ending in the language's full stop, unless it already ends a sentence (one of its sentenceEnds: "Did you mean x?" keeps its question mark). */
+export function asSentence(text: string): string {
+  const { fullStop, sentenceEnds } = catalog().language.language;
+  return [...sentenceEnds].some((end) => text.endsWith(end)) ? text : `${text}${fullStop}`;
 }
 
 /** A sentence carried into another as a clause: its first letter lowered and its full stop left out. */

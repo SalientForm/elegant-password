@@ -105,13 +105,20 @@ The decisions behind it are in [docs/decisions.md](../../docs/decisions.md), "Th
 
 Imports only the shared core, Node, `yaml`, `zod` and `@clack/prompts`.
 
+Every word tep prints is a message in the catalogue (`src/catalog/languages/en/messages/cli.json`, ids `cli.*`),
+formatted with `plain` from `src/lib/messages.ts`: no tags reach a terminal. Help, the review screen and the config
+file's comments keep their layout in the code (columns, padding, the example config's YAML) and take each paragraph,
+cell or comment from a message. Counts in messages are plurals (`{n, plural, ...}`), or the core's `countWords`. Two
+texts stay English in `main.ts`: the error when the catalogue fails its check, which has no catalogue to read, and
+the last-resort report of a bug, which must not depend on reading one.
+
 - `fields.ts`: every setting once (flag, config key, label, values), the flags that are not settings, and the config
   file's model and text with tep's output section; the names and "did you mean" are the core's
   (`src/lib/config/fields.ts`). tep's own defaults, the count at a terminal (5) and piped (1), are the catalogue's
   (`cli` in `src/catalog/shared/presets.json`), as are the values in examples of flags (`flags.ts`)
 - `resolve.ts`: settings layered from defaults, file and flags, each with where it came from and how to change it
-- `messages.ts`, `errors.ts`: contradictions and warnings worded with sources and fixes; the exit codes and the one
-  error type
+- `messages.ts`, `errors.ts`: contradictions and warnings worded with sources and fixes; the exit codes, what each
+  means (`exitMeanings()`, for help and the CLI prompt) and the one error type
 - `config.ts`: the config file, read with every problem and its line, written atomically, and `tep config` itself;
   its format and version are the core's (`src/lib/config/`)
 - `flags.ts`, `generate.ts`, `output.ts`, `clipboard.ts`, `clipboardTools.ts`: `tep g` (its flags and the small
@@ -120,6 +127,7 @@ Imports only the shared core, Node, `yaml`, `zod` and `@clack/prompts`.
   review, the real prompts); the order the rules are asked in and the loosest values an unanswered question is
   checked with are the catalogue's (`cli.wizard` in `presets.json`)
 - `uninstall.ts`, `tepLink.ts`: `tep uninstall`, and what a link to a built tep is (shared with `scripts/linkCli.mjs`)
-- `main.ts`, `bin.ts`, `help.ts`, `io.ts`: the command table, the executable, help, and the terminal behind an
+- `main.ts`, `bin.ts`, `help.ts`, `io.ts`: the command table, the executable, help (`overview()`, `generateHelp()`,
+  `configHelp()`, `uninstallHelp()`), and the terminal behind an
   interface, with wrapping for its boxes (`testing.ts` fakes it). `main` installs the catalogue (`src/catalog/`)
   before anything runs; one that fails its check exits with code 4, naming each file and path

@@ -2944,6 +2944,10 @@
       },
       {
         "kind": "test",
+        "title": "says so in its own words, reading no message: there may be no catalogue to read them from"
+      },
+      {
+        "kind": "test",
         "title": "is the same for every command, help included"
       }
     ]

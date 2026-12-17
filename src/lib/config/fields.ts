@@ -228,9 +228,13 @@ export const strengthInputs = (): readonly string[] => derived('config.strengthI
 
 const describeChar = (c: string) => plain(c === ' ' ? 'config.char.space' : /[A-Za-z]/.test(c) ? 'config.char.letter' : /\d/.test(c) ? 'config.char.digit' : 'config.char.other', { c });
 
-/** Why `c` cannot be an allowed symbol or a separator symbol, or undefined when it can. */
-export function symbolProblem(c: string): string | undefined {
-  if (c === ' ') return plain('config.symbol.space');
+/**
+ * Why `c` cannot be an allowed symbol or a separator symbol, or undefined
+ * when it can. `spacesHow` says how spaces are allowed instead: by the key
+ * and flag (config.symbol.spacesHow), or a front end's own words for it.
+ */
+export function symbolProblem(c: string, spacesHow?: string): string | undefined {
+  if (c === ' ') return plain('config.symbol.space', { how: spacesHow ?? plain('config.symbol.spacesHow') });
   if (!isSymbol(c)) return plain('config.symbol.notSymbol', { char: describeChar(c) });
   if (!lookupKey(c)) return plain('config.symbol.offKeyboard', { c });
   return undefined;
@@ -268,8 +272,9 @@ export function shownValue(raw: unknown): string {
  * A value as written (a flag's text, or a YAML scalar) in the engine's
  * terms, or why it cannot be one. Messages say what was found and what is
  * expected, without the flag or key: the caller adds where it came from.
+ * `spacesHow` is passed on to symbolProblem.
  */
-export function parseValue(f: FieldOf, raw: unknown): Parsed<unknown> {
+export function parseValue(f: FieldOf, raw: unknown, spacesHow?: string): Parsed<unknown> {
   const shown = shownValue(raw);
   const fail = (error: string): Parsed<unknown> => ({ ok: false, error });
   /** A reason that ends with "Did you mean x?" when `near` is one. */
@@ -297,7 +302,7 @@ export function parseValue(f: FieldOf, raw: unknown): Parsed<unknown> {
       if (typeof raw !== 'string') return fail(plain('config.value.symbols.notText', { shown }));
       const seen = new Set<string>();
       for (const c of raw) {
-        const problem = symbolProblem(c);
+        const problem = symbolProblem(c, spacesHow);
         if (problem) return fail(plain('config.value.symbols.cannotInclude', { char: describeChar(c), problem }));
         if (seen.has(c)) return fail(plain('config.value.symbols.twice', { c }));
         seen.add(c);
@@ -309,7 +314,7 @@ export function parseValue(f: FieldOf, raw: unknown): Parsed<unknown> {
       if (named) return { ok: true, value: named.value };
       const names = separatorNames().map((s) => s.name);
       if (typeof raw !== 'string' || [...raw].length !== 1) return failAsking('config.value.separator.notOne', { names: commas(names), example: separatorExample(), shown }, meant(typeof raw === 'string' ? raw : '', names, 'clause'));
-      const problem = symbolProblem(raw);
+      const problem = symbolProblem(raw, spacesHow);
       return problem ? fail(plain('config.value.separator.notSymbol', { names: commas(names), problem })) : { ok: true, value: raw };
     }
     case 'strength': {

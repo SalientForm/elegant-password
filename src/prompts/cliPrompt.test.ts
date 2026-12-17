@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXIT_MEANINGS } from '../cli/errors';
+import { exitMeanings } from '../cli/errors';
 import { cliFields, keyPath, META_FLAGS } from '../cli/fields';
 import { main } from '../cli/main';
 import { fakeIo } from '../cli/testing';
@@ -42,7 +42,7 @@ describe('the CLI prompt', () => {
       expect(prompt, f.name).toContain(`--${f.name}`);
     }
     for (const m of META_FLAGS) expect(prompt, m.name).toContain(`--${m.name}`);
-    for (const e of EXIT_MEANINGS) expect(prompt).toContain(`| ${e.code} | ${e.meaning} |`);
+    for (const e of exitMeanings()) expect(prompt).toContain(`| ${e.code} | ${e.meaning} |`);
   });
 
   it('gives the JSON output the keys tep g writes: the top level\'s and each suggestion\'s, in their order', async () => {

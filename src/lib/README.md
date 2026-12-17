@@ -257,7 +257,7 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   the modules below read them through functions (`defaultRequirements()`, `strengthPresets()`, `rubrics()`), never
   module-level constants
 - `messages.ts`: every sentence the core returns, formatted from the catalogue's messages
-  (`languages/en/messages/core.json`): `msg(id, params)` keeps the tags, `plain` drops them, `joinList`, `commas`
+  (`languages/en/messages/core.json`, and `config.json` for `config/`): `msg(id, params)` keeps the tags, `plain` drops them, `joinList`, `commas`
   and `formatNumber` join and write in the language's way. The syntax is in `src/catalog/README.md`. Only errors
   thrown for a caller's mistake stay English in the code
 - `keyboard.ts`: the keyboard model built from the catalogue's layout (`layouts/us-qwerty/layout.json`): each key's
@@ -303,4 +303,6 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 - `random.ts`, `text.ts`, `typingTest.ts`, `fluff.ts`: randomness, text helpers (a sentence split into words of the
   language's alphabet and digits, vowels dropped), the typing test's maths, padding
 - `devStats.ts`, `testRandom.ts`: measurement and seeded randomness for the tests and `pnpm stats`
-- `index.ts`, `config/`, `zxcvbnEntry.ts`: the library's entry (its whole API) and its config format
+- `index.ts`, `config/`, `zxcvbnEntry.ts`: the library's entry (its whole API) and its config format; a
+  configuration's descriptions, value errors, problems and YAML comments are the catalogue's messages
+  (`languages/en/messages/config.json`, ids `config.*`)

@@ -3,7 +3,7 @@ import { catalog } from '../lib/catalog';
 import { drawProblems } from '../lib/consistency';
 import { defaultRequirements } from '../lib/generate';
 import { profileValues } from '../lib/modeProfiles';
-import { DRAWING_WARNING, drawingWith, fieldShape, loosestValues, modeShape, noAnswers, optionsHowShape, problemsWith, whyNot, reqOf, rulesHowShape, withField, type Answers, type NumberShape, type SelectShape } from './constraints';
+import { drawingWarning, drawingWith, fieldShape, loosestValues, modeShape, noAnswers, optionsHowShape, problemsWith, whyNot, reqOf, rulesHowShape, withField, type Answers, type NumberShape, type SelectShape } from './constraints';
 import { fieldNamed } from './fields';
 
 const F = (name: string) => fieldNamed(name)!;
@@ -89,7 +89,7 @@ describe('the questions', () => {
     const a = answers({ rules: { symbols: ';', 'max-length': 20 }, options: { separator: ';' } });
     const shape = fieldShape(F('min-symbols'), a, none) as SelectShape<number>;
     expect(shape.choices.filter((c) => c.blocked)).toEqual([]);
-    const warned = shape.choices.filter((c) => c.warning === DRAWING_WARNING).map((c) => c.value);
+    const warned = shape.choices.filter((c) => c.warning === drawingWarning()).map((c) => c.value);
     expect(warned.length).toBeGreaterThan(0);
     expect(shape.choices[0]!.warning).toBeUndefined();
     expect(warned).toEqual(shape.choices.map((c) => c.value).filter((v) => v >= warned[0]!)); // every count from the first that cannot be drawn for

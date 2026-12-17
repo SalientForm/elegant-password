@@ -3,7 +3,7 @@
 // valid), naming the file and the path of each problem.
 
 import { describe, expect, it } from 'vitest';
-import { bundled, BUNDLED_PARTS, catalog, loadCatalog } from '../lib/catalog';
+import { bundled, BUNDLED_PARTS, catalog, loadCatalog, useCatalog } from '../lib/catalog';
 import { EXIT } from './errors';
 import { main } from './main';
 import { fakeIo } from './testing';
@@ -27,6 +27,20 @@ describe('tep and its catalogue', () => {
     expect(io.out()).toBe('');
     expect(io.err()).toMatch(/^tep g: error: tep's configuration library is not valid, so tep cannot start\.\n {2}languages\/en\/language\.json at hooks: hooks the code does not have: the language hooks are en\n {2}This is a bug in tep: please report it at https:\/\/github\.com\/SalientForm\/elegant-password\/issues\.\n$/);
     expect(catalog()).toBe(bundled()); // the catalogue installed before stays
+  });
+
+  it('says so in its own words, reading no message: there may be no catalogue to read them from', async () => {
+    // The installed catalogue has none of tep's messages, as when the bundled one itself fails its check.
+    const { files } = BUNDLED_PARTS.language;
+    const silent = loadCatalog({ ...BUNDLED_PARTS, language: { folder: 'languages/en', files: { ...files, messages: { ...(files.messages as object), cli: {} } } } });
+    useCatalog(silent);
+    try {
+      const io = fakeIo();
+      expect(await main(['g'], io, broken)).toBe(EXIT.config);
+      expect(io.err()).toMatch(/^tep g: error: tep's configuration library is not valid, so tep cannot start\.\n/);
+    } finally {
+      useCatalog(bundled());
+    }
   });
 
   it('is the same for every command, help included', async () => {

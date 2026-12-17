@@ -5,9 +5,10 @@
 import { rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
+import { commas, plain } from '../lib/messages';
 import { CliError, EXIT, usageError } from './errors';
 import { parseCommandArgs } from './flags';
-import { UNINSTALL_HELP } from './help';
+import { uninstallHelp } from './help';
 import { wrapHanging, type Io } from './io';
 import { isTepLink, linkAt } from './tepLink';
 
@@ -37,29 +38,29 @@ export function findLinks(env: Record<string, string | undefined>): TepLink[] {
 }
 
 export async function uninstallCommand(argv: string[], io: Io): Promise<number> {
-  const parsed = parseCommandArgs(argv, { yes: { type: 'boolean', short: 'y' }, help: { type: 'boolean', short: 'h' } }, 'tep uninstall', 'tep uninstall takes --yes (-y) and nothing else.');
+  const parsed = parseCommandArgs(argv, { yes: { type: 'boolean', short: 'y' }, help: { type: 'boolean', short: 'h' } }, 'tep uninstall', plain('cli.uninstall.usage'));
   if (parsed.values.help) {
-    io.stdout.write(UNINSTALL_HELP);
+    io.stdout.write(uninstallHelp());
     return EXIT.ok;
   }
 
   const links = findLinks(io.env);
   if (!links.length) {
-    io.stdout.write('tep is not linked from your PATH, ~/.local/bin or $TEP_BIN_DIR; nothing to remove.\n');
+    io.stdout.write(`${plain('cli.uninstall.none')}\n`);
     return EXIT.ok;
   }
 
   let say = (line: string) => io.stdout.write(`${line}\n`);
   if (!parsed.values.yes) {
     if (!io.stdin.isTTY) {
-      throw usageError('it asks before removing anything, so it needs a terminal, and stdin is not one.', 'Run it in a terminal, or say yes up front: tep uninstall --yes');
+      throw usageError(plain('cli.uninstall.noTerminal'), plain('cli.uninstall.noTerminalHow'));
     }
     const prompter = io.prompter();
     const lines = links.flatMap((l) => [l.link, `  -> ${l.target}`]).flatMap((line) => wrapHanging(line, prompter.noteWidth, line.startsWith(' ') ? 5 : 2));
-    prompter.note(lines.join('\n'), links.length === 1 ? 'The link to remove' : 'The links to remove');
-    const sure = await prompter.confirm({ message: 'Are you sure? tep will no longer run from your PATH.', initialValue: false });
+    prompter.note(lines.join('\n'), plain('cli.uninstall.links', { n: links.length }));
+    const sure = await prompter.confirm({ message: plain('cli.uninstall.sure'), initialValue: false });
     if (!sure) {
-      prompter.info('Nothing was removed.');
+      prompter.info(plain('cli.uninstall.nothingRemoved'));
       return EXIT.ok;
     }
     // A log line has 3 columns before it where a note has 6: wrapped here, so the run-on text stays inside the guide bar.
@@ -72,12 +73,12 @@ export async function uninstallCommand(argv: string[], io: Io): Promise<number> 
     } catch (e) {
       // Node's message names the link again, twice over ("EACCES, Permission denied: /…/tep '/…/tep'"): here it is named once.
       const why = (e as Error).message.replaceAll(link, '').replace(/[\s:,']+$/, '');
-      throw new CliError(EXIT.unexpected, `${link} could not be removed: ${why}.`, ['Remove it by hand, or run tep uninstall as a user who can.']);
+      throw new CliError(EXIT.unexpected, plain('cli.uninstall.notRemoved', { link, why }), [plain('cli.uninstall.notRemovedHow')]);
     }
-    say(`Removed ${link}.`);
+    say(plain('cli.uninstall.removed', { link }));
   }
   const checkouts = [...new Set(links.map((l) => dirname(dirname(l.target))))];
-  say(`${checkouts.length === 1 ? 'The checkout stays' : 'The checkouts stay'}, built: ${checkouts.join(', ')}. pnpm link:cli there puts tep back.`);
-  say('A terminal that was already open may still look for tep there until you run hash -r.');
+  say(plain('cli.uninstall.checkouts', { n: checkouts.length, checkouts: commas(checkouts) }));
+  say(plain('cli.uninstall.hash'));
   return EXIT.ok;
 }

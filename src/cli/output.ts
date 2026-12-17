@@ -10,6 +10,7 @@ import type { Outcome } from '../lib/engine';
 import { easedIn, easedLine, twistLine, twistOptionsLine, typingLines } from '../lib/explain';
 import { roleLabel, type Plan, type Suggestion } from '../lib/generate';
 import { READING_ORDER, scoreReadings, type Band, type ScoreReadings } from '../lib/readings';
+import { commas, formatNumber, plain } from '../lib/messages';
 import type { SortOrder } from '../lib/pipeline';
 import type { CliError } from './errors';
 
@@ -43,7 +44,7 @@ export interface Config {
 }
 
 /** The one line that says where the settings came from. */
-export const configLine = (c: Config) => (c.file ? `Config: ${c.file} (${c.path})` : `Config: none (${c.why})`);
+export const configLine = (c: Config) => (c.file ? plain('cli.output.config', { file: c.file, path: c.path ?? '' }) : plain('cli.output.noConfig', { why: c.why ?? '' }));
 
 export interface Shown {
   outcome: Extract<Outcome, { ok: true }>;
@@ -60,10 +61,11 @@ export interface Shown {
 
 /** The plan's exact strength and where it comes from (made-up sentences only). */
 export function planLines(plan: Plan): string[] {
-  const parts = plan.breakdown.map((b) => `${b.label} ${b.bits.toFixed(1)} (${b.poolSize.toLocaleString('en')})`);
+  // Bits to one decimal place throughout, as the table shows them.
+  const parts = commas(plan.breakdown.map((b) => plain('cli.output.planPart', { label: b.label, bits: b.bits.toFixed(1), pool: formatNumber(b.poolSize) })));
   return [
-    `Plan: ${plan.bits.toFixed(1)} bits for anyone who knows exactly how tep works, ${plan.meetsTarget ? 'meeting' : 'short of'} the target.`,
-    `  From: ${parts.join(', ')}${plan.lengthPenaltyBits > 0.05 ? `; less ${plan.lengthPenaltyBits.toFixed(1)} for the length limits` : ''}.`,
+    plain(plan.meetsTarget ? 'cli.output.planMeets' : 'cli.output.planShort', { bits: plan.bits.toFixed(1) }),
+    `  ${plan.lengthPenaltyBits > 0.05 ? plain('cli.output.planFromLess', { parts, less: plan.lengthPenaltyBits.toFixed(1) }) : plain('cli.output.planFrom', { parts })}`,
   ];
 }
 
@@ -71,16 +73,16 @@ export function planLines(plan: Plan): string[] {
 export function explainLines(s: Suggestion): string[] {
   const words = s.words.map((w) => {
     const role = roleLabel(w);
-    return w.text === w.original ? `${w.text} (${role})` : `${w.text} for "${w.original}" (${role})`;
+    return plain(w.text === w.original ? 'cli.explain.word' : 'cli.explain.wordFor', { text: w.text, original: w.original, role });
   });
-  const out = [`Words: ${words.join(', ')}`];
-  for (const step of s.steps) out.push(`Step: ${step}`);
-  for (const t of s.twists) out.push(`Swap: ${twistLine(t)}`);
+  const out = [plain('cli.explain.words', { words: commas(words) })];
+  for (const step of s.steps) out.push(plain('cli.explain.step', { step }));
+  for (const t of s.twists) out.push(plain('cli.explain.swap', { swap: twistLine(t) }));
   const options = twistOptionsLine(s);
   if (options) out.push(options);
-  for (const e of easedIn(s.password, s.hint)) out.push(`Deliberate swap: ${easedLine(e)}`);
-  out.push('Fast to type:', ...typingLines(s).map((l) => `  ${l}`));
-  out.push('Rules:', ...s.checks.map((c) => `  ${c.met ? 'met' : 'NOT met'}: ${c.rule}: ${c.how}`));
+  for (const e of easedIn(s.password, s.hint)) out.push(plain('cli.explain.eased', { swap: easedLine(e) }));
+  out.push(plain('cli.explain.typing'), ...typingLines(s).map((l) => `  ${l}`));
+  out.push(plain('cli.explain.rules'), ...s.checks.map((c) => `  ${plain(c.met ? 'cli.explain.met' : 'cli.explain.notMet', { rule: c.rule, how: c.how })}`));
   return out;
 }
 
@@ -93,10 +95,10 @@ export function renderTable(shown: Shown, p: Paint, explain: boolean): string {
   suggestions.forEach((s, i) => {
     const n = String(i + 1).padStart(index);
     // The bits are this session's figure, counted from the password and its hint for every sentence (an attacker who knows tep and the swaps in force), not a score: dim, after the badges, and marked when below the target.
-    const bits = s.bits < shown.targetBits ? p.yellow(`${s.bits.toFixed(1)} bits, below the ${shown.targetBits}-bit target`) : p.dim(`${s.bits.toFixed(1)} bits`);
+    const bits = s.bits < shown.targetBits ? p.yellow(plain('cli.output.bitsBelow', { bits: s.bits.toFixed(1), target: shown.targetBits })) : p.dim(plain('cli.output.bits', { bits: s.bits.toFixed(1) }));
     lines.push(`${p.dim(n)}  ${p.bold(s.password)}${' '.repeat(width - [...s.password].length)}   ${badges(scoreReadings(s), p)}  ${bits}`);
     const pad = ' '.repeat(index + 2);
-    lines.push(`${pad}${p.dim(`hint: ${s.hint}`)}`);
+    lines.push(`${pad}${p.dim(plain('cli.output.hint', { hint: s.hint }))}`);
     if (explain) {
       lines.push(...explainLines(s).map((l) => `${pad}${l}`));
       if (i < suggestions.length - 1) lines.push('');
@@ -146,10 +148,10 @@ export function render(format: Format, shown: Shown, p: Paint, explain: boolean)
 }
 
 /** An error as main prints it, under the command's name. */
-export const renderError = (name: string, e: CliError, p: Paint) => `${p.red(`${name}: error:`)} ${e.title}\n${e.details.map((d) => (d ? `  ${d}\n` : '\n')).join('')}`;
+export const renderError = (name: string, e: CliError, p: Paint) => `${p.red(plain('cli.notice.error', { name }))} ${e.title}\n${e.details.map((d) => (d ? `  ${d}\n` : '\n')).join('')}`;
 
 /** A warning or a note as tep g prints it on stderr: the first line after the label, the rest indented. */
 export function renderNotice(name: string, kind: 'warning' | 'note', lines: readonly string[], p: Paint): string {
   const [first, ...rest] = lines;
-  return `${(kind === 'warning' ? p.yellow : p.dim)(`${name}: ${kind}:`)} ${first}\n${rest.map((l) => `  ${l}\n`).join('')}`;
+  return `${(kind === 'warning' ? p.yellow : p.dim)(plain(`cli.notice.${kind}`, { name }))} ${first}\n${rest.map((l) => `  ${l}\n`).join('')}`;
 }
