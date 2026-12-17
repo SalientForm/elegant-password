@@ -10,6 +10,8 @@ import language from './languages/en/language.json';
 import cliMessages from './languages/en/messages/cli.json';
 import configMessages from './languages/en/messages/config.json';
 import coreMessages from './languages/en/messages/core.json';
+import scoringPageMessages from './languages/en/messages/scoring-page.json';
+import webMessages from './languages/en/messages/web.json';
 import ruleText from './languages/en/rule-text.json';
 import words from './languages/en/words.json';
 import layout from './layouts/us-qwerty/layout.json';
@@ -56,8 +58,8 @@ export class CatalogError extends Error {
 
 /** The file a part's key names: `commonPasswords` is common-passwords.json. */
 const fileOf = (folder: string, key: string) => `${folder}/${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}.json`;
-/** A message file: `core` is messages/core.json. */
-const messagesFileOf = (folder: string, name: string) => `${folder}/messages/${name}.json`;
+/** A message file: `core` is messages/core.json, `scoringPage` messages/scoring-page.json. */
+const messagesFileOf = (folder: string, name: string) => fileOf(`${folder}/messages`, name);
 
 /** A key path as written in a message: "rows[2].keys". */
 const pathText = (path: readonly PropertyKey[]) => path.map((k, i) => (typeof k === 'number' ? `[${k}]` : `${i ? '.' : ''}${String(k)}`)).join('');
@@ -639,7 +641,7 @@ export function loadCatalog(parts: CatalogParts): Catalog {
 export const BUNDLED_PARTS: CatalogParts = {
   shared: { folder: 'shared', files: { limits, presets, scoring, measures } },
   layout: { folder: 'layouts/us-qwerty', files: { layout, typing } },
-  language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords, ruleText, messages: { core: coreMessages, config: configMessages, cli: cliMessages } } },
+  language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords, ruleText, messages: { core: coreMessages, config: configMessages, cli: cliMessages, web: webMessages, scoringPage: scoringPageMessages } } },
 };
 
 let built: Catalog | undefined;

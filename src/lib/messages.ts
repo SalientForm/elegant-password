@@ -11,11 +11,18 @@
 // and was not given, throws: both are mistakes in the code, never in what a
 // user typed.
 
-import { parseMessage, type MessagePart } from '../catalog/messageFormat';
+import { parseMessage, type MessagePart, type MessageTag } from '../catalog/messageFormat';
 import { catalog, derived } from './catalog';
 
 /** The values a message is filled in with: text and numbers, and lists for {name, list}. */
 export type MessageParams = Readonly<Record<string, string | number | readonly string[]>>;
+
+/**
+ * A message filled in as a tree, for a front end that draws its tags as
+ * elements (the web's <Message>): runs of text, and tags holding their own
+ * runs. A value is always text in it, never a tag, whatever it holds.
+ */
+export type MessageNode = string | { readonly tag: MessageTag; readonly href?: string; readonly children: readonly MessageNode[] };
 
 /** Every message's text by its full id, for the installed catalogue. */
 const texts = () =>
@@ -101,3 +108,41 @@ export const msg = (id: string, params?: MessageParams): string => render(id, pa
 
 /** A message filled in as plain text: its tags taken out (for tep and every other plain text). */
 export const plain = (id: string, params?: MessageParams): string => render(id, partsOf(id), params, false);
+
+/**
+ * A message filled in as runs of text and tags, each tag holding what it
+ * encloses (for the web's <Message>, which draws a tag as its element):
+ * "Run <code>tep g</code> now" is ["Run ", { tag: "code", children: ["tep g"] }, " now"]. Text next to text is
+ * one run. Unlike msg()'s string, a value or an escaped \<code> is text here, never a tag.
+ */
+export function msgNodes(id: string, params?: MessageParams): readonly MessageNode[] {
+  const root: MessageNode[] = [];
+  const outer: MessageNode[][] = [];
+  let into = root;
+  const text = (t: string) => {
+    if (!t) return;
+    const last = into.length - 1;
+    if (typeof into[last] === 'string') into[last] += t;
+    else into.push(t);
+  };
+  const walk = (parts: readonly MessagePart[], n?: number) => {
+    for (const p of parts) {
+      if (typeof p !== 'string' && 'tag' in p) {
+        if (p.close) into = outer.pop()!;
+        else {
+          const children: MessageNode[] = [];
+          into.push(p.href ? { tag: p.tag, href: render(id, p.href, params, false, n), children } : { tag: p.tag, children });
+          outer.push(into);
+          into = children;
+        }
+      } else if (typeof p !== 'string' && 'type' in p && p.type === 'plural') {
+        // A case may hold tags of its own (closed within it), so it is walked, not rendered.
+        const count = params?.[p.arg];
+        if (typeof count !== 'number') text(render(id, [p], params, false, n));
+        else walk(p.cases[`=${count}`] ?? p.cases[pluralRules().select(count)] ?? p.cases.other!, count);
+      } else text(render(id, [p], params, false, n));
+    }
+  };
+  walk(partsOf(id));
+  return root;
+}
