@@ -1,7 +1,7 @@
 import { Component, Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { ApplyBar, SlowNotice } from './components/ApplyBar';
 import { usePageFirstWheel } from './components/columnScroll';
-import { CopyButton, DiceIcon, listen, MEDIUM, MenuIcon, NARROW, panelId, PHONE, RefreshIcon, Segmented, tabId, Tabs, useMediaQuery } from './components/controls';
+import { CopyButton, DiceIcon, IconButton, listen, MEDIUM, MenuIcon, NARROW, panelId, PHONE, RefreshIcon, Segmented, tabId, Tabs, useMediaQuery } from './components/controls';
 import { RequirementsForm } from './components/RequirementsForm';
 import { SelectedList, SessionControls } from './components/SelectedList';
 import { FittingOptions, SentenceField } from './components/Sentence';
@@ -188,9 +188,7 @@ function PhoneBar({ page, column, onColumn }: { page: Page; column: Column; onCo
   return (
     <div className="phone-bar">
       <div className="phone-menu" ref={menu}>
-        <button type="button" className="icon-button ghost" aria-label="Pages" aria-expanded={open} aria-controls="phone-pages" title="Pages" onClick={() => setOpen(!open)}>
-          <MenuIcon />
-        </button>
+        <IconButton icon={<MenuIcon />} label="Pages" aria-expanded={open} aria-controls="phone-pages" onClick={() => setOpen(!open)} />
         {/* Always in the document, hidden while closed, so the button's aria-controls always has a target. */}
         <nav id="phone-pages" aria-label="Pages" hidden={!open}>
           <PageLinks page={page} onPick={() => setOpen(false)} />
@@ -273,8 +271,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   const sentenceField = useRef<HTMLTextAreaElement>(null);
   const custom = p.sentenceSource === 'own';
   // Difficulty is for the chosen typing mode, so "Difficulty" order follows it too.
-  const typingMode = p.typingMode;
-  const ordered = useMemo(() => (outcome?.ok ? presentSuggestions(outcome.suggestions, typingMode, p.sort) : []), [outcome, typingMode, p.sort]);
+  const ordered = useMemo(() => (outcome?.ok ? presentSuggestions(outcome.suggestions, p.typingMode, p.sort) : []), [outcome, p.typingMode, p.sort]);
   // Swaps whose letters are in no word of the sentence in the box, drawn or custom, cannot apply: show them disabled.
   // The batch's sentence as fitted is exact when the batch was made from this box with the same made-up nouns asked
   // for; otherwise the box's own words serve (swapWords). Kept until those words change, so the swaps panel's memo holds.
@@ -341,16 +338,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
               ref={sentenceField}
             />
             <CopyButton text={p.sentence} fallback={sentenceField} label="Copy sentence" icon />
-            <button
-              type="button"
-              className="icon-button"
-              onClick={p.newSentence}
-              disabled={blocked}
-              aria-label="Generate sentence"
-              title={submits(`Generate a new sentence${custom ? ', replacing yours' : ''}`)}
-            >
-              <DiceIcon />
-            </button>
+            <IconButton icon={<DiceIcon />} look="" label="Generate sentence" title={submits(`Generate a new sentence${custom ? ', replacing yours' : ''}`)} disabled={blocked} onClick={p.newSentence} />
           </div>
           <details className="more">
             <summary>About this sentence</summary>
@@ -386,16 +374,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
                 Working…
               </span>
             )}
-            <button
-              type="button"
-              className="icon-button primary"
-              onClick={p.regenerate}
-              disabled={blocked}
-              aria-label="Refresh"
-              title={submits('New versions of the same sentence')}
-            >
-              <RefreshIcon />
-            </button>
+            <IconButton icon={<RefreshIcon />} look="primary" label="Refresh" title={submits('New versions of the same sentence')} disabled={blocked} onClick={p.regenerate} />
           </div>
         </div>
 

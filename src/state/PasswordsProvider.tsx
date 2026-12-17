@@ -171,8 +171,6 @@ function usePasswordsState({ engine = runInputs, local, session, debounceMs = 12
     restored?.outcome ? { key: restored.key, round: restored.round, outcome: restored.outcome } : null,
   );
 
-  /** Every mapping switched on in the draft. */
-  const mappings = useMemo(() => activeMappings(draft.mappingSettings), [draft.mappingSettings]);
   // One list object for every batch until the mappings themselves change, so the caches keyed on it hold.
   const appliedMappings = useMemo(() => activeMappings(applied.mappingSettings), [applied.mappingSettings]);
   // One box, one engine: the box's text as the user's own when it differs from the drawn sentence, else the drawn sentence.
@@ -389,7 +387,6 @@ function usePasswordsState({ engine = runInputs, local, session, debounceMs = 12
     notice,
     sentence,
     sentenceSource,
-    mappings,
     sort,
     /**
      * The draft's typing mode, which every difficulty score on screen is for

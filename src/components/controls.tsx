@@ -231,6 +231,23 @@ export const titled = (title: ReactNode, detail: string) => (
 /** The options for a small count: None, then 1 to `max`. */
 export const countOptions = (max: number): Option<number>[] => Array.from({ length: max + 1 }, (_, n) => ({ value: n, label: n === 0 ? 'None' : n }));
 
+interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> {
+  icon: ReactNode;
+  /** The button's name: what a screen reader says, and its tooltip unless `title` says more. */
+  label: string;
+  /** How it is drawn besides being an icon button: quiet ("ghost") unless it says otherwise. */
+  look?: string;
+}
+
+/** A small square button that shows only an icon; its label is its name and its tooltip. */
+export function IconButton({ icon, label, title = label, look = 'ghost', ...rest }: IconButtonProps) {
+  return (
+    <button type="button" className={`icon-button ${look}`.trim()} aria-label={label} title={title} {...rest}>
+      {icon}
+    </button>
+  );
+}
+
 /** A tick box with its label. */
 export function Check({ label, checked, onChange, disabled }: { label: ReactNode; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
   return (

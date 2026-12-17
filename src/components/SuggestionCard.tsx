@@ -11,7 +11,7 @@ import { MEMORABILITY, scoreCold } from '../lib/score';
 import { ZXCVBN_BAND, ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LEVELS, ZXCVBN_VERSION, zxcvbnLine } from '../lib/zxcvbnReading';
 import type { SelectedEntry } from '../state/selectedStore';
 import { useZxcvbn, type ZxcvbnState } from '../state/zxcvbnCheck';
-import { CheckIcon, ChevronUpIcon, CopyButton, InfoIcon, InstantTip, KeyboardIcon, observeResize, PlusIcon, StackTable, TipGroup, TOUCH, TrashIcon, useMediaQuery } from './controls';
+import { CheckIcon, ChevronUpIcon, CopyButton, IconButton, InfoIcon, InstantTip, KeyboardIcon, observeResize, PlusIcon, StackTable, TipGroup, TOUCH, TrashIcon, useMediaQuery } from './controls';
 
 interface BadgeProps {
   /** Strength: for an attacker who knows English and the usual habits, not this tool. */
@@ -277,27 +277,11 @@ export const SuggestionCard = memo(function SuggestionCard({ suggestion, context
         <div className="card-row">
           <PasswordText password={password} ref={code} />
           <div className="actions card-buttons">
-            <button type="button" className="icon-button ghost" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={whyId} aria-label={open ? 'Hide why' : 'Why?'} title={open ? 'Hide why' : 'Why?'}>
-              {open ? <ChevronUpIcon /> : <InfoIcon />}
-            </button>
+            <IconButton icon={open ? <ChevronUpIcon /> : <InfoIcon />} label={open ? 'Hide why' : 'Why?'} aria-expanded={open} aria-controls={whyId} onClick={() => setOpen(!open)} />
             {touch && <CopyButton text={password} fallback={code} icon />}
-            {onPractise && (
-              <button type="button" className="icon-button ghost" onClick={() => onPractise(suggestion)} aria-label="Practise" title="Practise typing it in the typing test">
-                <KeyboardIcon />
-              </button>
-            )}
+            {onPractise && <IconButton icon={<KeyboardIcon />} label="Practise" title="Practise typing it in the typing test" onClick={() => onPractise(suggestion)} />}
             {onAdd && (
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => onAdd(suggestion)}
-                disabled={selected}
-                aria-pressed={selected}
-                aria-label={selected ? 'Added' : 'Add'}
-                title={selected ? 'Already in my list' : 'Add to my list'}
-              >
-                {selected ? <CheckIcon /> : <PlusIcon />}
-              </button>
+              <IconButton icon={selected ? <CheckIcon /> : <PlusIcon />} look="" label={selected ? 'Added' : 'Add'} title={selected ? 'Already in my list' : 'Add to my list'} disabled={selected} aria-pressed={selected} onClick={() => onAdd(suggestion)} />
             )}
           </div>
         </div>
@@ -477,17 +461,10 @@ export const ListEntry = memo(function ListEntry({ entry, onRemove, typingMode, 
         {entry.zxcvbn && <p className="entry-hint zxcvbn-line">{zxcvbnLine(entry.zxcvbn)}</p>}
       </div>
       <div className="actions">
-        <ScoreBadges
-          {...scores}
-          zxcvbn={entry.zxcvbn ?? (failed ? 'failed' : 'pending')}
-        />
+        <ScoreBadges {...scores} zxcvbn={entry.zxcvbn ?? (failed ? 'failed' : 'pending')} />
         {touch && <CopyButton text={entry.password} fallback={code} icon />}
-        <button type="button" className="icon-button ghost" onClick={() => practise(entry)} aria-label={`Practise ${entry.password}`} title="Practise typing it in the typing test">
-          <KeyboardIcon />
-        </button>
-        <button type="button" className="icon-button ghost" onClick={() => onRemove(entry.password)} aria-label={`Remove ${entry.password} from my list`} title="Remove from my list">
-          <TrashIcon />
-        </button>
+        <IconButton icon={<KeyboardIcon />} label={`Practise ${entry.password}`} title="Practise typing it in the typing test" onClick={() => practise(entry)} />
+        <IconButton icon={<TrashIcon />} label={`Remove ${entry.password} from my list`} title="Remove from my list" onClick={() => onRemove(entry.password)} />
       </div>
     </li>
   );

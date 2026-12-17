@@ -8,7 +8,7 @@ import { finishAttempt, nextTarget, pastedTarget, recordChange, recordKey, start
 import { usePasswordsOptional } from '../state/PasswordsProvider';
 import { timed } from '../state/slow';
 import { useZxcvbn } from '../state/zxcvbnCheck';
-import { CancelIcon, onEnter, PLAIN_TEXT } from './controls';
+import { CancelIcon, Check, IconButton, onEnter, PLAIN_TEXT } from './controls';
 import { PasswordText, ScoreBadges } from './SuggestionCard';
 
 /** What the slow-work notice names when scoring the password under test takes too long. */
@@ -208,10 +208,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
         </p>
       )}
       <div className="typing-test-controls">
-        <label className="check">
-          <input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} />
-          Show as typed
-        </label>
+        <Check label="Show as typed" checked={shown} onChange={setShown} />
       </div>
       {shownTarget !== undefined && scores && (
         <div className="typing-result" role="status">
@@ -220,9 +217,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
               <span className="field-label">Testing:</span>{' '}
               <PasswordText password={shownTarget} />
             </p>
-            <button type="button" className="icon-button" onClick={clear} aria-label="Clear" title="Clear the password under test">
-              <CancelIcon />
-            </button>
+            <IconButton icon={<CancelIcon />} look="" label="Clear" title="Clear the password under test" onClick={clear} />
           </div>
           {hintEditable ? (
             <label className="field inline hint-field">
