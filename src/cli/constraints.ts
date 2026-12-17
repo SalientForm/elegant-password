@@ -220,7 +220,10 @@ export function reasonFor(problems: Problem[], a: Answers, own: readonly string[
 }
 
 /** Whether a rule or an option has been answered, itself or by the site preset or the mode's preset. */
-const isAnswered = (a: Answers, f: CliField) => (f.group === 'rules' ? a.site !== undefined || f.name in a.rules : a.optionsHow === 'preset' || (a.optionsHow === 'each' && f.name in a.options));
+function isAnswered(a: Answers, f: CliField): boolean {
+  if (f.group === 'rules') return a.site !== undefined || f.name in a.rules;
+  return a.optionsHow === 'preset' || (a.optionsHow === 'each' && f.name in a.options);
+}
 
 /** Why these answers cannot stand, naming the answers that rule them out; undefined when they can. */
 export function whyNot(a: Answers, own: readonly string[], where: Where): string | undefined {
@@ -240,20 +243,22 @@ export interface Choice<T> {
   warning?: string;
 }
 
-export interface SelectShape<T> {
-  kind: 'select';
+/** What every question has: what it asks, what it starts on, and the answers with its answer taken. */
+export interface Question<T> {
   /** The fields the question sets, so a reason never names the question itself as what rules a choice out. */
   own?: string[];
   message: string;
-  choices: Choice<T>[];
   initial?: T;
   apply(a: Answers, value: T): Answers;
 }
 
-export interface NumberShape {
+export interface SelectShape<T> extends Question<T> {
+  kind: 'select';
+  choices: Choice<T>[];
+}
+
+export interface NumberShape extends Question<number> {
   kind: 'number';
-  own?: string[];
-  message: string;
   /** Every value from min to max is allowed. */
   min: number;
   max: number;
@@ -263,18 +268,13 @@ export interface NumberShape {
   above?: string;
   /** The widest the field could ever be, for refusing what is not a number in range at all. */
   limits: { min: number; max: number };
-  apply(a: Answers, value: number): Answers;
 }
 
-export interface TextShape {
+export interface TextShape extends Question<string> {
   kind: 'text';
-  own?: string[];
-  message: string;
-  initial?: string;
   placeholder?: string;
   /** Why an answer is refused, or undefined to accept it. */
   validate(value: string): string | undefined;
-  apply(a: Answers, value: string): Answers;
 }
 
 export type Shape = SelectShape<unknown> | NumberShape | TextShape;
@@ -298,7 +298,13 @@ function check<T>(a: Answers, choices: Omit<Choice<T>, 'blocked'>[], apply: (a: 
 export function modeShape(a: Answers, where: Where): SelectShape<TypingMode> {
   const apply = (x: Answers, mode: TypingMode) => ({ ...x, mode });
   const modes = MODE_NAMES.map((m) => ({ value: m.value, label: m.label, hint: TYPING_MODES.find((t) => t.id === m.value)!.hint }));
-  return { kind: 'select', message: 'How will you type it?', choices: check(a, modes, apply, ['mode'], where), initial: a.mode ?? DEFAULT_TYPING_MODE, apply };
+  return {
+    kind: 'select',
+    message: 'How will you type it?',
+    choices: check(a, modes, apply, ['mode'], where),
+    initial: a.mode ?? DEFAULT_TYPING_MODE,
+    apply,
+  };
 }
 
 export type RulesHow = { kind: 'site'; site: string } | { kind: 'paste' } | { kind: 'each' };
@@ -394,7 +400,14 @@ export function fieldShape(f: CliField, a: Answers, where: Where, defaults: Reco
     default:
       throw new Error(`no question for ${f.name}`);
   }
-  return { kind: 'select', own: [f.name], message, choices: check(a, options, apply, [f.name], where), initial: fallback, apply };
+  return {
+    kind: 'select',
+    own: [f.name],
+    message,
+    choices: check(a, options, apply, [f.name], where),
+    initial: fallback,
+    apply,
+  };
 }
 
 /** Rules set one by one start from the Typical site rules, not from the loosest. */

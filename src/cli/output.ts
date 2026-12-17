@@ -12,13 +12,7 @@ import type { SortOrder } from '../lib/sort';
 import type { Format } from './flagList';
 
 /** ANSI styling, or none. */
-export interface Paint {
-  green(s: string): string;
-  yellow(s: string): string;
-  red(s: string): string;
-  dim(s: string): string;
-  bold(s: string): string;
-}
+export type Paint = Record<'green' | 'yellow' | 'red' | 'dim' | 'bold', (s: string) => string>;
 
 const wrap = (open: number, close: number) => (s: string) => `\u001b[${open}m${s}\u001b[${close}m`;
 export const COLOR: Paint = { green: wrap(32, 39), yellow: wrap(33, 39), red: wrap(31, 39), dim: wrap(2, 22), bold: wrap(1, 22) };
@@ -59,8 +53,6 @@ export interface Shown {
   warnings: string[];
 }
 
-const readingsOf = (s: Suggestion) => scoreReadings({ strength: s.strength, raw: s.raw, difficulty: s.difficulty, memorability: s.memorability });
-
 /** The plan's exact strength and where it comes from (made-up sentences only). */
 export function planLines(plan: Plan): string[] {
   const parts = plan.breakdown.map((b) => `${b.label} ${b.bits.toFixed(1)} (${b.poolSize.toLocaleString('en')})`);
@@ -97,7 +89,7 @@ export function renderTable(shown: Shown, p: Paint, explain: boolean): string {
     const n = String(i + 1).padStart(index);
     // The bits are this session's figure, counted from the password and its hint for every sentence (an attacker who knows tep and the swaps in force), not a score: dim, after the badges, and marked when below the target.
     const bits = s.bits < shown.targetBits ? p.yellow(`${s.bits.toFixed(1)} bits, below the ${shown.targetBits}-bit target`) : p.dim(`${s.bits.toFixed(1)} bits`);
-    lines.push(`${p.dim(n)}  ${p.bold(s.password)}${' '.repeat(width - [...s.password].length)}   ${badges(readingsOf(s), p)}  ${bits}`);
+    lines.push(`${p.dim(n)}  ${p.bold(s.password)}${' '.repeat(width - [...s.password].length)}   ${badges(scoreReadings(s), p)}  ${bits}`);
     const pad = ' '.repeat(index + 2);
     lines.push(`${pad}${p.dim(`hint: ${s.hint}`)}`);
     if (explain) {
@@ -122,7 +114,7 @@ export function renderJson(shown: Shown, explain: boolean): string {
       warnings: shown.warnings,
       ...(explain && outcome.plan ? { plan: { bits: outcome.plan.bits, meetsTarget: outcome.plan.meetsTarget, breakdown: outcome.plan.breakdown } } : {}),
       suggestions: shown.suggestions.map((s) => {
-        const r = readingsOf(s);
+        const r = scoreReadings(s);
         return {
           password: s.password,
           hint: s.hint,

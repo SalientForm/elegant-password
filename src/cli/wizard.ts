@@ -19,8 +19,31 @@ import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
 import { DEFAULT_SORT, type SortOrder } from '../lib/sort';
 import { capitalise, lowerFirst } from '../lib/text';
 import type { ConfigModel } from './configModel';
-import { bitsShape, fieldShape, kept, modeShape, noAnswers, optionsHowShape, OTHER_BITS, outputHowShape, presetReq, problemsWith, reqOf, rulesHowShape, rulesOf, unusedOptions, valueIn, valuesOf, whyNot } from './constraints';
-import type { Answers, NumberShape, SelectShape, TextShape, Where } from './constraints';
+import {
+  bitsShape,
+  fieldShape,
+  kept,
+  modeShape,
+  noAnswers,
+  optionsHowShape,
+  OTHER_BITS,
+  outputHowShape,
+  presetReq,
+  problemsWith,
+  reqOf,
+  rulesHowShape,
+  rulesOf,
+  unusedOptions,
+  valueIn,
+  valuesOf,
+  whyNot,
+  type Answers,
+  type NumberShape,
+  type Question,
+  type SelectShape,
+  type TextShape,
+  type Where,
+} from './constraints';
 import { CliError, EXIT, ISSUES } from './errors';
 import { COUNT_PIPED, describeValue, fieldNamed, fieldsIn, type CliField } from './fields';
 import { Cancelled, type Prompter } from './io';
@@ -185,7 +208,7 @@ export class Wizard {
    * The answers with a question's answer taken. One that lets a contradiction through is refused with the bug
    * message, said at once, and nothing is returned: the question is asked again without it.
    */
-  private take<T>(a: Answers, shape: { message: string; own?: string[]; apply(a: Answers, value: T): Answers }, value: T, shown: string, where: Where): Answers | undefined {
+  private take<T>(a: Answers, shape: Question<T>, value: T, shown: string, where: Where): Answers | undefined {
     const next = shape.apply(a, value);
     const why = whyNot(next, shape.own ?? [], where);
     if (why === undefined) return next;
@@ -448,7 +471,7 @@ export class Wizard {
       return failed;
     }
     const [s] = presentSuggestions(outcome.suggestions, a.mode ?? DEFAULT_TYPING_MODE, (a.output.sort as SortOrder | undefined) ?? DEFAULT_SORT);
-    return { ok: true, password: s!.password, hint: s!.hint, badges: badges(scoreReadings({ strength: s!.strength, raw: s!.raw, difficulty: s!.difficulty, memorability: s!.memorability }), PLAIN) };
+    return { ok: true, password: s!.password, hint: s!.hint, badges: badges(scoreReadings(s!), PLAIN) };
   }
 
   private async review(start: Answers): Promise<WizardResult> {
