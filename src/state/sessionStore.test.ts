@@ -3,7 +3,9 @@ import { inputsKey, runInputs, type GenerateInputs } from '../lib/engine';
 import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { clearSession, isOutcome, isSuggestion, loadSession, parseSession, saveSession, SESSION_KEY } from './sessionStore';
-import { memoryStore } from './storage';
+import { MAX_STORED_HINT, memoryStore } from './storage';
+import { MAX_HINT_LENGTH } from '../lib/text';
+import { MAX_LENGTH } from '../lib/validation';
 import { BUILT_IN_MAPPINGS } from '../lib/twists';
 
 const inputs: GenerateInputs = { req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS };
@@ -100,6 +102,75 @@ describe('session records the cards cannot read', () => {
     expect(isSuggestion({ ...s, difficulty: { ...s.difficulty, mode: 'quick' } })).toBe(true);
     expect(isSuggestion({ ...s, difficulty: { ...s.difficulty, measurements: { ...s.difficulty.measurements, seconds: 'slow' } } })).toBe(false);
     expect(isSuggestion({ ...s, words: [{ text: 'x', original: 'x', slot: 'constructor' }] })).toBe(false);
+  });
+
+  it('rejects a plan whose figures the bits panel cannot format (text for the length penalty crashed it)', () => {
+    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    if (!good.ok || !good.plan) throw new Error('unexpected');
+    const { plan } = good;
+    expect(isOutcome({ ...good, plan: { ...plan, shortest: true, easeSwaps: true } })).toBe(true);
+    for (const bad of [
+      { ...plan, lengthPenaltyBits: '9' },
+      { ...plan, lengthPenaltyBits: undefined },
+      { ...plan, maxLength: '32' },
+      { ...plan, maxLength: undefined },
+      { ...plan, meetsTarget: 'yes' },
+      { ...plan, meetsTarget: undefined },
+      { ...plan, shortest: 'yes' },
+      { ...plan, easeSwaps: 1 },
+    ]) {
+      expect(isOutcome({ ...good, plan: bad }), JSON.stringify(bad)).toBe(false);
+    }
+  });
+
+  it('rejects difficulty measurements short of a criterion: another typing mode scores the card again from them (a stored measurements: {} crashed "Why?")', () => {
+    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    if (!good.ok) throw new Error('unexpected');
+    const s = good.suggestions[0]!;
+    expect(Object.keys(s.difficulty.measurements)).toHaveLength(11);
+    for (const id of Object.keys(s.difficulty.measurements)) {
+      const measurements = { ...s.difficulty.measurements, [id]: undefined };
+      expect(isSuggestion({ ...s, difficulty: { ...s.difficulty, measurements } }), id).toBe(false);
+    }
+    expect(isSuggestion({ ...s, difficulty: { ...s.difficulty, measurements: {} } })).toBe(false);
+    expect(isSuggestion({ ...s, difficulty: { ...s.difficulty, mode: 'two-finger' } })).toBe(true); // scored again from the memory load, which is there
+  });
+
+  it('rejects a batch with no passwords in it, which the engine never makes and the page would draw as nothing at all', () => {
+    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    expect(isOutcome({ ...good, suggestions: [] })).toBe(false);
+    expect(parseSession({ key: 'k', round: 0, outcome: { ...good, suggestions: [] } })).toBeUndefined();
+  });
+
+  it('rejects a password or a hint longer than the app ever makes: every card is scored again on load, and such text could hold the tab for good', () => {
+    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    if (!good.ok) throw new Error('unexpected');
+    const s = good.suggestions[0]!;
+    expect(isSuggestion({ ...s, password: 'a'.repeat(MAX_LENGTH), hint: 'x'.repeat(MAX_STORED_HINT) })).toBe(true);
+    expect(isSuggestion({ ...s, password: 'a'.repeat(MAX_LENGTH + 1) })).toBe(false);
+    expect(isSuggestion({ ...s, password: '' })).toBe(false);
+    expect(isSuggestion({ ...s, hint: 'x'.repeat(MAX_STORED_HINT + 1) })).toBe(false);
+  });
+
+  it('keeps every card made from a sentence at its cap, whose hint is longer than the sentence by the number, the padding and its tag', () => {
+    const words = 'Sally eats sweets on Sundays and then some more words to fill the line up ';
+    const sentence = words.repeat(Math.ceil(MAX_HINT_LENGTH / words.length)).slice(0, MAX_HINT_LENGTH);
+    let longest = 0;
+    for (const rules of [{}, { minDigits: 4 }, { minLength: MAX_LENGTH, maxLength: MAX_LENGTH, minDigits: 4, madeUp: 3 }]) {
+      for (const own of [sentence, 'my cat naps']) {
+        const made = runInputs({ req: { ...DEFAULT_REQUIREMENTS, ...rules }, sentence: own, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+        if (!made.ok) throw new Error(made.error);
+        expect(isOutcome(JSON.parse(JSON.stringify(made)))).toBe(true);
+        longest = Math.max(longest, ...made.suggestions.map((s) => s.hint.length));
+      }
+    }
+    expect(longest).toBeGreaterThan(MAX_HINT_LENGTH); // the reason the stored limit is not the sentence's own
+    expect(longest).toBeLessThanOrEqual(MAX_STORED_HINT);
+  });
+
+  it('rejects a round that is not a count Refresh can add one to', () => {
+    for (const round of [-1, 0.5, 1e308, 2 ** 53]) expect(parseSession({ key: 'k', round, outcome: null }), String(round)).toBeUndefined();
+    expect(parseSession({ key: 'k', round: 424242, outcome: null })?.round).toBe(424242);
   });
 
   it('removes a stored session that does not parse, so a reload starts clean', () => {

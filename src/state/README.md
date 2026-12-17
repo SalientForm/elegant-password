@@ -37,6 +37,12 @@ back as untrusted.
   and draws a new sentence; My list and the settings stay.
 - **Stored data is untrusted.** A stored session that does not parse is removed on load, and a kept sentence the tool
   could not have drawn is dropped and a new one drawn.
+  - A session parses only when everything the page reads of it is there and of its kind: each figure the cards, the
+    bits panel and the difficulty table format, every measurement another typing mode scores a card again from, and
+    at least one password in a batch that made some.
+  - A stored password is at most 128 characters and its hint at most 640 (a sentence at its 512-character cap, plus
+    the number, the padding and the length tag fitting adds, which the password's length bounds). A session or a My
+    list entry with a longer one is dropped: every stored password is scored as the page is drawn, on every load.
 
 ## Generation
 

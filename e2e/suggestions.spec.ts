@@ -9,11 +9,10 @@
 // reason); each says so above its title, so that a fix changes it on purpose.
 
 import type { Locator, Page } from '@playwright/test';
-import { applyBar, cards, CONFIG_KEY, everyCheckMet, expect, openWhy, passwords, savedConfig, settledPasswords, submit, test } from './support';
+import { applyBar, cards, CONFIG_KEY, CRASH_MESSAGE, CRASH_ROUND, crashOnRender, everyCheckMet, expect, markSessionToCrash, openWhy, passwords, savedConfig, SESSION_KEY, settledPasswords, submit, test } from './support';
 
 const SENTENCE = 'Sally eats sweets on Sundays';
 const SELECTED_KEY = 'elegant-passwords:selected:v1';
-const SESSION_KEY = 'elegant-passwords:session:v1';
 const SORT_KEY = 'elegant-passwords:sort:v1';
 const ZXCVBN_WORD = /^zxcvbn (very weak|weak|good|strong)$/;
 
@@ -1841,6 +1840,28 @@ test.describe('this session', () => {
         record.outcome.suggestions[0].words[0].slot = 'gerund'; // a part of speech the tool does not have
         return JSON.stringify(record);
       },
+      (raw) => {
+        const record = JSON.parse(raw);
+        record.outcome.plan.lengthPenaltyBits = '9'; // text where the bits panel formats a number
+        return JSON.stringify(record);
+      },
+      (raw) => {
+        const record = JSON.parse(raw);
+        // Scored for another typing mode, so "Why?" would score each card again, from measurements that are not there.
+        for (const s of record.outcome.suggestions) s.difficulty = { ...s.difficulty, mode: 'two-finger', measurements: {} };
+        return JSON.stringify(record);
+      },
+      (raw) => {
+        const record = JSON.parse(raw);
+        record.outcome.suggestions = []; // a batch that made passwords, with none in it
+        return JSON.stringify(record);
+      },
+      (raw) => {
+        const record = JSON.parse(raw);
+        record.outcome.suggestions[1].hint = 'sassiest '.repeat(400); // a hint no sentence the app takes could leave
+        return JSON.stringify(record);
+      },
+      (raw) => JSON.stringify({ ...JSON.parse(raw), round: 1e308 }), // a count Refresh could not add one to
     ];
     for (const [i, change] of records.entries()) {
       const raw = (await page.evaluate((key) => sessionStorage.getItem(key), SESSION_KEY))!;
@@ -1918,24 +1939,22 @@ test.describe('this session', () => {
     const before = await submit(page);
     await add(cards(page).first()).click();
     await expect.poll(async () => (await storedList(page))?.[0]?.zxcvbn?.label).toBeDefined();
-    // A record the load check lets through (every field is there and of the right kind) that "Why?" cannot draw: scored
-    // for another typing mode, so the card scores it again, from measurements that are not there.
-    await page.evaluate((key) => {
-      const record = JSON.parse(sessionStorage.getItem(key)!);
-      for (const s of record.outcome.suggestions) s.difficulty = { ...s.difficulty, mode: 'two-finger', measurements: {} };
-      sessionStorage.setItem(key, JSON.stringify(record));
-    }, SESSION_KEY);
+    // A record the load check turns away never reaches a render, so the failure is planted in the page: while this
+    // tab's stored session is the marked one, the figures of a card's difficulty table throw as "Why?" draws them.
+    await expect.poll(async () => (await storedSession(page)).outcome?.ok).toBe(true);
+    await markSessionToCrash(page);
+    await crashOnRender(page, 'why');
     await page.reload();
     expect([...(await settledPasswords(page))].sort()).toEqual([...before].sort()); // restored: the same cards show
     await openWhy(page);
 
     const crashed = page.getByRole('alert');
     await expect(crashed.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
-    await expect(crashed.locator('p.error')).toHaveText(/toFixed/); // the error's own message
+    await expect(crashed.locator('p.error')).toHaveText(CRASH_MESSAGE); // the error's own message
     await expect(crashed.locator('p.hint')).toHaveText('This is a bug in the app, not a problem with your settings. Nothing has been sent anywhere. Starting again forgets the passwords on screen and the sentences in this tab; My list and your settings stay.');
     await expect(page.locator('header, main, article.card')).toHaveCount(0); // the message is the whole page, never a blank one
     // A reload alone would only meet the same record again.
-    expect(await page.evaluate((key) => sessionStorage.getItem(key), SESSION_KEY)).toContain('"measurements":{}');
+    expect((await storedSession(page)).round).toBe(CRASH_ROUND);
 
     await crashed.getByRole('button', { name: 'Forget this session and reload', exact: true }).click();
     const fresh = await settledPasswords(page);
@@ -1948,7 +1967,7 @@ test.describe('this session', () => {
 
     // The crash is the point of this test: React and the error page each log it. Those lines, and only those, are taken
     // out of what the fixture checks; any other console error still fails the test.
-    const expected = consoleErrors.filter((e) => /toFixed|Elegant Passwords hit an unexpected error|error occurred in the <\w+> component/.test(e));
+    const expected = consoleErrors.filter((e) => e.includes(CRASH_MESSAGE) || /Elegant Passwords hit an unexpected error|error occurred in the <\w+> component/.test(e));
     expect(expected.length).toBeGreaterThan(0);
     const others = consoleErrors.filter((e) => !expected.includes(e));
     consoleErrors.splice(0, consoleErrors.length, ...others);

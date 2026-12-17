@@ -660,6 +660,36 @@ describe('App: Enter inside forms and number fields', () => {
   });
 });
 
+describe('App: a stored session the page could not draw', () => {
+  const passwordsShown = () => cards().map((c) => within(c).getByText((_, el) => el?.classList.contains('password') === true).textContent!);
+  const SESSION = 'elegant-passwords:session:v1';
+  type Stored = { outcome: { suggestions: { difficulty: Record<string, unknown>; hint: string }[]; plan: Record<string, unknown> } };
+
+  it.each<[string, (record: Stored) => void]>([
+    ['a plan figure that is text', (r) => void (r.outcome.plan.lengthPenaltyBits = '9')],
+    ['measurements another typing mode cannot score the cards from', (r) => r.outcome.suggestions.forEach((s) => void (s.difficulty = { ...s.difficulty, mode: 'two-finger', measurements: {} }))],
+    ['a batch with no passwords in it', (r) => void (r.outcome.suggestions = [])],
+    ['a hint far longer than any the app makes', (r) => void (r.outcome.suggestions[0]!.hint = 'x'.repeat(3000))],
+  ])('is dropped on load and drawn afresh, never the error page: %s', { timeout: 30_000 }, async (_, tamper) => {
+    const first = render(<App />);
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    const before = passwordsShown();
+    await waitFor(() => expect(JSON.parse(window.sessionStorage.getItem(SESSION)!).outcome).toBeTruthy());
+    first.unmount();
+    const record = JSON.parse(window.sessionStorage.getItem(SESSION)!) as Stored;
+    tamper(record);
+    window.sessionStorage.setItem(SESSION, JSON.stringify(record));
+
+    render(<App />);
+    expect(screen.queryAllByRole('article')).toHaveLength(0); // nothing of the record is shown
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    expect(passwordsShown().filter((p) => before.includes(p))).toEqual([]);
+    for (const why of screen.getAllByRole('button', { name: 'Why?' })) fireEvent.click(why);
+    expect(screen.queryByText('Something went wrong')).toBeNull();
+    expect(screen.getAllByText(/^Difficulty score: \d+ \/ 100/).length).toBe(cards().length);
+  });
+});
+
 describe('App header', () => {
   it('is one header holding the title area and the page tabs on desktop; on a phone the sticky bar sits outside it', { timeout: 30_000 }, async () => {
     const { unmount } = render(<App />);

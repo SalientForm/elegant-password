@@ -8,7 +8,7 @@
 // literals pinned here are the app's own constants, so a change to one fails a test.
 
 import { chromium, type Locator, type Page } from '@playwright/test';
-import { applyBar, cards, CONFIG_KEY, expect, openWhy, passwords, savedConfig, settledPasswords, submit, test as base } from './support';
+import { applyBar, cards, CONFIG_KEY, CRASH_MESSAGE, CRASH_ROUND, crashOnRender, expect, markSessionToCrash, openWhy, passwords, savedConfig, settledPasswords, submit, test as base } from './support';
 
 /**
  * support.ts fails a test on any console error. The tests of failure handling cause some on purpose (a page whose
@@ -1368,26 +1368,22 @@ test.describe('Failure handling', () => {
   });
 
   test.describe('a stored session that cannot be drawn', () => {
-    test.use({ expectedErrors: /is not a function|Elegant Passwords hit an unexpected error/ });
+    test.use({ expectedErrors: new RegExp(`${CRASH_MESSAGE}|Elegant Passwords hit an unexpected error`) });
 
     test('a stored session the page cannot draw brings the error page back on every reload, until its button forgets the session', { tag: '@feature:passwords' }, async ({ page }) => {
-      // The one way found to make a render fail from outside: a session record that passes the store's checks (the
-      // plan's bits and breakdown are there) with a field the bits panel formats as a number holding text instead.
-      // Reported as a suspected bug in the checks; what this test holds is the way out of any such crash.
+      // A record the store's checks turn away never reaches a render, so the failure is planted in the page: while the
+      // tab's stored session is the marked one, drawing a figure throws. What this test holds is the way out.
       const before = await start(page);
-      await expect.poll(() => page.evaluate((key) => sessionStorage.getItem(key) !== null, STORED.session)).toBe(true);
-      await page.evaluate((key) => {
-        const session = JSON.parse(sessionStorage.getItem(key) ?? '{}');
-        session.outcome.plan.lengthPenaltyBits = '9';
-        sessionStorage.setItem(key, JSON.stringify(session));
-      }, STORED.session);
-      const broken = await page.evaluate((key) => sessionStorage.getItem(key), STORED.session);
+      await expect.poll(() => page.evaluate((key) => JSON.parse(sessionStorage.getItem(key) ?? '{}').outcome?.ok, STORED.session)).toBe(true);
+      await markSessionToCrash(page);
+      await crashOnRender(page, 'load');
+      const marked = await page.evaluate((key) => sessionStorage.getItem(key), STORED.session);
 
       await page.reload();
       await expect(errorPage(page)).toBeVisible();
-      await expect(errorPage(page).getByRole('paragraph').first()).toHaveText(/toFixed is not a function$/); // the error's own message, shown as it is
+      await expect(errorPage(page).getByRole('paragraph').first()).toHaveText(CRASH_MESSAGE); // the error's own message, shown as it is
       await expect(errorPage(page)).toContainText('Nothing has been sent anywhere.');
-      expect(await page.evaluate((key) => sessionStorage.getItem(key), STORED.session), 'the record is still there').toBe(broken);
+      expect(await page.evaluate((key) => sessionStorage.getItem(key), STORED.session), 'the record is still there').toBe(marked);
       await page.reload(); // a plain reload reads the same record and fails the same way
       await expect(errorPage(page)).toBeVisible();
 
@@ -1396,7 +1392,9 @@ test.describe('Failure handling', () => {
       await showing(page, 'Passwords');
       expect(after).not.toEqual(before);
       await expect(page.getByRole('alert')).toHaveCount(0);
-      await expect.poll(() => page.evaluate((key) => typeof JSON.parse(sessionStorage.getItem(key) ?? '{}').outcome?.plan?.lengthPenaltyBits, STORED.session), { message: 'a fresh session is stored' }).toBe('number');
+      const stored = () => page.evaluate((key) => JSON.parse(sessionStorage.getItem(key) ?? '{}') as { round?: number; outcome?: { ok: boolean } | null }, STORED.session);
+      await expect.poll(async () => (await stored()).outcome?.ok, { message: 'a fresh session is stored' }).toBe(true);
+      expect((await stored()).round).not.toBe(CRASH_ROUND);
       await page.reload();
       expect(await settledPasswords(page), 'and a reload keeps it, as usual').toEqual(after);
     });

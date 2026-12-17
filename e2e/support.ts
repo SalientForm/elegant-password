@@ -44,6 +44,34 @@ export async function submit(page: Page): Promise<string[]> {
 
 export const openWhy = (page: Page, index = 0) => cards(page).nth(index).getByRole('button', { name: 'Why?', exact: true }).click();
 
+export const SESSION_KEY = 'elegant-passwords:session:v1';
+/** The round that marks a stored session as the one `crashOnRender` fails on: a count no session reaches by itself. */
+export const CRASH_ROUND = 424242;
+export const CRASH_MESSAGE = 'This render fails because the test says so';
+
+/** Marks this tab's stored session as the one `crashOnRender` fails on. The record stays one the app reads back whole. */
+export const markSessionToCrash = (page: Page) =>
+  page.evaluate(([key, round]) => sessionStorage.setItem(key, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(key)!), round })), [SESSION_KEY, CRASH_ROUND] as const);
+
+/**
+ * From the next load on, drawing a figure throws while this tab's stored session is the marked one: a render error
+ * that comes back on every reload and goes once the session is forgotten, with nothing wrong in the record itself.
+ * `when` is which figures throw: every one ('load': the page fails as it is drawn), or only those written with no
+ * decimals ('why': a card's difficulty table, so the page loads and fails when "Why?" is opened).
+ */
+export async function crashOnRender(page: Page, when: 'load' | 'why') {
+  await page.addInitScript(
+    ([key, round, message, wholeOnly]) => {
+      const toFixed = Number.prototype.toFixed;
+      Number.prototype.toFixed = function (digits?: number) {
+        if ((!wholeOnly || digits === 0) && (sessionStorage.getItem(key) ?? '').includes(`"round":${round},`)) throw new Error(message);
+        return toFixed.call(this, digits);
+      };
+    },
+    [SESSION_KEY, CRASH_ROUND, CRASH_MESSAGE, when === 'why'] as const,
+  );
+}
+
 /** Every check on every card is met: opens each card's "Why?" in turn. */
 export async function everyCheckMet(page: Page) {
   for (const card of await cards(page).all()) {

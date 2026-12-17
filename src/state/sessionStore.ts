@@ -6,11 +6,11 @@
 
 import { SENTENCE_KINDS, type Outcome, type SentenceKind } from '../lib/engine';
 import type { GeneratedSentence, Suggestion } from '../lib/generate';
-import { isCriterionId, LEVELS, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
+import { isCriterionId, LEVELS, RUBRICS, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
 import { couldBeDrawn, ROLE_LABELS } from '../lib/generate';
 import { SLOT_LABELS } from '../lib/grammar';
 import { MAPPING_KIND_LABELS } from '../lib/twists';
-import { isBoolean, isFiniteNumber, isRecord, isString, keyOf, listOf, optional, readJson, removeKey, shape, writeJson, type Guard, type KeyValueStore } from './storage';
+import { isBoolean, isFiniteNumber, isRecord, isStoredHint, isStoredPassword, isString, keyOf, listOf, optional, readJson, removeKey, shape, writeJson, type Guard, type KeyValueStore } from './storage';
 
 export const SESSION_KEY = 'elegant-passwords:session:v1';
 
@@ -28,16 +28,21 @@ export interface StoredSession {
 
 const isStringArray = listOf(isString) as (x: unknown) => x is string[];
 const isLevel: Guard = (x) => isFiniteNumber(x) && Number.isInteger(x) && x >= 0 && x < LEVELS.length;
+/** A count Refresh adds one to: a whole number, and not so large that one more is the same number. */
+const isRound = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0;
 
 /** A swap as the card's "Why?" reads it: its word, its mapping (from, to, a known kind) and the text before and after. */
 const isTwist = shape(['before', 'after'], ['wordIndex'], { mapping: shape(['from', 'to'], [], { kind: keyOf(MAPPING_KIND_LABELS) }) });
+
+/** Every criterion some mode scores: what a card's measurements hold, as a card shown in another typing mode is scored again from them. */
+const CRITERION_IDS = [...new Set(Object.values(RUBRICS).flatMap((rubric) => rubric.map((c) => c.id)))];
 
 /** The difficulty fields the badges and the rubric table read: every criterion and every measurement a finite number. */
 const isDifficulty = shape(['label'], ['score'], {
   level: isLevel,
   mode: optional((m) => TYPING_MODE_IDS.includes(m as TypingMode)), // a mode the core does not know has no rubric to show
   criteria: listOf(shape([], ['value', 'points'], { id: (id) => isString(id) && isCriterionId(id), level: isLevel })),
-  measurements: (m) => isRecord(m) && Object.values(m).every(isFiniteNumber),
+  measurements: shape([], CRITERION_IDS),
 });
 
 /** The typing profile fields a card reads; a tampered or outdated record falls back instead of crashing a render. */
@@ -48,7 +53,9 @@ const isTyping = shape([], ['shiftPresses', 'caseChanges', 'sameRowShare', 'aver
  * record is turned away here rather than crashing a render when "Why?" is
  * opened.
  */
-export const isSuggestion = shape(['password', 'hint', 'separator'], ['twistBits', 'twistOptions', 'separatorOptions', 'separatorBits', 'bits', 'strength', 'raw', 'memorability'], {
+export const isSuggestion = shape(['separator'], ['twistBits', 'twistOptions', 'separatorOptions', 'separatorBits', 'bits', 'strength', 'raw', 'memorability'], {
+  password: isStoredPassword,
+  hint: isStoredHint,
   words: listOf(shape(['text', 'original'], [], { slot: keyOf(ROLE_LABELS) })),
   steps: isStringArray,
   twists: listOf(isTwist),
@@ -70,15 +77,23 @@ export const isGeneratedSentence = (x: unknown): x is GeneratedSentence =>
   x.words.length > 0 &&
   x.words.length === x.slots.length;
 
-/** A batch that made passwords: all the page reads of it. */
+/** The plan as the bits panel reads it: every figure it formats a number, and what it only tests a yes or a no. */
+const isPlan = shape([], ['bits', 'lengthPenaltyBits', 'maxLength'], {
+  meetsTarget: isBoolean,
+  easeSwaps: optional(isBoolean),
+  shortest: optional(isBoolean),
+  breakdown: listOf(shape(['label'], ['poolSize', 'bits'])),
+});
+
+/** A batch that made passwords: all the page reads of it. The engine never returns one with no passwords, which the page would draw as nothing at all. */
 const isBatch = shape([], [], {
   source: (s) => SENTENCE_KINDS.includes(s as SentenceKind),
   separators: isStringArray,
-  suggestions: listOf(isSuggestion),
+  suggestions: (list) => listOf(isSuggestion)(list) && (list as unknown[]).length > 0,
   warnings: isStringArray,
   generated: optional(isGeneratedSentence),
   typedWords: optional(isStringArray),
-  plan: optional(shape([], ['bits'], { breakdown: listOf(shape(['label'], ['poolSize', 'bits'])) })),
+  plan: optional(isPlan),
 });
 
 export function isOutcome(x: unknown): x is Outcome {
@@ -87,7 +102,7 @@ export function isOutcome(x: unknown): x is Outcome {
 }
 
 export function parseSession(raw: unknown): StoredSession | undefined {
-  if (!isRecord(raw) || !isString(raw.key) || !isFiniteNumber(raw.round)) return undefined;
+  if (!isRecord(raw) || !isString(raw.key) || !isRound(raw.round)) return undefined;
   if (raw.outcome !== null && !isOutcome(raw.outcome)) return undefined;
   // A made-up sentence that does not parse, or that the tool could not have drawn (a word off its slot's list, an
   // empty word, a shape it never makes), is dropped on its own, not repaired: the app draws a new one.
