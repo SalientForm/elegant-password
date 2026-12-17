@@ -2,7 +2,9 @@
 
 How Elegant Passwords turns a set of requirements into a password, where each
 criterion is enforced, and how a password is scored afterwards. The code is
-the source of truth; this is the map. Generic criteria (anything of the form
+the source of truth; this is the map. The figures, lists and tables it
+quotes are data in the catalogue, `src/catalog/` (its README says what each
+file holds), each pointed to where it is used. Generic criteria (anything of the form
 "at least N of class X", or "between A and B long") are handled by one
 mechanism each. Specific criteria (the separator, pinky stretches, initials,
 two-letter words, made-up nouns, glue, deliberate and random swaps) each have
@@ -20,8 +22,8 @@ their own step.
 | Separator | specific | Automatic (the default) → one symbol drawn at random for each password, the same in every gap, from the allowed symbols that are comfortable to type and do not read as a vowel (never `@ ! \|`; 10 under the default rules), else a space if allowed, else none; never a problem, whatever the rules. The draw adds log2 of the choices to the plan's bits and each card's, once per password (3.3 bits at the defaults; 0 with one choice). Space, None and a chosen separator draw nothing; a chosen one is honoured even if it is a stretch. |
 | Avoid pinky stretches | specific | Symbols more than one key from a pinky's home are removed from the set the tool may pick from (swap outputs, closing marks, the symbols Automatic draws from). If every allowed symbol is a stretch, one is used and a warning says so. |
 | Keep Shift within reach | specific | Shifted symbols more than 4 keys from both Shift keys (`$ % ^ & * (`) are removed from the same set; the opening capital goes to a word whose first letter capitalises in reach (not T G B Y H N U J I) when the sentence has one, else a warning says so. If every allowed symbol is out of reach, one is used and a warning says so. |
-| Typing comfort | specific | Each word pool (and the number pool) is ranked by typing cost and cut to the easiest 40 / 70 / 100 %. With deliberate swaps on, words are ranked as typed with their swap. |
-| Deliberate swaps (typing ease) | specific | On by default. A whole word with a same-finger jump or a reach of 6+ key widths is typed with one fixed sound-alike misspelling that removes it (`wise` → `wyse`, `ease.ts`). A fixed function of the word: 0 bits. Planning counts words at their typed length with unchanged pool sizes; letters only, so the separator and symbol rules never meet it; fitting swaps the words still whole unless that leaves too few letters for the uppercase rule. |
+| Typing comfort | specific | Each word pool (and the number pool) is ranked by typing cost and cut to the easiest 40 / 70 / 100 % (`comfortShares` in `src/catalog/shared/presets.json`). With deliberate swaps on, words are ranked as typed with their swap. |
+| Deliberate swaps (typing ease) | specific | On by default. A whole word with a same-finger jump or a reach of 6+ key widths is typed with one fixed sound-alike misspelling that removes it (`wise` → `wyse`: the `ease` set of `src/catalog/languages/en/swaps.json`, applied by `ease.ts`). A fixed function of the word: 0 bits. Planning counts words at their typed length with unchanged pool sizes; letters only, so the separator and symbol rules never meet it; fitting swaps the words still whole unless that leaves too few letters for the uppercase rule. |
 | Target bits | specific | Among templates that reach the target, the shortest expected length wins; otherwise the strongest, with a warning. A warning also says when no fitted password reaches the target, for a drawn sentence or the user's own, and each card below it is marked. |
 | Shortest that meets the target | specific | Before the choice, each template's length windows are cut, together, to the fewest characters at which its count reaches 2^target (one length when the first that fits already does; left alone when no cut reaches it). Bits are exact over the cut set. Fitting then compresses each password toward the shortest whose figure still reaches the target, for every sentence, kept or typed; a compress-toward length wins over it, and a sentence padded up to the minimum is not shortened first. |
 | Number | specific | Drawn: placed in front of a random noun phrase; the position is counted as bits. A sentence with no number gets one in front when a leading number is asked for or a digit is required, in the hint too. |
@@ -29,7 +31,7 @@ their own step.
 | Two-letter words | specific | Fitting types N random words of four or more letters as first letter + last consonant, the hint keeping the word. Drawing counts them at fixed-priority positions (pool becomes distinct pairs). Never swapped. |
 | Made-up nouns | specific | Drawn: the first N noun slots draw from the key-roll words (all lowercase or ALL CAPS). A sentence with fewer: nouns on the list become them, in the hint too, with a warning when there are too few. Never shrunk, swapped or recased. |
 | Glue | specific | The number and small-word initials attach to the next word without a separator; the separator count drops accordingly. |
-| Swaps (twists) | specific | The minimum N, or half the time N + 1 (never above 3), where the letters allow, placed uniformly among every distinct outcome inside the length and letter limits, on the words as typed (deliberate swaps included); fewer with a warning when they do not. |
+| Swaps (twists) | specific | The minimum N, or half the time N + 1 (never above 3, `maxTwists` in `src/catalog/shared/limits.json`), drawn from the built-in sets of `src/catalog/languages/en/swaps.json` and the user's own, where the letters allow, placed uniformly among every distinct outcome inside the length and letter limits, on the words as typed (deliberate swaps included); fewer with a warning when they do not. |
 | Count | generic | Each suggestion is fitted afresh from the batch's one sentence; a repeat is dropped. |
 
 ## 1a. Rules that contradict each other
@@ -43,7 +45,7 @@ throws its first, so no password is ever made from a contradiction.
 | Contradiction | How it is reached | What happens |
 | --- | --- | --- |
 | Minimum above the maximum | Typing either length | Shown under Length; Submit blocked. Pasted rules move the bound the text did not state, and say so. |
-| A length, count or range out of bounds (lengths 1-128, counts 0-8 / 0-4 / 0-8, target 0-256 bits, initials, two-letter words, made-up nouns and swaps 0-3, 1-20 suggestions) | Stored settings, or a tampered store; the number fields clamp | Shown under the field's fieldset; Submit blocked. Stored: reset to the default, named in a warning. |
+| A length, count or range out of bounds (lengths 1-128, counts 0-8 / 0-4 / 0-8, target 0-256 bits, initials, two-letter words, made-up nouns and swaps 0-3, 1-20 suggestions: `src/catalog/shared/limits.json`) | Stored settings, or a tampered store; the number fields clamp | Shown under the field's fieldset; Submit blocked. Stored: reset to the default, named in a warning. |
 | Required uppercase + digits + symbols more than the maximum | Raising the counts or lowering the maximum | Shown under Length, every count marked; Submit blocked. Pasted rules lower the counts the text did not state, largest first, or raise an unstated maximum. |
 | Symbols required, no keyboard symbol allowed | Emptying the symbols field, or filling it with letters or symbols off the keyboard | Shown under Site allows, the count marked; Submit blocked. Pasted rules bring back the default symbols (or drop the count the text did not set). |
 | Chosen separator not allowed, spaces chosen with spaces ruled out, a letter or digit, two characters, off the keyboard | Changing the allowed symbols or Spaces after choosing; typing it | Shown under the separator; Submit blocked. A preset or pasted rules set it to Automatic and say so; Space cannot be picked while spaces are not allowed. Stored: back to Automatic. |
@@ -57,7 +59,8 @@ throws its first, so no password is ever made from a contradiction.
 
 The criteria above are per-class minimums, so a site's "at least 3 of the
 following 4: uppercase, lowercase, numbers, symbols" has no field of its
-own. `parseRuleText` (`src/lib/ruleText.ts`) keeps it as minimums: it
+own. `parseRuleText` (`src/lib/ruleText.ts`, its words and patterns in
+`src/catalog/languages/en/rule-text.json`) keeps it as minimums: it
 requires that many of the kinds listed, set to 1 (or the kind's own count,
 "2 digits"), and leaves the others as the form had them, so every password
 meets the site's rule. The kinds are chosen from the text alone, so the
@@ -80,12 +83,15 @@ following special characters") is a count of that kind. A choice it
 cannot keep (fewer kinds recognised than asked, too few left after the
 text's own exclusions, an unnamed count other than four) is named in
 `unsupported` and nothing of it is applied. A text past
-`MAX_RULES_TEXT_LENGTH` (2,000 characters) is not read at all.
+`maxRulesTextLength` (2,000 characters, `src/catalog/shared/limits.json`) is
+not read at all.
 
 ## 2. Drawing a sentence (Generated)
 
 Drawing only supplies a sentence; every password is made from it by fitting
-(section 3), the one engine every sentence goes through.
+(section 3), the one engine every sentence goes through. The templates are
+built from the grammar's clauses and word pools
+(`src/catalog/languages/en/grammar.json` and `words.json`).
 
 ```mermaid
 flowchart TD
@@ -124,7 +130,8 @@ When no plan fits the rules (a window too short for any sentence, too few
 letters for the capitals, no closing symbol for the symbol rule), this is
 no failure: the nearest sentence is drawn and fitted, with a warning. Only
 fitting's own failure is an error; a newly drawn sentence fitting cannot fit
-is drawn again, up to 8 sentences.
+is drawn again, up to 8 sentences (`maxSentenceDraws` in
+`src/catalog/shared/limits.json`).
 
 The sentence is kept until the user generates a new one ("Generate
 sentence", the die beside the box), submits the box empty, or applies a new
@@ -175,8 +182,8 @@ already in the batch is dropped, so a sentence with little to vary gives
 fewer cards. Messages say "your sentence" for the user's own and "the
 sentence" for a drawn one.
 
-Fitting a batch is bounded by work, counted and never timed (`FIT_BUDGET` in
-`fromSentence.ts`, 4,000,000 units: two per token of the state for a
+Fitting a batch is bounded by work, counted and never timed (`fitBudget` in
+`src/catalog/shared/limits.json`, 4,000,000 units: two per token of the state for a
 compression step, one for a rung walked, and 64, three per character and 24
 per token for a state finished; about a second on a desktop, a hundred
 times what an ordinary batch spends). The steps from a state depend on the
@@ -215,13 +222,14 @@ figure is shown only in the session.
 | Figure | The attacker knows | From | Where |
 | --- | --- | --- | --- |
 | Raw | nothing | the password (`strength.ts`): characters × log2 of the alphabet the classes present make; a repeated character once | badge |
-| Strength | English and the usual habits, not this tool | the password (`strength.ts`): letters as English-like text at 2.3 bits each, a repeated letter once, one bit for a capital in a run; a run of 2+ letters with no vowel (a e i o u y) as consonants, one pick of 20 each with a walk of 3+ one pick of 1,000, at most an English word with one letter changed, unless beside a digit, `@ ! \|` or a symbol typed once between letters (a swapped-out vowel); digits by their digits, a memorable run one pick; each distinct symbol one pick; a block typed again once (+ log2 of the times); a keyboard or alphabet walk of 4+ letters one pick of 1,000; a password exactly on the 10,001 most common passwords (`common.ts`) log2 of its place, and not allowed; no other lists, no table, no hint | badge, sorts "Strength" order |
-| Difficulty | — | the password and its memory load (hint words + random swaps; `difficulty.ts`), for the chosen typing mode | badge |
-| Memorability | — | the password and its hint (`score.ts`) | badge |
+| Strength | English and the usual habits, not this tool | the password (`strength.ts`, its figures in `src/catalog/shared/scoring.json`): letters as English-like text at 2.3 bits each, a repeated letter once, one bit for a capital in a run; a run of 2+ letters with no vowel (a e i o u y) as consonants, one pick of 20 each with a walk of 3+ one pick of 1,000, at most an English word with one letter changed, unless beside a digit, `@ ! \|` or a symbol typed once between letters (a swapped-out vowel); digits by their digits, a memorable run one pick; each distinct symbol one pick; a block typed again once (+ log2 of the times); a keyboard or alphabet walk of 4+ letters one pick of 1,000; a password exactly on the 10,001 most common passwords (`src/catalog/languages/en/common-passwords.json`, read by `common.ts`) log2 of its place, and not allowed; no other lists, no table, no hint | badge, sorts "Strength" order |
+| Difficulty | — | the password and its memory load (hint words + random swaps; `difficulty.ts`), for the chosen typing mode, by its rubric (`src/catalog/shared/scoring.json`) and keyboard (`src/catalog/layouts/us-qwerty/`) | badge |
+| Memorability | — | the password and its hint (`score.ts`; its weights in `src/catalog/shared/scoring.json`) | badge |
 | Bits | this tool exactly, and the swaps in force in this session | the password, the hint and the session's swap list (`score.ts`, below), plus Automatic's separator draw (log2 of its choices under the session's rules) | dim beside a card's badges, the bits panel, `tep g` |
-| zxcvbn | (not a score) the zxcvbn library's second opinion | the password: zxcvbn 4.4.2's crack time at 10^4 guesses/s, read as very weak / weak / good / strong (`zxcvbnReading.ts`, `state/zxcvbnCheck.ts`), worked out in the browser | the fourth badge everywhere; saved with a My list entry |
+| zxcvbn | (not a score) the zxcvbn library's second opinion | the password: zxcvbn 4.4.2's crack time at 10^4 guesses/s, read as very weak / weak / good / strong (`zxcvbnReading.ts`, `state/zxcvbnCheck.ts`; the bands in `src/catalog/shared/scoring.json`), worked out in the browser | the fourth badge everywhere; saved with a My list entry |
 
-The Strength badge is green from 50 bits, yellow from 40 and red below,
+The Strength badge is green from 50 bits, yellow from 40 and red below
+(the bands in `src/catalog/shared/scoring.json`),
 judged on the figure as shown, and its tip names the band: high, fair or
 low. The presets are targets for the bits and never describe Strength.
 Strength assumes less than the bits, and reads below a card's bits only
@@ -255,7 +263,7 @@ count where the swaps could have landed (one custom swap makes the count
 run over 65 mappings, not 64).
 
 The count, like the draw it mirrors, writes out one word's swapped spellings
-only within a fixed budget (`SPELLING_BUDGET` in `twists.ts`: spellings ×
+only within a fixed budget (`spellingBudget` in `src/catalog/shared/limits.json`: spellings ×
 the word's letters, 524,288 characters). A word past it takes one swap fewer
 until it fits: three swaps on any word up to some 20 letters, two up to some
 40, one beyond, none on a word of several hundred swap letters. What is left
@@ -302,7 +310,7 @@ persisted; drafts are not.
   log2 of its choices (`validation.test.ts`); presets and pasted rules never
   leave a contradiction the text did not state; stored contradictions load
   repaired (`validation.test.ts`, `sitePresets.test.ts`,
-  `ruleText.test.ts`, `settingsStore.test.ts`).
+  `ruleText.test.ts`, `configStore.settings.test.ts`).
 - A pasted choice of N kinds is kept as exactly N named kinds, never all
   of them, and every password then meets it (`ruleText.test.ts`, the
   smoke suite).

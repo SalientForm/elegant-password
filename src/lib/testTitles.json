@@ -7120,6 +7120,23 @@
     ]
   },
   {
+    "file": "src/prompts/cited.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the prompt documents cite only what exists"
+      },
+      {
+        "kind": "test",
+        "title": "${name}: every file, constant and function it names in code"
+      },
+      {
+        "kind": "test",
+        "title": "reads a cited file, constant or function that is gone as a problem"
+      }
+    ]
+  },
+  {
     "file": "src/prompts/cliPrompt.test.ts",
     "titles": [
       {
@@ -7174,6 +7191,14 @@
       {
         "kind": "test",
         "title": "states Strength's reading of a run with no vowel from the core"
+      },
+      {
+        "kind": "test",
+        "title": "names every module of the core and of the web app's state, and only those"
+      },
+      {
+        "kind": "test",
+        "title": "describes the catalogue: where it is, what it holds, how it is loaded and how a rebuild recreates it"
       }
     ]
   },

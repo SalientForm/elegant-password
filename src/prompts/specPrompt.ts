@@ -1,6 +1,8 @@
 // Builds the "Fun" page prompt: a complete spec of this app that another
-// developer or model could rebuild it from. It is assembled from the live
-// constants, so it always matches the code.
+// developer or model could rebuild it from. Its words are the catalogue's
+// messages (prompts.spec.* in languages/en/messages/prompts.json); its shape
+// is here, and every figure, list and table comes from the live code and
+// catalogue, so it always matches them.
 
 import { rubrics, levels, levelWidth, typingModes, type TypingMode } from '../lib/difficulty';
 import { farShiftLetters, farShiftSymbols, isPinkyStretch, pinkyStretchSymbols } from '../lib/keyboard';
@@ -41,6 +43,15 @@ import algorithmFlow from '../../docs/algorithm-flow.md?raw';
 import { code, say, table, testList } from './markdown';
 import { commas, formatNumber, type MessageParams } from '../lib/messages';
 import { parseRuleText, rulesTextLengthProblem } from '../lib/ruleText';
+
+/**
+ * The core's modules (src/lib), by name: every one but the package's entries (index.ts, zxcvbnEntry.ts) and the tests'
+ * seeded randomness (testRandom.ts). specPrompt.test.ts checks the list against the files.
+ */
+export const CORE_MODULES = ['random', 'keyboard', 'language', 'ease', 'grammar', 'lengthModel', 'twists', 'swaps', 'generate', 'fromSentence', 'fluff', 'text', 'cache', 'score', 'strength', 'common', 'difficulty', 'typingTest', 'engine', 'validation', 'consistency', 'fitFixes', 'pipeline', 'readings', 'choices', 'explain', 'sitePresets', 'ruleText', 'modeProfiles', 'zxcvbnReading', 'devStats', 'catalog', 'messages'] as const;
+
+/** The web app's state and persistence (src/state), by name; specPrompt.test.ts checks the list against the files. */
+export const STATE_MODULES = ['PasswordsProvider', 'storage', 'configStore', 'sessionStore', 'selectedStore', 'slow', 'zxcvbnCheck'] as const;
 
 /** How the paste box says a choice of kinds it keeps, and one it cannot: the parser's own words. */
 const choiceExample = () => parseRuleText(say('spec.requirements.choiceKept')).understood[0]!;
@@ -210,7 +221,9 @@ ${say('spec.intro')}
 
 ## 2. ${say('spec.stack.heading')}
 
-${say('spec.stack.body')}
+${say('spec.stack.body', { modules: CORE_MODULES.map(code).join(', '), stateModules: STATE_MODULES.map(code).join(', ') })}
+
+${say('spec.stack.catalog')}
 
 ## 3. ${say('spec.pages.heading')}
 
@@ -248,17 +261,17 @@ ${requirementsTable()}
 
 ## 5. ${say('spec.keyboard.heading')}
 
-- ${say('spec.keyboard.layout')}
+- ${say('spec.keyboard.layout', { numberRow: layout.rows[0]!.offset, top: layout.rows[1]!.offset, home: layout.rows[2]!.offset, bottom: layout.rows[3]!.offset })}
 - ${say('spec.keyboard.roll')}
 - ${say('spec.keyboard.cost', { roll: cost.roll, repeat: cost.repeat, distance: cost.distance, rowChange: cost.rowChange, sameFinger: cost.sameFinger, thumb: cost.thumb, shift: cost.shift })}
 - ${say('spec.keyboard.offModel')}
-- ${say('spec.keyboard.pinkyStretch', { pinkyReach: layout.pinkyReach, stretchSymbols: codeAny(pinkyStretchSymbols().join(' ')), stretchDigits: [...'0123456789'].filter(isPinkyStretch) })}
+- ${say('spec.keyboard.pinkyStretch', { pinkyReach: layout.pinkyReach, leftPinky: layout.pinkyHome.left, rightPinky: layout.pinkyHome.right, stretchSymbols: codeAny(pinkyStretchSymbols().join(' ')), stretchDigits: [...'0123456789'].filter(isPinkyStretch) })}
 
 ## 6. ${say('spec.drawing.heading')}
 
 ### ${say('spec.drawing.wordPools.heading')}
 ${list(pools.map(([name, n]) => `${n} ${name}`))}
-- ${say('spec.drawing.wordPools.words', { wordLengthMin: words.wordLength.min, wordLengthMax: words.wordLength.max })}
+- ${say('spec.drawing.wordPools.words', { joiner: grammar.joiner, wordLengthMin: words.wordLength.min, wordLengthMax: words.wordLength.max })}
 - ${say('spec.drawing.wordPools.typingComfort', { shares: Object.entries(comfortShares()).map(([k, v]) => `${k} ${v * 100}%`).join(', '), minPool: grammar.minPool })}
 - ${say('spec.drawing.wordPools.madeUpNouns', { keyRolls: keyRolls().length, wordLengthMin: words.wordLength.min, wordLengthMax: words.wordLength.max, madeUp, madeUpBits: Math.log2(madeUp).toFixed(1) })}
 
@@ -266,11 +279,11 @@ ${list(pools.map(([name, n]) => `${n} ${name}`))}
 ${say('spec.drawing.sentenceTemplates.clauses')}
 ${list(grammar.clauses.map((c) => c.map((s) => slotLabels()[s]).join(' ')))}
 
-${say('spec.drawing.sentenceTemplates.joined')}
+${say('spec.drawing.sentenceTemplates.joined', { joiner: grammar.joiner, firstClauseWords: grammar.joinedFirstClauseWords })}
 
 ### ${say('spec.drawing.number.heading')}
 - ${say('spec.drawing.number.range', { numberRangeMin: grammar.numberRange.min, numberRangeMax: grammar.numberRange.max })}
-- ${say('spec.drawing.number.placement')}
+- ${say('spec.drawing.number.placement', { joiner: grammar.joiner })}
 
 ### ${say('spec.drawing.entropy.heading')}
 - ${say('spec.drawing.entropy.count')}
@@ -370,7 +383,7 @@ ${rubricTable('ten-finger')}
 
 ${say('spec.rubric.tenFingerTime', { tenFingerKeystroke: seconds.tenFinger.keystroke, tenFingerPerCost: seconds.tenFinger.perCost, tenFingerShift: seconds.tenFinger.shift })}
 
-${say('spec.rubric.twoFinger', { twoFingerKeystroke: seconds.twoFinger.keystroke, twoFingerPerKey: seconds.twoFinger.perKey, twoFingerShift: seconds.twoFinger.shift })}
+${say('spec.rubric.twoFinger', { left: layout.homeKeys.left.toUpperCase(), right: layout.homeKeys.right.toUpperCase(), twoFingerKeystroke: seconds.twoFinger.keystroke, twoFingerPerKey: seconds.twoFinger.perKey, twoFingerShift: seconds.twoFinger.shift })}
 
 ${rubricTable('two-finger')}
 

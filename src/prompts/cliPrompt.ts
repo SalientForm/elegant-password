@@ -1,10 +1,11 @@
 // The Fun page's second prompt: build tep, the command line, on top of the
-// app the first prompt builds. Generated from the CLI's own definitions
-// (the field table, the flags, the exit codes, the config writer, the
-// messages, the wizard's constraints), so it always describes the tep that
-// exists. It names the shared core's functions instead of describing their
-// algorithms again: prompt 1 already did, and src/prompts/cliPrompt.test.ts
-// checks every name is real.
+// app the first prompt builds. Its words are the catalogue's messages
+// (prompts.cli.* in languages/en/messages/prompts.json); everything else is
+// generated from the CLI's own definitions (the field table, the flags, the
+// exit codes, the config writer, the messages, the wizard's constraints), so
+// it always describes the tep that exists. It names the shared core's
+// functions instead of describing their algorithms again: prompt 1 already
+// did, and src/prompts/cliPrompt.test.ts checks every name is real.
 //
 // Only the CLI's pure modules are imported: the Fun page runs in a browser.
 
@@ -35,38 +36,31 @@ const block = (s: string, lang = '') => `\`\`\`${lang}\n${s.trimEnd()}\n\`\`\``;
  * prompt 1 (it is the app's own src/lib); the CLI calls them and never
  * reimplements them. What each is for is the message
  * prompts.cli.sharedCore.<module> (`config/fields` is `config-fields`).
- * `in` is the module a name is in now when the prompt still names the one it
- * was in: the prompt's text is held byte for byte while the configuration
- * moves into the catalogue (EP-M2.1's golden master), so `mappingSettings`
- * stays named after it folded into the swap manager, `swaps`. For the same
- * reason `data` names the catalogue's value that replaced a name the prompt
- * still gives, by its path in the catalogue: `ALL_SYMBOLS` is
- * `layout.typing.allSymbols`, `slugOf` is gone for the ids the presets and
- * choices carry, and a table the core now builds from the catalogue on use
- * (`DEFAULT_REQUIREMENTS`, `FIELDS`, `MAX_LENGTH`) is named by the data it is
- * built from.
+ * cliPrompt.test.ts checks that each module has each name.
  */
-export const SHARED_CORE: readonly { module: string; in?: string; names: string[]; data?: Readonly<Record<string, string>> }[] = [
+export const SHARED_CORE: readonly { module: string; names: readonly string[] }[] = [
   { module: 'engine', names: ['runInputs'] },
   { module: 'fitFixes', names: ['fitFixes', 'describeFix'] },
   { module: 'pipeline', names: ['inputsFor', 'presentSuggestions'] },
   { module: 'readings', names: ['scoreReadings'] },
   { module: 'explain', names: ['typingLines', 'twistLine', 'twistOptionsLine', 'easedIn', 'easedLine'] },
   { module: 'consistency', names: ['configProblems', 'drawProblems', 'warningsOf', 'reachableBits'] },
-  { module: 'generate', names: ['planProblem', 'shortfallWarning', 'checkRequirements', 'DEFAULT_REQUIREMENTS', 'STRENGTH_PRESETS'], data: { DEFAULT_REQUIREMENTS: 'shared.presets.requirementFields', STRENGTH_PRESETS: 'shared.presets.strengthPresets' } },
-  { module: 'validation', names: ['ruleProblems', 'FIELD_LABELS', 'MIN_LENGTH', 'MAX_LENGTH', 'MIN_COUNT', 'MAX_COUNT'], data: { FIELD_LABELS: 'shared.presets.requirementFields', MIN_LENGTH: 'shared.limits.minLength', MAX_LENGTH: 'shared.limits.maxLength', MIN_COUNT: 'shared.limits.minCount', MAX_COUNT: 'shared.limits.maxCount' } },
-  { module: 'sitePresets', names: ['SITE_PRESETS', 'DEFAULT_SITE_PRESET', 'RULE_KEYS', 'ALL_SYMBOLS'], data: { SITE_PRESETS: 'shared.presets.sitePresets', DEFAULT_SITE_PRESET: 'shared.presets.sitePresets.0', ALL_SYMBOLS: 'layout.typing.allSymbols' } },
-  { module: 'modeProfiles', names: ['profileValues', 'unusedIn', 'PROFILE_KEYS', 'PROFILE_LABELS', 'MINIMAL_BITS', 'modeLabel'], data: { PROFILE_LABELS: 'shared.presets.requirementFields', MINIMAL_BITS: 'shared.presets.strengthPresets.0.bits' } },
+  { module: 'generate', names: ['planProblem', 'shortfallWarning', 'strengthPresets'] },
+  { module: 'validation', names: ['ruleProblems', 'defaultRequirements', 'fieldLabels', 'checkRequirements'] },
+  { module: 'sitePresets', names: ['sitePresets', 'defaultSitePreset', 'RULE_KEYS'] },
+  { module: 'modeProfiles', names: ['profileValues', 'unusedIn', 'PROFILE_KEYS', 'profileLabels', 'minimalBits', 'modeLabel'] },
   { module: 'ruleText', names: ['parseRuleText', 'mergeParsedRules'] },
-  { module: 'config/fields', names: ['APP_MODE_NAMES', 'MODE_NAMES', 'SITE_NAMES', 'lookup', 'closest', 'slugOf', 'FIELDS', 'parseValue', 'formatValue', 'describeValue', 'keyPath', 'OUTPUT_KINDS'], data: { APP_MODE_NAMES: 'shared.presets.choices.appModes', MODE_NAMES: 'shared.presets.typingModes', SITE_NAMES: 'shared.presets.sitePresets', slugOf: 'shared.presets', FIELDS: 'shared.presets.requirementFields', OUTPUT_KINDS: 'shared.presets.choices.sorts' } },
-  { module: 'config/json', names: ['emptyModel', 'CONFIG_VERSION', 'MAX_CONFIG_BYTES', 'configToText', 'sectionLines'], data: { MAX_CONFIG_BYTES: 'shared.limits.maxConfigBytes' } },
+  { module: 'config/fields', names: ['appModeNames', 'modeNames', 'siteNames', 'lookup', 'closest', 'configFields', 'parseValue', 'formatValue', 'describeValue', 'keyPath', 'outputKinds'] },
+  { module: 'config/json', names: ['emptyModel', 'CONFIG_VERSION', 'configToText', 'sectionLines'] },
   { module: 'config/check', names: ['checkConfig'] },
   { module: 'config/yaml', names: ['configFromYaml'] },
-  { module: 'mappingSettings', in: 'swaps', names: ['activeMappings', 'mappingSettingsProblems', 'DEFAULT_MAPPING_SETTINGS'] },
-  { module: 'choices', names: ['COMFORT_CHOICES', 'SORT_CHOICES', 'SHRINK_CHOICES', 'LENGTH_TAG_CHOICES', 'SEPARATOR_KINDS', 'separatorChoices'], data: { COMFORT_CHOICES: 'shared.presets.choices.comforts', SORT_CHOICES: 'shared.presets.choices.sorts', SHRINK_CHOICES: 'shared.presets.choices.shrinks', LENGTH_TAG_CHOICES: 'shared.presets.choices.lengthTags', SEPARATOR_KINDS: 'shared.presets.choices.separators' } },
-  { module: 'fromSentence', names: ['DEFAULT_SENTENCE_OPTIONS', 'SHRINK_FROM_RANGE', 'TARGET_LENGTH_RANGE'], data: { DEFAULT_SENTENCE_OPTIONS: 'shared.presets.defaultSentenceOptions', SHRINK_FROM_RANGE: 'shared.limits.shrinkFrom', TARGET_LENGTH_RANGE: 'shared.limits.targetLength' } },
-  { module: 'difficulty', names: ['TYPING_MODES', 'DEFAULT_TYPING_MODE'], data: { TYPING_MODES: 'shared.presets.typingModes', DEFAULT_TYPING_MODE: 'shared.presets.defaultTypingMode' } },
+  { module: 'swaps', names: ['activeMappings', 'mappingSettingsProblems', 'DEFAULT_MAPPING_SETTINGS'] },
+  { module: 'choices', names: ['comfortChoices', 'sortChoices', 'shrinkChoices', 'lengthTagChoices', 'separatorKinds', 'separatorChoices'] },
+  { module: 'fromSentence', names: ['defaultSentenceOptions'] },
+  { module: 'difficulty', names: ['typingModes', 'defaultTypingMode'] },
   { module: 'text', names: ['normalizeSentence'] },
+  { module: 'catalog', names: ['bundled', 'useCatalog', 'limits', 'catalog'] },
+  { module: 'messages', names: ['plain', 'joinList', 'commas'] },
 ];
 
 /** The CLI's files, in the order the prompt lists them; a row's files share a line. What each is for is the message prompts.cli.files.<its first file, without .ts>. */

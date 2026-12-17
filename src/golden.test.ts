@@ -122,12 +122,15 @@ const shown = (v: Json | undefined) => {
 const master: Record<string, Json> | undefined = ON && existsSync(MASTER) ? JSON.parse(readFileSync(MASTER, 'utf8')) : undefined;
 const written: Record<string, Json> = {};
 
-/** Keep a section for the master, or compare it with the master's and fail on the first difference. */
-function section(name: string, value: unknown) {
+/**
+ * Keep a section for the master, or compare it with the master's and fail on the first difference. `expected` turns
+ * the master's section into what it must be now, for a reviewed change (PROMPT_EDITS); without it, the two are equal.
+ */
+function section(name: string, value: unknown, expected: (was: Json) => Json = (was) => was) {
   const now = plain(value);
   written[name] = now;
   if (!master) return;
-  const d = firstDifference(master[name], now, name);
+  const d = firstDifference(expected(master[name]!), now, name);
   if (d) expect.fail(`The golden master differs at ${d.path}\n--- master:\n${shown(d.master)}\n--- now:\n${shown(d.now)}`);
 }
 
@@ -138,6 +141,153 @@ function attempt<T>(f: () => T): { returned: T } | { threw: string } {
   } catch (e) {
     return { threw: e instanceof Error ? e.message : String(e) };
   }
+}
+
+// ---------------------------------------------------------------- the prompt documents
+
+/**
+ * The prompt documents' reviewed differences from the master (EP-M2.1 phase 8). The prompts describe the code's
+ * structure, which phases 1-8 moved into the catalogue; their second part makes them true again: every module, file
+ * and name they cite exists, and they describe the catalogue. Each pair is an exact text of the master's prompt
+ * (found exactly once) and what it reads now, applied in order before the comparison, which stays exact. Nothing
+ * else in the master may differ. The rebuild prompt's section 15 includes docs/algorithm-flow.md word for word: that
+ * block is compared with the document as it is now (`withCurrentFlow`), so the document's own diff is its review.
+ */
+const PROMPT_EDITS: readonly (readonly ['spec' | 'cli', string, string])[] = [
+  // §2 Stack: the core holds the algorithms; the data is the catalogue's.
+  ['spec', '**One shared core**: every algorithm, rule, preset, choice list, label and reading lives once in `src/lib/`, plain TypeScript with no browser, Node or React, so a second front end (the command line of the next prompt) uses it unchanged',
+    '**One shared core**: every algorithm lives once in `src/lib/`, plain TypeScript with no browser, Node or React, and takes every rule, preset, choice list, label and reading from the catalogue (below), so a second front end (the command line of the next prompt) uses both unchanged'],
+  // §2: the core's modules as they are (words.ts went into the catalogue, mappingSettings.ts into the swap manager; fitFixes, strength, common and zxcvbnReading were never listed).
+  ['spec', '`keyboard`, `words`, `ease`',
+    '`keyboard`, `language`, `ease`'],
+  ['spec', '`twists`, `mappingSettings`, `generate`',
+    '`twists`, `swaps`, `generate`'],
+  ['spec', '`score`, `difficulty`',
+    '`score`, `strength`, `common`, `difficulty`'],
+  ['spec', '`consistency`, `pipeline`',
+    '`consistency`, `fitFixes`, `pipeline`'],
+  ['spec', '`modeProfiles`, `devStats`.',
+    '`modeProfiles`, `zxcvbnReading`, `devStats`, `catalog`, `messages`.'],
+  // §2: the web app's state as it is (settingsStore and mappingStore became configStore before EP-M2.1; slow and zxcvbnCheck were never listed).
+  ['spec', '`storage`, `settingsStore`, `sessionStore`, `selectedStore`, `mappingStore`)',
+    '`storage`, `configStore`, `sessionStore`, `selectedStore`, `slow`, `zxcvbnCheck`)'],
+  // §2: the boundaries, and an added paragraph describing the catalogue.
+  ['spec', 'the core imports only the core and names no browser or Node global, and the UI goes through the shared calls.',
+    "the core imports only the core and the catalogue, the catalogue only itself and `zod`, neither names a browser or Node global, and the UI goes through the shared calls.\n\n**The catalogue**: the data the core reads lives apart from its code, in `src/catalog/`, as JSON checked by a zod schema (`src/catalog/schema.ts`) and against itself (`src/catalog/load.ts`: every message the data names exists, every swap's characters are on the keyboard, every word is spelled in the language's alphabet). It has three parts: `shared/` (the limits and work budgets, the presets and choices, the scoring tables, the measured figures of section 11), `layouts/us-qwerty/` (the keyboard of section 5 and its typing costs) and `languages/en/` (the word lists, the grammar, the swap sets, the common passwords, the rules-text reader's vocabulary and the messages: every label, hint, warning and block of prose the app shows, these prompts' words included, written in a small subset of ICU MessageFormat). Each front end loads it at startup, before anything else, and installs it with `useCatalog` (`src/lib/catalog.ts`): the web app's `src/main.tsx`, which shows the error page naming the file and the path of the problem when a file fails its check, `tep`'s `main` (exit 4) and the tests' `src/test.setup.ts`. The core reads it only through `catalog()`, `limits()` and `derived()`, which builds a table from it once for each catalogue (never a module-level constant, which would be computed before startup), and words its messages with `msg` and `plain` (`src/lib/messages.ts`). To rebuild it, put every list, table and figure this prompt gives into those files, in the order given (seeded draws index into the lists), and every sentence the app shows into a message, so that a second language or keyboard layout is a second folder of the same files, not a code change."],
+  // Constants that became the catalogue's limits, and the common passwords' file.
+  ['spec', '(UTF-16 units; `MAX_RULES_TEXT_LENGTH`,',
+    '(UTF-16 units; `maxRulesTextLength` in `src/catalog/shared/limits.json`,'],
+  ['spec', '(`SPELLING_BUDGET`)',
+    '(`spellingBudget` in `src/catalog/shared/limits.json`)'],
+  ['spec', '(`FIT_BUDGET`;',
+    '(`fitBudget` in `src/catalog/shared/limits.json`;'],
+  ['spec', '(`src/lib/commonPasswords.ts`)',
+    '(`src/catalog/languages/en/common-passwords.json`)'],
+  // §1: the shared core reads the catalogue.
+  ['cli', 'no browser, Node or React. tep reaches',
+    "no browser, Node or React, reading its data from the app's catalogue (`src/catalog/`, prompt 1, section 2). tep reaches"],
+  // §1: the shared core's names as they are now: constants that became functions over the catalogue, slugOf gone, mappingSettings.ts folded into swaps.ts.
+  ['cli', '`checkRequirements`, `DEFAULT_REQUIREMENTS`, `STRENGTH_PRESETS`:',
+    '`strengthPresets`:'],
+  ['cli', '`FIELD_LABELS`, `MIN_LENGTH`, `MAX_LENGTH`, `MIN_COUNT`, `MAX_COUNT`: rule contradictions with codes, labels and limits.',
+    "`defaultRequirements`, `fieldLabels`, `checkRequirements`: rule contradictions with codes, the default requirements and the fields' labels, and every rule checked on a password."],
+  ['cli', '`SITE_PRESETS`, `DEFAULT_SITE_PRESET`, `RULE_KEYS`, `ALL_SYMBOLS`: the site presets, named by slugs of their labels, and the one that is the defaults.',
+    '`sitePresets`, `defaultSitePreset`, `RULE_KEYS`: the site presets, named by their ids in the catalogue, the one that is the defaults, and the rule fields a preset sets.'],
+  ['cli', '`PROFILE_LABELS`, `MINIMAL_BITS`,',
+    '`profileLabels`, `minimalBits`,'],
+  ['cli', '`APP_MODE_NAMES`, `MODE_NAMES`, `SITE_NAMES`, `lookup`, `closest`, `slugOf`, `FIELDS`,',
+    '`appModeNames`, `modeNames`, `siteNames`, `lookup`, `closest`, `configFields`,'],
+  ['cli', "`keyPath`, `OUTPUT_KINDS`: app mode, typing mode, site preset and strength names derived from the core's labels;",
+    "`keyPath`, `outputKinds`: app mode, typing mode, site preset and strength names: the catalogue's ids and aliases;"],
+  ['cli', "`MAX_CONFIG_BYTES`, `configToText`, `sectionLines`: a configuration's contents in the engine's terms, the format's version and the size past which text is not read;",
+    "`configToText`, `sectionLines`: a configuration's contents in the engine's terms and the format's version;"],
+  ['cli', '`src/lib/mappingSettings.ts`:',
+    '`src/lib/swaps.ts`:'],
+  ['cli', '`COMFORT_CHOICES`, `SORT_CHOICES`, `SHRINK_CHOICES`, `LENGTH_TAG_CHOICES`, `SEPARATOR_KINDS`,',
+    '`comfortChoices`, `sortChoices`, `shrinkChoices`, `lengthTagChoices`, `separatorKinds`,'],
+  ['cli', "`DEFAULT_SENTENCE_OPTIONS`, `SHRINK_FROM_RANGE`, `TARGET_LENGTH_RANGE`: the fitting options' defaults and ranges.",
+    "`defaultSentenceOptions`: the fitting options' defaults."],
+  ['cli', '`TYPING_MODES`, `DEFAULT_TYPING_MODE`:',
+    '`typingModes`, `defaultTypingMode`:'],
+  // §1: two added rows, the catalogue's accessor and the messages.
+  ['cli', '`normalizeSentence`: whether a sentence has any words.',
+    "`normalizeSentence`: whether a sentence has any words.\n  - `src/lib/catalog.ts`: `bundled`, `useCatalog`, `limits`, `catalog`: the catalogue: the bundled one, which `main` installs before anything reads it (one that fails its check is exit 4), and its data where tep reads it: `limits` (the lengths and counts, the fitting options' ranges, the rules text's and a config file's sizes) and `catalog` (every symbol on the keyboard, the loosest allowed symbols).\n  - `src/lib/messages.ts`: `plain`, `joinList`, `commas`: every word tep prints: a message of the catalogue (`src/catalog/languages/en/messages/cli.json`) filled in as plain text, and lists joined with the language's words."],
+  // §1 Stack: zod also checks the catalogue, in the browser too.
+  ['cli', "`yaml` and `zod` (for reading a configuration, kept inside `src/lib/config/` and out of the web app's bundle)",
+    "`yaml` (for reading a configuration, kept inside `src/lib/config/` and out of the web app's bundle), `zod` (the configuration's and the catalogue's schemas, in `src/lib/config/` and `src/catalog/schema.ts`)"],
+  // §2: the CLI's files: the catalogue installed first, the words in messages.
+  ['cli', 'clipboard, handed to main.',
+    'clipboard, handed to main with the bundled catalogue.'],
+  ['cli', 'the command table: picks the command,',
+    "the command table: installs the catalogue first (one that fails its check is exit 4, worded in the code's English, since there are no messages to read), picks the command,"],
+  ['cli', 'worded for the CLI, with fixes',
+    "worded for the CLI from the catalogue's messages, with fixes"],
+  ['cli', 'help text, generated from the field table and the flag list.',
+    "help: its layout (the usage columns, the examples, the example config) and its settings from the field table and the flag list, its words the catalogue's messages."],
+  // §2: the boundaries, with the catalogue.
+  ['cli', '`src/lib` imports only `src/lib` (and `yaml` and `zod` in `src/lib/config/`) and names no browser or Node global; `src/cli` imports only `src/lib`,',
+    '`src/lib` imports only `src/lib` and `src/catalog` (and `yaml` and `zod` in `src/lib/config/`), `src/catalog` only itself and `zod`, and neither names a browser or Node global; `src/cli` imports only `src/lib` (the catalogue only through `src/lib/catalog.ts`),'],
+  // §4.1, §4.2 and §8: constants that became functions or the catalogue's limits; presets named by ids.
+  ['cli', '(`DEFAULT_REQUIREMENTS`, `DEFAULT_SENTENCE_OPTIONS`, all built-in swaps)',
+    '(`defaultRequirements`, `defaultSentenceOptions`, all built-in swaps)'],
+  ['cli', '(`MAX_RULES_TEXT_LENGTH`) is exit',
+    '(`maxRulesTextLength` in `src/catalog/shared/limits.json`) is exit'],
+  ['cli', "(slugs of the core's labels)",
+    "(the catalogue's ids)"],
+  ['cli', 'every rule of `DEFAULT_REQUIREMENTS`',
+    'every rule of `defaultRequirements`'],
+];
+
+/** Where the rebuild prompt's copy of docs/algorithm-flow.md starts and ends. */
+const FLOW_STARTS = 'the flowcharts give the order of operations.\n\n';
+const FLOW_ENDS = '\n\n## 16. Security and accessibility';
+
+/** The rebuild prompt with its copy of docs/algorithm-flow.md replaced by the document as it is now, embedded as specPrompt.ts embeds it. */
+function withCurrentFlow(spec: string): string {
+  const flow = readFileSync(join(import.meta.dirname, '..', 'docs', 'algorithm-flow.md'), 'utf8').replace(/^# .*\n/, '').replace(/^## /gm, '### ');
+  const start = spec.indexOf(FLOW_STARTS) + FLOW_STARTS.length;
+  const end = spec.indexOf(FLOW_ENDS);
+  expect(start, 'the start of the algorithm flow').toBeGreaterThan(FLOW_STARTS.length);
+  expect(end, 'the end of the algorithm flow').toBeGreaterThan(start);
+  return spec.slice(0, start) + flow + spec.slice(end);
+}
+
+/**
+ * The master's pages with the Fun page's prompt as PROMPT_EDITS make it: the page opens on the rebuild prompt, drawn
+ * from its Markdown, with its word count (the CLI prompt's tab is closed). Each is replaced in the page's markup and
+ * text, where it is once.
+ */
+async function withEditedFunPage(): Promise<(was: Json) => Json> {
+  if (!master) return (was) => was;
+  const { renderSpec } = await import('./components/FunPage');
+  const { plain: say } = await import('./lib/messages');
+  const was = master.prompts as { spec: string; cli: string };
+  const now = editedPrompts(was);
+  const drawn = (markdown: string) => Object.assign(document.createElement('div'), { innerHTML: renderSpec(markdown) });
+  const words = (markdown: string) => say('web.fun.words', { n: markdown.split(/\s+/).length });
+  const counts: [string, string][] = [[words(was.spec), words(now.spec)]];
+  const html: [string, string][] = [...counts, [drawn(was.spec).innerHTML, drawn(now.spec).innerHTML]];
+  const text: [string, string][] = [...counts, [drawn(was.spec).textContent!, drawn(now.spec).textContent!]];
+  const swap = (page: string, from: string, pairs: [string, string][]) =>
+    pairs.reduce((at, [old, next]) => {
+      expect(at.split(old).length - 1, `the ${page} page shows ${JSON.stringify(old.slice(0, 60))} once`).toBe(1);
+      return at.replace(old, () => next);
+    }, from);
+  return (pages) => {
+    const out = structuredClone(pages) as Record<string, { text: string; html: string }>;
+    for (const page of ['fun', 'appFun']) out[page] = { text: swap(page, out[page]!.text, text), html: swap(page, out[page]!.html, html) };
+    return out as unknown as Json;
+  };
+}
+
+/** The master's two prompt documents with PROMPT_EDITS applied: what they must read now. */
+function editedPrompts(prompts: { spec: string; cli: string }): { spec: string; cli: string } {
+  const out = { spec: withCurrentFlow(prompts.spec), cli: prompts.cli };
+  for (const [which, old, now] of PROMPT_EDITS) {
+    expect(out[which].split(old).length - 1, `PROMPT_EDITS: ${which} has ${JSON.stringify(old.slice(0, 80))} once`).toBe(1);
+    out[which] = out[which].replace(old, () => now);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- the corpora
@@ -907,7 +1057,7 @@ describe.skipIf(!ON)('the golden master', () => {
   it('the two prompt documents', LONG, async () => {
     const { buildSpecPrompt } = await import('./prompts/specPrompt');
     const { buildCliPrompt } = await import('./prompts/cliPrompt');
-    section('prompts', { spec: buildSpecPrompt(), cli: buildCliPrompt() });
+    section('prompts', { spec: buildSpecPrompt(), cli: buildCliPrompt() }, (was) => editedPrompts(was as { spec: string; cli: string }));
   });
 
   it('the pages, rendered: Passwords after a seeded generate, Scoring and Fun', LONG, async () => {
@@ -952,6 +1102,6 @@ describe.skipIf(!ON)('the golden master', () => {
       cleanup();
     }
     window.location.hash = '';
-    section('web', web);
+    section('web', web, await withEditedFunPage());
   });
 });

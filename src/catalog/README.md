@@ -252,7 +252,9 @@ which draws each tag as its element from `msgNodes(id, params)`, the message rea
 is always text there, never a tag. A layout (help's columns, the review screen, the example config, a page's
 paragraphs, lists and tables, a prompt document's headings, lists and tables) stays code, and takes each paragraph,
 cell and comment from a message. A prompt document is Markdown, read with `plain` (`say` in `src/prompts/markdown.ts`):
-its code spans and emphasis are Markdown, never tags, and a brace or backslash in it is escaped.
+its code spans and emphasis are Markdown, never tags, and a brace or backslash in it is escaped. Every file, module
+and exported name a prompt cites in a code span must exist (`src/prompts/cited.test.ts`), so an edit to a prompt
+message cannot name code that is gone.
 The data names messages the same way: a label in `presets.json` is `core.site.typical.label`. `src/lib/messages.ts`
 formats them: `msg(id, params)` keeps the tags, `plain(id, params)` drops them; a missing message or parameter
 throws.
