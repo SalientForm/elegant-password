@@ -25,7 +25,7 @@
 
 import type { Requirements } from './generate';
 import { settleRules, type RuleFields, type RuleKey } from './sitePresets';
-import { plural, wordList } from './text';
+import { wordList } from './text';
 import { MAX_LENGTH } from './validation'; // the form's own limit
 
 /**
@@ -61,21 +61,29 @@ export interface ParsedRules {
 }
 
 type Polarity = { kind: 'req'; n: number; each?: boolean } | { kind: 'max'; n: number } | { kind: 'neg' | 'opt' | 'allow' };
-type Kind = 'upper' | 'lower' | 'digit' | 'symbol' | 'space' | 'letter' | 'list';
+/** The kinds with a count of their own. */
+type CountKind = 'upper' | 'lower' | 'digit' | 'symbol';
+/** The kinds a choice can be among: the counted ones, and letters, which every password has. */
+type ChoiceKind = CountKind | 'letter';
+type Kind = ChoiceKind | 'space' | 'list';
+
+interface SymbolList {
+  chars: string;
+  /** Introduced by "such as" or "e.g.": a sample, not the full set. */
+  example: boolean;
+}
 
 interface Mention {
   kind: Kind;
   start: number;
   end: number;
-  list?: number;
+  /** The lifted list a 'list' mention stands for. */
+  list?: SymbolList;
   pol?: Polarity;
   skip?: boolean;
   /** One of a choice's kinds: kept by the choice, not on its own. */
   chosen?: boolean;
 }
-
-/** The kinds a choice can be among: the counted ones, and letters, which every password has. */
-type ChoiceKind = 'upper' | 'lower' | 'digit' | 'symbol' | 'letter';
 
 interface Choice {
   /** How many of the kinds the text asks for. */
@@ -84,20 +92,13 @@ interface Choice {
   kinds: Map<ChoiceKind, number>;
 }
 
-/** A choice being read: its count, and the mentions that are its kinds so far. */
-interface ChoiceDraft {
-  n: number;
+/** A choice being read: the mentions that are its kinds so far. */
+interface ChoiceDraft extends Choice {
   /** How many kinds the text says there are ("3 of the following 4"), when it says. */
   total?: number;
   /** Said with a class word ("character types", "categories"): with none listed, the usual four are meant. */
-  named: boolean;
-  members: { m: Mention; hasList: boolean; count: number }[];
-}
-
-interface SymbolList {
-  chars: string;
-  /** Introduced by "such as" or "e.g.": a sample, not the full set. */
-  example: boolean;
+  named?: boolean;
+  mentions: Mention[];
 }
 
 // ---------------------------------------------------------------- normalising
@@ -137,37 +138,19 @@ function normalise(text: string): string {
 // --------------------------------------------------------------- symbol lists
 
 const SYMBOL_CHAR = /^[!-/:-@[-`{-~]$/;
-const SYMBOL_TOKEN = /^[!-/:-@[-`{-~]+$/;
+// Symbols standing alone on one line, which "or" and "and" may join: "!@#$%", "! @ # $", "! or @". By now the only white space is spaces and line ends.
+const SYMBOL_RUN = /(?<!\S)[!-/:-@[-`{-~]+(?: +(?:(?:or|and) +)*[!-/:-@[-`{-~]+)*(?!\S)/g;
 const CLOSERS: Record<string, string> = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
 const LIST_CUE = /symbol|special|character|punctuation|following|allowed|permitted|accepted|include|contain|\b\d+ of\b|such as|\beg\b|like/;
 
 /** Lifts symbol lists out of the text, leaving a placeholder ("«l0»") where each was. */
 function liftSymbolLists(text: string): { text: string; lists: SymbolList[] } {
-  const tokens = [...text.matchAll(/\S+/g)].map((m) => ({ s: m[0], start: m.index, end: m.index + m[0].length }));
-  const runs: (typeof tokens)[] = [];
-  let run: typeof tokens = [];
-  const close = () => {
-    while (run.length && !SYMBOL_TOKEN.test(run.at(-1)!.s)) run.pop(); // a trailing "or" belongs to the prose
-    if (run.length) runs.push(run);
-    run = [];
-  };
-  for (const [i, t] of tokens.entries()) {
-    const gap = i > 0 ? text.slice(tokens[i - 1]!.end, t.start) : '';
-    if (gap.includes('\n')) close(); // a list never runs over a line end
-    if (SYMBOL_TOKEN.test(t.s)) run.push(t);
-    else if (run.length && (t.s === 'or' || t.s === 'and')) run.push(t);
-    else close();
-  }
-  close();
-
   const lists: SymbolList[] = [];
   const cuts: { start: number; end: number; index: number }[] = [];
-  for (const r of runs) {
-    let start = r[0]!.start;
-    let end = r.at(-1)!.end;
-    // A full stop or comma stuck to the end is the sentence's, not the list's.
-    if (r.at(-1)!.s.length > 1 && /[.,;:]$/.test(r.at(-1)!.s)) end--;
-    if (r[0]!.s === ':' && r.length > 1) start = r[1]!.start; // "Symbols : !@#"
+  for (const run of text.matchAll(SYMBOL_RUN)) {
+    // "Symbols : !@#" starts after the colon; a full stop or comma stuck to the end is the sentence's, not the list's.
+    let start = run.index + (/^: +/.exec(run[0])?.[0].length ?? 0);
+    let end = run.index + run[0].length - (/\S[.,;:]$/.test(run[0]) ? 1 : 0);
     // Brackets or quotes round the whole list, or one left dangling by a bracket opened in the prose.
     for (;;) {
       const raw = text.slice(start, end);
@@ -200,11 +183,7 @@ function liftSymbolLists(text: string): { text: string; lists: SymbolList[] } {
 
 // -------------------------------------------------------------------- lengths
 
-interface Lengths {
-  mins: number[];
-  maxes: number[];
-  bare: number[];
-}
+type Lengths = Record<'mins' | 'maxes' | 'bare', number[]>;
 
 const N = '(\\d{1,3})';
 const CH = '(?:characters?|chars?|long|in length)';
@@ -235,6 +214,9 @@ const LENGTH_PATTERNS: [RegExp, (n: number[], l: Lengths) => void, boolean][] = 
 ];
 const BARE = new RegExp(`\\b(\\d{1,3})\\s*(?:characters?|chars?)\\b(?!\\s*(?:in a row|consecutive|repeated|identical|sequential|from|of|code|pin|${CLASS_WORD})\\b)`, 'g');
 
+/** What was read, blanked out so it is not read again as something else: the offsets of the rest stay as they were. */
+const blank = (read: string) => ' '.repeat(read.length);
+
 /** Records the lengths a clause states and blanks them out, so their numbers are not read again as counts. */
 function readLengths(clause: string, l: Lengths): string {
   const aboutLength = /\b(?:characters?|chars?|length|long)\b/.test(clause);
@@ -248,7 +230,7 @@ function readLengths(clause: string, l: Lengths): string {
       if (nums.length === 2 && !(nums[0]! >= 1 && nums[1]! > nums[0]!)) return m; // "0 through 9" is a set of digits
       if (nums.some((n) => n < 1 || n > 999)) return m;
       record(nums, l);
-      return ' '.repeat(m.length);
+      return blank(m);
     });
   }
   for (const m of c.matchAll(BARE)) l.bare.push(Number(m[1]));
@@ -270,10 +252,10 @@ const KINDS: [Kind, RegExp][] = [
   ['letter', /\b(?:letters?|alphabetic(?:al)?(?:\s+characters?)?|alphabets?|alpha[\s-]?numerics?(?:\s+characters?)?)\b/g],
 ];
 
-function findMentions(clause: string): Mention[] {
+function findMentions(clause: string, lists: SymbolList[]): Mention[] {
   const found: Mention[] = [];
   for (const [kind, re] of KINDS) {
-    for (const m of clause.matchAll(re)) found.push({ kind, start: m.index, end: m.index + m[0].length, ...(kind === 'list' ? { list: Number(m[1]) } : {}) });
+    for (const m of clause.matchAll(re)) found.push({ kind, start: m.index, end: m.index + m[0].length, list: kind === 'list' ? lists[Number(m[1])] : undefined });
   }
   // Earliest first; of two that overlap, the longer ("non-alphanumeric" over "alphanumeric").
   found.sort((a, b) => a.start - b.start || b.end - a.end);
@@ -350,11 +332,27 @@ const SAID_ORDER: ChoiceKind[] = ['letter', 'upper', 'lower', 'digit', 'symbol']
 const CHEAPEST: ChoiceKind[] = ['letter', 'lower', 'upper', 'digit', 'symbol'];
 
 const choiceKind = (k: Kind): ChoiceKind | undefined => (k === 'list' ? 'symbol' : k === 'space' ? undefined : k);
+
+/** How each kind is said: in a choice's list ("uppercase"), and as a count of one ("an uppercase letter") or several ("2 uppercase letters"); the last also names it in a rule this tool cannot keep. */
+const KIND_WORDS: Record<ChoiceKind, { listed: string; one: string; many: string }> = {
+  upper: { listed: 'uppercase', one: 'an uppercase letter', many: 'uppercase letters' },
+  lower: { listed: 'lowercase', one: 'a lowercase letter', many: 'lowercase letters' },
+  digit: { listed: 'digits', one: 'a digit', many: 'digits' },
+  symbol: { listed: 'symbols', one: 'a symbol', many: 'symbols' },
+  letter: { listed: 'letters', one: 'a letter', many: 'letters' },
+};
+const COUNT_FIELDS = { upper: 'minUppercase', lower: 'minLowercase', digit: 'minDigits', symbol: 'minSymbols' } as const;
+/** A count of a kind as it is said: "a digit", with its article, or "2 digits". */
+const counting = (k: CountKind, n: number) => (n === 1 ? KIND_WORDS[k].one : `${n} ${KIND_WORDS[k].many}`);
 /** A mention that can be one of a choice's kinds: a kind it can keep, not "no", "optional" or "at most". */
 const canChoose = (m: Mention) => choiceKind(m.kind) !== undefined && m.pol?.kind !== 'neg' && m.pol?.kind !== 'opt' && m.pol?.kind !== 'max';
 
-/** The count a choice's kind asks for, from its own words: "at least 2 digits" is 2, anything else 1. */
-const countOf = (pol: Polarity | undefined) => (pol?.kind === 'req' ? pol.n : 1);
+/** Adds a mention to a choice as one of its kinds, with the count its own words give: "at least 2 digits" is 2, anything else 1. */
+function addKind(d: ChoiceDraft, m: Mention, pol: Polarity | undefined) {
+  const k = choiceKind(m.kind)!;
+  d.mentions.push(m);
+  d.kinds.set(k, Math.max(d.kinds.get(k) ?? 0, pol?.kind === 'req' ? pol.n : 1));
+}
 
 // --------------------------------------------------------------------- reading
 
@@ -373,16 +371,15 @@ const ONLY_ALNUM = new RegExp(
 );
 
 interface Found {
-  req: Partial<Record<'upper' | 'digit' | 'symbol' | 'lower', number>>;
-  opt: Set<string>;
-  noSymbols: boolean;
+  req: Partial<Record<CountKind, number>>;
+  opt: Set<CountKind>;
+  /** Kinds the text says "no" to. Symbols can be left out; the others cannot, which is said in `unsupported` unless the text also requires them. */
+  ruledOut: Set<CountKind>;
   spaces?: boolean;
   allowed: string[];
   examples: string[];
   excluded: string[];
   unsupported: string[];
-  /** Classes the text says "no" to that the tool cannot leave out; said in `unsupported` unless the text also requires them. */
-  ruledOut: Set<'upper' | 'lower' | 'digit'>;
   /** Choices of kinds ("3 of the following 4"), kept in `finish` once the whole text is read. */
   choices: Choice[];
 }
@@ -399,24 +396,22 @@ export function parseRuleText(input: string): ParsedRules {
   }
   const { text, lists } = liftSymbolLists(normalise(input));
   const lengths: Lengths = { mins: [], maxes: [], bare: [] };
-  const f: Found = { req: {}, opt: new Set(), noSymbols: false, allowed: [], examples: [], excluded: [], unsupported: [], ruledOut: new Set(), choices: [] };
+  const f: Found = { req: {}, opt: new Set(), ruledOut: new Set(), allowed: [], examples: [], excluded: [], unsupported: [], choices: [] };
   let heading: Polarity | undefined; // from a line such as "Password must contain:"
   let pending: ChoiceDraft | undefined; // a choice whose kinds are the lines under it
   const close = () => {
-    if (pending) settleChoice(pending, lists, f);
+    if (pending) settleChoice(pending, f);
     pending = undefined;
   };
 
   for (const raw of text.split(/\n|[.!?;](?=\s|$)/)) {
-    let clause = readLengths(raw, lengths);
-    clause = clause.replace(ONLY_ALNUM, (m) => {
-      f.noSymbols = true;
-      return ' '.repeat(m.length);
-    });
-    const mentions = findMentions(clause);
+    const read = readLengths(raw, lengths);
+    const clause = read.replace(ONLY_ALNUM, blank);
+    if (clause !== read) f.ruledOut.add('symbol');
+    const mentions = findMentions(clause, lists);
     if (!mentions.length) {
       if (raw.trim()) close(); // a line that names no kind ends the list under a choice
-      pending ??= readChoices(clause, raw, [], false, lists, f);
+      pending ??= readChoices(clause, raw, [], f);
       if (raw.trim().endsWith(':')) heading = cuesIn(clause).at(-1);
       continue;
     }
@@ -450,14 +445,14 @@ export function parseRuleText(input: string): ParsedRules {
     if (pending) {
       // A line of kinds under "at least 3 of the following:" is one of the choice's kinds, not a rule of its own.
       if (live.length && live.every(canChoose)) {
-        for (const m of live) pending.members.push({ m, hasList, count: countOf(m.pol) });
-        if (pending.total !== undefined && new Set(pending.members.map(({ m }) => choiceKind(m.kind))).size >= pending.total) close();
+        for (const m of live) addKind(pending, m, m.pol);
+        if (pending.kinds.size >= (pending.total ?? Infinity)) close();
         continue;
       }
       close();
     }
-    pending = readChoices(clause, raw, live, hasList, lists, f);
-    for (const m of live) if (!m.chosen) record(m, hasList, lists, f);
+    pending = readChoices(clause, raw, live, f);
+    for (const m of live) if (!m.chosen) record(m, hasList, f);
   }
   close();
 
@@ -471,135 +466,80 @@ export function parseRuleText(input: string): ParsedRules {
  * symbol"). Returns the choice when its kinds are the lines under it
  * ("at least 3 of the following:" then a list).
  */
-function readChoices(clause: string, raw: string, live: Mention[], hasList: boolean, lists: SymbolList[], f: Found): ChoiceDraft | undefined {
+function readChoices(clause: string, raw: string, live: Mention[], f: Found): ChoiceDraft | undefined {
   let opened: ChoiceDraft | undefined;
   const t = CHOICE.exec(clause);
   const cue = t && cuesIn(clause.slice(0, t.index)).at(-1);
   if (t && Number(t[1]) >= 1 && cue?.kind !== 'neg' && cue?.kind !== 'opt') {
     const end = t.index + t[0].length;
-    const draft: ChoiceDraft = { n: Number(t[1]), ...(t[3] ? { total: Number(t[3]) } : {}), named: !!(t[5] ?? t[6]), members: [] };
+    const draft: ChoiceDraft = { n: Number(t[1]), total: t[3] ? Number(t[3]) : undefined, named: !!(t[5] ?? t[6]), kinds: new Map(), mentions: [] };
     for (const [i, m] of live.entries()) {
       if (m.start < end) continue;
       if (!canChoose(m)) break;
       // Its own words only, never the count of kinds before it: "any 3 of uppercase" is one uppercase letter.
       const before = clause.slice(Math.max(end, live[i - 1]?.end ?? 0), m.start);
-      draft.members.push({ m, hasList, count: countOf(ownPolarity(before, clause.slice(m.end, live[i + 1]?.start ?? clause.length))) });
+      addKind(draft, m, ownPolarity(before, clause.slice(m.end, live[i + 1]?.start ?? clause.length)));
     }
-    const kinds = new Set(draft.members.map(({ m }) => choiceKind(m.kind)));
-    if (kinds.size >= 2) {
-      for (const { m } of draft.members) m.chosen = true;
-      settleChoice(draft, lists, f);
-    } else if (kinds.size === 1) {
+    if (draft.kinds.size >= 2) settleChoice(draft, f);
+    else if (draft.kinds.size === 1) {
       // One kind after the count is a count of that kind: "one of !@#$%" is a symbol, "2 of the following symbols: ! @ #" two.
-      for (const { m } of draft.members) if (m.pol?.kind === 'req') m.pol = { kind: 'req', n: Math.max(m.pol.n, draft.n) };
+      for (const m of draft.mentions) if (m.pol?.kind === 'req') m.pol = { kind: 'req', n: Math.max(m.pol.n, draft.n) };
     } else if (raw.trim().endsWith(':') || t[2] || t[4]) opened = draft;
-    else if (draft.named) settleChoice(draft, lists, f); // "3 of 4 character types": the usual four
+    else if (draft.named) settleChoice(draft, f); // "3 of 4 character types": the usual four
   }
 
-  let chain: Mention[] = [];
-  const flush = () => {
-    if (new Set(chain.map((m) => choiceKind(m.kind))).size >= 2) {
-      for (const m of chain) m.chosen = true;
-      settleChoice({ n: 1, named: false, members: chain.map((m) => ({ m, hasList, count: countOf(m.pol) })) }, lists, f);
-    }
-    chain = [];
-  };
-  for (const [i, m] of live.entries()) {
+  let chain: ChoiceDraft = { n: 1, kinds: new Map(), mentions: [] };
+  for (const [i, m] of [...live, undefined].entries()) {
     const prev = live[i - 1];
     const joined =
-      prev && !prev.chosen && !m.chosen && prev.pol?.kind === 'req' && m.pol?.kind === 'req' && choiceKind(prev.kind) && choiceKind(m.kind) && OR_GAP.test(clause.slice(prev.end, m.start));
-    if (!joined) flush();
-    else {
-      if (!chain.length) chain.push(prev);
-      chain.push(m);
+      prev && m && !prev.chosen && !m.chosen && prev.pol?.kind === 'req' && m.pol?.kind === 'req' && choiceKind(prev.kind) && choiceKind(m.kind) && OR_GAP.test(clause.slice(prev.end, m.start));
+    if (joined) {
+      if (!chain.mentions.length) addKind(chain, prev, prev.pol);
+      addKind(chain, m, m.pol);
+    } else {
+      if (chain.kinds.size >= 2) settleChoice(chain, f);
+      chain = { n: 1, kinds: new Map(), mentions: [] };
     }
   }
-  flush();
   return opened;
 }
 
-/** Keeps a choice read whole: its kinds and counts, and the symbols a list among them allows. */
-function settleChoice(d: ChoiceDraft, lists: SymbolList[], f: Found) {
-  if (!d.members.length) {
+/** Keeps a choice read whole: its kinds, which it alone now speaks for, and the symbols a list among them allows. */
+function settleChoice(d: ChoiceDraft, f: Found) {
+  if (!d.mentions.length) {
     if (d.named && (d.total === undefined || d.total === 4)) f.choices.push({ n: d.n, kinds: new Map(USUAL_KINDS.map((k) => [k, 1])) });
     else f.unsupported.push(d.named ? `at least ${d.n} of ${d.total} kinds: the text does not name them` : `at least ${d.n} of the kinds listed: this tool recognised none of them`);
-    return;
+  } else if (d.kinds.size >= 2) {
+    // A list inside a choice ("special characters (!@#$%^&*)") is still the set the site accepts; examples only describe the kind.
+    for (const m of d.mentions) {
+      m.chosen = true;
+      if (m.list && !m.list.example) f.allowed.push(m.list.chars);
+    }
+    f.choices.push(d);
   }
-  const kinds = new Map<ChoiceKind, number>();
-  for (const { m, count } of d.members) {
-    const k = choiceKind(m.kind)!;
-    kinds.set(k, Math.max(kinds.get(k) ?? 0, count));
-  }
-  if (kinds.size < 2) {
-    // One kind it knows under "3 of the following:": the others are kinds it cannot read, so the choice cannot be kept.
-    if (d.n >= 2) f.unsupported.push(`at least ${d.n} of the kinds listed: this tool recognised only ${CHOICE_WORDS[[...kinds.keys()][0]!].listed}`);
-    else for (const { m, hasList } of d.members) record(m, hasList, lists, f); // "1 of the following:" over one kind: that kind
-    return;
-  }
-  // A list inside a choice ("special characters (!@#$%^&*)") is still the set the site accepts; examples only describe the kind.
-  for (const { m } of d.members) if (m.kind === 'list' && !lists[m.list!]!.example) f.allowed.push(lists[m.list!]!.chars);
-  f.choices.push({ n: d.n, kinds });
+  // One kind it knows under "3 of the following:": the others are kinds it cannot read, so the choice cannot be kept.
+  else if (d.n >= 2) f.unsupported.push(`at least ${d.n} of the kinds listed: this tool recognised only ${KIND_WORDS[[...d.kinds.keys()][0]!].listed}`);
+  else for (const m of d.mentions) record(m, false, f); // "1 of the following:" over one kind: that kind
 }
 
-/** How each kind of character is named in an unsupported rule. */
-const KIND_NAMES: Record<Exclude<Kind, 'list'>, string> = {
-  upper: 'uppercase letters',
-  lower: 'lowercase letters',
-  digit: 'digits',
-  symbol: 'symbols',
-  space: 'spaces',
-  letter: 'letters',
-};
-
-function record(m: Mention, hasList: boolean, lists: SymbolList[], f: Found) {
-  const pol: Polarity | undefined = m.pol ?? (m.kind === 'list' ? { kind: 'allow' } : undefined); // a list on its own is what the site accepts
+/** Keeps what one mention says of its kind. `hasList`: its clause also has a symbol list, so a "no" to symbols is about the list. */
+function record(m: Mention, hasList: boolean, f: Found) {
+  const pol: Polarity | undefined = m.pol ?? (m.list ? { kind: 'allow' } : undefined); // a list on its own is what the site accepts
+  const kind = choiceKind(m.kind);
   if (!pol) return;
-  const req = (key: keyof Found['req'], n: number) => (f.req[key] = Math.max(f.req[key] ?? 0, n));
-  const name = m.kind === 'list' ? `symbols from ${lists[m.list!]!.chars}` : KIND_NAMES[m.kind];
-  if (pol.kind === 'max') f.unsupported.push(`at most ${pol.n} ${name}: this tool cannot set a maximum count`);
-  switch (m.kind) {
-    case 'upper':
-    case 'digit':
-    case 'lower':
-      if (pol.kind === 'req') req(m.kind, pol.n);
-      else if (pol.kind === 'opt') f.opt.add(m.kind);
-      else if (pol.kind === 'neg') f.ruledOut.add(m.kind); // "4-digit PIN not allowed" beside "including a number" is not about digits
-      return;
-    case 'symbol':
-      if (pol.kind === 'req') req('symbol', pol.n);
-      else if (pol.kind === 'opt') f.opt.add('symbol');
-      else if (pol.kind === 'neg' && !hasList) f.noSymbols = true; // with a list, the "no" is about the list
-      return;
-    case 'list': {
-      const list = lists[m.list!]!;
-      if (pol.kind === 'neg') f.excluded.push(list.chars);
-      else {
-        (list.example ? f.examples : f.allowed).push(list.chars);
-        if (pol.kind === 'req') req('symbol', pol.n);
-      }
-      return;
-    }
-    case 'space':
-      f.spaces = pol.kind === 'neg' ? false : f.spaces === false ? false : true; // "no spaces" anywhere wins
-      return;
-    case 'letter':
-      if (pol.kind === 'neg') f.unsupported.push(`no ${name}: every password this tool makes is built from words`);
-      return;
-  }
+  if (pol.kind === 'max') f.unsupported.push(`at most ${pol.n} ${m.list ? `symbols from ${m.list.chars}` : kind ? KIND_WORDS[kind].many : 'spaces'}: this tool cannot set a maximum count`);
+  if (m.list) (pol.kind === 'neg' ? f.excluded : m.list.example ? f.examples : f.allowed).push(m.list.chars);
+  if (!kind) f.spaces = pol.kind !== 'neg' && f.spaces !== false; // "no spaces" anywhere wins
+  else if (kind === 'letter') {
+    if (pol.kind === 'neg') f.unsupported.push(`no ${KIND_WORDS.letter.many}: every password this tool makes is built from words`);
+  } else if (pol.kind === 'req') f.req[kind] = Math.max(f.req[kind] ?? 0, pol.n);
+  else if (m.list) return;
+  else if (pol.kind === 'opt') f.opt.add(kind);
+  // "4-digit PIN not allowed" beside "including a number" is not about digits, so a "no" is only kept until the text requires the kind.
+  else if (pol.kind === 'neg' && !(kind === 'symbol' && hasList)) f.ruledOut.add(kind);
 }
 
 const unique = (parts: string[]) => [...new Set(parts.join(''))].join('');
-
-type CountKind = Exclude<ChoiceKind, 'letter'>;
-/** How a choice's kinds are said: in its list ("uppercase"), and as a count ("an uppercase letter", "2 uppercase letters"). */
-const CHOICE_WORDS: Record<ChoiceKind, { listed: string; one: string; many: string }> = {
-  upper: { listed: 'uppercase', one: 'an uppercase letter', many: 'uppercase letters' },
-  lower: { listed: 'lowercase', one: 'a lowercase letter', many: 'lowercase letters' },
-  digit: { listed: 'digits', one: 'a digit', many: 'digits' },
-  symbol: { listed: 'symbols', one: 'a symbol', many: 'symbols' },
-  letter: { listed: 'letters', one: 'a letter', many: 'letters' },
-};
-const counting = (k: ChoiceKind, n: number) => (k === 'letter' ? 'letters' : n === 1 ? CHOICE_WORDS[k].one : plural(n, CHOICE_WORDS[k].one, CHOICE_WORDS[k].many));
 
 /**
  * Keeps each choice by requiring that many of its kinds: letters first (every
@@ -612,11 +552,12 @@ function keepChoices(f: Found): { kept: Partial<Record<CountKind, number>>; line
   const lines: string[] = [];
   const unsupported: string[] = [];
   const met = (k: ChoiceKind) => k === 'letter' || (f.req[k] ?? 0) > 0 || kept[k] !== undefined;
-  const ruledOut = (k: ChoiceKind) => (k === 'symbol' ? f.noSymbols && !f.req.symbol : k !== 'letter' && f.ruledOut.has(k) && !f.req[k]);
+  const ruledOut = (k: ChoiceKind) => k !== 'letter' && f.ruledOut.has(k) && !f.req[k];
+  const counted = (c: Choice, k: ChoiceKind) => (k === 'letter' ? KIND_WORDS.letter.many : counting(k, c.kinds.get(k)!));
   for (const c of f.choices) {
     const listed = SAID_ORDER.filter((k) => c.kinds.has(k));
-    const named = (ks: ChoiceKind[]) => wordList(ks.map((k) => CHOICE_WORDS[k].listed), 'and');
-    const said = c.n === 1 ? wordList(listed.map((k) => counting(k, c.kinds.get(k)!).replace(/^letters$/, 'a letter')), 'or') : `at least ${c.n} of ${named(listed)}`;
+    const named = (ks: ChoiceKind[]) => wordList(ks.map((k) => KIND_WORDS[k].listed), 'and');
+    const said = c.n === 1 ? wordList(listed.map((k) => (k === 'letter' ? KIND_WORDS.letter.one : counted(c, k))), 'or') : `at least ${c.n} of ${named(listed)}`;
     if (listed.length < c.n) {
       unsupported.push(`at least ${c.n} of the kinds listed: this tool recognised only ${named(listed)}`);
       continue;
@@ -631,7 +572,7 @@ function keepChoices(f: Found): { kept: Partial<Record<CountKind, number>>; line
     const into = chosen.length === listed.length ? f.req : kept;
     for (const k of chosen) if (k !== 'letter') into[k] = Math.max(into[k] ?? 0, c.kinds.get(k)!);
     if (into === f.req || chosen.every((k) => k === 'letter')) continue; // met by every password: nothing to keep, nothing to say
-    lines.push(`${said} (kept as ${wordList(SAID_ORDER.filter((k) => chosen.includes(k)).map((k) => counting(k, c.kinds.get(k)!)), 'and')})`);
+    lines.push(`${said} (kept as ${wordList(SAID_ORDER.filter((k) => chosen.includes(k)).map((k) => counted(c, k)), 'and')})`);
   }
   return { kept, lines, unsupported };
 }
@@ -639,62 +580,41 @@ function keepChoices(f: Found): { kept: Partial<Record<CountKind, number>>; line
 function finish(l: Lengths, f: Found): ParsedRules {
   const rules: Partial<RuleFields> = {};
   const understood: string[] = [];
-
   const unsupported: string[] = [];
 
   let min = l.mins.length ? Math.max(...l.mins) : l.bare.length ? Math.max(...l.bare) : undefined; // "must be 8 characters" means at least 8
   let stated = l.maxes.length ? Math.min(...l.maxes) : undefined;
   // A maximum below the minimum is a slip in the text: the minimum stands and the maximum is raised to it, never swapped.
   let max = min !== undefined && stated !== undefined && min > stated ? min : stated;
+  const said = () => (min === undefined ? `at most ${max} characters` : max === undefined ? `at least ${min} characters` : min === max ? `exactly ${min} characters` : `${min}-${max} characters`);
   // A minimum past what the tool makes cannot be met: the length is not kept at all, rather than cut to fit and claimed.
   if (min !== undefined && min > MAX_LENGTH) {
-    const said = max === undefined ? `at least ${min} characters` : min === max ? `exactly ${min} characters` : `${min}-${max} characters`;
-    unsupported.push(`${said}: this tool makes at most ${MAX_LENGTH}`);
+    unsupported.push(`${said()}: this tool makes at most ${MAX_LENGTH}`);
     min = max = stated = undefined;
   }
   if (min !== undefined) rules.minLength = min;
   // A maximum past the tool's own is no limit on it: every password it makes is shorter, so the site's rule is kept, and the line says so.
-  const capped = max !== undefined && max > MAX_LENGTH;
   if (max !== undefined) rules.maxLength = Math.min(max, MAX_LENGTH);
-  const cap = capped ? ` (this tool makes at most ${MAX_LENGTH})` : '';
-  if (min !== undefined && max !== undefined) {
-    understood.push(
-      `${min === max ? `exactly ${min} characters` : `${min}-${max} characters`}${stated !== max ? ` (a maximum of ${stated} is below the minimum of ${min}, so the minimum stands)` : cap}`,
-    );
-  }
-  else if (min !== undefined) understood.push(`at least ${min} characters`);
-  else if (max !== undefined) understood.push(`at most ${max} characters${cap}`);
+  const note = stated !== max ? ` (a maximum of ${stated} is below the minimum of ${min}, so the minimum stands)` : max !== undefined && max > MAX_LENGTH ? ` (this tool makes at most ${MAX_LENGTH})` : '';
+  if (min !== undefined || max !== undefined) understood.push(said() + note);
 
   const choices = keepChoices(f);
   unsupported.push(...choices.unsupported);
   // A kind a choice kept is set here and said on the choice's line, not on a line of its own.
-  const counted = (key: CountKind, field: 'minUppercase' | 'minLowercase' | 'minDigits' | 'minSymbols', one: string, many: string, optional: string) => {
+  const counted = (key: CountKind) => {
     const n = f.req[key];
-    const kept = choices.kept[key];
-    if (n !== undefined || kept !== undefined) {
-      rules[field] = Math.max(n ?? 0, kept ?? 0);
-      return n === undefined ? undefined : n === 1 ? one : plural(n, one, many); // one is "a digit", with its article
-    }
-    if (f.opt.has(key)) {
-      rules[field] = 0;
-      return optional;
-    }
-    return undefined;
+    if (n === undefined && choices.kept[key] === undefined && !f.opt.has(key)) return undefined;
+    rules[COUNT_FIELDS[key]] = Math.max(n ?? 0, choices.kept[key] ?? 0);
+    return n !== undefined ? counting(key, n) : choices.kept[key] === undefined ? `${KIND_WORDS[key].listed} optional` : undefined;
   };
-  const upper = counted('upper', 'minUppercase', 'an uppercase letter', 'uppercase letters', 'uppercase optional');
-  if (upper) understood.push(upper);
-  const lower = counted('lower', 'minLowercase', 'a lowercase letter', 'lowercase letters', 'lowercase optional');
-  if (lower) understood.push(lower);
-  const digit = counted('digit', 'minDigits', 'a digit', 'digits', 'digits optional');
-  if (digit) understood.push(digit);
-  understood.push(...choices.lines);
+  understood.push(...(['upper', 'lower', 'digit'] as const).flatMap((key) => counted(key) ?? []), ...choices.lines);
 
   const allowed = unique(f.allowed);
-  const symbol = counted('symbol', 'minSymbols', 'a symbol', 'symbols', 'symbols optional');
+  const symbol = counted('symbol');
   if (allowed) {
     rules.allowedSymbols = allowed;
     understood.push(symbol && rules.minSymbols ? `${symbol} from ${allowed}` : symbol ? `${symbol}, from ${allowed}` : `symbols ${allowed}`);
-  } else if (f.noSymbols && !rules.minSymbols) {
+  } else if (f.ruledOut.has('symbol') && !rules.minSymbols) {
     rules.allowedSymbols = '';
     rules.minSymbols = 0;
     understood.push('no symbols');
@@ -710,7 +630,7 @@ function finish(l: Lengths, f: Found): ParsedRules {
     understood.push(f.spaces ? 'spaces allowed' : 'no spaces');
   }
   for (const kind of f.ruledOut) {
-    if (!f.req[kind]) unsupported.push(`no ${KIND_NAMES[kind]}: this tool cannot leave ${KIND_NAMES[kind]} out`);
+    if (kind !== 'symbol' && !f.req[kind]) unsupported.push(`no ${KIND_WORDS[kind].many}: this tool cannot leave ${KIND_WORDS[kind].many} out`);
   }
   return { rules, excludedSymbols: excluded, understood, unsupported: [...new Set([...unsupported, ...f.unsupported])] };
 }
