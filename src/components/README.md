@@ -51,7 +51,8 @@
   - A keyboard button on every card and My list entry makes that password the one under test, with its hint, without
     saving or removing anything.
 - **My list.** Add a suggestion one at a time; remove one, or clear the list.
-  - Each entry stores only the password and its hint, scored cold on display.
+  - Each entry stores the password and its hint, what zxcvbn said about it when it was added, and the configuration
+    that made it. Everything else shown is scored cold on display, from the password and hint alone.
   - Each change is made to the list as stored, read again just before the write.
   - A change another tab makes shows at once, so two tabs never write over each other.
 - **Showing and copying a password.**
