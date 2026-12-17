@@ -37,6 +37,10 @@ import { MAX_COUNT, MAX_LENGTH, MAX_MADE_HINT_LENGTH, MAX_TARGET_BITS, MIN_COUNT
 export { CONFIG_VERSION };
 export type { Band, Config, ConfigValue, Reading, RequirementCheck };
 
+// The catalogue: the data the core reads (word lists, presets, messages...). The bundled English one is read unless
+// the caller installs another; the constants below describe the bundled one.
+export { CatalogError, loadCatalog, useCatalog, type Catalog, type CatalogParts, type CatalogProblem, type PartFiles } from './catalog';
+
 /** Freeze plain data all the way down: a caller cannot change the package's lists by accident. */
 function frozen<T>(value: T): T {
   if (value && typeof value === 'object') {

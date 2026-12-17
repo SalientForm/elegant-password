@@ -142,6 +142,16 @@ The zxcvbn library's reading of a password: its word and its crack time for an o
 library (about 400 KB gzipped) loads on the first call, so a caller that never shows the reading never loads it. A
 password of more than 128 characters is refused, as `scorePassword` refuses it (Limits on text).
 
+### The catalogue
+
+The data the core reads (its word lists, presets and texts, moving there phase by phase) is a catalogue: a shared
+part, a keyboard layout and a language. The package reads the bundled one, US QWERTY and English, unless the caller
+installs another, and the constants above describe the bundled one.
+
+- `loadCatalog({ shared, layout, language })` checks each part's files and returns the catalogue, frozen. A part is
+  `{ folder, files }`. One that fails throws a `CatalogError` whose `problems` name each file and path.
+- `useCatalog(catalog)` installs it; everything after reads it.
+
 ## Versions
 
 `0.1.0` first; `1.0.0` once Dossier's password dialog runs on it; then semver, where a change to anything above is a

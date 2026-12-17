@@ -62,18 +62,21 @@ function importsOf(file: string): Import[] {
 }
 
 const LIB = filesUnder('src/lib');
+const CATALOG = filesUnder('src/catalog');
 const CLI = filesUnder('src/cli');
 const WEB = [...filesUnder('src/components'), ...filesUnder('src/state'), 'src/App.tsx', 'src/main.tsx'];
 
 describe('src/lib, the shared core', () => {
-  it('imports only from src/lib, yaml and zod in src/lib/config only, and zxcvbn in the package\'s zxcvbn entry only', () => {
+  it('imports only from src/lib and the catalogue, yaml and zod in src/lib/config only, and zxcvbn in the package\'s zxcvbn entry only', () => {
     // Reading a configuration is the core's (docs/decisions.md, "The core as a package"): its schema needs zod and its
-    // YAML reader yaml. The package's zxcvbn entry loads the library on first use. Nothing else in the core takes a package.
+    // YAML reader yaml. The package's zxcvbn entry loads the library on first use. Nothing else in the core takes a
+    // package. Its data is the catalogue's (src/catalog), which it may import.
     const configPackage = (f: string, from: string) =>
       (f.startsWith('src/lib/config/') && /^(yaml|zod)$/.test(from)) || (f === 'src/lib/zxcvbnEntry.ts' && from === 'zxcvbn');
+    const within = (f: string, from: string) => from.startsWith('.') && /^src\/(lib|catalog)\//.test(join(f, '..', from));
     const outside = LIB.filter((f) => !isTest(f)).flatMap((f) =>
       importsOf(f)
-        .filter((i) => (!i.from.startsWith('.') || !join(f, '..', i.from).startsWith('src/lib/')) && !configPackage(f, i.from))
+        .filter((i) => !within(f, i.from) && !configPackage(f, i.from))
         .map((i) => `${f} imports ${i.from}`),
     );
     expect(outside).toEqual([]);
@@ -95,6 +98,39 @@ describe('src/lib, the shared core', () => {
     const reaching = LIB.filter(isTest).flatMap((f) =>
       importsOf(f)
         .filter((i) => /\/(components|state|cli|prompts)\/|^react/.test(i.from))
+        .map((i) => `${f} imports ${i.from}`),
+    );
+    expect(reaching).toEqual([]);
+  });
+});
+
+describe('src/catalog, the configuration library', () => {
+  it('is a leaf: it imports only itself, its JSON files and zod', () => {
+    // It can become a package of its own without moving (docs/specs/2026-12-17-configuration-library-design.md, decision 1).
+    const outside = CATALOG.filter((f) => !isTest(f)).flatMap((f) =>
+      importsOf(f)
+        .filter((i) => i.from !== 'zod' && !(i.from.startsWith('.') && join(f, '..', i.from).startsWith('src/catalog/')))
+        .map((i) => `${f} imports ${i.from}`),
+    );
+    expect(outside).toEqual([]);
+  });
+
+  it('uses no browser or Node global, so it loads in both', () => {
+    const globals = /\b(window|document|localStorage|sessionStorage|navigator|process|Buffer|__dirname|__filename)\b|\brequire\(|['"]node:/;
+    const uses = CATALOG.filter((f) => !isTest(f)).flatMap((f) =>
+      code(f)
+        .split('\n')
+        .map((line, i) => ({ line, n: i + 1 }))
+        .filter(({ line }) => globals.test(line))
+        .map(({ line, n }) => `${f}:${n}: ${line.trim()}`),
+    );
+    expect(uses).toEqual([]);
+  });
+
+  it('is reached by the front ends only through the core\'s accessor, src/lib/catalog.ts', () => {
+    const reaching = [...CLI, ...WEB].filter((f) => !isTest(f)).flatMap((f) =>
+      importsOf(f)
+        .filter((i) => /(^|\/)catalog\//.test(i.from))
         .map((i) => `${f} imports ${i.from}`),
     );
     expect(reaching).toEqual([]);
@@ -181,16 +217,18 @@ function reachable(entries: string[]): Set<string> {
 }
 
 describe('the browser bundle', () => {
-  it('loads nothing that needs Node or the CLI\'s packages, though the Fun page shows the CLI\'s prompt; zod only to check a configuration, never yaml', () => {
+  it('loads nothing that needs Node or the CLI\'s packages, though the Fun page shows the CLI\'s prompt; zod only to check a configuration or the catalogue, never yaml', () => {
     const files = reachable(['src/main.tsx']);
     expect([...files].some((f) => f.startsWith('src/cli/'))).toBe(true); // the CLI prompt draws on the CLI's pure modules
     // The app keeps its settings as one configuration in JSON, checked by the schema module; it never reads
-    // YAML, so the YAML reader and yaml stay out of its chunks.
+    // YAML, so the YAML reader and yaml stay out of its chunks. The catalogue is checked by its own schema at startup.
     expect(files.has('src/lib/config/check.ts')).toBe(true);
+    expect(files.has('src/catalog/schema.ts')).toBe(true);
     expect(files.has('src/lib/config/yaml.ts')).toBe(false);
+    const zodAllowed = ['src/lib/config/check.ts', 'src/catalog/schema.ts'];
     const bad = [...files].flatMap((f) =>
       importsOf(f)
-        .filter((i) => !i.typeOnly && /^(node:|yaml$|zod$|@clack\/)/.test(i.from) && !(f === 'src/lib/config/check.ts' && i.from === 'zod'))
+        .filter((i) => !i.typeOnly && /^(node:|yaml$|zod$|@clack\/)/.test(i.from) && !(zodAllowed.includes(f) && i.from === 'zod'))
         .map((i) => `${f} imports ${i.from}`),
     );
     expect(bad).toEqual([]);

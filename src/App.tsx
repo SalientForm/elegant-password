@@ -103,10 +103,21 @@ export function App() {
   );
 }
 
+/**
+ * The app, or, when startup failed before it could render (the catalogue,
+ * src/catalog, failed its check: src/main.tsx), the error page with the
+ * problem, through the same boundary.
+ */
+export function Startup({ failed }: { failed?: Error }) {
+  return failed ? <ErrorBoundary failed={failed}>{null}</ErrorBoundary> : <App />;
+}
+
 interface BoundaryProps {
   children: ReactNode;
   /** What to do when the user asks to start over. Defaults to reloading the page; the app also forgets this tab's stored session, which a reload alone would bring back. */
   onReset?: () => void;
+  /** An error from before anything could render, shown at once. */
+  failed?: Error;
 }
 
 interface BoundaryState {
@@ -118,7 +129,7 @@ interface BoundaryState {
  * out, instead of leaving a blank page.
  */
 export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
-  override state: BoundaryState = {};
+  override state: BoundaryState = this.props.failed ? { error: this.props.failed } : {};
 
   static getDerivedStateFromError(error: Error): BoundaryState {
     return { error };

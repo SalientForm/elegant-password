@@ -247,6 +247,8 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 
 ## Files
 
+- `catalog.ts`: the catalogue (`src/catalog/`, the data this core reads) a front end installed at startup, read
+  through `catalog()`, and the tables built from it (`derived`), rebuilt when another is installed
 - `words.ts`: word pools per part of speech
 - `keyboard.ts`: QWERTY model, typing cost, and the one walk over a text's key moves
 - `ease.ts`: deliberate swaps for typing ease

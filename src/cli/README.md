@@ -119,4 +119,5 @@ Imports only the shared core, Node, `yaml`, `zod` and `@clack/prompts`.
   review, the real prompts)
 - `uninstall.ts`, `tepLink.ts`: `tep uninstall`, and what a link to a built tep is (shared with `scripts/linkCli.mjs`)
 - `main.ts`, `bin.ts`, `help.ts`, `io.ts`: the command table, the executable, help, and the terminal behind an
-  interface, with wrapping for its boxes (`testing.ts` fakes it)
+  interface, with wrapping for its boxes (`testing.ts` fakes it). `main` installs the catalogue (`src/catalog/`)
+  before anything runs; one that fails its check exits with code 4, naming each file and path

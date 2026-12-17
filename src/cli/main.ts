@@ -2,8 +2,9 @@
 // into a message on stderr and an exit code.
 
 import pkg from '../../package.json';
+import { bundled, CatalogError, useCatalog, type Catalog } from '../lib/catalog';
 import { configCommand } from './config';
-import { CliError, EXIT, ISSUES, usageError } from './errors';
+import { CliError, configError, EXIT, ISSUES, usageError } from './errors';
 import { closest, meant } from './fields';
 import { ALL_FLAGS } from './flags';
 import { generateCommand } from './generate';
@@ -57,11 +58,30 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
 /** How errors name the command: "tep g", "tep config", "tep uninstall", "tep help", or "tep". */
 const commandName = (argv: string[]) => commandNamed(argv[0] ?? '')?.label ?? 'tep';
 
-/** Run tep with these arguments; the exit code. Never throws. */
-export async function main(argv: string[], io: Io): Promise<number> {
+/**
+ * Install the catalogue (src/lib/catalog.ts) before anything reads it. One
+ * that fails its check is a configuration that is not valid, exit code 4,
+ * with each problem's file and path.
+ */
+function install(load: () => Catalog): void {
+  try {
+    useCatalog(load());
+  } catch (e) {
+    if (!(e instanceof CatalogError)) throw e;
+    throw configError(
+      'tep\'s configuration library is not valid, so tep cannot start.',
+      ...e.problems.map((p) => `${p.file}${p.path ? ` at ${p.path}` : ''}: ${p.message}`),
+      `This is a bug in tep: please report it at ${ISSUES}.`,
+    );
+  }
+}
+
+/** Run tep with these arguments, on the catalogue `load` gives (the bundled one unless a test passes another); the exit code. Never throws. */
+export async function main(argv: string[], io: Io, load: () => Catalog = bundled): Promise<number> {
   const p = useColor(io.stderr.isTTY, io.env, !argv.includes('--no-color')) ? COLOR : PLAIN;
   const name = commandName(argv);
   try {
+    install(load);
     return await dispatch(argv, io);
   } catch (e) {
     if (e instanceof Cancelled) {

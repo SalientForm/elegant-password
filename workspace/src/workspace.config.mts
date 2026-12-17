@@ -56,6 +56,8 @@ export default {
           'src/lib/csp.test.ts',
           // The GitHub workflows' shape: CI and the Pages deploy.
           'src/workflows.test.ts',
+          // EP-M2.1's golden master: every output pinned while the configuration moves into src/catalog; run with GOLDEN=1.
+          'src/golden.test.ts',
         ],
       },
     },

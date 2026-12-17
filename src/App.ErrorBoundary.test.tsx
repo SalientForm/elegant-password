@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ErrorBoundary } from './App';
+import { ErrorBoundary, Startup } from './App';
+import { CatalogError } from './lib/catalog';
 
 afterEach(cleanup);
 
@@ -33,5 +34,16 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     );
     expect(screen.getByText('fine')).toBeTruthy();
+  });
+
+  it('shows the error page in place of the app when the catalogue failed its check at startup', () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    render(<Startup failed={new CatalogError([{ file: 'languages/en/language.json', path: 'locale', message: 'expected a string' }])} />);
+    expect(screen.getByRole('alert').textContent).toContain('languages/en/language.json at locale: expected a string');
+    expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reload the page' })); // nothing of the session to forget: the app never ran
+    expect(reload).toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
