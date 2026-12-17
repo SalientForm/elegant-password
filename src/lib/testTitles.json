@@ -5540,12 +5540,20 @@
         "title": "finds every unusable entry, with where it is"
       },
       {
+        "kind": "test",
+        "title": "reads a list of any length in one pass: 30,000 custom swaps once took 11 s on a page load"
+      },
+      {
         "kind": "group",
         "title": "customMappingProblem"
       },
       {
         "kind": "test",
         "title": "is the one rule for a custom swap: valid, not a built-in, not listed already"
+      },
+      {
+        "kind": "test",
+        "title": "checks each of a list of any length against those kept before it in one pass, as the stored settings are read on load"
       }
     ]
   },
