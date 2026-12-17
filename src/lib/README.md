@@ -238,9 +238,9 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 - `ease.ts`: deliberate swaps for typing ease
 - `grammar.ts`: sentence templates and comfort-filtered pools
 - `lengthModel.ts`: exact counting and uniform sampling under length limits
-- `requirements.ts`: the shape of a site's requirements and the defaults
+- `requirements.ts`: the plain types a site's requirements are written with (a separator, one rule's check)
 - `generate.ts`: drawing a sentence: plan selection, exact counting of the draw
-- `validation.ts`: every contradiction in a set of requirements, each with a code
+- `validation.ts`: the shape of a site's requirements, the defaults and labels, every contradiction in a set of them, each with a code, and the checks a finished password must pass
 - `consistency.ts`: contradictions including what only planning finds, and the unreachable-target warning
 - `twists.ts`, `mappingSettings.ts`: the 64 mappings, exact twist counting, and which are on
 - `fromSentence.ts`: fitting, the one engine that makes every password from a sentence, drawn or the user's own

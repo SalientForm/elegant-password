@@ -15,8 +15,8 @@
 //             total tag N = length + 1 + digits(N), so 47 characters get "%50" and
 //             48 get "%51", never 53.
 
-import type { RandomSource } from './random';
-import { randomInt } from './random';
+import { wordsByLength } from './lengthModel';
+import { randomInt, type RandomSource } from './random';
 import { plural } from './text';
 
 export type LengthTag = 'total' | 'factor' | 'none';
@@ -96,51 +96,35 @@ export function totalTagNumber(length: number, min = 0): number {
 const pick = <T,>(items: readonly T[], rng: RandomSource): T => items[randomInt(items.length, rng)]!;
 
 /** Fill exactly `R` characters with words, repeats, sequences and marks, in that order of preference. */
-function fill(R: number, short: number, inputs: FluffInputs, repeatsUsed: number): { pieces: FluffPiece[]; filled: number } {
+function fill(R: number, short: number, inputs: FluffInputs): { pieces: FluffPiece[]; filled: number } {
   const { separator, words, rng, repeatable, mark } = inputs;
   const sep = separator.length;
+  const byLength = wordsByLength(words);
   const pieces: FluffPiece[] = [];
   let left = R;
-  let repeats = repeatsUsed;
-  const byLength = new Map<number, string[]>();
-  for (const w of words) {
-    if (w.length >= MIN_WORD && w.length <= MAX_WORD) byLength.set(w.length, [...(byLength.get(w.length) ?? []), w]);
-  }
-  while (left > 0) {
-    // A whole word, only when more than MIN_WORD characters short, and only if one fits exactly.
-    const wordLen = Math.min(MAX_WORD, left - sep);
-    if (short > MIN_WORD && wordLen >= MIN_WORD) {
-      // Prefer a word that uses the whole remainder; otherwise the longest that leaves room for something else.
-      const candidates = [wordLen, ...Array.from({ length: wordLen - MIN_WORD }, (_, i) => wordLen - 1 - i)].filter((n) => byLength.has(n));
-      const n = candidates.find((len) => len === wordLen || left - (len + sep) === 0 || left - (len + sep) >= 1);
-      if (n !== undefined) {
-        pieces.push({ kind: 'word', text: pick(byLength.get(n)!, rng) });
-        left -= n + sep;
-        continue;
-      }
-    }
+  let repeats = 0;
+  /** The next piece, and the characters it takes. */
+  const next = (): [FluffPiece, number] => {
+    // A whole word, only when more than MIN_WORD characters short: the longest that fits (one that uses the whole remainder, or leaves room for something else).
+    const longest = Math.min(MAX_WORD, left - sep);
+    const wordLen = short > MIN_WORD ? Array.from({ length: Math.max(0, longest - MIN_WORD + 1) }, (_, i) => longest - i).find((n) => byLength.has(n)) : undefined;
+    if (wordLen !== undefined) return [{ kind: 'word', text: pick(byLength.get(wordLen)!, rng) }, wordLen + sep];
     if (repeatable && repeats < MAX_REPEATS) {
       const k = Math.min(MAX_REPEATS - repeats, left);
-      pieces.push({ kind: 'repeat', text: repeatable.char.repeat(k), tokenIndex: repeatable.tokenIndex, char: repeatable.char });
       repeats += k;
-      left -= k;
-      continue;
+      return [{ kind: 'repeat', text: repeatable.char.repeat(k), tokenIndex: repeatable.tokenIndex, char: repeatable.char }, k];
     }
     // A run of digits; a single digit only when there is no mark to use instead.
     const seqLen = Math.min(MAX_SEQUENCE, left - sep);
-    if (seqLen >= (mark ? 2 : 1) && (left - (seqLen + sep) === 0 || left - (seqLen + sep) >= 1)) {
-      pieces.push({ kind: 'sequence', text: pick(SEQUENCES[seqLen]!, rng) });
-      left -= seqLen + sep;
-      continue;
-    }
-    if (mark) {
-      pieces.push({ kind: 'marks', text: mark.repeat(left) });
-      left = 0;
-      continue;
-    }
+    if (seqLen >= (mark ? 2 : 1)) return [{ kind: 'sequence', text: pick(SEQUENCES[seqLen]!, rng) }, seqLen + sep];
+    if (mark) return [{ kind: 'marks', text: mark.repeat(left) }, left];
     // Nothing exact is possible (a one-character gap with a one-character separator and no mark): overshoot by one sequence.
-    pieces.push({ kind: 'sequence', text: pick(SEQUENCES[1]!, rng) });
-    left -= 1 + sep;
+    return [{ kind: 'sequence', text: pick(SEQUENCES[1]!, rng) }, 1 + sep];
+  };
+  while (left > 0) {
+    const [piece, takes] = next();
+    pieces.push(piece);
+    left -= takes;
   }
   return { pieces, filled: R - left };
 }
@@ -154,35 +138,27 @@ export function planFluff(inputs: FluffInputs): FluffPlan | undefined {
   const { length, min, max, tag, totalSymbol, factorSymbol } = inputs;
   const short = min - length;
   if (short <= 0) return undefined;
+  const tagged = (body: { pieces: FluffPiece[] }, symbol: string, n: number, total: number): FluffPlan => ({ pieces: [...body.pieces, { kind: 'tag', text: `${symbol}${n}`, number: n }], total });
 
   // The tag goes last and states a number about the finished password, so plan it first.
   if (tag === 'total' && totalSymbol) {
-    const tagLen = 1 + digitsOf(min);
-    if (short >= tagLen) {
-      const body = fill(short - tagLen, short, inputs, 0);
-      const n = totalTagNumber(length + body.filled, min);
-      const total = length + body.filled + 1 + digitsOf(n);
-      if (total <= max) return { pieces: [...body.pieces, { kind: 'tag', text: `${totalSymbol}${n}`, number: n }], total };
-    } else {
-      // The tag alone already covers the gap; it states the true total.
-      const n = totalTagNumber(length, min);
-      if (n <= max) return { pieces: [{ kind: 'tag', text: `${totalSymbol}${n}`, number: n }], total: n };
-    }
+    // The tag alone may already cover the gap (nothing to fill); either way it states the true total.
+    const body = fill(Math.max(0, short - 1 - digitsOf(min)), short, inputs);
+    const n = totalTagNumber(length + body.filled, min);
+    if (n <= max) return tagged(body, totalSymbol, n, n);
   }
   if (tag === 'factor' && factorSymbol) {
     // Everything left of the tag must be divisible by the number; try a one-digit then a two-digit number.
     for (const tagLen of [2, 3]) {
       const leftLen = Math.max(length, min - tagLen);
-      const n = smallestFactor(leftLen);
-      if (leftLen < 2 || 1 + digitsOf(n) !== tagLen) continue;
-      const body = fill(leftLen - length, short, inputs, 0);
-      const finalLeft = length + body.filled;
-      const m = smallestFactor(finalLeft);
-      const total = finalLeft + 1 + digitsOf(m);
-      if (total <= max) return { pieces: [...body.pieces, { kind: 'tag', text: `${factorSymbol}${m}`, number: m }], total };
+      if (leftLen < 2 || 1 + digitsOf(smallestFactor(leftLen)) !== tagLen) continue;
+      const body = fill(leftLen - length, short, inputs);
+      const m = smallestFactor(length + body.filled);
+      const total = length + body.filled + 1 + digitsOf(m);
+      if (total <= max) return tagged(body, factorSymbol, m, total);
     }
   }
-  const body = fill(short, short, inputs, 0);
+  const body = fill(short, short, inputs);
   const total = length + body.filled;
   return total <= max ? { pieces: body.pieces, total } : undefined;
 }
@@ -193,23 +169,13 @@ export function applyRepeat(text: string, char: string, extra: string): string {
   return i < 0 ? text + extra : text.slice(0, i + 1) + extra + text.slice(i + 1);
 }
 
+const SAID: Record<FluffPiece['kind'], (p: FluffPiece) => string> = {
+  word: (p) => `the word “${p.text}”`,
+  repeat: (p) => `“${p.char}” repeated ${plural(p.text.length, 'more time')}`,
+  sequence: (p) => `the digits ${p.text}`,
+  marks: (p) => `“${p.text}” at the end`,
+  tag: (p) => (p.text.startsWith('@') ? `“${p.text}” (${p.number} divides the length before it)` : `“${p.text}” (the whole password is ${p.number} characters)`),
+};
+
 /** Plain-language description of a plan, for the card's steps. */
-export function describeFluff(plan: FluffPlan, min: number): string {
-  const parts = plan.pieces.map((p) => {
-    switch (p.kind) {
-      case 'word':
-        return `the word “${p.text}”`;
-      case 'repeat':
-        return `“${p.char}” repeated ${plural(p.text.length, 'more time')}`;
-      case 'sequence':
-        return `the digits ${p.text}`;
-      case 'marks':
-        return `“${p.text}” at the end`;
-      case 'tag':
-        return p.text.startsWith('@')
-          ? `“${p.text}” (${p.number} divides the length before it)`
-          : `“${p.text}” (the whole password is ${p.number} characters)`;
-    }
-  });
-  return `padded to the ${min}-character minimum with ${parts.join(', ')}`;
-}
+export const describeFluff = (plan: FluffPlan, min: number): string => `padded to the ${min}-character minimum with ${plan.pieces.map((p) => SAID[p.kind](p)).join(', ')}`;

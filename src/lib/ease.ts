@@ -27,6 +27,7 @@
 
 import { SECONDS } from './difficulty';
 import { isRoll, lookupKey, pressFor, transitionCost } from './keyboard';
+import { pairsOf } from './text';
 import { ADJECTIVES, ADVERBS, ENDINGS, NOUNS, PREPOSITIONS, VERBS } from './words';
 
 export interface EaseRule {
@@ -38,14 +39,7 @@ export interface EaseRule {
   notBefore?: string;
 }
 
-const rules = (spec: string, extra: Partial<EaseRule> = {}): EaseRule[] =>
-  spec
-    .trim()
-    .split(/\s+/)
-    .map((p) => {
-      const [from, to] = p.split('>') as [string, string];
-      return { from, to, ...extra };
-    });
+const rules = (spec: string, extra: Partial<EaseRule> = {}): EaseRule[] => pairsOf(spec).map(([from, to]) => ({ from, to, ...extra }));
 
 /**
  * The misspellings a deliberate swap may use: sound-alike spellings from
@@ -66,14 +60,12 @@ export const EASE_EXCLUDED: ReadonlySet<string> = new Set(['bust', 'reads', 'sax
 /** A reach this many key widths or longer between consecutive keys is awkward. */
 export const LONG_REACH = 6;
 
-export type AwkwardKind = 'same finger' | 'long reach';
-
 export interface AwkwardMove {
   /** Index of the second key of the move. */
   at: number;
   /** The two characters, e.g. "ed". */
   keys: string;
-  kind: AwkwardKind;
+  kind: 'same finger' | 'long reach';
 }
 
 /** The awkward moves in a run of text: same-finger jumps and long reaches. */
@@ -83,9 +75,9 @@ export function awkwardMoves(text: string): AwkwardMove[] {
     const a = lookupKey(text[i - 1]!)?.key;
     const b = lookupKey(text[i]!)?.key;
     if (!a || !b || a === b || a.finger === 8 || b.finger === 8) continue;
-    const kind: AwkwardKind | undefined =
-      a.finger === b.finger && !isRoll(a, b) ? 'same finger' : Math.hypot(a.x - b.x, a.y - b.y) >= LONG_REACH ? 'long reach' : undefined;
-    if (kind) out.push({ at: i, keys: text[i - 1]! + text[i]!, kind });
+    const keys = text[i - 1]! + text[i]!;
+    if (a.finger === b.finger && !isRoll(a, b)) out.push({ at: i, keys, kind: 'same finger' });
+    else if (Math.hypot(a.x - b.x, a.y - b.y) >= LONG_REACH) out.push({ at: i, keys, kind: 'long reach' });
   }
   return out;
 }
@@ -126,60 +118,46 @@ function bestEase(word: string): Ease | undefined {
       if (word[at - 1] === rule.from[0] || word[end] === rule.from.at(-1)) continue; // half of a double letter
       const text = word.slice(0, at) + rule.to + word.slice(end);
       if (text.length < 3 || ALL_WORDS.has(text) || EASE_EXCLUDED.has(text)) continue;
-      const left = awkwardMoves(text).length;
+      const moves = awkwardMoves(text);
       const t = typingSeconds(text);
-      if (left >= before.length || t >= seconds) continue;
-      if (best && (left > best.left || (left === best.left && t >= best.seconds - 1e-12))) continue;
+      if (moves.length >= before.length || t >= seconds) continue;
+      if (best && (moves.length > best.left || (moves.length === best.left && t >= best.seconds - 1e-12))) continue;
       // The moves the swap takes away: those it touched in the word, less any it leaves in place.
-      const after = awkwardMoves(text)
-        .filter((m) => m.at >= at && m.at <= at + rule.to.length)
-        .map((m) => m.keys);
+      const after = moves.filter((m) => m.at >= at && m.at <= at + rule.to.length).map((m) => m.keys);
       const removed = before.filter((m) => {
         if (m.at < at || m.at > end) return false;
         const kept = after.indexOf(m.keys);
         if (kept >= 0) after.splice(kept, 1);
         return kept < 0;
       });
-      best = { ease: { word, text, rule, at, removed }, left, seconds: t };
+      best = { ease: { word, text, rule, at, removed }, left: moves.length, seconds: t };
     }
   }
   return best?.ease;
 }
 
-let listEases: Map<string, Ease> | undefined;
-let easedToWord: Map<string, string> | undefined;
-/** Every spelling a list word's swap would produce, shared or not. */
-let claimed: ReadonlySet<string> = new Set();
-
-/** Every list word's swap, computed once; spellings two words would share are dropped (step 5). */
-function listTables(): { eases: Map<string, Ease>; plain: Map<string, string> } {
-  if (!listEases || !easedToWord) {
-    const raw = [...ALL_WORDS].flatMap((w) => {
-      const e = bestEase(w);
-      return e ? [e] : [];
-    });
-    const claims = new Map<string, number>();
-    for (const e of raw) claims.set(e.text, (claims.get(e.text) ?? 0) + 1);
-    const kept = raw.filter((e) => claims.get(e.text) === 1);
-    listEases = new Map(kept.map((e) => [e.word, e]));
-    easedToWord = new Map(kept.map((e) => [e.text, e.word]));
-    claimed = new Set(claims.keys());
-  }
-  return { eases: listEases, plain: easedToWord };
+/** Every list word's swap, computed once; spellings two words would share are dropped (step 5). `claims` holds every spelling a list word's swap would produce, shared or not. */
+function listEases() {
+  const raw = [...ALL_WORDS].flatMap((w) => bestEase(w) ?? []);
+  const claims = new Map<string, number>();
+  for (const e of raw) claims.set(e.text, (claims.get(e.text) ?? 0) + 1);
+  const kept = raw.filter((e) => claims.get(e.text) === 1);
+  return { eases: new Map(kept.map((e) => [e.word, e])), plain: new Map(kept.map((e) => [e.text, e.word])), claims };
 }
+let tables: ReturnType<typeof listEases> | undefined;
 
 const cache = new Map<string, Ease | null>();
 const CACHE_LIMIT = 5000;
 
 /** The deliberate swap for a word, or undefined when the word is fine as it is (or no swap fits the rule). */
 export function easeOf(word: string): Ease | undefined {
-  const { eases } = listTables();
+  const { eases, claims } = (tables ??= listEases());
   if (ALL_WORDS.has(word)) return eases.get(word);
   let hit = cache.get(word);
   if (hit === undefined) {
     const e = bestEase(word);
     // A word of your own never takes a spelling a list word already has.
-    hit = e && !claimed.has(e.text) ? e : null;
+    hit = e && !claims.has(e.text) ? e : null;
     if (cache.size >= CACHE_LIMIT) cache.clear();
     cache.set(word, hit);
   }
@@ -190,7 +168,7 @@ export function easeOf(word: string): Ease | undefined {
 export const easedText = (word: string): string => easeOf(word)?.text ?? word;
 
 /** The list word a deliberately swapped spelling stands for; the text itself when it is not one. */
-export const plainOf = (text: string): string => listTables().plain.get(text) ?? text;
+export const plainOf = (text: string): string => (tables ??= listEases()).plain.get(text) ?? text;
 
 /** What a swap took away, in words: "the long reach w-i", "the same-finger jump e-c". */
 export function describeRemoved(e: Ease): string {
@@ -198,6 +176,4 @@ export function describeRemoved(e: Ease): string {
   return moves.join(' and ') || 'an awkward move';
 }
 
-export function clearEaseCache(): void {
-  cache.clear();
-}
+export const clearEaseCache = (): void => cache.clear();
