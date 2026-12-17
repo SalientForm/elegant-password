@@ -95,36 +95,28 @@ export { dropVowels, normalizeSentence, SMALL_WORDS, trimInterior } from './text
 
 export type ShrinkStyle = 'none' | 'vowels' | 'ends';
 
-export interface SentenceOptions {
+/** How a sentence is fitted to the rules, and what each option is until the user changes it. */
+export const DEFAULT_SENTENCE_OPTIONS = {
   /** How long words are shrunk: kept, vowels dropped, or first + last consonant. */
-  shrink: ShrinkStyle;
+  shrink: 'vowels' as ShrinkStyle,
   /** Shrink words this long or longer. */
-  shrinkFrom: number;
+  shrinkFrom: 6,
   /** When compressing toward the target, words may be dropped entirely. */
-  allowDropping: boolean;
+  allowDropping: true,
   /** Small words like "for", "the", "of" become one capital letter. */
-  smallWordInitials: boolean;
+  smallWordInitials: true,
   /** Compress toward this many characters (null = only the site maximum). */
-  targetLength: number | null;
+  targetLength: null as number | null,
   /** Pad a sentence that is under the site's minimum, after every word has been kept whole. */
-  padding: boolean;
+  padding: true,
   /** The self-describing tag that ends the padding: "%50" (total length), "@3" (a factor of the length before it), or none. */
-  lengthTag: LengthTag;
-}
+  lengthTag: 'total' as LengthTag,
+};
+export type SentenceOptions = typeof DEFAULT_SENTENCE_OPTIONS;
 
 /** The range of "Shrink words of N+ letters" and of "Compress toward N characters" (up to the longest password the tool makes), for every front end. */
 export const SHRINK_FROM_RANGE = { min: 2, max: 20 } as const;
 export const TARGET_LENGTH_RANGE = { min: 1, max: MAX_LENGTH } as const;
-
-export const DEFAULT_SENTENCE_OPTIONS: SentenceOptions = {
-  shrink: 'vowels',
-  shrinkFrom: 6,
-  allowDropping: true,
-  smallWordInitials: true,
-  targetLength: null,
-  padding: true,
-  lengthTag: 'total',
-};
 
 export interface SentenceResult {
   /**

@@ -202,15 +202,12 @@ export const spellingsOf: (word: string, mappings: readonly Mapping[], max: numb
 const stateKey = (twists: number, delta: number, letters: number) => `${twists}:${delta}:${letters}`;
 const parseKey = (key: string) => key.split(':').map(Number) as [number, number, number];
 
-interface Table {
-  variants: Variant[][];
-  /** suffix[i] maps (twists, length change, letter change) to the number of ways words i.. can produce it. */
-  suffix: Map<string, number>[];
-  /** Letters in the twistable words before any twist. */
-  baseLetters: number;
-}
-
-function buildTable(words: readonly string[], opts: TwistOptions): Table {
+/**
+ * The words' spellings; suffix, where suffix[i] maps (twists, length change,
+ * letter change) to the number of ways words i.. can produce it; and the
+ * letters in the twistable words before any twist.
+ */
+function buildTable(words: readonly string[], opts: TwistOptions) {
   const plain = (word: string): Variant => ({ text: word, twists: 0, delta: 0, letters: 0, used: [] });
   const variants = words.map((word, i) =>
     opts.skip(i) ? [plain(word)] : cachedVariants(word, opts.mappings, opts.count, i === opts.capitalAt),
@@ -234,7 +231,7 @@ function buildTable(words: readonly string[], opts: TwistOptions): Table {
 }
 
 /** The end states that use exactly `k` twists and respect the length and letter limits, and how many results they make between them. */
-function endStates(table: Table, opts: TwistOptions, k: number): { ends: [string, number][]; options: number } {
+function endStates(table: ReturnType<typeof buildTable>, opts: TwistOptions, k: number): { ends: [string, number][]; options: number } {
   const ends = [...table.suffix[0]!].filter(([key]) => {
     const [t, d, l] = parseKey(key);
     return t === k && d >= opts.minDelta && d <= opts.maxDelta && table.baseLetters + l >= (opts.minLetters ?? 0);

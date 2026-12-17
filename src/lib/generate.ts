@@ -516,7 +516,7 @@ function capitalOrder(
 ): number[] {
   const any = words.flatMap((w, j) => (!fixedCase(j) && /[a-z]/.test(w) ? [j] : []));
   const near = nearShift ? any.filter((j) => nearCapital(words[j]!)) : [];
-  return near.length ? [...near, ...any.filter((j) => !near.includes(j))] : any;
+  return [...near, ...any.filter((j) => !near.includes(j))];
 }
 
 /**
