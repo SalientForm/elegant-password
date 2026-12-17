@@ -18,6 +18,8 @@
 
 /** The plural cases a message may name: CLDR's categories, and an exact number written =n. */
 const PLURAL_CASE = /^(?:zero|one|two|few|many|other|=\d+)$/;
+/** Characters that are never syntax, in a run (sticky: read from lastIndex). */
+const PLAIN_RUN = /[^\\{}#<"]+/y;
 /** The tags a message may hold. */
 export const MESSAGE_TAGS = ['code', 'strong', 'em', 'a'] as const;
 export type MessageTag = (typeof MESSAGE_TAGS)[number];
@@ -104,8 +106,11 @@ export function parseMessage(source: string): readonly MessagePart[] {
         out.push(tag.part);
         i = tag.next;
       } else {
-        text += c;
-        i++;
+        // A run of characters none of which can be syntax, taken whole: most of a message is plain text.
+        PLAIN_RUN.lastIndex = i;
+        const run = PLAIN_RUN.exec(source)?.[0] ?? c;
+        text += run;
+        i += run.length;
       }
     }
     if (open.length) fail(`<${open.at(-1)!.tag}> is not closed`, open.at(-1)!.at);

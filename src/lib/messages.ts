@@ -12,7 +12,7 @@
 // user typed.
 
 import { parseMessage, type MessagePart } from '../catalog/messageFormat';
-import { derived } from './catalog';
+import { catalog, derived } from './catalog';
 
 /** The values a message is filled in with: text and numbers, and lists for {name, list}. */
 export type MessageParams = Readonly<Record<string, string | number | readonly string[]>>;
@@ -28,12 +28,11 @@ const texts = () =>
 /** Messages read so far, by id: each is read once for each catalogue. */
 const readMessages = () => derived('messages.read', () => new Map<string, readonly MessagePart[]>());
 
-/** The language's way of writing numbers, lists and plurals. */
-const formats = () =>
-  derived('messages.formats', (c) => {
-    const { locale, list } = c.language.language;
-    return { number: new Intl.NumberFormat(locale), plural: new Intl.PluralRules(locale), list };
-  });
+// The language's way of writing lists, numbers and plurals, each made on first use: an Intl object costs milliseconds
+// to make (its locale's data is loaded then), which a tep run that writes no number or plural need not pay.
+const listWords = () => catalog().language.language.list;
+const numberFormat = () => derived('messages.number', (c) => new Intl.NumberFormat(c.language.language.locale));
+const pluralRules = () => derived('messages.plural', (c) => new Intl.PluralRules(c.language.language.locale));
 
 /** A message read into its parts, or a thrown error naming the id when there is none. */
 function partsOf(id: string): readonly MessagePart[] {
@@ -53,15 +52,15 @@ export const has = (id: string): boolean => texts().has(id);
 /** Items joined with the language's list words, without the Oxford comma: "a, b and c". */
 export function joinList(items: readonly string[], style: 'and' | 'or' = 'and'): string {
   if (items.length < 2) return items[0] ?? '';
-  const { list } = formats();
+  const list = listWords();
   return `${items.slice(0, -1).join(list.separator)}${list[style]}${items.at(-1)}`;
 }
 
 /** Items joined with the language's list separator alone, for a run of items with no "and": "a, b, c". */
-export const commas = (items: readonly string[]): string => items.join(formats().list.separator);
+export const commas = (items: readonly string[]): string => items.join(listWords().separator);
 
 /** A number in the language's locale: 10001 -> "10,001". */
-export const formatNumber = (n: number): string => formats().number.format(n);
+export const formatNumber = (n: number): string => numberFormat().format(n);
 
 function render(id: string, parts: readonly MessagePart[], params: MessageParams | undefined, tags: boolean, n?: number): string {
   const value = (name: string) => {
@@ -81,7 +80,7 @@ function render(id: string, parts: readonly MessagePart[], params: MessageParams
       if (tags) out += p.close ? `</${p.tag}>` : p.href ? `<${p.tag} href="${render(id, p.href, params, tags, n)}">` : `<${p.tag}>`;
     } else if (p.type === 'plural') {
       const count = numberValue(p.arg);
-      const chosen = p.cases[`=${count}`] ?? p.cases[formats().plural.select(count)] ?? p.cases.other!;
+      const chosen = p.cases[`=${count}`] ?? p.cases[pluralRules().select(count)] ?? p.cases.other!;
       out += render(id, chosen, params, tags, count);
     } else if (p.type === 'number') out += formatNumber(numberValue(p.arg));
     else if (p.type === 'list') {
