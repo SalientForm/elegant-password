@@ -5,9 +5,10 @@
 // and model ids are written; no transcript text leaves the machine.
 // Run with `pnpm stats`.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
+import { walk } from './walk.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
 const OUT = join(ROOT, 'src/lib/devStats.json');
@@ -16,14 +17,8 @@ const TRANSCRIPTS = join(homedir(), '.claude/projects', ROOT.replace(/\//g, '-')
 /** Activity with no event for longer than this is a pause, not working time. */
 const IDLE_MS = 5 * 60_000;
 
-function* walk(dir, test) {
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) {
-      if (!['node_modules', 'dist', 'coverage', 'test-results', '.claude', '.git'].includes(name)) yield* walk(p, test);
-    } else if (test(name)) yield p;
-  }
-}
+/** Folders that hold nothing of the app's own. */
+const SKIP = ['node_modules', 'dist', 'coverage', 'test-results', '.claude', '.git'];
 
 function transcripts() {
   const calls = new Map(); // one entry per API call: a reply split over several lines repeats its usage
@@ -33,7 +28,7 @@ function transcripts() {
   let subagents = 0;
   let sessions = 0;
   let firstPrompt = null;
-  for (const file of walk(TRANSCRIPTS, (n) => n.endsWith('.jsonl'))) {
+  for (const file of walk(TRANSCRIPTS, (n) => n.endsWith('.jsonl'), SKIP)) {
     const sub = file.includes('/subagents/');
     if (sub) subagents++;
     else sessions++;
@@ -79,7 +74,8 @@ function transcripts() {
 /** Non-blank lines of the app's own source, split into app code and tests. */
 function lines() {
   const count = { app: 0, tests: 0, files: 0 };
-  const files = [...walk(join(ROOT, 'src'), (n) => /\.(tsx?|css)$/.test(n)), ...walk(join(ROOT, 'e2e'), (n) => /\.tsx?$/.test(n)), ...walk(join(ROOT, 'scripts'), (n) => n.endsWith('.mjs')), ...walk(join(ROOT, 'build'), (n) => n.endsWith('.ts')), ...['index.html', 'vite.config.ts', 'playwright.config.ts'].map((f) => join(ROOT, f)).filter(existsSync)];
+  const under = (dir, test) => walk(join(ROOT, dir), (n) => test.test(n), SKIP);
+  const files = [...under('src', /\.(tsx?|css)$/), ...under('e2e', /\.tsx?$/), ...under('scripts', /\.mjs$/), ...under('build', /\.ts$/), ...['index.html', 'vite.config.ts', 'playwright.config.ts'].map((f) => join(ROOT, f)).filter(existsSync)];
   for (const file of files) {
     const n = readFileSync(file, 'utf8').split('\n').filter((l) => l.trim()).length;
     const rel = relative(ROOT, file);
