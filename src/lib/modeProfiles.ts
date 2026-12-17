@@ -13,7 +13,21 @@ import { settleRules, type Settled } from './sitePresets';
 import { capitalise } from './text';
 
 /** The options a mode sets, in the order the Scoring page lists them. */
-export const PROFILE_KEYS = ['targetBits', 'shortest', 'comfort', 'avoidPinkyStretch', 'shiftReach', 'easeSwaps', 'separator', 'includeNumber', 'twists', 'initials', 'shorthand', 'madeUp', 'glue'] as const satisfies readonly (keyof Requirements)[];
+export const PROFILE_KEYS = [
+  'targetBits',
+  'shortest',
+  'comfort',
+  'avoidPinkyStretch',
+  'shiftReach',
+  'easeSwaps',
+  'separator',
+  'includeNumber',
+  'twists',
+  'initials',
+  'shorthand',
+  'madeUp',
+  'glue',
+] as const satisfies readonly (keyof Requirements)[];
 export type ProfileKey = (typeof PROFILE_KEYS)[number];
 /** Each option's label: its field's (validation.ts) as a heading, and for the deliberate swaps what they are for. */
 export const PROFILE_LABELS = {

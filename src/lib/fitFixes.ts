@@ -96,17 +96,32 @@ export function fitFixes(inputs: GenerateInputs, opts: FitFixOptions = {}): FitF
   const fixes: FitFix[] = [];
   let limit = optionLimit;
   /** Offer a change when there is room for one more, it is a change, and it works; true when it was offered. */
-  const tryReq = <K extends keyof Requirements>(key: K, value: Requirements[K]) =>
-    fixes.length < limit && req[key] !== value && works({ ...req, [key]: value }) && fixes.push({ kind: 'req', key, value }) > 0;
-  const trySentence = <K extends keyof SentenceOptions>(key: K, value: SentenceOptions[K]) =>
-    fixes.length < limit && inputs.sentenceOptions[key] !== value && works(req, { ...inputs.sentenceOptions, [key]: value }) && fixes.push({ kind: 'sentence', key, value }) > 0;
+  const tryReq = <K extends keyof Requirements>(key: K, value: Requirements[K]) => {
+    if (fixes.length >= limit || req[key] === value || !works({ ...req, [key]: value })) return false;
+    fixes.push({ kind: 'req', key, value });
+    return true;
+  };
+  const trySentence = <K extends keyof SentenceOptions>(key: K, value: SentenceOptions[K]) => {
+    const options = inputs.sentenceOptions;
+    if (fixes.length >= limit || options[key] === value || !works(req, { ...options, [key]: value })) return false;
+    fixes.push({ kind: 'sentence', key, value });
+    return true;
+  };
 
   // The options, which shorten or ease the sentence: the site's rules stay as they are.
-  for (const [key, value] of [['separator', ''], ['glue', true], ['includeNumber', false], ['madeUp', 0]] as const) tryReq(key, value);
+  tryReq('separator', '');
+  tryReq('glue', true);
+  tryReq('includeNumber', false);
+  tryReq('madeUp', 0);
   for (const [key, most] of [['initials', MAX_INITIALS], ['shorthand', MAX_SHORTHAND]] as const) {
     for (let n = req[key] + 1; n <= most; n++) if (tryReq(key, n)) break;
   }
-  if (sentenceOptions) for (const [key, value] of [['shrink', 'ends'], ['allowDropping', true], ['smallWordInitials', true], ['padding', true]] as const) trySentence(key, value);
+  if (sentenceOptions) {
+    trySentence('shrink', 'ends');
+    trySentence('allowDropping', true);
+    trySentence('smallWordInitials', true);
+    trySentence('padding', true);
+  }
 
   // The rules: the nearest value that works, a length first, then a count.
   limit = fixes.length + ruleLimit;

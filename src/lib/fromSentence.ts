@@ -385,7 +385,12 @@ function compressor(req: Requirements, opts: SentenceOptions): (from: Token[]) =
     tokens = from;
     letters = tokenLetters(from);
     words = undefined;
-    return actions.reduce<Token[] | false | undefined>((done, action) => done || action(), undefined) || undefined;
+    // The first action that can still compress the state takes the step.
+    for (const action of actions) {
+      const next = action();
+      if (next) return next;
+    }
+    return undefined;
   };
 }
 
