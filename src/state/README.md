@@ -12,6 +12,10 @@ back as untrusted.
     `tep.yml` and the package use, as JSON. Options are written as values, never `preset`, so a typing mode re-measured
     later does not change your passwords; rules are written in full, with no site preset. The number of suggestions
     and the order keep keys of their own, as `tep` keeps them in its `output` section.
+  - The allowed symbols are applied and saved as the keyboard symbols in the field, each once. What else the field
+    held (a space, a letter, a symbol typed again: the form names them "Not used") is left out when the draft is
+    submitted, so what is saved passes the check on the next load. A configuration an earlier release saved with the
+    field as typed is read the same way.
   - Settings saved before (four keys: requirements, sentence options, typing mode, swaps) are read once with their
     repairs, written as the configuration, and removed.
   - Your list lives in localStorage too. Each password added from a card is saved with the configuration that made it;

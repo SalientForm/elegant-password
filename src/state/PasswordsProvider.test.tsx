@@ -63,6 +63,8 @@ function Probe() {
       <output data-testid="draft-comfort">{p.draft.req.comfort}</output>
       <output data-testid="applied-comfort">{p.applied.req.comfort}</output>
       <output data-testid="persisted">{p.persistence.list}</output>
+      <output data-testid="symbols">{p.draft.req.allowedSymbols}</output>
+      <button onClick={() => p.setReq({ ...p.draft.req, allowedSymbols: '!@ aé!' })}>odd-symbols</button>
       <button onClick={() => p.setTypingMode('one-handed')}>one-handed</button>
       <button onClick={() => p.setReq({ ...p.draft.req, twists: 3 })}>twists3</button>
       <button onClick={() => p.setReq({ ...p.draft.req, minLength: 40, maxLength: 20 })}>contradict</button>
@@ -307,6 +309,31 @@ describe('PasswordsProvider', () => {
     fireEvent.click(screen.getByText('remove'));
     await waitFor(() => expect(text('selected')).toBe(''));
     expect(JSON.parse(local.getItem(SELECTED_KEY)!)).toEqual([]);
+  });
+
+  it('applies the symbols field as the symbols the tool uses, so a reload brings back the same rules and the same passwords', async () => {
+    const gen = countingEngine();
+    const { local, session, unmount } = mount(gen);
+    await settled();
+    fireEvent.click(screen.getByText('odd-symbols')); // a space, a letter and a symbol twice among the symbols
+    expect(text('symbols')).toBe('!@ aé!'); // the draft is what was typed
+    fireEvent.click(screen.getByText('apply'));
+    await waitFor(() => expect(gen.runs).toHaveLength(2));
+    await settled();
+    expect(gen.runs[1]!.req.allowedSymbols).toBe('!@');
+    expect(text('symbols')).toBe('!@');
+    expect(text('dirty')).toBe('false');
+    expect(savedConfig(local).rules.symbols).toBe('!@');
+    const shown = text('first');
+    unmount();
+
+    const gen2 = countingEngine();
+    mount(gen2, local, session);
+    await settled();
+    expect(text('symbols')).toBe('!@');
+    expect(text('notice')).toBe('');
+    expect(text('first')).toBe(shown);
+    expect(gen2.runs).toHaveLength(0);
   });
 
   it('on a shared origin keeps the list and the batch in memory, removes a list an earlier version stored, and says so', async () => {

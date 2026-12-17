@@ -1733,9 +1733,11 @@ test.describe('number fields and contradictions', () => {
     await tick(page, 'Symbols').uncheck();
     await expect(page.locator('.field-errors')).toHaveCount(0);
     const made = await submit(page);
-    const rules: Rules = { ...DEFAULT_RULES, 'min-symbols': 0, symbols: 'abc' };
+    // What is saved is what is used: the letters were never symbols, and are not kept as any.
+    const rules: Rules = { ...DEFAULT_RULES, 'min-symbols': 0, symbols: '' };
     expect(((await savedConfig(page)) as Config).rules).toEqual(rules);
-    expectObeys(made, { ...rules, symbols: '' });
+    await expect(allowedSymbols(page)).toHaveValue('');
+    expectObeys(made, rules);
   });
 
   test('Space kept as the separator when spaces are ruled out is a problem on the Space button, which Auto solves', { tag: '@feature:site-rules' }, async ({ page }) => {
@@ -2572,6 +2574,43 @@ test.describe('saved settings', () => {
     await expect(switchedOff(page)).toHaveText(['a→@']);
     await expect(ownMappings(page)).toHaveText(['cat→k@×']);
     expect(await savedConfig(page)).toEqual({ ...DEFAULT_CONFIG, swaps: { off: ['a>@'], custom: [{ from: 'cat', to: 'k@' }] } });
+  });
+
+  test('what the Symbols field holds beside keyboard symbols is left out on Submit, so a reload brings back the same symbols and the same passwords', { tag: '@feature:site-rules' }, async ({ page }) => {
+    await settledPasswords(page);
+    // As pasted from a site's own list: spaces between the symbols, one of them twice, a letter and a character off the keyboard.
+    await allowedSymbols(page).fill('# $ #aé');
+    await expect(group(page, 'Site allows').getByRole('paragraph')).toHaveText(
+      'Not used: space "a" "é". Only keyboard symbols count here; letters and digits are always allowed, and spaces go by the Spaces box.',
+    );
+    await expect(page.locator('.field-error')).toHaveCount(0);
+    const made = await submit(page);
+    const rules: Rules = { ...DEFAULT_RULES, symbols: '#$' };
+    await expect(allowedSymbols(page)).toHaveValue('#$');
+    await expect(group(page, 'Site allows').getByRole('paragraph')).toHaveCount(0);
+    expect(await savedConfig(page)).toEqual({ ...DEFAULT_CONFIG, rules });
+    expectObeys(made, rules);
+
+    await page.reload();
+    expect(await settledPasswords(page), 'the same batch, not a new one').toEqual(made);
+    await expect(notice(page)).toHaveCount(0);
+    await expectForm(page, { ...DEFAULT_CONFIG, rules });
+    await expect(applyBar(page)).toHaveCount(0);
+    expect(await savedConfig(page)).toEqual({ ...DEFAULT_CONFIG, rules });
+  });
+
+  test('a configuration saved with the Symbols field as it was typed is read as the symbols in it, with no notice', { tag: '@feature:site-rules' }, async ({ page }) => {
+    // An earlier release saved the field's own text, which the next load then refused whole.
+    for (const typed of ['# $ #aé', '#$#', '#$a']) {
+      await loadWith(page, { [CONFIG_KEY]: JSON.stringify({ ...DEFAULT_CONFIG, rules: { ...DEFAULT_RULES, symbols: typed } }) });
+      const made = await settledPasswords(page);
+      await expect(notice(page), typed).toHaveCount(0);
+      const rules: Rules = { ...DEFAULT_RULES, symbols: '#$' };
+      await expectForm(page, { ...DEFAULT_CONFIG, rules });
+      await expect(applyBar(page)).toHaveCount(0);
+      expectObeys(made, rules);
+      expect(await savedConfig(page), typed).toEqual({ ...DEFAULT_CONFIG, rules }); // saved again as read
+    }
   });
 
   test('a configuration from a newer version, or one that is not a configuration at all, is left unread: the defaults, with no notice', { tag: '@feature:passwords' }, async ({ page }) => {

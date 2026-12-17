@@ -24,7 +24,7 @@ import type { GeneratedSentence, Requirements, Suggestion } from '../lib/generat
 import { clearReadingCache, checkWithZxcvbn, type ZxcvbnCheck } from './zxcvbnCheck';
 import { activeMappings, type MappingSettings } from '../lib/mappingSettings';
 import type { Config } from '../lib/config/json';
-import { configOf, loadSettings, loadSort, resetNotice, saveSettings, saveSort } from './configStore';
+import { configOf, loadSettings, loadSort, resetNotice, saveSettings, saveSort, usedSymbols } from './configStore';
 import { withProfile } from '../lib/modeProfiles';
 import { inputsFor } from '../lib/pipeline';
 import { fitFixes, type FitFix } from '../lib/fitFixes';
@@ -224,8 +224,12 @@ function usePasswordsState({ engine = runInputs, local, session, debounceMs = 12
       // sentence, so it draws a new one in the mode's shape. Fitting could refit the kept one, but it would still be a
       // sentence drawn for the old mode. A custom sentence is the user's own and stays.
       if (blank || draft.typingMode !== applied.typingMode) setGenerated(null);
+      // What is applied is what is saved: the symbols field goes in as the configuration holds it, without what the
+      // form names "Not used", so a reload brings back these very rules, and the batch made from them.
+      const symbols = usedSymbols(draft.req.allowedSymbols);
+      let next = symbols === draft.req.allowedSymbols ? draft : { ...draft, req: { ...draft.req, allowedSymbols: symbols } };
       // An edit that is only spacing is the generated sentence as drawn.
-      const next = edited !== null && (blank || !isCustom(edited, drawnText(generated))) ? { ...draft, editedSentence: null } : draft;
+      if (edited !== null && (blank || !isCustom(edited, drawnText(generated)))) next = { ...next, editedSentence: null };
       if (next !== draft) setDraft(next);
       setApplied((current) => (sameSettings(current, next) ? current : next));
       setNotice(null);
