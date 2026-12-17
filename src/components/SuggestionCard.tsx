@@ -1,4 +1,4 @@
-import { Fragment, memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useZxcvbn } from './useZxcvbn';
 import { typingModeLabel, type Difficulty } from '../lib/difficulty';
 import { describeRemoved } from '../lib/ease';
@@ -34,24 +34,34 @@ interface BadgeProps {
   target?: number;
 }
 
+/** One badge of the row: what it shows, and its full reading, which is its tip and its name to a screen reader. */
+interface Badge {
+  className: string;
+  shown: React.ReactNode;
+  text: string;
+  /** False for a placeholder, which has nothing more to say than it shows. */
+  tip?: false;
+}
+
 /** The fourth badge: zxcvbn's word for the password, "zxcvbn strong", or a placeholder while it is worked out. */
-export function ZxcvbnBadge({ state }: { state: ZxcvbnState }) {
-  if (state === 'pending' || state === 'failed') {
-    const text = state === 'failed' ? 'zxcvbn: not available (the library did not load)' : 'zxcvbn: checking…';
-    return (
-      <span className="badge zxcvbn pending" role="img" aria-label={text}>
-        {state === 'failed' ? 'zxcvbn n/a' : 'zxcvbn…'}
-      </span>
-    );
-  }
-  const text = `${zxcvbnLine(state)}: a second opinion from the zxcvbn library (${ZXCVBN_VERSION}), its crack time for an offline attack on a slow hash, ${largeNumber(ZXCVBN_GUESSES_PER_SECOND)} guesses a second (${state.label}: ${ZXCVBN_LEVELS[state.label]}). Worked out here in this browser; not one of this app's scores`;
-  return (
-    <InstantTip content={text} className="badge-tip">
-      <span className={`badge zxcvbn band-${ZXCVBN_BAND[state.label]}`} role="img" aria-label={text}>
-        zxcvbn {state.label}
-      </span>
-    </InstantTip>
-  );
+function zxcvbnBadge(state: ZxcvbnState): Badge {
+  if (state === 'pending') return { className: 'badge zxcvbn pending', shown: 'zxcvbn…', text: 'zxcvbn: checking…', tip: false };
+  if (state === 'failed') return { className: 'badge zxcvbn pending', shown: 'zxcvbn n/a', text: 'zxcvbn: not available (the library did not load)', tip: false };
+  return {
+    className: `badge zxcvbn band-${ZXCVBN_BAND[state.label]}`,
+    shown: <>zxcvbn {state.label}</>,
+    text: `${zxcvbnLine(state)}: a second opinion from the zxcvbn library (${ZXCVBN_VERSION}), its crack time for an offline attack on a slow hash, ${largeNumber(ZXCVBN_GUESSES_PER_SECOND)} guesses a second (${state.label}: ${ZXCVBN_LEVELS[state.label]}). Worked out here in this browser; not one of this app's scores`,
+  };
+}
+
+/** This session's figure for an attacker who knows the tool and the swaps in force; shown dim beside the badges, marked when below the strength target, and never saved. */
+function bitsFigure(bits: number, target?: number): Badge {
+  const below = target !== undefined && bits < target;
+  return {
+    className: below ? 'bits below' : 'bits',
+    shown: <>{bits.toFixed(1)} bits if the tool is known{below ? `, below the ${target}-bit target` : ''}</>,
+    text: `${bits.toFixed(1)} bits for an attacker who knows this tool and this session's swaps: the words drawn, the separator when Auto draws one, and where the swaps landed. This session only; not saved with the password. Unlike the plan's figure, it counts this one password, not every length the rules allow${below ? `. Below the ${target}-bit target` : ''}`,
+  };
 }
 
 /**
@@ -63,36 +73,27 @@ export function ZxcvbnBadge({ state }: { state: ZxcvbnState }) {
 export function ScoreBadges({ strength, raw, difficulty, memorability, zxcvbn, bits, target }: BadgeProps) {
   const r = scoreReadings({ strength, raw, difficulty, memorability });
   // Every badge's colour is its reading's band (src/lib/readings.ts); Raw has none.
+  const badges: Badge[] = READING_ORDER.map((key) => ({ className: `badge ${key} band-${r[key].band ?? 'none'}`, shown: <>{r[key].label} {r[key].value}</>, text: r[key].text }));
+  if (zxcvbn) badges.splice(READING_ORDER.indexOf('memorability'), 0, zxcvbnBadge(zxcvbn));
+  if (bits !== undefined) badges.push(bitsFigure(bits, target));
   // Each badge opens the app's instant tip with its full reading; no browser tooltip. The badge is an image to a screen reader: its name is the whole reading.
   return (
     <TipGroup label="Scores">
-      {READING_ORDER.map((key) => (
-        <Fragment key={key}>
-          {key === 'memorability' && zxcvbn && <ZxcvbnBadge state={zxcvbn} />}
-          <InstantTip content={r[key].text} className="badge-tip">
-            <span className={`badge ${key} band-${r[key].band ?? 'none'}`} role="img" aria-label={r[key].text}>
-              {r[key].label} {r[key].value}
-            </span>
+      {badges.map(({ className, shown, text, tip }, i) => {
+        const badge = (
+          <span key={i} className={className} role="img" aria-label={text}>
+            {shown}
+          </span>
+        );
+        return tip === false ? (
+          badge
+        ) : (
+          <InstantTip key={i} content={text} className="badge-tip">
+            {badge}
           </InstantTip>
-        </Fragment>
-      ))}
-      {bits !== undefined && <BitsFigure bits={bits} {...(target !== undefined ? { target } : {})} />}
+        );
+      })}
     </TipGroup>
-  );
-}
-
-/** This session's figure for an attacker who knows the tool and the swaps in force; shown dim beside the badges, marked when below the strength target, and never saved. */
-export function BitsFigure({ bits, target }: { bits: number; target?: number }) {
-  const below = target !== undefined && bits < target;
-  const text =
-    `${bits.toFixed(1)} bits for an attacker who knows this tool and this session's swaps: the words drawn, the separator when Auto draws one, and where the swaps landed. This session only; not saved with the password. Unlike the plan's figure, it counts this one password, not every length the rules allow` +
-    (below ? `. Below the ${target}-bit target` : '');
-  return (
-    <InstantTip content={text} className="badge-tip">
-      <span className={below ? 'bits below' : 'bits'} role="img" aria-label={text}>
-        {bits.toFixed(1)} bits if the tool is known{below ? `, below the ${target}-bit target` : ''}
-      </span>
-    </InstantTip>
   );
 }
 

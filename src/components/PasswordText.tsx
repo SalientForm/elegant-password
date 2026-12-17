@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { observeResize } from './resize';
 
 interface Props {
@@ -18,11 +18,7 @@ interface Props {
  */
 export function PasswordText({ password, className = 'password', ref }: Props) {
   const el = useRef<HTMLElement>(null);
-  const setEl = (node: HTMLElement | null) => {
-    el.current = node;
-    if (typeof ref === 'function') ref(node);
-    else if (ref) (ref as React.MutableRefObject<HTMLElement | null>).current = node;
-  };
+  useImperativeHandle(ref, () => el.current!);
   const [cut, setCut] = useState(false);
   const [revealed, setRevealed] = useState(false);
   // A new password starts folded.
@@ -39,7 +35,7 @@ export function PasswordText({ password, className = 'password', ref }: Props) {
   const button = cut || revealed;
   return (
     <code
-      ref={setEl}
+      ref={el}
       className={`${className}${revealed ? ' revealed' : ''}${button ? ' can-reveal' : ''}`}
       {...(button
         ? {
