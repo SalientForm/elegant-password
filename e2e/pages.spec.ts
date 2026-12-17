@@ -586,10 +586,13 @@ test.describe('Scoring page', () => {
       for (const c of criteria) {
         used.add(c.name);
         expect(c.measures, `${mode}: ${c.name} says what it measures`).toMatch(/\S/);
-        // Five levels, each starting where the one before ends: "< a", "a–b", "b–c", "c–d", "≥ d".
+        // Five levels, each starting where the one before ends: "< a", "a–b", "b–c", "c–d", "≥ d"; or, where more is
+        // easier and the row runs downwards, "> a", "a–b", "b–c", "c–d", "≤ d".
         const [first = '', second = '', third = '', fourth = ''] = c.levels;
-        const cuts = [first.replace(/^< /, ''), second.split('–')[1], third.split('–')[1], fourth.split('–')[1]];
-        expect(c.levels, `${mode}: ${c.name}`).toEqual([`< ${cuts[0]}`, `${cuts[0]}–${cuts[1]}`, `${cuts[1]}–${cuts[2]}`, `${cuts[2]}–${cuts[3]}`, `≥ ${cuts[3]}`]);
+        const [before, from] = first.startsWith('>') ? ['>', '≤'] : ['<', '≥'];
+        const cuts = [first.replace(/^[<>] /, ''), second.split('–')[1], third.split('–')[1], fourth.split('–')[1]];
+        expect(c.levels, `${mode}: ${c.name}`).toEqual([`${before} ${cuts[0]}`, `${cuts[0]}–${cuts[1]}`, `${cuts[1]}–${cuts[2]}`, `${cuts[2]}–${cuts[3]}`, `${from} ${cuts[3]}`]);
+        expect(before, `${mode}: ${c.name} runs ${c.name === 'Finger rolls' ? 'downwards' : 'upwards'}`).toBe(c.name === 'Finger rolls' ? '>' : '<');
       }
       most = Math.max(most, criteria.length);
       hints.add(hint);
@@ -602,9 +605,8 @@ test.describe('Scoring page', () => {
 
     const { criteria } = await rubricFor(page, 'Ten-finger');
     expect(criteria.find((c) => c.name === 'Size')?.levels).toEqual(['< 20', '20–32', '32–44', '44–56', '≥ 56']);
-    // As shown today. More rolls are easier, so this row runs downwards, yet it is written with the signs of a row
-    // that runs upwards ("< 30%" under Effortless where "≥ 30%" is meant): reported as a suspected bug, pinned as is.
-    expect(criteria.find((c) => c.name === 'Finger rolls')?.levels).toEqual(['< 30%', '30%–20%', '20%–12%', '12%–5%', '≥ 5%']);
+    // More rolls are easier, so this row runs downwards: a share above 30% is effortless, one of 5% or less is hard.
+    expect(criteria.find((c) => c.name === 'Finger rolls')?.levels).toEqual(['> 30%', '30%–20%', '20%–12%', '12%–5%', '≤ 5%']);
   });
 
   test('a card scores its password with the rubric of the chosen typing mode: the criteria, weights and totals the Scoring page gives', { tag: ['@feature:scoring', '@feature:typing-modes'] }, async ({ page }) => {

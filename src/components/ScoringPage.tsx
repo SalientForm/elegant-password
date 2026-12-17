@@ -26,8 +26,11 @@ import { Segmented, StackTable, titled } from './controls';
 const band = (c: Criterion, level: number) => {
   const lo = level === 0 ? undefined : c.cutPoints[level - 1];
   const hi = level === MAX_LEVEL ? undefined : c.cutPoints[level];
-  if (lo === undefined) return `< ${c.format(hi!)}`;
-  if (hi === undefined) return `≥ ${c.format(lo)}`;
+  // Where more is easier the cut-points run downwards: a value at or below one reaches the next level, so the first
+  // level lies above the first cut-point and the last at or below the last.
+  const [before, from] = c.higherIsEasier ? ['>', '≤'] : ['<', '≥'];
+  if (lo === undefined) return `${before} ${c.format(hi!)}`;
+  if (hi === undefined) return `${from} ${c.format(lo)}`;
   return `${c.format(lo)}–${c.format(hi)}`;
 };
 
