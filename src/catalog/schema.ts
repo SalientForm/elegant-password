@@ -616,6 +616,120 @@ export const swapsFileSchema = z.strictObject({
   endPreference: z.array(symbol).min(1),
 });
 
+/**
+ * The kinds of character the rules-text reader finds mentioned, in the order
+ * it looks for them: where two mentions start at one place and are as long,
+ * the first found is kept.
+ */
+export const MENTION_KINDS = ['symbol', 'upper', 'lower', 'digit', 'space', 'letter'] as const;
+/** The kinds a choice can be among ("at least 3 of ..."): the counted ones, and letters, which every password has. */
+export const CHOICE_KINDS = ['upper', 'lower', 'digit', 'symbol', 'letter'] as const;
+/** The kinds with a count of their own. */
+export const COUNT_KINDS = ['upper', 'lower', 'digit', 'symbol'] as const;
+/**
+ * What a length pattern's numbers say: exactly that many; a range (two
+ * numbers); at least, or more than; at most, or fewer than.
+ */
+export const LENGTH_READINGS = ['exactly', 'range', 'min', 'above', 'max', 'below'] as const;
+/**
+ * The cues' polarities, in the order the reader tries them where two start
+ * at one place ("not required" before "not", "must not" before "must"):
+ * optional, not a cue at all ("no fewer than" is a length), ruled out,
+ * allowed and required.
+ */
+export const CUE_POLARITIES = ['optional', 'ignored', 'ruledOut', 'allowed', 'required'] as const;
+
+/**
+ * A regular expression's source, as the rules-text reader's patterns are
+ * written (patterns.ts): it may name a piece as {name}. load.ts expands
+ * each and checks that it compiles.
+ */
+const pattern = z.string().min(1);
+/** One pattern, or a list of alternatives, any one of which matches (patterns.ts). */
+const alternatives = z.union([pattern, z.array(pattern).min(1)]);
+/** A few words as the text says them, lowercase: "at least". */
+const phrase = z.string().regex(/^[^\sA-Z](?:[^A-Z]*\S)?$/, 'lowercase words, with no white space at either end');
+const choiceKinds = z.array(z.enum(CHOICE_KINDS)).min(1);
+
+/**
+ * languages/<code>/rule-text.json: the rules-text reader's vocabulary
+ * (src/lib/ruleText.ts): the words and patterns it reads a site's pasted
+ * rules with. The reader's control flow, the order it reads in, stays code
+ * (the language's hooks); the text it reads has been made plain lowercase
+ * ASCII by then, so the patterns are written for that.
+ */
+export const ruleTextFileSchema = z.strictObject({
+  /** Abbreviations whose full stop ends no sentence: "e.g." reads "eg". Written without their last full stop. */
+  abbreviations: z.array(phrase),
+  /** Signs read as words: "≥" is "at least". */
+  signs: z.record(z.string().min(1), phrase),
+  /** Ranges that name a kind when they stand alone ("A-Z", or "[A-Z]"), and the word each reads as. Read before the text is lowercased. */
+  classRanges: z.record(z.string().min(1), phrase),
+  /** Patterns of words that say nothing about the rules and would be misread ("base 10 digits" is not ten of them): blanked out. */
+  noise: z.array(pattern),
+  /** The words that may join a symbol list's symbols ("! or @"). */
+  listJoiners: z.array(phrase).min(1),
+  /** Near a list of two symbols, what makes it a list rather than punctuation ("one of $%"). */
+  listCue: alternatives,
+  /** Just before a symbol list, what makes it examples ("such as !@#"), not the set the site accepts. */
+  exampleCue: alternatives,
+  /** The pieces the patterns name as {name}: shared parts of patterns, such as a length's number or its unit. */
+  pieces: z.record(z.string().regex(/^[A-Za-z]\w*$/, 'a piece is named with a letter, then letters and digits'), alternatives),
+  /** How lengths are said. */
+  lengths: z.strictObject({
+    /** A clause with this in it is about length, so a number in it may be one: "characters", "long". */
+    aboutLength: pattern,
+    /** A clause with this in it names length outright, so a bare range in it ("Length: 8-64") is one. */
+    namesLength: pattern,
+    /**
+     * The length patterns, read in this order, each match blanked out so it
+     * is not read again. A pattern's numbers are its groups of digits, in
+     * order: one, or two for a range. `needs`: the clause must be about
+     * length (aboutLength) or name it (namesLength) for the pattern to be
+     * tried.
+     */
+    patterns: z
+      .array(z.strictObject({ pattern: alternatives, reads: z.enum(LENGTH_READINGS), needs: z.enum(['aboutLength', 'namesLength']).optional() }))
+      .min(1),
+    /** A number of characters said with no cue ("must be 8 characters"), read as a minimum when nothing else is said. Its number is its one group. */
+    bare: alternatives,
+  }),
+  /** How each kind of character is mentioned ("uppercase letters", "special characters"). */
+  kinds: z.strictObject(Object.fromEntries(MENTION_KINDS.map((k) => [k, alternatives])) as Record<(typeof MENTION_KINDS)[number], typeof alternatives>),
+  /** The cues that give a mention its meaning, by polarity, each a list of alternatives. A cue captures no group of its own. */
+  cues: z.strictObject(Object.fromEntries(CUE_POLARITIES.map((p) => [p, z.array(pattern).min(1)])) as Record<(typeof CUE_POLARITIES)[number], z.ZodArray<typeof pattern>>),
+  /**
+   * A count just before a mention ("at least 2", "no more than 3", "an"),
+   * at the end of what precedes it. Groups: a cue that makes it a most,
+   * the count (or the article that means one), "of each".
+   */
+  countTail: alternatives,
+  /** A count just after a mention ("digits: 2", "(min 2)"). Groups: the count after a colon or equals sign, else after a cue. */
+  countAfter: alternatives,
+  /** What splits the words before or after a mention into pieces of their own: commas, "but", "and"... */
+  split: alternatives,
+  /** Words about where in the password something goes ("leading", "end"): a rule about spaces there is not about spaces. */
+  edge: alternatives,
+  /** Just before a symbol list, what makes it the exceptions ("any symbol except"). */
+  except: alternatives,
+  /**
+   * A count of kinds: "at least 3 of the following 4", "3 character types".
+   * Groups: the count, "following" or the like, the total, "following"
+   * again, a class word after "of", a class word alone.
+   */
+  choice: alternatives,
+  /** What joins two kinds into a choice of one: "a number or a symbol". */
+  orGap: alternatives,
+  /** "Letters and numbers only" and its synonyms: no symbols, and no spaces unless the text allows them. */
+  onlyAlnum: alternatives,
+  /** The kinds "3 of 4 character types" means when it names none. */
+  usualKinds: z.array(z.enum(COUNT_KINDS)).min(1),
+  /** The order kinds are said in. */
+  saidOrder: choiceKinds,
+  /** The order a choice keeps kinds in when nothing else decides: letters (every password has them), then the cheapest to type. */
+  cheapest: choiceKinds,
+});
+
 /** A language. */
 export const languageSchema = z.strictObject({
   language: languageFileSchema,
@@ -623,6 +737,7 @@ export const languageSchema = z.strictObject({
   grammar: grammarFileSchema,
   swaps: swapsFileSchema,
   commonPasswords: commonPasswordsFileSchema,
+  ruleText: ruleTextFileSchema,
 });
 
 // ---------------------------------------------------------------- the catalogue

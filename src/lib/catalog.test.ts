@@ -13,6 +13,7 @@ import { comforts, isListWord, isMadeUpNoun, keyRolls, madeUpNouns, pools, shape
 import { isFarShift, letterRows, lookupKey, rollRows } from './keyboard';
 import { rawBits } from './strength';
 import { twoLetter } from './language';
+import { parseRuleText } from './ruleText';
 import { normalizeSentence, smallWords } from './text';
 import { fieldLabels } from './validation';
 
@@ -215,5 +216,37 @@ describe('the core\'s tables from the catalogue', () => {
     expect(fieldLabels()).toEqual(before.labels);
     expect(fieldNamed('max-length')!.kind).toEqual(before.maxLength);
     expect(typingModes().map((m) => m.label)).toEqual(before.modes);
+  });
+
+  it('read rules text with the installed vocabulary: its cues, abbreviations, list joiners and kinds, and come back with the bundled one', () => {
+    const ruleText = files.ruleText as Catalog['language']['ruleText'];
+    const texts = ['Symbols obligatory', 'Required, esp. digits', 'One of ! oder @', 'At least 2 ziffern'];
+    const before = texts.map((t) => parseRuleText(t).rules);
+    expect(before).toEqual([{}, {}, {}, {}]);
+    useCatalog(
+      loadCatalog({
+        ...BUNDLED_PARTS,
+        language: {
+          folder: 'languages/xx',
+          files: {
+            ...files,
+            ruleText: {
+              ...ruleText,
+              cues: { ...ruleText.cues, required: [...ruleText.cues.required, 'obligatory'] },
+              abbreviations: [...ruleText.abbreviations, 'esp'],
+              listJoiners: [...ruleText.listJoiners, 'oder'],
+              kinds: { ...ruleText.kinds, digit: String(ruleText.kinds.digit).replace('digits?', 'digits?|ziffern') },
+            },
+          },
+        },
+      }),
+    );
+    expect(parseRuleText('Symbols obligatory').rules).toEqual({ minSymbols: 1 });
+    expect(parseRuleText('Required, esp. digits').rules).toEqual({ minDigits: 1 }); // the full stop no longer ends the rule
+    expect(parseRuleText('One of ! oder @')).toMatchObject({ rules: { minSymbols: 1, allowedSymbols: '!@' }, understood: ['a symbol from !@'] });
+    expect(parseRuleText('At least 2 ziffern').rules).toEqual({ minDigits: 2 });
+
+    useCatalog(bundled());
+    expect(texts.map((t) => parseRuleText(t).rules)).toEqual(before);
   });
 });

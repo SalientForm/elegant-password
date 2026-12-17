@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import commonPasswords from './languages/en/common-passwords.json';
 import grammar from './languages/en/grammar.json';
 import language from './languages/en/language.json';
+import ruleText from './languages/en/rule-text.json';
 import swaps from './languages/en/swaps.json';
 import layout from './layouts/us-qwerty/layout.json';
 import typing from './layouts/us-qwerty/typing.json';
@@ -301,6 +302,57 @@ describe('a catalogue that fails its check', () => {
   it('names preset symbols the layout has no key for', () => {
     const e = failure(withFile('shared', 'presets', { ...presets, requirementFields: { ...presets.requirementFields, allowedSymbols: { ...presets.requirementFields.allowedSymbols, default: '!@€' } } }));
     expect(e.problems).toEqual([{ file: 'shared/presets.json', path: 'requirementFields.allowedSymbols.default', message: '"€" is not one of layouts/us-qwerty\'s symbols' }]);
+  });
+
+  it('names a rules-text pattern that does not compile, or names a piece that is not there or names itself', () => {
+    const e = failure(
+      withFile('language', 'ruleText', {
+        ...ruleText,
+        pieces: { ...ruleText.pieces, loop: '(?:a|{again})', again: '{loop}' },
+        kinds: { ...ruleText.kinds, symbol: '\\b(?:symbols?' },
+        edge: '\\b{edgeWords}\\b',
+        noise: ['[base'],
+      }),
+    );
+    expect(e.problems.map((p) => `${p.path}: ${p.message}`)).toEqual([
+      'pieces.loop: the piece {loop} names itself (loop -> again -> loop)',
+      'pieces.again: the piece {again} names itself (again -> loop -> again)',
+      'noise[0]: Invalid regular expression: /[base/: Unterminated character class',
+      'kinds.symbol: Invalid regular expression: /\\b(?:symbols?/: Unterminated group',
+      `edge: {edgeWords} names no piece: the pieces are ${[...Object.keys(ruleText.pieces), 'loop', 'again'].join(', ')}`,
+    ]);
+    expect(e.file).toBe('languages/en/rule-text.json');
+  });
+
+  it('names a rules-text pattern that captures other groups than the reader takes, and orders of kinds that leave one out or name one twice', () => {
+    const [first, ...rest] = ruleText.lengths.patterns;
+    const e = failure(
+      withFile('language', 'ruleText', {
+        ...ruleText,
+        lengths: { ...ruleText.lengths, patterns: [{ ...first, reads: 'range' }, ...rest] },
+        cues: { ...ruleText.cues, required: [...ruleText.cues.required, '(obligatory)'] },
+        countTail: '\\b(an?|\\d{1,3})\\b',
+        saidOrder: ['letter', 'upper', 'lower', 'digit', 'digit'],
+      }),
+    );
+    expect(e.problems.map((p) => `${p.path}: ${p.message}`)).toEqual([
+      'lengths.patterns[0].pattern: the pattern captures 1 group; the reader takes 2 from it',
+      `cues.required[${ruleText.cues.required.length}]: the pattern captures 1 group; the reader takes 0 from it`,
+      'countTail: the pattern captures 1 group; the reader takes 3 from it',
+      'saidOrder[4]: "digit" is listed twice',
+      'saidOrder: "symbol" is missing: the order has every kind a choice can be among',
+    ]);
+  });
+
+  it('names rules-text vocabulary the schema does not know: a length reading, a kind of mention, a key', () => {
+    const [first, ...rest] = ruleText.lengths.patterns;
+    const e = failure(withFile('language', 'ruleText', { ...ruleText, lengths: { ...ruleText.lengths, patterns: [{ ...first, reads: 'twice' }, ...rest] }, kinds: { ...ruleText.kinds, emoji: 'emoji' }, flags: 'g' }));
+    expect(e.problems.map((p) => [p.file, p.path])).toEqual([
+      ['languages/en/rule-text.json', 'lengths.patterns[0].reads'],
+      ['languages/en/rule-text.json', 'kinds'],
+      ['languages/en/rule-text.json', ''],
+    ]);
+    expect(failure(withFile('language', 'ruleText', { ...ruleText, listJoiners: ['Or '] })).problems[0]).toMatchObject({ path: 'listJoiners[0]' });
   });
 
   it('names a part that is missing', () => {

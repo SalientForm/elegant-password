@@ -7,11 +7,13 @@
 import commonPasswords from './languages/en/common-passwords.json';
 import grammar from './languages/en/grammar.json';
 import language from './languages/en/language.json';
+import ruleText from './languages/en/rule-text.json';
 import words from './languages/en/words.json';
 import layout from './layouts/us-qwerty/layout.json';
 import typing from './layouts/us-qwerty/typing.json';
 import swaps from './languages/en/swaps.json';
-import { APP_MODE_IDS, COMFORTS, LENGTH_TAGS, PART_SCHEMAS, SHRINK_STYLES, SORT_ORDERS, TYPING_MODE_IDS, WORD_LISTS, type Catalog, type PartName } from './schema';
+import { expandPattern, type Alternatives } from './patterns';
+import { APP_MODE_IDS, CHOICE_KINDS, COMFORTS, LENGTH_TAGS, PART_SCHEMAS, SHRINK_STYLES, SORT_ORDERS, TYPING_MODE_IDS, WORD_LISTS, type Catalog, type PartName } from './schema';
 import limits from './shared/limits.json';
 import measures from './shared/measures.json';
 import presets from './shared/presets.json';
@@ -204,6 +206,56 @@ function grammarProblems({ language, grammar }: Catalog['language'], folder: str
   if (min < 1) at('numberRange.min', 'a number starts at 1: it never starts with 0');
   if (min > max) at('numberRange', `the lowest, ${min}, is above the highest, ${max}`);
   if (String(max).length > grammar.maxDigits) at('numberRange.max', `${max} has more than maxDigits (${grammar.maxDigits}) digits`);
+  return problems;
+}
+
+/** How many groups a compiled pattern captures. */
+const groupsIn = (re: RegExp) => new RegExp(`${re.source}|`).exec('')!.length - 1;
+
+/**
+ * A language's rules-text vocabulary checked: every pattern, its pieces put
+ * in (patterns.ts), compiles; each captures the groups the reader takes
+ * from it (a length pattern its numbers, one or two for a range; a cue
+ * none, as the reader groups each polarity's cues itself); and the orders
+ * of kinds name each kind once, the said and the cheapest orders every one.
+ */
+function ruleTextProblems({ ruleText }: Catalog['language'], folder: string): CatalogProblem[] {
+  const problems: CatalogProblem[] = [];
+  const at = (path: string, message: string) => problems.push({ file: fileOf(folder, 'ruleText'), path, message });
+  const compiled = (path: string, pattern: Alternatives, groups?: number) => {
+    let re: RegExp;
+    try {
+      re = new RegExp(expandPattern(pattern, ruleText.pieces));
+    } catch (e) {
+      at(path, (e as Error).message);
+      return;
+    }
+    const found = groupsIn(re);
+    if (groups !== undefined && found !== groups) at(path, `the pattern captures ${found} group${found === 1 ? '' : 's'}; the reader takes ${groups} from it`);
+  };
+  for (const name of Object.keys(ruleText.pieces)) compiled(`pieces.${name}`, `{${name}}`);
+  ruleText.noise.forEach((p, i) => compiled(`noise[${i}]`, p));
+  compiled('listCue', ruleText.listCue);
+  compiled('exampleCue', ruleText.exampleCue);
+  const { lengths } = ruleText;
+  compiled('lengths.aboutLength', lengths.aboutLength);
+  compiled('lengths.namesLength', lengths.namesLength);
+  lengths.patterns.forEach((p, i) => compiled(`lengths.patterns[${i}].pattern`, p.pattern, p.reads === 'range' ? 2 : 1));
+  compiled('lengths.bare', lengths.bare, 1);
+  for (const [kind, p] of Object.entries(ruleText.kinds)) compiled(`kinds.${kind}`, p);
+  for (const [polarity, cues] of Object.entries(ruleText.cues)) cues.forEach((p, i) => compiled(`cues.${polarity}[${i}]`, p, 0));
+  compiled('countTail', ruleText.countTail, 3);
+  compiled('countAfter', ruleText.countAfter, 2);
+  for (const key of ['split', 'edge', 'except', 'orGap', 'onlyAlnum'] as const) compiled(key, ruleText[key]);
+  compiled('choice', ruleText.choice, 6);
+  for (const key of ['usualKinds', 'saidOrder', 'cheapest'] as const) {
+    const kinds: readonly string[] = ruleText[key];
+    kinds.forEach((k, i) => kinds.indexOf(k) !== i && at(`${key}[${i}]`, `"${k}" is listed twice`));
+    if (key !== 'usualKinds') {
+      const missing = CHOICE_KINDS.filter((k) => !kinds.includes(k));
+      if (missing.length) at(key, `${missing.map((k) => `"${k}"`).join(' and ')} ${missing.length === 1 ? 'is' : 'are'} missing: the order has every kind a choice can be among`);
+    }
+  }
   return problems;
 }
 
@@ -461,6 +513,7 @@ function crossProblems(catalog: Catalog, parts: CatalogParts): CatalogProblem[] 
     ...(layoutFound.length ? [] : presetsOnLayout(catalog, parts)),
     ...swapProblems(catalog.language, parts.language.folder),
     ...swapsOnLayout(catalog, parts),
+    ...ruleTextProblems(catalog.language, parts.language.folder),
   ];
 }
 
@@ -493,7 +546,7 @@ export function loadCatalog(parts: CatalogParts): Catalog {
 export const BUNDLED_PARTS: CatalogParts = {
   shared: { folder: 'shared', files: { limits, presets, scoring, measures } },
   layout: { folder: 'layouts/us-qwerty', files: { layout, typing } },
-  language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords } },
+  language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords, ruleText } },
 };
 
 let built: Catalog | undefined;

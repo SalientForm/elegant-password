@@ -6,8 +6,8 @@ change wherever English or QWERTY is assumed. "Config" already means the user's 
 which say *which* preset or swap a user chose; the catalogue says what the presets and swaps *are*.
 
 The data moves in phase by phase (EP-M2.1, `docs/plans/2026-12-17-configuration-library-plan.md`). Today it holds the
-schema, the loader and the three parts: the language's words and lexicons, its grammar, its swap sets and its common
-passwords, the keyboard layout with its typing figures, and the shared presets, scoring tables, measures and limits.
+schema, the loader and the three parts: the language's words and lexicons, its grammar, its swap sets, its common
+passwords and its rules-text vocabulary, the keyboard layout with its typing figures, and the shared presets, scoring tables, measures and limits.
 
 ## Parts
 
@@ -18,7 +18,7 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
 | --- | --- | --- |
 | `shared/` | Data that is the same in every language: limits, presets, scoring tables, measures | `limits.json`, `presets.json`, `scoring.json`, `measures.json` (below) |
 | `layouts/<id>/` | A keyboard layout | `layout.json`, `typing.json` (below) |
-| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `grammar.json`, `swaps.json`, `common-passwords.json` (below) |
+| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `grammar.json`, `swaps.json`, `common-passwords.json`, `rule-text.json` (below) |
 
 ### shared/
 
@@ -119,6 +119,8 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
   `endPreference`, the closing marks a sentence's plan prefers (`.`, `!`, `?`), each in order of preference.
 - `common-passwords.json`: the 10,001 most common passwords, most common first, and their `source`. It is written by
   `pnpm common:passwords` (`scripts/commonPasswords.mjs`) from SecLists' `10k-most-common.txt`; never edit it by hand.
+- `rule-text.json`: the vocabulary the rules-text reader (`src/lib/ruleText.ts`) reads a site's pasted rules with
+  (below).
 
 Seeded draws index into the lists, so their order is part of the data: a word moved changes every password drawn after
 it.
@@ -172,6 +174,58 @@ checked by the swap manager, which allows any keyboard character in `to`.
 Order matters here as in the word lists: seeded draws index into the built-in mappings, set by set, and ties between
 ease swaps go to the rule listed first.
 
+### The rules-text vocabulary
+
+`rule-text.json` holds every word and pattern the reader matches; the reader keeps the order it reads in (the
+language's hooks, spec §5.6). By the time a pattern runs, the text is plain lowercase ASCII, one rule to a line, with
+number words made figures (`language.json`'s `ruleNumberWords`), so the patterns are written for that:
+
+- what normalising rewrites: `abbreviations` whose full stop ends no sentence (`e.g.` reads `eg`), `signs` read as
+  words (`≥` is `at least`), `classRanges` that name a kind standing alone (`A-Z` is `uppercase`; read before the
+  text is lowercased) and `noise`, words that would be misread ("base 10 digits" is not ten of them);
+- symbol lists: the `listJoiners` that may join their symbols ("! or @"), the `listCue` that makes two symbols a list
+  rather than punctuation, and the `exampleCue` that makes a list examples ("such as !@#") rather than the set;
+- `lengths`: the length patterns, read in order, each with what its numbers say (`reads`: `exactly`, `range`, `min`,
+  `above`, `max`, `below`) and whether it needs a clause about length (`needs`: `aboutLength`, or `namesLength` for a
+  bare range such as "Length: 8-64"), and `bare`, a number of characters with no cue (a minimum);
+- `kinds`: how each kind of character is mentioned (`symbol`, `upper`, `lower`, `digit`, `space`, `letter`). `space`
+  leaves out "blank" alone: "cannot be blank" is about empty fields;
+- `cues`: the words that give a mention its meaning, by polarity, in the order they are tried where two start at one
+  place: `optional`, `ignored` (no cue at all: "no fewer than" is a length), `ruledOut`, `allowed`, `required`;
+- the patterns around a mention: `countTail` and `countAfter` (a count before or after it), `split` (what cuts the
+  words around it into pieces), `edge` ("leading", "end": a rule about spaces there is not about spaces), `except`
+  ("any symbol except"), `choice` ("at least 3 of the following 4"), `orGap` ("a number or a symbol") and `onlyAlnum`
+  ("letters and numbers only");
+- the orders of kinds: `usualKinds` (what "3 of 4 character types" means when it names none), `saidOrder` (the order
+  kinds are said in) and `cheapest` (the order a choice keeps them in: letters, then the cheapest to type).
+
+Patterns are regular-expression sources (in JSON, every backslash doubled), with two additions (`patterns.ts`), so a
+long pattern reads as what it says and shared parts are written once:
+
+| Written | Means |
+| --- | --- |
+| `{minCue}` | the piece `minCue` from `pieces`, put in where it is named; a piece may name others, never itself |
+| `["at least", "minimum"]` as a pattern | alternatives: the pattern is `at least\|minimum` |
+| `["at least", "minimum"]` as a piece | the same, put in as one group, `(?:at least\|minimum)`, so its alternatives never reach past it |
+
+A placeholder is a name in braces starting with a letter, so a count such as `\\d{1,3}` is never one. The pieces are
+expanded when the catalogue is compiled, so the patterns the reader runs are exactly the ones written out in full;
+nothing is composed in code but what the code itself adds: the word boundaries round each polarity's cues, the `g`
+flag where every match is read or replaced, and the patterns built from word lists (`abbreviations`, `signs`,
+`classRanges`, `listJoiners`, and `language.json`'s number words), each word matched as itself.
+
+There are no flags in the file: whether a pattern is global is how the reader uses it (every match, or the first,
+or a test), and a `g` on a pattern it tests would make the test remember where it stopped. The groups a pattern
+captures are the reader's to read, so the loader counts them: a length pattern captures its numbers (one, or two for
+a range), `bare` one, `countTail` three (a cue that makes it a most, the count, "of each"), `countAfter` two (the count
+after a colon or after a cue), `choice` six (the count, "following", the total, "following" again, a class word after
+"of", a class word alone), and a cue none.
+
+Symbols are not vocabulary. The characters a symbol list is made of are ASCII's punctuation, all the normalised text
+has; they are the same in every language and are not the layout's (a layout's symbols past ASCII never reach the
+reader), so their character classes stay in the reader (`ruleText.ts`), as do the quotes and brackets round a list,
+the bullets and list markers, and the punctuation that ends a clause.
+
 ## Files
 
 - `schema.ts`: one zod schema per file, grouped by part, and the `Catalog` type. Every object is strict: a key the
@@ -179,6 +233,8 @@ ease swaps go to the rule listed first.
   `common-passwords.json`.
 - `swapRules.ts`: the swap notation's reader (`parseRule`, `parseRules`), shared by the loader's check and the swap
   manager (`src/lib/swaps.ts`).
+- `patterns.ts`: how the rules-text vocabulary's patterns are written (`expandPattern`: pieces and alternatives),
+  shared by the loader's check and the rules-text reader (`src/lib/ruleText.ts`).
 - `load.ts`:
   - `loadCatalog(parts)` checks each part's files with its schema, then the files against each other, and returns the
     catalogue frozen. A language's words, small words and vowels must be spelled in its alphabet, each list word must
@@ -197,11 +253,13 @@ ease swaps go to the rule listed first.
     the strength presets weakest first, the first site preset stating no rules, a profile's strength an existing
     preset, each order's tie-breakers the other orders; each rubric's weights adding up to 100 and its own readings
     of criteria it weighs, cut-points in order, green above yellow, memorability's weights adding up to 1. Across the
-    parts, every swap's `to` is on the layout, and so are the presets' symbols;
+    parts, every swap's `to` is on the layout, and so are the presets' symbols. The rules-text vocabulary: every pattern,
+    its pieces put in, compiles, no piece names one that is not there or itself, each pattern captures the groups
+    the reader takes from it, and the orders of kinds name each kind once, the said and cheapest orders every one;
   - a failure throws a `CatalogError` naming each problem's file and path (`languages/en/language.json at locale`);
   - `bundled()` is the English catalogue, built once.
 - `load.test.ts`: the bundled catalogue passes; broken ones fail with their file and path, the swap sets', the
-  layout's, the grammar's, the presets', the limits' and the scoring tables' included.
+  layout's, the grammar's, the presets', the limits', the scoring tables' and the rules-text vocabulary's included.
 - `words.test.ts`: the English word lists hold only lowercase words of 3-8 letters, once each, and a broken list fails.
 
 ## How it is read
@@ -236,4 +294,6 @@ ease swaps go to the rule listed first.
 Once the data has moved in: copy `languages/en/` (or `layouts/us-qwerty/`) to a folder of its own, translate or
 re-map every file, and load it with `loadCatalog` in place of the bundled part. The schema checks each file; the
 cross-checks in `load.ts` check the parts against each other. A language whose algorithms differ from English (the
-two-letter shape, the rules-text reader) needs hooks of its own in `src/lib/language.ts`, named by `hooks`, and their id in `schema.ts`'s `LANGUAGE_HOOKS`.
+two-letter shape, the order the rules-text reader reads in) needs hooks of its own, named by `hooks`: in
+`src/lib/language.ts`, a rules reader in `src/lib/ruleText.ts`'s `READERS`, and their id in `schema.ts`'s
+`LANGUAGE_HOOKS`.

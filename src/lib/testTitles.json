@@ -2142,6 +2142,18 @@
       },
       {
         "kind": "test",
+        "title": "names a rules-text pattern that does not compile, or names a piece that is not there or names itself"
+      },
+      {
+        "kind": "test",
+        "title": "names a rules-text pattern that captures other groups than the reader takes, and orders of kinds that leave one out or name one twice"
+      },
+      {
+        "kind": "test",
+        "title": "names rules-text vocabulary the schema does not know: a length reading, a kind of mention, a key"
+      },
+      {
+        "kind": "test",
         "title": "names a part that is missing"
       }
     ]
@@ -4335,6 +4347,10 @@
       {
         "kind": "test",
         "title": "follow other presets and limits: the defaults, the field table, the labels and the typing modes, and come back with the bundled ones"
+      },
+      {
+        "kind": "test",
+        "title": "read rules text with the installed vocabulary: its cues, abbreviations, list joiners and kinds, and come back with the bundled one"
       }
     ]
   },

@@ -22,8 +22,17 @@
 // are per-kind minimums. It is kept by requiring that many of the kinds
 // listed, the ones already met first and then the cheapest to type, and
 // the line says what was asked and what was kept; never all of them.
+//
+// The words and patterns it reads with are the language's vocabulary,
+// languages/<code>/rule-text.json, compiled once for each catalogue
+// (`vocabulary`); what is here is the order it reads in, English's rules
+// reader (spec §5.6). Symbols are not vocabulary: the text is plain ASCII
+// by the time they are looked for, and ASCII's symbols are the same in
+// every language, so the character classes of symbol lists stay here.
 
-import { derived, limits } from './catalog';
+import { MENTION_KINDS, type CHOICE_KINDS, type COUNT_KINDS, type CUE_POLARITIES, type LANGUAGE_HOOKS, type LENGTH_READINGS } from '../catalog/schema';
+import { expandPattern, joined, type Alternatives } from '../catalog/patterns';
+import { catalog, derived, limits } from './catalog';
 import type { Requirements } from './generate';
 import { settleRules, type RuleFields, type RuleKey } from './sitePresets';
 import { wordList } from './text';
@@ -55,10 +64,11 @@ export interface ParsedRules {
 
 type Polarity = { kind: 'req'; n: number; each?: boolean } | { kind: 'max'; n: number } | { kind: 'neg' | 'opt' | 'allow' };
 /** The kinds with a count of their own. */
-type CountKind = 'upper' | 'lower' | 'digit' | 'symbol';
+type CountKind = (typeof COUNT_KINDS)[number];
 /** The kinds a choice can be among: the counted ones, and letters, which every password has. */
-type ChoiceKind = CountKind | 'letter';
-type Kind = ChoiceKind | 'space' | 'list';
+type ChoiceKind = (typeof CHOICE_KINDS)[number];
+/** The kinds a mention can be of: a lifted symbol list, or a kind the vocabulary names (schema.ts's MENTION_KINDS). */
+type Kind = (typeof MENTION_KINDS)[number] | 'list';
 
 interface SymbolList {
   chars: string;
@@ -94,40 +104,108 @@ interface ChoiceDraft extends Choice {
   mentions: Mention[];
 }
 
-// ---------------------------------------------------------------- normalising
+// ----------------------------------------------------------------- vocabulary
+
+type LengthReading = (typeof LENGTH_READINGS)[number];
+
+/** What each length reading records of its numbers. */
+const READINGS: Record<LengthReading, (n: number[], l: Lengths) => void> = {
+  exactly: ([n], l) => (l.mins.push(n!), l.maxes.push(n!)),
+  range: ([a, b], l) => (l.mins.push(a!), l.maxes.push(b!)),
+  min: ([n], l) => l.mins.push(n!),
+  above: ([n], l) => l.mins.push(n! + 1),
+  max: ([n], l) => l.maxes.push(n!),
+  below: ([n], l) => l.maxes.push(n! - 1),
+};
+
+/** The polarity each kind of cue gives, in the order they are tried where two start at one place; `none` is no cue at all. */
+const CUE_ORDER = [
+  ['optional', 'opt'],
+  ['ignored', 'none'],
+  ['ruledOut', 'neg'],
+  ['allowed', 'allow'],
+  ['required', 'req'],
+] as const satisfies readonly (readonly [(typeof CUE_POLARITIES)[number], string])[];
+
+/** Text matched as itself in a pattern: "e.g" is "e\\.g". */
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A symbol in a symbol list: the ASCII punctuation, all the normalised text has. */
+const SYMBOL_CLASS = '[!-/:-@[-`{-~]';
+const SYMBOL_CHAR = new RegExp(`^${SYMBOL_CLASS}$`);
+const CLOSERS: Record<string, string> = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
+
+/** The vocabulary compiled: what the reader reads with, passed down from readRules to each step. */
+type Vocabulary = ReturnType<typeof vocabulary>;
 
 /**
- * The language's number words as the rules text spells them (language.json):
- * their values, a tens word joined to a unit ("twenty-one", "forty five"),
- * and any one alone.
+ * The installed language's vocabulary (rule-text.json, with language.json's
+ * rule number words), compiled once for each catalogue. Each pattern takes
+ * the flags its matching needs: `g` where every match is read or replaced.
  */
-const numberWords = () =>
-  derived('ruleText.numberWords', ({ language: { language: l } }) => ({
-    values: l.ruleNumberWords,
-    joined: new RegExp(`\\b(${l.tens.join('|')})[\\s-](${l.units.join('|')})\\b`, 'g'),
-    alone: new RegExp(`\\b(${Object.keys(l.ruleNumberWords).join('|')})\\b`, 'g'),
-  }));
+const vocabulary = () =>
+  derived('ruleText.vocabulary', ({ language: { language: l, ruleText: v } }) => {
+    const re = (pattern: Alternatives, flags = '') => new RegExp(expandPattern(pattern, v.pieces), flags);
+    const joiners = v.listJoiners.map(literal).join('|');
+    return {
+      numbers: {
+        values: l.ruleNumberWords,
+        // A tens word joined to a unit ("twenty-one", "forty five"), and any one alone.
+        joined: new RegExp(`\\b(${l.tens.join('|')})[\\s-](${l.units.join('|')})\\b`, 'g'),
+        alone: new RegExp(`\\b(${Object.keys(l.ruleNumberWords).join('|')})\\b`, 'g'),
+      },
+      classRanges: Object.entries(v.classRanges).map(([range, word]) => [new RegExp(`\\[${literal(range)}\\]|(?<![\\w-])${literal(range)}(?![\\w-])`, 'g'), ` ${word}`] as const),
+      signs: Object.entries(v.signs).map(([sign, words]) => [new RegExp(literal(sign), 'g'), ` ${words} `] as const),
+      abbreviations: new RegExp(`\\b(${v.abbreviations.map(literal).join('|')})\\.`, 'g'),
+      noise: v.noise.map((p) => re(p, 'g')),
+      // Symbols standing alone on one line, which the joiners may join: "!@#$%", "! @ # $", "! or @". By now the only white space is spaces and line ends.
+      symbolRun: new RegExp(`(?<!\\S)${SYMBOL_CLASS}+(?: +(?:(?:${joiners}) +)*${SYMBOL_CLASS}+)*(?!\\S)`, 'g'),
+      joiners: new Set(v.listJoiners),
+      listCue: re(v.listCue),
+      exampleCue: re(v.exampleCue),
+      aboutLength: re(v.lengths.aboutLength),
+      namesLength: re(v.lengths.namesLength),
+      lengths: v.lengths.patterns.map((p) => ({ re: re(p.pattern, 'g'), record: READINGS[p.reads], needs: p.needs })),
+      bare: re(v.lengths.bare, 'g'),
+      // The lifted lists' placeholders first, then each kind in the order of MENTION_KINDS.
+      kinds: [['list', /«l(\d+)»/g] as const, ...MENTION_KINDS.map((kind) => [kind, re(v.kinds[kind], 'g')] as const)] as (readonly [Kind, RegExp])[],
+      cue: new RegExp(CUE_ORDER.map(([key]) => `\\b(${joined(v.cues[key])})\\b`).join('|'), 'g'),
+      countTail: re(v.countTail),
+      countAfter: re(v.countAfter),
+      split: re(v.split),
+      edge: re(v.edge),
+      except: re(v.except),
+      choice: re(v.choice),
+      orGap: re(v.orGap),
+      onlyAlnum: re(v.onlyAlnum, 'g'),
+      // Plain arrays, not the catalogue's frozen ones: they are read in the hot path.
+      usualKinds: [...v.usualKinds],
+      saidOrder: [...v.saidOrder],
+      cheapest: [...v.cheapest],
+    };
+  });
+
+// ---------------------------------------------------------------- normalising
 
 /** Plain lowercase ASCII, one rule per line: dashes, quotes, bullets and number words all made regular. */
-function normalise(text: string): string {
-  const numbers = numberWords();
-  return text
+function normalise(text: string, v: Vocabulary): string {
+  const { numbers } = v;
+  let t = text
     .normalize('NFKC') // full-width "！" and friends become ASCII
     .replace(/\r\n?/g, '\n')
     .replace(/[‘’‚′]/g, "'")
     .replace(/[“”„″]/g, '"')
-    .replace(/[‐-―−]/g, '-')
-    // "A-Z", "a-z" and "0-9" standing alone name a kind; read before lowercasing tells the first two apart.
-    .replace(/\[A-Z\]|(?<![\w-])A-Z(?![\w-])/g, ' uppercase')
-    .replace(/\[a-z\]|(?<![\w-])a-z(?![\w-])/g, ' lowercase')
-    .replace(/\[0-9\]|(?<![\w-])0-9(?![\w-])/g, ' digits')
-    .replace(/≥/g, ' at least ')
-    .replace(/≤/g, ' at most ')
+    .replace(/[‐-―−]/g, '-');
+  // "A-Z", "a-z" and "0-9" standing alone name a kind; read before lowercasing tells the first two apart.
+  for (const [range, word] of v.classRanges) t = t.replace(range, word);
+  for (const [sign, words] of v.signs) t = t.replace(sign, words); // "≥" reads "at least"
+  t = t
     .replace(/[•‣⁃∙▪▫●○◦✓✔✖✗✘❌✅·]/g, '\n') // bullets and ticks start a rule
     .replace(/[^\x20-\x7E\n]/g, ' ') // anything else outside ASCII is noise to these patterns
     .toLowerCase()
-    .replace(/\b(e\.g|i\.e|etc|min|max|incl|approx)\./g, (_, w: string) => w.replace('.', '')) // abbreviations are not sentence ends: "e.g." reads "eg"
-    .replace(/\bbase[\s-]?10\b/g, ' ') // "base 10 digits" is not ten of them
+    .replace(v.abbreviations, (_, w: string) => w.replace('.', '')); // abbreviations are not sentence ends: "e.g." reads "eg"
+  for (const noise of v.noise) t = t.replace(noise, ' '); // "base 10 digits" is not ten of them
+  return t
     .replace(numbers.joined, (_, t: string, u: string) => String(numbers.values[t]! + numbers.values[u]!))
     .replace(numbers.alone, (w) => String(numbers.values[w]))
     .replace(/^[ \t]*(?:[-*+>]|\d{1,2}[.)]|\(\d{1,2}\))[ \t]+/gm, ''); // list markers: "- ", "* ", "1. ", "(2) "
@@ -135,17 +213,11 @@ function normalise(text: string): string {
 
 // --------------------------------------------------------------- symbol lists
 
-const SYMBOL_CHAR = /^[!-/:-@[-`{-~]$/;
-// Symbols standing alone on one line, which "or" and "and" may join: "!@#$%", "! @ # $", "! or @". By now the only white space is spaces and line ends.
-const SYMBOL_RUN = /(?<!\S)[!-/:-@[-`{-~]+(?: +(?:(?:or|and) +)*[!-/:-@[-`{-~]+)*(?!\S)/g;
-const CLOSERS: Record<string, string> = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
-const LIST_CUE = /symbol|special|character|punctuation|following|allowed|permitted|accepted|include|contain|\b\d+ of\b|such as|\beg\b|like/;
-
 /** Lifts symbol lists out of the text, leaving a placeholder ("«l0»") where each was. */
-function liftSymbolLists(text: string): { text: string; lists: SymbolList[] } {
+function liftSymbolLists(text: string, v: Vocabulary): { text: string; lists: SymbolList[] } {
   const lists: SymbolList[] = [];
   const cuts: { start: number; end: number; index: number }[] = [];
-  for (const run of text.matchAll(SYMBOL_RUN)) {
+  for (const run of text.matchAll(v.symbolRun)) {
     // "Symbols : !@#" starts after the colon; a full stop or comma stuck to the end is the sentence's, not the list's.
     let start = run.index + (/^: +/.exec(run[0])?.[0].length ?? 0);
     let end = run.index + run[0].length - (/\S[.,;:]$/.test(run[0]) ? 1 : 0);
@@ -163,14 +235,14 @@ function liftSymbolLists(text: string): { text: string; lists: SymbolList[] } {
     let parts = text
       .slice(start, end)
       .split(/\s+/)
-      .filter((p) => p && p !== 'or' && p !== 'and');
+      .filter((p) => p && !v.joiners.has(p));
     // "!, @, #" separates with commas; a comma standing alone is a member.
     if (parts.length > 1) parts = parts.map((p) => (p.length > 1 && p.endsWith(',') ? p.slice(0, -1) : p));
     const chars = [...new Set(parts.join(''))].filter((c) => SYMBOL_CHAR.test(c)).join('');
     const nearby = text.slice(Math.max(0, start - 60), start) + ' ' + text.slice(end, end + 30);
-    if (chars.length < 2 || (chars.length === 2 && !LIST_CUE.test(nearby))) continue;
+    if (chars.length < 2 || (chars.length === 2 && !v.listCue.test(nearby))) continue;
     const before = text.slice(Math.max(0, start - 30), start);
-    lists.push({ chars, example: /\b(?:eg|for example|for instance|such as|like|including|includes)\s*[:,]?\s*[([{"']?\s*$/.test(before) });
+    lists.push({ chars, example: v.exampleCue.test(before) });
     cuts.push({ start, end, index: lists.length - 1 });
   }
   let out = text;
@@ -182,46 +254,16 @@ function liftSymbolLists(text: string): { text: string; lists: SymbolList[] } {
 
 type Lengths = Record<'mins' | 'maxes' | 'bare', number[]>;
 
-const N = '(\\d{1,3})';
-const CH = '(?:characters?|chars?|long|in length)';
-// "character types", "character sets", "character classes": a count of classes, not a length.
-const CLASS_WORD = '(?:types?|class(?:es)?|sets?|categor(?:y|ies)|groups?|kinds?)';
-// What may follow a length number: the unit, or the end of the phrase. Never "digits", "of the following" or "character types".
-const AFTER = `(?=\\s*(?:characters?\\b(?!\\s*${CLASS_WORD}\\b)|chars?\\b(?!\\s*${CLASS_WORD}\\b)|long\\b|in length\\b|$|[,:;()]|(?:and|or|but|with|including|includes|containing|that|which)\\b))`;
-const MIN_CUE = '(?:at least|minimum|min|(?:no|not) (?:fewer|less|shorter) than)';
-const MAX_CUE =
-  "(?:(?:no|not) (?:more|longer) than|at most|up to|maximum|max|cannot exceed|can't exceed|can not exceed|must not exceed|may not exceed|should not exceed|not to exceed|not exceed|limited to|limit of)";
-const LABEL = '(?:\\s+(?:password\\s+)?(?:length|characters|chars|number of characters))?\\s*(?:is|of|:|=|-)?\\s*';
-
-const LENGTH_PATTERNS: [RegExp, (n: number[], l: Lengths) => void, boolean][] = [
-  // [pattern, record, needs a length word in the clause]
-  [new RegExp(`\\bexactly\\s+${N}\\s*${CH}`, 'g'), ([n], l) => (l.mins.push(n!), l.maxes.push(n!)), false],
-  [new RegExp(`\\b(?:between|from)\\s+${N}\\s*(?:and|to|-)\\s*${N}${AFTER}`, 'g'), ([a, b], l) => (l.mins.push(a!), l.maxes.push(b!)), true],
-  [new RegExp(`\\b${N}\\s*(?:-|to|through)\\s*${N}\\s*${CH}`, 'g'), ([a, b], l) => (l.mins.push(a!), l.maxes.push(b!)), false],
-  [new RegExp(`\\b${MIN_CUE}${LABEL}${N}\\s*(?:-|to)\\s*${N}${AFTER}`, 'g'), ([a, b], l) => (l.mins.push(a!), l.maxes.push(b!)), true],
-  [new RegExp(`\\b${MIN_CUE}${LABEL}(?:at least\\s*)?${N}${AFTER}`, 'g'), ([n], l) => l.mins.push(n!), true],
-  [new RegExp(`(?<!\\bno |\\bnot )\\b(?:longer than|more than|over)\\s+${N}${AFTER}`, 'g'), ([n], l) => l.mins.push(n! + 1), true],
-  [new RegExp(`\\b${N}\\s*(?:\\+|or more|or longer|or greater|and (?:up|above|over))${AFTER}`, 'g'), ([n], l) => l.mins.push(n!), true],
-  [new RegExp(`\\b${N}\\s*${CH}\\s*(?:or more|or longer|minimum|min|at (?:the )?least|and (?:up|above|over))\\b`, 'g'), ([n], l) => l.mins.push(n!), false],
-  [new RegExp(`\\b${MAX_CUE}${LABEL}${N}${AFTER}`, 'g'), ([n], l) => l.maxes.push(n!), true],
-  [new RegExp(`(?<!\\bno |\\bnot )\\b(?:fewer than|less than|shorter than|under)\\s+${N}${AFTER}`, 'g'), ([n], l) => l.maxes.push(n! - 1), true],
-  [new RegExp(`\\b${N}\\s*${CH}\\s*(?:or (?:less|fewer|shorter)|maximum|max|at (?:the )?most)\\b`, 'g'), ([n], l) => l.maxes.push(n!), false],
-  // A range with no unit, where the clause is plainly about length: "Length: 8-64".
-  [new RegExp(`\\b${N}\\s*(?:-|to)\\s*${N}${AFTER}`, 'g'), ([a, b], l) => (l.mins.push(a!), l.maxes.push(b!)), true],
-];
-const BARE = new RegExp(`\\b(\\d{1,3})\\s*(?:characters?|chars?)\\b(?!\\s*(?:in a row|consecutive|repeated|identical|sequential|from|of|code|pin|${CLASS_WORD})\\b)`, 'g');
-
 /** What was read, blanked out so it is not read again as something else: the offsets of the rest stay as they were. */
 const blank = (read: string) => ' '.repeat(read.length);
 
 /** Records the lengths a clause states and blanks them out, so their numbers are not read again as counts. */
-function readLengths(clause: string, l: Lengths): string {
-  const aboutLength = /\b(?:characters?|chars?|length|long)\b/.test(clause);
-  const rangeOk = /\b(?:length|long)\b/.test(clause);
+function readLengths(clause: string, l: Lengths, v: Vocabulary): string {
+  // A pattern that needs the clause to be about length, or to name it ("0-9" in a list of digits is not a length), is tried only then.
+  const about = { aboutLength: v.aboutLength.test(clause), namesLength: v.namesLength.test(clause) };
   let c = clause;
-  for (const [i, [re, record, needsWord]] of LENGTH_PATTERNS.entries()) {
-    if (needsWord && !aboutLength) continue;
-    if (i === LENGTH_PATTERNS.length - 1 && !rangeOk) continue; // "0-9" in a list of digits is not a length
+  for (const { re, record, needs } of v.lengths) {
+    if (needs && !about[needs]) continue;
     c = c.replace(re, (m, ...groups: unknown[]) => {
       const nums = groups.filter((g): g is string => typeof g === 'string' && /^\d+$/.test(g)).map(Number);
       if (nums.length === 2 && !(nums[0]! >= 1 && nums[1]! > nums[0]!)) return m; // "0 through 9" is a set of digits
@@ -230,28 +272,15 @@ function readLengths(clause: string, l: Lengths): string {
       return blank(m);
     });
   }
-  for (const m of c.matchAll(BARE)) l.bare.push(Number(m[1]));
+  for (const m of c.matchAll(v.bare)) l.bare.push(Number(m[1]));
   return c;
 }
 
 // ------------------------------------------------------------------- mentions
 
-const KINDS: [Kind, RegExp][] = [
-  ['list', /«l(\d+)»/g],
-  [
-    'symbol',
-    /\b(?:special(?:\s+(?:characters?|chars?|symbols?|keys?))?|symbols?|non[\s-]?alpha[\s-]?numerics?(?:al)?(?:\s+(?:characters?|chars?|symbols?))?|non[\s-]?alphabetic(?:al)?(?:\s+(?:characters?|chars?))?|punctuation(?:\s+(?:marks?|characters?))?)\b/g,
-  ],
-  ['upper', /\b(?:upper(?:[\s-]?case)?(?=\s*(?:and|&|\/|or|,)\s*lower)|upper[\s-]?case|capitals?|caps|mixed[\s-]?case)(?:\s+(?:letters?|characters?|chars?|alphabets?|alphabetic characters?))?\b/g],
-  ['lower', /\b(?:lower(?=\s*(?:and|&|\/|or|,)\s*upper)|lower[\s-]?case(?:\s+(?:letters?|characters?|chars?|alphabets?))?|small letters?)\b/g],
-  ['digit', /\b(?:digits?|numbers?\b(?!\s+of\b)|numerals?|numeric(?:al)?(?:\s+(?:characters?|chars?|digits?|values?))?)\b/g],
-  ['space', /\b(?:white[\s-]?spaces?|blank spaces?|spaces?)\b/g], // not "blank": "cannot be blank" is about empty fields
-  ['letter', /\b(?:letters?|alphabetic(?:al)?(?:\s+characters?)?|alphabets?|alpha[\s-]?numerics?(?:\s+characters?)?)\b/g],
-];
-
-function findMentions(clause: string, lists: SymbolList[]): Mention[] {
+function findMentions(clause: string, lists: SymbolList[], v: Vocabulary): Mention[] {
   const found: Mention[] = [];
-  for (const [kind, re] of KINDS) {
+  for (const [kind, re] of v.kinds) {
     for (const m of clause.matchAll(re)) found.push({ kind, start: m.index, end: m.index + m[0].length, list: kind === 'list' ? lists[Number(m[1])] : undefined });
   }
   // Earliest first; of two that overlap, the longer ("non-alphanumeric" over "alphanumeric").
@@ -261,72 +290,35 @@ function findMentions(clause: string, lists: SymbolList[]): Mention[] {
   return out;
 }
 
-// Cues, in priority order where they share a start: "not required" before "not", "must not" before "must".
-const CUES: ['opt' | 'neg' | 'allow' | 'req' | 'none', string][] = [
-  ['opt', "optional(?:ly)?|not required|not mandatory|not necessary|not needed|(?:do|does|need) not (?:need|have) to|need not|(?:don't|doesn't) (?:need|have) to"],
-  ['none', '(?:no|not) (?:fewer|less|more) than'],
-  [
-    'neg',
-    "(?:must|should|may|can|shall|do|does|will) not(?: (?:contain|include|have|use|be))?|cannot(?: (?:contain|include|have|use|be))?|can't(?: (?:contain|include|have|use|be))?|(?:don't|doesn't)(?: (?:contain|include|have|use))?|not (?:be )?(?:allowed|permitted|accepted|supported|valid)|disallowed|prohibited|forbidden|invalid|excluding|exclude|without|never|avoid(?:ing)?|no",
-  ],
-  ['allow', "allowed|permitted|accepted|acceptable|supported|valid|can(?: (?:contain|include|have|use|be))?|may(?: (?:contain|include|have|use|be))?|recommended|encouraged|suggested|ok|okay"],
-  ['req', 'must(?: (?:contain|include|have|use|be))?|should|shall|requires?|required|requirements?|mandatory|needs?|needed|includes?|including|included|contains?|containing|with|has|have|having|use|using|mix(?:ture)?(?: of)?|combination of|at least|minimum|min|each|plus'],
-];
-const CUE = new RegExp(CUES.map(([, alts]) => `\\b(${alts})\\b`).join('|'), 'g');
-
-function cuesIn(text: string): Polarity[] {
+function cuesIn(text: string, v: Vocabulary): Polarity[] {
   const out: Polarity[] = [];
-  for (const m of text.matchAll(CUE)) {
-    const which = CUES[m.slice(1).findIndex((g) => g !== undefined)]![0];
+  for (const m of text.matchAll(v.cue)) {
+    const which = CUE_ORDER[m.slice(1).findIndex((g) => g !== undefined)]![1];
     if (which === 'none') continue;
     out.push(which === 'req' ? { kind: 'req', n: 1 } : { kind: which });
   }
   return out;
 }
 
-const FILLER = "(?:(?!characters?\\b|chars?\\b|long\\b|with\\b|in\\b|and\\b|or\\b|includ|contain)[a-z'-]+\\s+){0,2}";
-const COUNT_TAIL = new RegExp(`(?:\\b(no more than|not more than|at most|up to|maximum(?: of)?|max)\\s*)?\\b(an?|\\d{1,3})\\b\\s*(?:\\+|or more)?\\s*(of each\\s*:?\\s*)?${FILLER}$`);
-const COUNT_AFTER = /^\s*(?:letters?|characters?|chars?)?\s*(?:(?::|=)\s*(\d{1,3})\b(?!\s*-)|\(?\s*(?:at least|minimum(?:\s+of)?|min)\s*(\d{1,3})\b)/;
-const SPLIT = /,|;|\b(?:but|and|or|nor|while|whereas)\b/;
-const EDGE = /\b(?:leading|trailing|begin|beginning|start|starting|end|ending|first|last)\b/;
-const EXCEPT = /\b(?:other than|except(?: for)?|besides|apart from)\s*$/;
-
 /** What a mention's own words say about it: a count, the nearest cue before it, else the first cue after it. */
-function ownPolarity(before: string, after: string): Polarity | undefined {
-  const piece = before.split(SPLIT).at(-1)!;
-  const count = COUNT_TAIL.exec(piece);
+function ownPolarity(before: string, after: string, v: Vocabulary): Polarity | undefined {
+  const piece = before.split(v.split).at(-1)!;
+  const count = v.countTail.exec(piece);
   if (count) {
     const n = /^\d+$/.test(count[2]!) ? Number(count[2]) : 1;
     if (count[1]) return { kind: 'max', n }; // "at most 2 symbols" sets a limit this app does not model: reported, not kept
     return { kind: 'req', n, ...(count[3] ? { each: true } : {}) };
   }
-  const head = after.split(SPLIT)[0]!;
-  const later = COUNT_AFTER.exec(head);
+  const head = after.split(v.split)[0]!;
+  const later = v.countAfter.exec(head);
   if (later) return { kind: 'req', n: Number(later[1] ?? later[2]) };
-  const following = cuesIn(head)[0];
+  const following = cuesIn(head, v)[0];
   // "Passwords with spaces are not accepted": a "not" or "optional" after outranks a weak cue before.
   if (following && (following.kind === 'neg' || following.kind === 'opt')) return following;
-  return cuesIn(piece).at(-1) ?? following;
+  return cuesIn(piece, v).at(-1) ?? following;
 }
 
 // ------------------------------------------------------------------- choices
-
-const KINDS_WORD = `(?:(?:different|distinct|separate)\\s+)?(?:(?:character|char)\\s+)?${CLASS_WORD}`;
-/**
- * A count of kinds: "at least 3 of the following 4", "any 2 of", "3 out of
- * 4 categories", "3 character types". Never "one of each" (all of them).
- * Groups: the count, the total, a class word, "following" or the like.
- */
-const CHOICE = new RegExp(
-  `\\b(?:(?:at least|a minimum of|minimum of|min|any)\\s+)?(\\d)\\s*(?:\\+|or more)?\\s+(?:(?:out\\s+)?of(?!\\s+each\\b)(?:\\s+(?:the|these|those))?(?:\\s+(following|listed|below))?(?:\\s+(\\d)\\b)?(?:\\s+(following|listed|below))?(?:\\s+(${KINDS_WORD}))?|(${KINDS_WORD}))\\b`,
-);
-/** What joins two kinds into a choice of one: "a number or a symbol", "numbers and/or symbols". */
-const OR_GAP = /^\s*,?\s*(?:either\s+)?(?:and\s*\/\s*)?or\s+(?:(?:at least\s+)?(?:an?|1)\s+)?$/;
-const USUAL_KINDS: ChoiceKind[] = ['upper', 'lower', 'digit', 'symbol'];
-/** The order kinds are said in. */
-const SAID_ORDER: ChoiceKind[] = ['letter', 'upper', 'lower', 'digit', 'symbol'];
-/** The order kinds are kept in when nothing else decides: letters are in every password; then the cheapest to type. */
-const CHEAPEST: ChoiceKind[] = ['letter', 'lower', 'upper', 'digit', 'symbol'];
 
 const choiceKind = (k: Kind): ChoiceKind | undefined => (k === 'list' ? 'symbol' : k === 'space' ? undefined : k);
 
@@ -353,20 +345,6 @@ function addKind(d: ChoiceDraft, m: Mention, pol: Polarity | undefined) {
 
 // --------------------------------------------------------------------- reading
 
-const ONLY_ALNUM = new RegExp(
-  [
-    String.raw`\b(?:only|just)\s+(?:use\s+)?(?:LETTERS\s*(?:,|and|or|&|/|\+)\s*DIGITS|ALNUM)`,
-    String.raw`(?:LETTERS\s*(?:,|and|or|&|/|\+)\s*DIGITS|ALNUM)\s+only`,
-    String.raw`\b(?:must|should|can only|may only)\s+be\s+(?:ALNUM)`,
-    String.raw`\b(?:may|can)\s+only\s+(?:contain|include|use|have)\s+(?:LETTERS\s*(?:,|and|or|&|/)\s*DIGITS|ALNUM)`,
-  ]
-    .join('|')
-    .replace(/LETTERS/g, String.raw`(?:letters?|alphabets?)(?:\s*\([^)]*\))?`)
-    .replace(/DIGITS/g, String.raw`(?:numbers?|digits?|numerals?)(?:\s*\([^)]*\))?`)
-    .replace(/ALNUM/g, String.raw`(?<!non[\s-]?)alpha[\s-]?numerics?(?:\s+characters?)?`),
-  'g',
-);
-
 interface Found {
   req: Partial<Record<CountKind, number>>;
   opt: Set<CountKind>;
@@ -384,37 +362,47 @@ interface Found {
 }
 
 /**
- * What the text says about the site's rules. A text past
- * limits.json's maxRulesTextLength is not read at all: it comes back with nothing
- * but a line in `unsupported` (front ends check first, with
- * rulesTextLengthProblem, and say it better).
+ * What the text says about the site's rules, read by the installed
+ * language's rules reader. A text past limits.json's maxRulesTextLength is
+ * not read at all: it comes back with nothing but a line in `unsupported`
+ * (front ends check first, with rulesTextLengthProblem, and say it better).
  */
 export function parseRuleText(input: string): ParsedRules {
   if (input.length > limits().maxRulesTextLength) {
     return { rules: {}, excludedSymbols: '', understood: [], unsupported: [`a text of ${input.length} characters: this tool reads at most ${limits().maxRulesTextLength}`] };
   }
-  const { text, lists } = liftSymbolLists(normalise(input));
+  return READERS[catalog().language.language.hooks](input);
+}
+
+/**
+ * English's rules reader: the order the text is read in, with the
+ * installed language's vocabulary. A language whose rules are said in
+ * another order adds a reader of its own to READERS.
+ */
+function readRules(input: string): ParsedRules {
+  const v = vocabulary();
+  const { text, lists } = liftSymbolLists(normalise(input, v), v);
   const lengths: Lengths = { mins: [], maxes: [], bare: [] };
   const f: Found = { req: {}, opt: new Set(), ruledOut: new Set(), allowed: [], examples: [], excluded: [], unsupported: [], choices: [] };
   let heading: Polarity | undefined; // from a line such as "Password must contain:"
   let pending: ChoiceDraft | undefined; // a choice whose kinds are the lines under it
   const close = () => {
-    if (pending) settleChoice(pending, f);
+    if (pending) settleChoice(pending, f, v);
     pending = undefined;
   };
 
   for (const raw of text.split(/\n|[.!?;](?=\s|$)/)) {
-    const read = readLengths(raw, lengths);
-    const clause = read.replace(ONLY_ALNUM, blank);
+    const read = readLengths(raw, lengths, v);
+    const clause = read.replace(v.onlyAlnum, blank);
     if (clause !== read) {
       f.ruledOut.add('symbol');
       f.alnumOnly = true;
     }
-    const mentions = findMentions(clause, lists);
+    const mentions = findMentions(clause, lists, v);
     if (!mentions.length) {
       if (raw.trim()) close(); // a line that names no kind ends the list under a choice
-      pending ??= readChoices(clause, raw, [], f);
-      if (raw.trim().endsWith(':')) heading = cuesIn(clause).at(-1);
+      pending ??= readChoices(clause, raw, [], f, v);
+      if (raw.trim().endsWith(':')) heading = cuesIn(clause, v).at(-1);
       continue;
     }
 
@@ -422,12 +410,12 @@ export function parseRuleText(input: string): ParsedRules {
       const before = clause.slice(i ? mentions[i - 1]!.end : 0, m.start);
       const after = clause.slice(m.end, mentions[i + 1]?.start ?? clause.length);
       // "no leading or trailing spaces": passwords here never start or end with one anyway
-      if (m.kind === 'space' && (EDGE.test(before.slice(-40)) || EDGE.test(after.slice(0, 40)))) m.skip = true;
-      else if (m.kind === 'list' && EXCEPT.test(before)) {
+      if (m.kind === 'space' && (v.edge.test(before.slice(-40)) || v.edge.test(after.slice(0, 40)))) m.skip = true;
+      else if (m.kind === 'list' && v.except.test(before)) {
         // "no symbols other than !@#" allows the list; "any symbol except < >" rules it out.
-        const rest = clause.slice(0, m.start).replace(EXCEPT, ' ') + ' ' + clause.slice(m.end);
-        m.pol = cuesIn(rest).some((p) => p.kind === 'neg') ? { kind: 'allow' } : { kind: 'neg' };
-      } else m.pol = ownPolarity(before, after);
+        const rest = clause.slice(0, m.start).replace(v.except, ' ') + ' ' + clause.slice(m.end);
+        m.pol = cuesIn(rest, v).some((p) => p.kind === 'neg') ? { kind: 'allow' } : { kind: 'neg' };
+      } else m.pol = ownPolarity(before, after, v);
     }
     // Mentions with no words of their own take their neighbours' ("uppercase, lowercase and numbers are required").
     const live = mentions.filter((m) => !m.skip);
@@ -435,7 +423,7 @@ export function parseRuleText(input: string): ParsedRules {
       if (m.pol) continue;
       const prev = live.slice(0, i).reverse().find((p) => p.pol)?.pol;
       const next = live.slice(i + 1).find((p) => p.pol)?.pol;
-      const from = prev ?? next ?? cuesIn(clause.slice(0, live[0]!.start)).at(-1) ?? heading;
+      const from = prev ?? next ?? cuesIn(clause.slice(0, live[0]!.start), v).at(-1) ?? heading;
       m.pol = from?.kind === 'req' && !from.each ? { kind: 'req', n: 1 } : from;
     }
 
@@ -449,12 +437,12 @@ export function parseRuleText(input: string): ParsedRules {
       }
       close();
     }
-    pending = readChoices(clause, raw, live, f);
+    pending = readChoices(clause, raw, live, f, v);
     for (const m of live) if (!m.chosen) record(m, hasList, f);
   }
   close();
 
-  return finish(lengths, f);
+  return finish(lengths, f, v);
 }
 
 /**
@@ -464,10 +452,10 @@ export function parseRuleText(input: string): ParsedRules {
  * symbol"). Returns the choice when its kinds are the lines under it
  * ("at least 3 of the following:" then a list).
  */
-function readChoices(clause: string, raw: string, live: Mention[], f: Found): ChoiceDraft | undefined {
+function readChoices(clause: string, raw: string, live: Mention[], f: Found, v: Vocabulary): ChoiceDraft | undefined {
   let opened: ChoiceDraft | undefined;
-  const t = CHOICE.exec(clause);
-  const cue = t && cuesIn(clause.slice(0, t.index)).at(-1);
+  const t = v.choice.exec(clause);
+  const cue = t && cuesIn(clause.slice(0, t.index), v).at(-1);
   if (t && Number(t[1]) >= 1 && cue?.kind !== 'neg' && cue?.kind !== 'opt') {
     const end = t.index + t[0].length;
     const draft: ChoiceDraft = { n: Number(t[1]), total: t[3] ? Number(t[3]) : undefined, named: !!(t[5] ?? t[6]), kinds: new Map(), mentions: [] };
@@ -476,26 +464,26 @@ function readChoices(clause: string, raw: string, live: Mention[], f: Found): Ch
       if (!canChoose(m)) break;
       // Its own words only, never the count of kinds before it: "any 3 of uppercase" is one uppercase letter.
       const before = clause.slice(Math.max(end, live[i - 1]?.end ?? 0), m.start);
-      addKind(draft, m, ownPolarity(before, clause.slice(m.end, live[i + 1]?.start ?? clause.length)));
+      addKind(draft, m, ownPolarity(before, clause.slice(m.end, live[i + 1]?.start ?? clause.length), v));
     }
-    if (draft.kinds.size >= 2) settleChoice(draft, f);
+    if (draft.kinds.size >= 2) settleChoice(draft, f, v);
     else if (draft.kinds.size === 1) {
       // One kind after the count is a count of that kind: "one of !@#$%" is a symbol, "2 of the following symbols: ! @ #" two.
       for (const m of draft.mentions) if (m.pol?.kind === 'req') m.pol = { kind: 'req', n: Math.max(m.pol.n, draft.n) };
     } else if (raw.trim().endsWith(':') || t[2] || t[4]) opened = draft;
-    else if (draft.named) settleChoice(draft, f); // "3 of 4 character types": the usual four
+    else if (draft.named) settleChoice(draft, f, v); // "3 of 4 character types": the usual four
   }
 
   let chain: ChoiceDraft = { n: 1, kinds: new Map(), mentions: [] };
   for (const [i, m] of [...live, undefined].entries()) {
     const prev = live[i - 1];
     const joined =
-      prev && m && !prev.chosen && !m.chosen && prev.pol?.kind === 'req' && m.pol?.kind === 'req' && choiceKind(prev.kind) && choiceKind(m.kind) && OR_GAP.test(clause.slice(prev.end, m.start));
+      prev && m && !prev.chosen && !m.chosen && prev.pol?.kind === 'req' && m.pol?.kind === 'req' && choiceKind(prev.kind) && choiceKind(m.kind) && v.orGap.test(clause.slice(prev.end, m.start));
     if (joined) {
       if (!chain.mentions.length) addKind(chain, prev, prev.pol);
       addKind(chain, m, m.pol);
     } else {
-      if (chain.kinds.size >= 2) settleChoice(chain, f);
+      if (chain.kinds.size >= 2) settleChoice(chain, f, v);
       chain = { n: 1, kinds: new Map(), mentions: [] };
     }
   }
@@ -503,9 +491,9 @@ function readChoices(clause: string, raw: string, live: Mention[], f: Found): Ch
 }
 
 /** Keeps a choice read whole: its kinds, which it alone now speaks for, and the symbols a list among them allows. */
-function settleChoice(d: ChoiceDraft, f: Found) {
+function settleChoice(d: ChoiceDraft, f: Found, { usualKinds }: Vocabulary) {
   if (!d.mentions.length) {
-    if (d.named && (d.total === undefined || d.total === 4)) f.choices.push({ n: d.n, kinds: new Map(USUAL_KINDS.map((k) => [k, 1])) });
+    if (d.named && (d.total === undefined || d.total === usualKinds.length)) f.choices.push({ n: d.n, kinds: new Map(usualKinds.map((k) => [k, 1])) });
     else f.unsupported.push(d.named ? `at least ${d.n} of ${d.total} kinds: the text does not name them` : `at least ${d.n} of the kinds listed: this tool recognised none of them`);
   } else if (d.kinds.size >= 2) {
     // A list inside a choice ("special characters (!@#$%^&*)") is still the set the site accepts; examples only describe the kind.
@@ -545,7 +533,7 @@ const unique = (parts: string[]) => [...new Set(parts.join(''))].join('');
  * choice kept, then the cheapest to type; never one the text rules out. A
  * choice it cannot keep is said, with why, and nothing of it is kept.
  */
-function keepChoices(f: Found): { kept: Partial<Record<CountKind, number>>; lines: string[]; unsupported: string[] } {
+function keepChoices(f: Found, { saidOrder, cheapest }: Vocabulary): { kept: Partial<Record<CountKind, number>>; lines: string[]; unsupported: string[] } {
   const kept: Partial<Record<CountKind, number>> = {};
   const lines: string[] = [];
   const unsupported: string[] = [];
@@ -553,7 +541,7 @@ function keepChoices(f: Found): { kept: Partial<Record<CountKind, number>>; line
   const ruledOut = (k: ChoiceKind) => k !== 'letter' && f.ruledOut.has(k) && !f.req[k];
   const counted = (c: Choice, k: ChoiceKind) => (k === 'letter' ? KIND_WORDS.letter.many : counting(k, c.kinds.get(k)!));
   for (const c of f.choices) {
-    const listed = SAID_ORDER.filter((k) => c.kinds.has(k));
+    const listed = saidOrder.filter((k) => c.kinds.has(k));
     const named = (ks: ChoiceKind[]) => wordList(ks.map((k) => KIND_WORDS[k].listed), 'and');
     const said = c.n === 1 ? wordList(listed.map((k) => (k === 'letter' ? KIND_WORDS.letter.one : counted(c, k))), 'or') : `at least ${c.n} of ${named(listed)}`;
     if (listed.length < c.n) {
@@ -565,17 +553,17 @@ function keepChoices(f: Found): { kept: Partial<Record<CountKind, number>>; line
       unsupported.push(`${said}: the text rules out ${named(listed.filter(ruledOut))}`);
       continue;
     }
-    const chosen = [...open].sort((a, b) => Number(met(b)) - Number(met(a)) || CHEAPEST.indexOf(a) - CHEAPEST.indexOf(b)).slice(0, c.n);
+    const chosen = [...open].sort((a, b) => Number(met(b)) - Number(met(a)) || cheapest.indexOf(a) - cheapest.indexOf(b)).slice(0, c.n);
     // All of them ("2 of the following: uppercase, digits") is no choice: each is required, and said, on its own.
     const into = chosen.length === listed.length ? f.req : kept;
     for (const k of chosen) if (k !== 'letter') into[k] = Math.max(into[k] ?? 0, c.kinds.get(k)!);
     if (into === f.req || chosen.every((k) => k === 'letter')) continue; // met by every password: nothing to keep, nothing to say
-    lines.push(`${said} (kept as ${wordList(SAID_ORDER.filter((k) => chosen.includes(k)).map((k) => counted(c, k)), 'and')})`);
+    lines.push(`${said} (kept as ${wordList(saidOrder.filter((k) => chosen.includes(k)).map((k) => counted(c, k)), 'and')})`);
   }
   return { kept, lines, unsupported };
 }
 
-function finish(l: Lengths, f: Found): ParsedRules {
+function finish(l: Lengths, f: Found, v: Vocabulary): ParsedRules {
   const rules: Partial<RuleFields> = {};
   const understood: string[] = [];
   const unsupported: string[] = [];
@@ -597,7 +585,7 @@ function finish(l: Lengths, f: Found): ParsedRules {
   const note = stated !== max ? ` (a maximum of ${stated} is below the minimum of ${min}, so the minimum stands)` : max !== undefined && max > most ? ` (this tool makes at most ${most})` : '';
   if (min !== undefined || max !== undefined) understood.push(said() + note);
 
-  const choices = keepChoices(f);
+  const choices = keepChoices(f, v);
   unsupported.push(...choices.unsupported);
   // A kind a choice kept is set here and said on the choice's line, not on a line of its own.
   const counted = (key: CountKind) => {
@@ -636,6 +624,15 @@ function finish(l: Lengths, f: Found): ParsedRules {
   }
   return { rules, excludedSymbols: excluded, understood, unsupported: [...new Set([...unsupported, ...f.unsupported])] };
 }
+
+/**
+ * The rules readers, by the language's hooks (language.json's `hooks`):
+ * a language hook (spec §5.6) kept beside its code, not in language.ts,
+ * whose hooks the core's sentence code imports: the reader's types reach
+ * that code (RuleFields, Requirements), and imports never go round in a
+ * circle (src/boundaries.test.ts).
+ */
+const READERS: Readonly<Record<(typeof LANGUAGE_HOOKS)[number], (text: string) => ParsedRules>> = { en: readRules };
 
 // ------------------------------------------------------------------- applying
 

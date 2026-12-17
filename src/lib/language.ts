@@ -7,8 +7,10 @@
 // the catalogue's schema (LANGUAGE_HOOKS), so a language can never name
 // hooks the code does not have.
 //
-// The rules-text reader's control flow (ruleText.ts) becomes a hook when its
-// vocabulary moves into the catalogue (phase 6).
+// The other hook, the rules-text reader's control flow, is kept beside its
+// code in ruleText.ts (READERS), by the same ids: the reader's types reach
+// the sentence code that imports these hooks, and imports never go round
+// in a circle. Its vocabulary is the catalogue's (rule-text.json).
 
 import type { LANGUAGE_HOOKS } from '../catalog/schema';
 import { catalog } from './catalog';

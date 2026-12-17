@@ -100,7 +100,7 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   number and one of !@#$%") and the form fills in, saying what it understood: "8-20 characters, a digit, a symbol from
   !@#$%".
   - The parser (`src/lib/ruleText.ts`) is plain patterns, no network and no model: lengths, "at least N" counts, symbol
-    lists, spaces, "letters and numbers only".
+    lists, spaces, "letters and numbers only". Its vocabulary is the catalogue's `languages/en/rule-text.json`.
   - Whatever the text does not mention stays as it was; text with no rules says so and changes nothing.
   - Anything the new rules would contradict is fixed in what the text did not say, and named ("maximum raised to 40 to
     fit", "separator set to Auto").
@@ -274,7 +274,9 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   mappings, which are on under the user's settings, and the one rule for a swap of the user's own
 - `twists.ts`: exact twist counting, and drawing twists
 - `fromSentence.ts`: fitting, the one engine that makes every password from a sentence, drawn or the user's own
-- `sitePresets.ts`, `ruleText.ts`: site rule presets and the pasted-rules parser
+- `sitePresets.ts`, `ruleText.ts`: site rule presets and the pasted-rules parser. The parser's words and patterns are
+  the catalogue's (`languages/en/rule-text.json`), compiled once for each catalogue; the order it reads in is English's
+  rules reader, a language hook kept in `ruleText.ts` beside its code
 - `modeProfiles.ts`: the options each typing mode fills in (`shared/presets.json`), and what they measure
   (`shared/measures.json`, written by `pnpm measure:modes`)
 - `difficulty.ts`: the difficulty rubric (`shared/scoring.json`)
