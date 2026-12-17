@@ -190,7 +190,7 @@ describe('crack estimates', () => {
 
 describe('made-up nouns', () => {
   it('are at most two key rolls, all lowercase or all caps, and counted exactly', async () => {
-    const { KEY_ROLLS, madeUpNouns } = await import('./grammar');
+    const { keyRolls, madeUpNouns } = await import('./grammar');
     const madeUp = madeUpNouns();
     const { isRoll, lookupKey } = await import('./keyboard');
     expect(madeUp).toContain('ertdfg');
@@ -207,7 +207,7 @@ describe('made-up nouns', () => {
       expect(w === w.toLowerCase() || w === w.toUpperCase(), w).toBe(true);
       expect(rollRuns(w), w).toBeLessThanOrEqual(2);
     }
-    expect(KEY_ROLLS.every((r) => rollRuns(r) === 1)).toBe(true);
+    expect(keyRolls().every((r) => rollRuns(r) === 1)).toBe(true);
 
     const r = generate(req({ madeUp: 2, count: 20 }), { rng: seeded(41) });
     expect(r.plan!.breakdown.filter((b) => b.slot === 'madeUp')).toHaveLength(2);

@@ -6,7 +6,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseRule, parseRules } from '../catalog/swapRules';
 import { bundled, BUNDLED_PARTS, loadCatalog, useCatalog } from './catalog';
-import { lookupKey } from './keyboard';
 import { SLOW_MS } from './pipeline';
 import {
   activeMappings,
@@ -91,13 +90,11 @@ describe('built-in mappings', () => {
     for (const b of builtInMappings()) expect(validateMapping(b.from, b.to), mappingKey(b)).toBeUndefined();
   });
 
-  it('lists its sets in the order they are shown, each mapping with its set\'s kind, every one on the keyboard', () => {
+  it('lists its sets in the order they are shown, each mapping with its set\'s kind', () => {
     expect(builtInSets().flatMap((s) => mappingsOf(s.id))).toEqual(builtInMappings());
     expect(builtInSets().map((s) => s.kind)).toEqual([...new Set(builtInMappings().map((b) => b.kind))]);
     expect(builtInMappings().slice(0, 3)).toEqual([{ from: 'a', to: '@', kind: 'symbol' }, { from: 'at', to: '@', kind: 'symbol' }, { from: 'and', to: '&', kind: 'symbol' }]);
     expect(builtInMappings().at(-1)).toEqual({ from: 'i', to: 'y', kind: 'spelling' });
-    // Until the layout is in the catalogue (phase 3), the loader cannot check this: the core's keyboard does.
-    for (const set of swapSets()) for (const r of set.rules) for (const c of r.to) expect(lookupKey(c), `${set.id}: ${mappingKey(r)}`).toBeDefined();
   });
 
   it('is the same array for a catalogue, so what is kept per list of swaps is kept once', () => {

@@ -6,7 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bundled, BUNDLED_PARTS, catalog, derived, loadCatalog, useCatalog, type Catalog } from './catalog';
 import { commonPasswordCount, commonRank } from './common';
 import { easedText } from './ease';
-import { isListWord, isMadeUpNoun, madeUpNouns, pools } from './grammar';
+import { isListWord, isMadeUpNoun, keyRolls, madeUpNouns, pools } from './grammar';
+import { isFarShift, letterRows, lookupKey, rollRows } from './keyboard';
+import { rawBits } from './strength';
 import { smallWords } from './text';
 
 const { files } = BUNDLED_PARTS.language;
@@ -97,5 +99,36 @@ describe('the core\'s tables from the catalogue', () => {
     useCatalog(bundled());
     expect(isMadeUpNoun(word)).toBe(true);
     expect(easedText('wise')).toBe('wyse');
+  });
+
+  it('follow another layout: its keys, its rows of letters, its reaches and its typing figures', () => {
+    const { layout, typing } = BUNDLED_PARTS.layout.files as { layout: Catalog['layout']['layout']; typing: Catalog['layout']['typing'] };
+    const [numbers, top, home, bottom] = layout.rows;
+    // q and z change places (both under the left pinky), one hand reaches less far holding Shift, and a digit is one of 16.
+    const swapped = loadCatalog({
+      ...BUNDLED_PARTS,
+      layout: {
+        folder: 'layouts/xx',
+        files: {
+          layout: { ...layout, rows: [numbers, { ...top!, base: 'zwertyuiop[]\\', shifted: 'ZWERTYUIOP{}|' }, home, { ...bottom!, base: 'qxcvbnm,./', shifted: 'QXCVBNM<>?' }], oneHandShiftReach: 3 },
+          typing: { ...typing, classSizes: { ...typing.classSizes, digit: 16 } },
+        },
+      },
+    });
+    const bits = rawBits('1234');
+    expect(isFarShift('R')).toBe(false);
+    useCatalog(swapped);
+    expect(lookupKey('q')!.key.y).toBe(3);
+    expect(letterRows()).toEqual(['zwertyuiop', 'asdfghjkl', 'qxcvbnm']);
+    expect(rollRows()[0]).toBe('zwert');
+    expect(keyRolls()).toContain('zwe');
+    expect(keyRolls()).not.toContain('qwe');
+    expect(isFarShift('R')).toBe(true);
+    expect(rawBits('1234')).toBe(4 * Math.log2(16));
+
+    useCatalog(bundled());
+    expect(lookupKey('q')!.key.y).toBe(1);
+    expect(keyRolls()).toContain('qwe');
+    expect(rawBits('1234')).toBe(bits);
   });
 });

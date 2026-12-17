@@ -7,7 +7,7 @@ import { twistOutcomes } from './twists';
 import { builtInMappings, type Mapping } from './swaps';
 import { initialsOf, pools } from './grammar';
 import { seeded } from './testRandom';
-import { lookupKey, OFF_MODEL_PRESS, pressFor } from './keyboard';
+import { lookupKey, offModelPress, pressFor } from './keyboard';
 
 const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, ...over });
 
@@ -332,8 +332,8 @@ describe('characters off the US keyboard', () => {
   });
 
   it('charges such a character as a shifted press of the key furthest from home', () => {
-    expect(pressFor('é')).toEqual(OFF_MODEL_PRESS);
-    expect(OFF_MODEL_PRESS.shifted).toBe(true);
+    expect(pressFor('é')).toEqual(offModelPress());
+    expect(offModelPress().shifted).toBe(true);
     expect(pressFor('é').key).toBe(lookupKey('`')!.key);
     expect(difficultyAlone('cafe').score).toBeLessThan(difficultyAlone('café').score); // it costs more, never nothing
   });

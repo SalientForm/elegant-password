@@ -5,7 +5,8 @@ import { useState } from 'react';
 import type { TypingMode } from '../lib/difficulty';
 import { DEFAULT_REQUIREMENTS, SEPARATOR_EXAMPLE, type Requirements } from '../lib/generate';
 import { madeUpNouns, pools } from '../lib/grammar';
-import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
+import { catalog } from '../lib/catalog';
+import { farShiftLetters, farShiftSymbols, pinkyStretchSymbols } from '../lib/keyboard';
 import { RequirementsForm, SETTLE_MS } from './RequirementsForm';
 import { SiteRules } from './SiteRules';
 
@@ -297,12 +298,12 @@ describe('RequirementsForm', () => {
     render(<Harness />);
     const codes = [...document.querySelectorAll('.hint code')].map((c) => c.textContent!);
     const pinky = codes.find((c) => c.includes('!'))!.split(' ');
-    expect([...pinky].sort()).toEqual([...PINKY_STRETCH_SYMBOLS].sort());
-    expect(codes).toContain('$ % ^ & * ('); // FAR_SHIFT_SYMBOLS, left to right on the number row
-    expect(codes.find((c) => c.includes('$'))!.split(' ').sort()).toEqual([...FAR_SHIFT_SYMBOLS].sort());
+    expect([...pinky].sort()).toEqual([...pinkyStretchSymbols()].sort());
+    expect(codes).toContain('$ % ^ & * ('); // farShiftSymbols(), left to right on the number row
+    expect(codes.find((c) => c.includes('$'))!.split(' ').sort()).toEqual([...farShiftSymbols()].sort());
     expect(codes).toContain('T G B Y H N U J I');
-    expect(codes.find((c) => c.includes('T G'))!.split(' ').sort()).toEqual([...FAR_SHIFT_LETTERS].sort());
-    expect(screen.getByText(new RegExp(`more than ${ONE_HAND_SHIFT_REACH} keys from both Shift keys`))).toBeTruthy();
+    expect(codes.find((c) => c.includes('T G'))!.split(' ').sort()).toEqual([...farShiftLetters()].sort());
+    expect(screen.getByText(new RegExp(`more than ${catalog().layout.layout.oneHandShiftReach} keys from both Shift keys`))).toBeTruthy();
     const numberBits = Math.round(Math.log2(pools(DEFAULT_REQUIREMENTS.comfort).num.length));
     expect(screen.getByRole('checkbox', { name: new RegExp(`about ${numberBits} bits for two keystrokes`) })).toBeTruthy();
     expect(screen.getByText(new RegExp(`each is worth\\s+about ${Math.round(Math.log2(madeUpNouns().length))} bits`))).toBeTruthy();

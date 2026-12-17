@@ -10,6 +10,7 @@
 // rule instead. generate.ts re-exports all of it, so callers keep one import
 // for requirements.
 
+import { bundled } from './catalog';
 import { commonPasswordCount, commonPasswordProblem, commonRank } from './common';
 import { COMFORTS, MAX_DIGITS, type Comfort } from './grammar';
 import { lookupKey } from './keyboard';
@@ -71,8 +72,14 @@ const FIELDS = {
   minLowercase: { default: 0, label: 'lowercase letters' },
   minDigits: { default: 1, label: 'digits' },
   minSymbols: { default: 1, label: 'symbols' },
-  /** Symbols the site accepts. Separators and end marks are drawn from these. */
-  allowedSymbols: { default: '!@#$%^&*-_.,?;', label: 'allowed symbols' },
+  /**
+   * Symbols the site accepts. Separators and end marks are drawn from these.
+   * The default is the bundled layout's (typing.json's defaultAllowedSymbols):
+   * the defaults are built when this module loads, before startup installs a
+   * catalogue, until they come into the catalogue with the presets (EP-M2.1
+   * phase 5).
+   */
+  allowedSymbols: { default: bundled().layout.typing.defaultAllowedSymbols, label: 'allowed symbols' },
   allowSpaces: { default: true, label: 'spaces' },
   separator: { default: 'auto' as Separator, label: 'separator' },
   /** Lead with a number even when digits are not required (cheap extra strength). */

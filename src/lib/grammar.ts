@@ -7,7 +7,7 @@
 import { Capped } from './cache';
 import { derived } from './catalog';
 import { easedText } from './ease';
-import { wordCost } from './keyboard';
+import { rollRows, wordCost } from './keyboard';
 import { vowelsPattern } from './text';
 
 export type Slot = 'num' | 'adj' | 'noun' | 'verb' | 'adv' | 'end' | 'prep' | 'and';
@@ -95,23 +95,25 @@ export function formsOf(slots: readonly Slot[], counts: { madeUp: number; initia
   return forms;
 }
 
-// Made-up nouns: keyboard rolls, contiguous letters along one row under one
-// hand ("ert", "dfg", "lkj"), either direction, 2-4 keys long.
-const ROLL_ROWS = ['qwert', 'asdfg', 'zxcvb', 'yuiop', 'hjkl', 'nm'];
-
-export const KEY_ROLLS: readonly string[] = (() => {
-  const out = new Set<string>();
-  for (const row of ROLL_ROWS) {
-    for (let len = 2; len <= 4; len++) {
-      for (let i = 0; i + len <= row.length; i++) {
-        const seg = row.slice(i, i + len);
-        out.add(seg);
-        out.add([...seg].reverse().join(''));
+/**
+ * Every key roll: letters next to each other along one row under one hand
+ * ("ert", "dfg", "lkj": the layout's roll rows, keyboard.ts), either
+ * direction, 2-4 keys long, in sorted order. Made-up nouns are made of them.
+ */
+export const keyRolls = (): readonly string[] =>
+  derived('grammar.keyRolls', () => {
+    const out = new Set<string>();
+    for (const row of rollRows()) {
+      for (let len = 2; len <= 4; len++) {
+        for (let i = 0; i + len <= row.length; i++) {
+          const seg = row.slice(i, i + len);
+          out.add(seg);
+          out.add([...seg].reverse().join(''));
+        }
       }
     }
-  }
-  return [...out].sort();
-})();
+    return [...out].sort();
+  });
 
 /** Each slot's full word list: the language's lists (words.json), and the joiner. */
 const rawPools = (): Record<Exclude<Slot, 'num'>, readonly string[]> =>
@@ -139,13 +141,14 @@ export const isListWord = (slot: Exclude<Slot, 'num'>, word: string): boolean =>
  */
 export const madeUpNouns = (): readonly string[] =>
   derived('grammar.madeUpNouns', ({ language: { words: lists } }) => {
-    const rolls = new Set([...KEY_ROLLS, ...KEY_ROLLS.flatMap((a) => KEY_ROLLS.map((b) => a + b))]);
+    const rolls = keyRolls();
+    const joined = new Set([...rolls, ...rolls.flatMap((a) => rolls.map((b) => a + b))]);
     // A roll that spells a real word on the lists ("pods") is that word, never a made-up noun: read back, it
     // would be taken for one, and a kept sentence holding the word refused for a made-up noun it never had.
     const sets = [...listSets().values()];
     const real = (w: string) => sets.some((list) => list.has(w));
     const { min, max } = lists.wordLength;
-    const words = [...rolls].filter((w) => w.length >= min && w.length <= max && !real(w)).sort();
+    const words = [...joined].filter((w) => w.length >= min && w.length <= max && !real(w)).sort();
     return [...words, ...words.map((w) => w.toUpperCase())];
   });
 

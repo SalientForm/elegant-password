@@ -2102,6 +2102,18 @@
       },
       {
         "kind": "test",
+        "title": "names a layout whose keys disagree with each other"
+      },
+      {
+        "kind": "test",
+        "title": "names typing.json's symbols that are not the layout's, and row names that do not match the rows"
+      },
+      {
+        "kind": "test",
+        "title": "names a swap to a character the layout has no key for"
+      },
+      {
+        "kind": "test",
         "title": "names a part that is missing"
       }
     ]
@@ -4279,6 +4291,10 @@
       {
         "kind": "test",
         "title": "keep a made-up noun and an eased spelling to the installed lists"
+      },
+      {
+        "kind": "test",
+        "title": "follow another layout: its keys, its rows of letters, its reaches and its typing figures"
       }
     ]
   },
@@ -5705,6 +5721,18 @@
       {
         "kind": "test",
         "title": "knows which shifted keys one hand can reach while holding Shift"
+      },
+      {
+        "kind": "test",
+        "title": "builds its keys from the layout: rows, stagger, fingers and the space bar as they always were"
+      },
+      {
+        "kind": "test",
+        "title": "derives the rows a walk and a key roll run along from the layout, the same as the rows once written out"
+      },
+      {
+        "kind": "test",
+        "title": "names the stretch and far Shift keys in keyboard order"
       }
     ]
   },
@@ -6534,7 +6562,7 @@
       },
       {
         "kind": "test",
-        "title": "lists its sets in the order they are shown, each mapping with its set's kind, every one on the keyboard"
+        "title": "lists its sets in the order they are shown, each mapping with its set's kind"
       },
       {
         "kind": "test",

@@ -20,8 +20,9 @@
 // figure, for an attacker who knows it exactly, is the bits model in
 // score.ts and the plan; it needs the session and stays there.
 
-import { derived } from './catalog';
+import { catalog, derived } from './catalog';
 import { commonRank } from './common';
+import { letterRows } from './keyboard';
 
 /** Bits per letter of English-like text. */
 export const BITS_PER_ENGLISH_LETTER = 2.3;
@@ -30,9 +31,11 @@ export const MEMORABLE_DIGITS_CHOICES = 40;
 /** Choices per symbol: a distinct symbol is one pick from this many. */
 export const SYMBOL_CHOICES = 32;
 
-/** How many characters each class holds, for Raw's alphabet. Symbols are the printable ASCII marks and the space; "other" is about an alphabet. */
-export const CLASS_SIZES = { lower: 26, upper: 26, digit: 10, symbol: 33, other: 50 } as const;
-export type CharClass = keyof typeof CLASS_SIZES;
+/** A character's class, for Raw's alphabet. */
+export type CharClass = 'lower' | 'upper' | 'digit' | 'symbol' | 'other';
+
+/** How many characters each class holds (the layout's typing.json): symbols are the printable marks and the space; "other" is about an alphabet. */
+export const classSizes = (): Readonly<Record<CharClass, number>> => catalog().layout.typing.classSizes;
 
 /** A walk along a keyboard row or the alphabet, four letters or more, is one pick from this many: about 26 starts, two directions, a few lengths, rows or the alphabet. */
 export const KEY_WALK_CHOICES = 1000;
@@ -42,16 +45,14 @@ export const MIN_KEY_WALK = 4;
 /** In a run with no vowel, which is not English, a walk this long is already one pick: the reason to wait for four does not apply. */
 export const MIN_CONSONANT_WALK = 3;
 
-/** The keyboard's three rows of letters, which a walk can run along as it can along the alphabet. */
-const LETTER_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-
 /**
  * What Strength takes from the language (language.json): the letters a word
  * all but always has one of (strengthVowels: "rhythm" and "fly" count y);
  * how many letters a run with no vowel is made of, each one pick from that
  * many; the symbols that often stand for a vowel (a → @, i → !, i → |;
  * every digit can too: o → 0, e → 3, "ate" → 8); the memorable digit sets;
- * and the lines a walk can run along, the keyboard's rows and the alphabet.
+ * and the lines a walk can run along: the keyboard's rows of letters
+ * (keyboard.ts's letterRows) and the alphabet.
  */
 const lexicon = () =>
   derived('strength.lexicon', ({ language: { language: l } }) => ({
@@ -59,7 +60,7 @@ const lexicon = () =>
     consonants: l.alphabet.length - l.strengthVowels.length,
     standIns: l.vowelStandIns,
     memorable: new Set(l.memorableDigitSets),
-    walkLines: [...LETTER_ROWS, l.alphabet],
+    walkLines: [...letterRows(), l.alphabet],
   }));
 
 /** How many consonants a run with no vowel is made of: each letter of one is one pick from this many. */
@@ -88,7 +89,8 @@ export const classOf = (c: string): CharClass => (/[a-z]/.test(c) ? 'lower' : /[
 export function rawBits(password: string): number {
   const chars = [...collapseRuns(password)];
   if (chars.length === 0) return 0;
-  const alphabet = [...new Set(chars.map(classOf))].reduce((n, k) => n + CLASS_SIZES[k], 0);
+  const sizes = classSizes();
+  const alphabet = [...new Set(chars.map(classOf))].reduce((n, k) => n + sizes[k], 0);
   return chars.length * Math.log2(alphabet);
 }
 
@@ -271,7 +273,7 @@ export function strengthParts(password: string): StrengthPart[] {
   const read: StrengthPart[] = parts.map(({ text, kind }, i) => {
     if (kind === 'letters') return { text, kind, bits: letterBits(text, swappedIn(i - 1, i - 2) || swappedIn(i + 1, i + 2)) };
     // A memorable run of two digits or more is one pick; any other run its digits, a single digit its own.
-    if (kind === 'digits') return { text, kind, bits: text.length > 1 && isMemorableDigits(text) ? Math.log2(MEMORABLE_DIGITS_CHOICES) : text.length * Math.log2(CLASS_SIZES.digit) };
+    if (kind === 'digits') return { text, kind, bits: text.length > 1 && isMemorableDigits(text) ? Math.log2(MEMORABLE_DIGITS_CHOICES) : text.length * Math.log2(classSizes().digit) };
     const first = !seenSymbols.has(text);
     seenSymbols.add(text);
     return { text, kind, bits: first ? Math.log2(SYMBOL_CHOICES) : 0 };

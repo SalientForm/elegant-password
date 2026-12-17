@@ -1,0 +1,12 @@
+{
+  "cost": { "roll": 0.2, "repeat": 0.4, "distance": 0.5, "rowChange": 1.0, "sameFinger": 2.0, "thumb": 0.5, "shift": 1.0 },
+  "seconds": {
+    "tenFinger": { "keystroke": 0.12, "perCost": 0.05, "shift": 0.12 },
+    "twoFinger": { "keystroke": 0.3, "perKey": 0.08, "shift": 0.35 },
+    "oneHand": { "keystroke": 0.2, "perKey": 0.07, "rollTravel": 0.5, "shift": 0.25, "farShift": 0.8 }
+  },
+  "classSizes": { "lower": 26, "upper": 26, "digit": 10, "symbol": 33, "other": 50 },
+  "allSymbols": "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
+  "defaultAllowedSymbols": "!@#$%^&*-_.,?;",
+  "rowNames": ["number row", "top row", "home row", "bottom row", "space bar"]
+}

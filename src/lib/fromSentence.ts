@@ -88,7 +88,7 @@ import {
   type WordRole,
 } from './generate';
 import { isListWord, isMadeUpNoun, madeUpNouns, pools, twoLetter } from './grammar';
-import { FAR_SHIFT_LETTERS, isFarShift } from './keyboard';
+import { farShiftLetters, isFarShift } from './keyboard';
 import { cryptoRandom, everyOutcome, randomInt, type RandomSource } from './random';
 import { scoreCold } from './score';
 import { rawBits, strengthBits } from './strength';
@@ -903,7 +903,7 @@ function fit(
     warnings.push('No separator is available, so the words run together. Spaces or a symbol make it easier to read.');
   }
   if (req.shiftReach && req.minUppercase > 0 && !words.some((w, i) => /[a-z]/.test(w) && !madeUpAt(w, roles[i]!) && !isFarShift(w.match(/[a-z]/)![0]!.toUpperCase()))) {
-    warnings.push(`No word in this sentence starts with a letter one hand can capitalise while holding Shift (${FAR_SHIFT_LETTERS.join(' ')} are out of reach).`);
+    warnings.push(`No word in this sentence starts with a letter one hand can capitalise while holding Shift (${farShiftLetters().join(' ')} are out of reach).`);
   }
 
   const suggestions: Suggestion[] = [];

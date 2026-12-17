@@ -13,7 +13,13 @@
 // scores differently in each; a score is a pure function of the password,
 // its memory load and the mode.
 
-import { distance, isFarShift, isPinkyStretch, isRoll, movesOf, ONE_HAND_SHIFT_REACH, pressFor, transitionCost, type Key } from './keyboard';
+import { bundled, catalog } from './catalog';
+import { distance, isRoll, movesOf, pressesOf, pressFor, transitionCost, transitionCosts, type CharPress, type Key } from './keyboard';
+
+// The typing modes' hints and the rubrics' words name the bundled layout's one-hand Shift reach: they are built when
+// this module loads, before startup installs a catalogue, and come into the catalogue with the presets and scoring
+// tables, built through `derived` (EP-M2.1 phase 5).
+const BUNDLED_SHIFT_REACH = bundled().layout.layout.oneHandShiftReach;
 
 export const LEVELS = ['Effortless', 'Easy', 'Moderate', 'Demanding', 'Hard'] as const;
 export type Level = 0 | 1 | 2 | 3 | 4;
@@ -49,7 +55,7 @@ export const TYPING_MODES: readonly { id: TypingMode; label: string; hint: strin
   {
     id: 'one-handed',
     label: 'One-handed',
-    hint: `One hand on the keyboard. That hand holds Shift too, so each capital or symbol counts, and one more than ${ONE_HAND_SHIFT_REACH} keys from either Shift key counts most.`,
+    hint: `One hand on the keyboard. That hand holds Shift too, so each capital or symbol counts, and one more than ${BUNDLED_SHIFT_REACH} keys from either Shift key counts most.`,
   },
   {
     id: 'quick',
@@ -79,7 +85,7 @@ const CRITERIA = {
   shiftAndCase: { name: 'Shift & case', measures: 'Shift presses plus twice the number of case flips', format: fixed(0), cutPoints: [2, 4, 6, 9] },
   farShifts: {
     name: 'One-hand Shift',
-    measures: `Capitals and symbols more than ${ONE_HAND_SHIFT_REACH} keys from both Shift keys, out of reach of the hand holding Shift`,
+    measures: `Capitals and symbols more than ${BUNDLED_SHIFT_REACH} keys from both Shift keys, out of reach of the hand holding Shift`,
     format: fixed(0),
     cutPoints: [1, 2, 3, 4],
   },
@@ -160,51 +166,42 @@ export interface Difficulty {
   measurements: Measurements;
 }
 
-// Typing-time model: a base time per keystroke plus a share of the travel
-// cost, plus extra time for each Shift. About 55-60 wpm on easy text.
-export const SECONDS = { keystroke: 0.12, perCost: 0.05, shift: 0.12 } as const;
-/**
- * Two fingers, one per hand, each looking for its key: a longer base time
- * per key, plus each finger's own travel from the last key it pressed (from
- * F and J at the start), plus Shift pressed by the other finger.
- */
-export const TWO_FINGER_SECONDS = { keystroke: 0.3, perKey: 0.08, shift: 0.35 } as const;
-/**
- * One hand: a base time per key, plus the hand's travel from key to key (a
- * roll or a repeat travels least), plus Shift held by the same hand, which
- * takes a regrip for a key out of its reach.
- */
-export const ONE_HAND_SECONDS = { keystroke: 0.2, perKey: 0.07, shift: 0.25, farShift: 0.8 } as const;
+/** The typing-time models, in seconds (typing.json's seconds): ten fingers, two fingers and one hand. */
+export const timeModels = () => catalog().layout.typing.seconds;
 
 /** Seconds to type the keys in turn with ten fingers, before any Shift: the base time per key plus each move's share of its cost. */
 export function keySeconds(keys: readonly Key[]): number {
-  let seconds = keys.length * SECONDS.keystroke;
-  for (let i = 1; i < keys.length; i++) seconds += transitionCost(keys[i - 1]!, keys[i]!) * SECONDS.perCost;
+  const model = timeModels().tenFinger;
+  const cost = transitionCosts();
+  let seconds = keys.length * model.keystroke;
+  for (let i = 1; i < keys.length; i++) seconds += transitionCost(keys[i - 1]!, keys[i]!, cost) * model.perCost;
   return seconds;
 }
 
 /** Seconds to type the presses in a mode, on that mode's time model. */
-function secondsFor(presses: readonly { key: Key; shifted: boolean; char: string }[], mode: TypingMode): number {
+function secondsFor(presses: readonly CharPress[], mode: TypingMode): number {
+  const models = timeModels();
   if (mode === 'two-finger' || mode === 'one-handed') {
-    // Each hand travels from the last key it pressed (from F and J at the start); one hand alone takes every key.
+    // Each hand travels from the last key it pressed (from its home key, F and J on us-qwerty, at the start); one hand alone takes every key.
     const one = mode === 'one-handed';
-    const model = one ? ONE_HAND_SECONDS : TWO_FINGER_SECONDS;
-    const at = { L: pressFor('f').key, R: pressFor('j').key };
+    const model = one ? models.oneHand : models.twoFinger;
+    const home = catalog().layout.layout.homeKeys;
+    const at = { L: pressFor(home.left).key, R: pressFor(home.right).key };
     let seconds = presses.length * model.keystroke;
-    for (const { key, shifted, char } of presses) {
-      if (shifted) seconds += one && isFarShift(char) ? ONE_HAND_SECONDS.farShift : model.shift;
+    for (const { key, shifted, farShift } of presses) {
+      if (shifted) seconds += one && farShift ? models.oneHand.farShift : model.shift;
       if (key.finger === 8) continue; // a thumb, or either finger, takes the space bar without moving off its keys
       const hand = one || key.finger <= 3 ? 'L' : 'R';
-      seconds += (one && isRoll(at[hand], key) ? 0.5 : distance(at[hand], key)) * model.perKey;
+      seconds += (one && isRoll(at[hand], key) ? models.oneHand.rollTravel : distance(at[hand], key)) * model.perKey;
       at[hand] = key;
     }
     return seconds;
   }
-  return keySeconds(presses.map((p) => p.key)) + presses.filter((p) => p.shifted).length * SECONDS.shift;
+  return keySeconds(presses.map((p) => p.key)) + presses.filter((p) => p.shifted).length * models.tenFinger.shift;
 }
 
 export function measure(password: string, chunks: number, mode: TypingMode = DEFAULT_TYPING_MODE): Measurements {
-  const presses = [...password].map((char) => ({ ...pressFor(char), char }));
+  const presses = pressesOf(password);
   const { travel, moves, sameRow, sameFinger, rolls } = movesOf(presses.map((p) => p.key));
   // A case flip: a letter whose case differs from the letter before it, whatever lies between them.
   const caseFlips = password.replace(/[^a-z]/gi, '').match(/[a-z](?=[A-Z])|[A-Z](?=[a-z])/g)?.length ?? 0;
@@ -216,9 +213,9 @@ export function measure(password: string, chunks: number, mode: TypingMode = DEF
     sameFingerPer10: presses.length ? (sameFinger * 10) / presses.length : 0,
     rollShare: moves ? rolls / moves : 0,
     shiftAndCase: presses.filter((p) => p.shifted).length + 2 * caseFlips,
-    farShifts: presses.filter((p) => isFarShift(p.char)).length,
+    farShifts: presses.filter((p) => p.farShift).length,
     offLetterKeys: presses.filter((p) => /[^a-z ]/i.test(p.char)).length,
-    pinkyStretches: presses.filter((p) => isPinkyStretch(p.char)).length,
+    pinkyStretches: presses.filter((p) => p.pinkyStretch).length,
     chunks,
   };
 }

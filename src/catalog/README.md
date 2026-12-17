@@ -7,7 +7,7 @@ which say *which* preset or swap a user chose; the catalogue says what the prese
 
 The data moves in phase by phase (EP-M2.1, `docs/plans/2026-12-17-configuration-library-plan.md`). Today it holds the
 schema, the loader and the three parts: the language's words and lexicons, its swap sets and its common passwords,
-and the layout's id.
+and the keyboard layout with its typing figures.
 
 ## Parts
 
@@ -17,8 +17,33 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
 | Folder | Holds | Files today |
 | --- | --- | --- |
 | `shared/` | Data that is the same in every language: limits, presets, scoring tables, measures | `limits.json` (empty) |
-| `layouts/<id>/` | A keyboard layout | `layout.json`: its `id` |
+| `layouts/<id>/` | A keyboard layout | `layout.json`, `typing.json` (below) |
 | `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `swaps.json`, `common-passwords.json` (below) |
+
+### layouts/us-qwerty/
+
+- `layout.json`: the keyboard as the typing model sees it (`src/lib/keyboard.ts` builds its key table from it):
+  - `rows`, from the top: each row's `base` and `shifted` characters, key for key, and its `offset`, the stagger in key
+    widths (Tab 1.5, Caps Lock 1.75, Shift 2.25). A key's x is its row's offset plus its place; its y is the row;
+  - `fingers`: the base keys each finger presses, left pinky to right pinky (the first four the left hand's);
+  - `space`: the space bar's character and where the thumb meets it;
+  - `shiftKeys`: where a pinky holds each Shift key;
+  - `homeKeys` (`f`, `j`), where one-finger and one-hand typing start, and `pinkyHome` (`a`, `;`);
+  - `pinkyReach` (1.3 key widths) and `oneHandShiftReach` (4): past them a key is a pinky stretch, or out of reach of
+    the hand holding Shift;
+  - `offModelPress`: the press a character with no key (é, £) is charged as, written as the character it types (`~`,
+    a shifted press of the key furthest from home).
+- `typing.json`: what typing on it costs and takes, and the characters it offers:
+  - `cost`, each key-to-key move's cost; `seconds`, the typing-time models of ten fingers, two fingers and one hand
+    (`src/lib/difficulty.ts`);
+  - `classSizes`, how many characters each class holds for Raw's alphabet (`src/lib/strength.ts`);
+  - `allSymbols`, every symbol on the layout (what a site accepts when it accepts anything), and
+    `defaultAllowedSymbols`, the symbols a site is taken to accept when it says nothing;
+  - `rowNames`, each row's name and the space bar's, as the card's "Why?" names them.
+
+Nothing else holds the rows. The rows of letters a walk runs along (`qwertyuiop`, `asdfghjkl`, `zxcvbnm`) and the
+halves of them a key roll runs along (`qwert`, `yuiop`, ...) are derived from `rows` and `fingers`, with the letters
+of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
 
 ### languages/en/
 
@@ -104,12 +129,15 @@ ease swaps go to the rule listed first.
     be within `wordLength` and on its list once, `units` and `tens` must be rule number words, each padding run as
     long as its place says, and each common password listed once. Its swap sets have ids once each, one `custom` set
     with no rules and one `ease` set, every rule in the notation with `from` in the alphabet, positions on the ease
-    set only, ease swaps to letters only, no capital in a `to`, and no built-in key in two sets. Whether each `to` is
-    on the keyboard waits for the layout (phase 3): until then `src/lib/swaps.test.ts` checks it with the core's
-    keyboard;
+    set only, ease swaps to letters only, no capital in a `to`, and no built-in key in two sets. Its layout has each
+    character on the board once and none of the rows' white space, as many shifted characters as base ones in each
+    row, every base key under exactly one finger, its home keys under their own hand and pinky, its off-model press
+    on the board, its symbols on the board, symbols and each once (the default allowed ones among them), and a name
+    for each row and the space bar. Across the parts, every swap's `to` is on the layout;
   - a failure throws a `CatalogError` naming each problem's file and path (`languages/en/language.json at locale`);
   - `bundled()` is the English catalogue, built once.
-- `load.test.ts`: the bundled catalogue passes; broken ones fail with their file and path, the swap sets' included.
+- `load.test.ts`: the bundled catalogue passes; broken ones fail with their file and path, the swap sets' and the
+  layout's included.
 - `words.test.ts`: the English word lists hold only lowercase words of 3-8 letters, once each, and a broken list fails.
 
 ## How it is read
@@ -124,6 +152,9 @@ ease swaps go to the rule listed first.
 - A table built from the data is never a module-level constant: a constant is computed when its module is imported,
   before startup installs anything. It goes through `derived`, which also rebuilds it when another catalogue is
   installed.
+- Until the presets come into the catalogue (phase 5), the preset tables built when their module loads read the
+  bundled layout's figures they name: the one-hand Shift reach in the typing modes' and rubric's words, the default
+  allowed symbols, and every symbol for the NIST preset and `tep`'s loosest answers.
 
 ## Rules
 

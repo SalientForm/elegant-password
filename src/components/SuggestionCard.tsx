@@ -4,7 +4,7 @@ import { describeRemoved } from '../lib/ease';
 import type { SentenceKind } from '../lib/engine';
 import { capitalInitials, changedWordsOf, easedOf, twistKind, twistOptionsLine, typingLines } from '../lib/explain';
 import { roleLabel, type Suggestion } from '../lib/generate';
-import { KEYBOARD_ROWS, lookupKey } from '../lib/keyboard';
+import { keyboardRows, lookupKey } from '../lib/keyboard';
 import { difficultyBand, largeNumber, passwordScores, READING_ORDER, scoreReadings } from '../lib/readings';
 import { MEMORABILITY, scoreCold } from '../lib/score';
 import { ZXCVBN_BAND, ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LEVELS, ZXCVBN_VERSION, zxcvbnLine } from '../lib/zxcvbnReading';
@@ -169,7 +169,7 @@ function KeyboardMap({ text }: { text: string }) {
 
   return (
     <div className="keyboard" aria-hidden>
-      {KEYBOARD_ROWS.map((row, y) => (
+      {keyboardRows().map((row, y) => (
         <div className="krow" key={y} style={{ paddingLeft: `${row.offset * 1.9}em` }}>
           {row.keys.map((k) => (
             <span key={k} className={cls(uses.get(k) ?? 0)} style={heat(uses.get(k))}>

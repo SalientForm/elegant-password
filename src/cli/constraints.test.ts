@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { catalog } from '../lib/catalog';
 import { drawProblems } from '../lib/consistency';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { profileValues } from '../lib/modeProfiles';
-import { ALL_SYMBOLS } from '../lib/sitePresets';
 import { DRAWING_WARNING, drawingWith, fieldShape, LOOSEST, modeShape, noAnswers, optionsHowShape, problemsWith, whyNot, reqOf, rulesHowShape, withField, type Answers, type NumberShape, type SelectShape } from './constraints';
 import { fieldNamed } from './fields';
 
@@ -13,7 +13,7 @@ const answers = (over: Partial<Answers>): Answers => ({ ...noAnswers(), ...over 
 describe('reqOf', () => {
   it('fills what is unanswered with the loosest values', () => {
     const req = reqOf(noAnswers());
-    expect(req).toMatchObject({ minLength: 1, maxLength: 128, minUppercase: 0, minDigits: 0, minSymbols: 0, allowedSymbols: ALL_SYMBOLS, allowSpaces: true, comfort: 'relaxed', madeUp: 0, glue: false, separator: 'auto' });
+    expect(req).toMatchObject({ minLength: 1, maxLength: 128, minUppercase: 0, minDigits: 0, minSymbols: 0, allowedSymbols: catalog().layout.typing.allSymbols, allowSpaces: true, comfort: 'relaxed', madeUp: 0, glue: false, separator: 'auto' });
     expect(Object.keys(LOOSEST).sort()).toEqual(['avoid-pinky', 'comfort', 'ease-swaps', 'glue', 'initials', 'made-up', 'max-length', 'min-digits', 'min-length', 'min-lowercase', 'min-symbols', 'min-uppercase', 'number', 'separator', 'shift-reach', 'shortest', 'spaces', 'strength', 'swaps', 'symbols', 'two-letter'].sort());
   });
 

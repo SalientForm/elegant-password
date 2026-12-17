@@ -14,7 +14,8 @@ import { DEFAULT_TYPING_MODE, TYPING_MODES, type TypingMode } from '../lib/diffi
 import { separatorChoices } from '../lib/choices';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
 import { MINIMAL_BITS, modeLabel, profileValues, PROFILE_KEYS, unusedIn } from '../lib/modeProfiles';
-import { ALL_SYMBOLS, RULE_KEYS } from '../lib/sitePresets';
+import { bundled } from '../lib/catalog';
+import { RULE_KEYS } from '../lib/sitePresets';
 import { capitalise } from '../lib/text';
 import { MAX_LENGTH, MAX_TARGET_BITS } from '../lib/validation';
 import { bound, explainProblem } from './messages';
@@ -55,7 +56,9 @@ export const optionsSet = (a: Answers): Record<string, unknown> => (typeof a.opt
 export const LOOSEST: Record<string, unknown> = {
   ...Object.fromEntries([...fieldsIn('rules'), ...fieldsIn('options')].map((f) => [f.name, f.kind.type === 'int' ? f.kind.min : false])),
   'max-length': MAX_LENGTH,
-  symbols: ALL_SYMBOLS,
+  // Every symbol of the bundled layout: this table is built when the module loads, until the CLI's defaults come into
+  // the catalogue (EP-M2.1 phase 5).
+  symbols: bundled().layout.typing.allSymbols,
   spaces: true,
   strength: MINIMAL_BITS,
   comfort: 'relaxed',

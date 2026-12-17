@@ -4,6 +4,7 @@
 // way. Everything here is read from the suggestion (its separator included)
 // and its cold score, like the card always did.
 
+import { catalog } from './catalog';
 import { describeRemoved, easeOf, type Ease } from './ease';
 import type { Suggestion } from './generate';
 import { isPinkyStretch, lookupKey, type TypingProfile } from './keyboard';
@@ -11,8 +12,6 @@ import { scoreCold, type ScoredWord } from './score';
 import { kindLabel } from './swaps';
 import type { AppliedTwist } from './twists';
 import { isSymbol } from './validation';
-
-export const ROW_NAMES = ['number row', 'top row', 'home row', 'bottom row', 'space bar'];
 
 /**
  * Why Shift is pressed: capital initials, words in capitals (a made-up noun,
@@ -66,14 +65,16 @@ export const capitalInitials = (words: Suggestion['words']) => words.filter((w) 
 export function typingLines(s: Pick<Suggestion, 'password' | 'words' | 'separator' | 'separatorOptions'> & { typing: TypingProfile }): string[] {
   const { typing, password } = s;
   const why = typing.shiftPresses ? shiftReasons(password, s.words) : '';
-  const letterRows = typing.rowsUsed.filter((r) => r > 0 && r < 4);
+  const { layout: { rows }, typing: { rowNames } } = catalog().layout;
+  // The rows past the first (the number row) and before the space bar's.
+  const letterRows = typing.rowsUsed.filter((r) => r > 0 && r < rows.length);
   return [
     typing.shiftPresses === 0
       ? 'All lowercase: no Shift key at all.'
       : `${typing.shiftPresses} Shift press${typing.shiftPresses > 1 ? 'es' : ''}${why ? ` (${why})` : ''}.${typing.caseChanges <= 1 ? ' Case never alternates.' : ` Capital initials flip the case ${typing.caseChanges} times.`}`,
     `${Math.round(typing.sameRowShare * 100)}% of letter-to-letter moves stay on the same keyboard row.`,
     `Average reach is ${typing.averageDistance.toFixed(1)} key widths, with ${typing.sameFingerPairs} same-finger${typing.sameFingerPairs === 1 ? ' pair' : ' pairs'}.`,
-    `Letters come from the ${letterRows.map((r) => ROW_NAMES[r]).join(', ')}${typing.rowsUsed.includes(0) ? ', plus short trips to the number row' : ''}.`,
+    `Letters come from the ${letterRows.map((r) => rowNames[r]).join(', ')}${typing.rowsUsed.includes(0) ? ', plus short trips to the number row' : ''}.`,
     separatorPhrase(s.separator, s.separatorOptions),
   ];
 }

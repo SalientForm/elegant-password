@@ -11,7 +11,6 @@ import { catalog } from '../lib/catalog';
 import { commonPasswordCount } from '../lib/common';
 import {
   BITS_PER_ENGLISH_LETTER,
-  CLASS_SIZES,
   consonantChoices,
   KEY_WALK_CHOICES,
   MEMORABLE_DIGITS_CHOICES,
@@ -107,6 +106,7 @@ const LEVEL_TOTALS = LEVELS.map((label, level) => {
 /** The Scoring page: how difficulty and strength are scored, in one place. */
 export function ScoringPage() {
   const { language, commonPasswords } = catalog().language;
+  const { classSizes } = catalog().layout.typing;
   return (
     <main className="scoring">
       <section className="panel">
@@ -118,8 +118,8 @@ export function ScoringPage() {
         </p>
         <h3>Raw: the attacker knows nothing</h3>
         <p>
-          Brute force over the characters used. The classes present make the alphabet (lower case {CLASS_SIZES.lower}, upper case{' '}
-          {CLASS_SIZES.upper}, digits {CLASS_SIZES.digit}, symbols {CLASS_SIZES.symbol}, anything else about {CLASS_SIZES.other}), and each character is one pick from it. A character that
+          Brute force over the characters used. The classes present make the alphabet (lower case {classSizes.lower}, upper case{' '}
+          {classSizes.upper}, digits {classSizes.digit}, symbols {classSizes.symbol}, anything else about {classSizes.other}), and each character is one pick from it. A character that
           repeats the one before it adds nothing, so <code>aaaaaaaaaaaa</code> is one <code>a</code>. It is the figure
           every naive strength meter gives, shown as the "Raw" badge, with no colour: it is for comparison, not for
           trust.
@@ -128,7 +128,7 @@ export function ScoringPage() {
         <p>
           The "Strength" badge. A run of letters is English-like text at {BITS_PER_ENGLISH_LETTER} bits a letter (never
           less than one letter's pick, a repeated letter counted once, one more bit when the run has a capital; a
-          capital after a lower-case letter starts a new run). A run of digits is its digits at {Math.log2(CLASS_SIZES.digit).toFixed(1)} bits each, a
+          capital after a lower-case letter starts a new run). A run of digits is its digits at {Math.log2(classSizes.digit).toFixed(1)} bits each, a
           memorable run like 123 or 2468 one pick of {MEMORABLE_DIGITS_CHOICES}. Each distinct symbol, the space among
           them, is one pick of {SYMBOL_CHOICES}, however often it appears: a separator typed three times is one choice.
           No word lists, no sentence patterns, no swap table and no hint go in, so a swap changes a word's strength
@@ -139,7 +139,7 @@ export function ScoringPage() {
           English words have a vowel ({andList([...language.strengthVowels])}). A run of two letters or more with none is not English
           (<code>bvsd</code>, <code>HJK</code>): each letter is one pick of the {consonantChoices()} consonants and a
           walk of {numberWord(MIN_CONSONANT_WALK)} letters or more in it one pick of {KEY_WALK_CHOICES.toLocaleString('en')},
-          but never more than an English word with one letter changed (which letter, and which of {CLASS_SIZES.lower} it
+          but never more than an English word with one letter changed (which letter, and which of {classSizes.lower} it
           was), and never less than it would read as English. A run beside a digit, beside{' '}
           <code>{[...language.vowelStandIns].join(' ')}</code>, or beside a symbol typed once between letters keeps the English
           reading: it may be a word whose vowel was swapped out (<code>dr1lls</code>, <code>c@lm</code>). A symbol typed

@@ -8,6 +8,7 @@ import commonPasswords from './languages/en/common-passwords.json';
 import language from './languages/en/language.json';
 import words from './languages/en/words.json';
 import layout from './layouts/us-qwerty/layout.json';
+import typing from './layouts/us-qwerty/typing.json';
 import swaps from './languages/en/swaps.json';
 import { PART_SCHEMAS, type Catalog, type PartName } from './schema';
 import limits from './shared/limits.json';
@@ -120,9 +121,7 @@ function languageProblems({ language, words, commonPasswords }: Catalog['languag
  * there would be ignored); an ease swap's `to` in the alphabet too, so it
  * never adds a digit or symbol; a built-in swap's `to` without capitals, and
  * its key (`from>to`, what `swaps.off` names) in no other built-in set.
- * Whether a `to` is on the keyboard is the layout's to say, once the
- * layout's keys are in the catalogue (phase 3): until then src/lib/swaps.test.ts
- * checks the bundled sets with the core's keyboard.
+ * Whether a `to` is on the keyboard is the layout's to say (swapsOnLayout).
  */
 function swapProblems({ language, swaps }: Catalog['language'], folder: string): CatalogProblem[] {
   const problems: CatalogProblem[] = [];
@@ -173,14 +172,109 @@ function swapProblems({ language, swaps }: Catalog['language'], folder: string):
   return problems;
 }
 
+/** Every character a layout's keys type: each row's base and shifted characters, and the space bar's. */
+const layoutChars = (layout: Catalog['layout']['layout']): Set<string> => new Set([...layout.rows.flatMap((r) => [...r.base, ...r.shifted]), layout.space.key]);
+
+/** A symbol: neither a letter nor a digit (in any script) nor white space. */
+const isSymbolChar = (c: string) => !/[\p{L}\p{N}\s]/u.test(c);
+
+/**
+ * A layout's files checked against each other: each character on the board
+ * once and none of the rows' white space (only the space bar types that),
+ * each row's shifted characters as many as its base ones, every base key
+ * under exactly one finger and no finger on a key the rows lack, the home
+ * keys under their own hand and the pinkies' under the pinkies, the
+ * off-model press on the board; then typing.json's symbols on the board,
+ * symbols and each once, the default allowed ones among them, and a name
+ * for each row and the space bar.
+ */
+function layoutProblems({ layout, typing }: Catalog['layout'], folder: string): CatalogProblem[] {
+  const problems: CatalogProblem[] = [];
+  const at = (key: string, path: string, message: string) => problems.push({ file: fileOf(folder, key), path, message });
+  const placed = new Map<string, string>();
+  const place = (c: string, path: string) => {
+    if (placed.has(c)) at('layout', path, `"${c}" is on the board twice (at ${placed.get(c)} too)`);
+    else placed.set(c, path);
+  };
+  layout.rows.forEach((row, i) => {
+    const base = [...row.base];
+    const shifted = [...row.shifted];
+    if (base.length !== shifted.length) at('layout', `rows[${i}]`, `the row has ${base.length} base characters and ${shifted.length} shifted ones: each key types one of each`);
+    for (const [key, chars] of [['base', base], ['shifted', shifted]] as const) {
+      for (const c of chars) {
+        if (/\s/.test(c)) at('layout', `rows[${i}].${key}`, 'a key on the rows types white space: only the space bar does');
+        else place(c, `rows[${i}].${key}`);
+      }
+    }
+  });
+  place(layout.space.key, 'space.key');
+
+  const bases = new Set(layout.rows.flatMap((r) => [...r.base]));
+  const fingerOf = new Map<string, number>();
+  layout.fingers.forEach((keys, f) => {
+    for (const c of keys) {
+      if (!bases.has(c)) at('layout', `fingers[${f}]`, `"${c}" is not a base key on the rows`);
+      else if (fingerOf.has(c)) at('layout', `fingers[${f}]`, `"${c}" is under two fingers`);
+      else fingerOf.set(c, f);
+    }
+  });
+  const unfingered = [...bases].filter((c) => !fingerOf.has(c));
+  if (unfingered.length) at('layout', 'fingers', `no finger presses ${unfingered.map((c) => `"${c}"`).join(' ')}`);
+  const under = (key: 'homeKeys' | 'pinkyHome', side: 'left' | 'right', fingers: readonly number[], whose: string) => {
+    const c = layout[key][side];
+    if (!bases.has(c)) at('layout', `${key}.${side}`, `"${c}" is not a base key on the rows`);
+    else if (!fingers.includes(fingerOf.get(c) ?? -1)) at('layout', `${key}.${side}`, `"${c}" is not under the ${whose}`);
+  };
+  under('homeKeys', 'left', [0, 1, 2, 3], 'left hand');
+  under('homeKeys', 'right', [4, 5, 6, 7], 'right hand');
+  under('pinkyHome', 'left', [0], 'left pinky');
+  under('pinkyHome', 'right', [7], 'right pinky');
+  if (!placed.has(layout.offModelPress)) at('layout', 'offModelPress', `"${layout.offModelPress}" is not on the board`);
+
+  const symbols = new Set<string>();
+  for (const c of typing.allSymbols) {
+    const problem = !placed.has(c) ? 'is not on the board' : !isSymbolChar(c) ? 'is not a symbol' : symbols.has(c) ? 'is listed twice' : undefined;
+    if (problem) at('typing', 'allSymbols', `"${c}" ${problem}`);
+    symbols.add(c);
+  }
+  const allowed = new Set<string>();
+  for (const c of typing.defaultAllowedSymbols) {
+    const problem = !symbols.has(c) ? 'is not one of allSymbols' : allowed.has(c) ? 'is listed twice' : undefined;
+    if (problem) at('typing', 'defaultAllowedSymbols', `"${c}" ${problem}`);
+    allowed.add(c);
+  }
+  if (typing.rowNames.length !== layout.rows.length + 1) {
+    at('typing', 'rowNames', `${typing.rowNames.length} names for ${layout.rows.length} rows and the space bar: one each`);
+  }
+  return problems;
+}
+
+/** Every swap's `to` on the layout's keys, so a swap never makes a character the typing model has no key for. */
+function swapsOnLayout(catalog: Catalog, parts: CatalogParts): CatalogProblem[] {
+  const keys = layoutChars(catalog.layout.layout);
+  return catalog.language.swaps.sets.flatMap((set, i) =>
+    ruleTokens(set.rules).flatMap((token) => {
+      const missing = [...(parseRule(token)?.to ?? '')].filter((c) => !keys.has(c));
+      return missing.length
+        ? [{ file: fileOf(parts.language.folder, 'swaps'), path: `sets[${i}].rules`, message: `"${token}" swaps to ${missing.map((c) => `"${c}"`).join(' ')}, which ${parts.layout.folder} has no key for` }]
+        : [];
+    }),
+  );
+}
+
 /**
  * The parts checked against each other, and the files of a part against
  * each other. As more data moves in, the checks of spec §5.1 join them:
  * every message id the data names exists, every preset's typing mode
- * exists, every swap's characters are on the layout (phase 3).
+ * exists.
  */
 function crossProblems(catalog: Catalog, parts: CatalogParts): CatalogProblem[] {
-  return [...languageProblems(catalog.language, parts.language.folder), ...swapProblems(catalog.language, parts.language.folder)];
+  return [
+    ...layoutProblems(catalog.layout, parts.layout.folder),
+    ...languageProblems(catalog.language, parts.language.folder),
+    ...swapProblems(catalog.language, parts.language.folder),
+    ...swapsOnLayout(catalog, parts),
+  ];
 }
 
 /** Freeze plain data all the way down. */
@@ -211,7 +305,7 @@ export function loadCatalog(parts: CatalogParts): Catalog {
 /** The files of the bundled catalogue: the shared part, us-qwerty and English. */
 export const BUNDLED_PARTS: CatalogParts = {
   shared: { folder: 'shared', files: { limits } },
-  layout: { folder: 'layouts/us-qwerty', files: { layout } },
+  layout: { folder: 'layouts/us-qwerty', files: { layout, typing } },
   language: { folder: 'languages/en', files: { language, words, swaps, commonPasswords } },
 };
 

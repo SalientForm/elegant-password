@@ -5,6 +5,7 @@
 // particular company's current rules.
 
 import { allowedSymbolSet, DEFAULT_REQUIREMENTS, separatorProblem, separatorsFor, type Requirements } from './generate';
+import { bundled } from './catalog';
 import { FIELD_LABELS, MUST_CONTAIN } from './validation';
 
 /** The fields that describe what a site accepts, as opposed to how the user likes passwords made. */
@@ -20,9 +21,6 @@ export interface SitePreset {
   hint: string;
   rules: RuleFields;
 }
-
-/** Every printable ASCII symbol: what a site accepts when it accepts anything. */
-export const ALL_SYMBOLS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
 
 export const rulesOf = (req: RuleFields): RuleFields => Object.fromEntries(RULE_KEYS.map((key) => [key, req[key]])) as RuleFields;
 
@@ -62,7 +60,9 @@ export const SITE_PRESETS: readonly SitePreset[] = [
     label: 'NIST passphrase',
     note: '15-64, no must-haves',
     hint: 'NIST SP 800-63B guidance: at least 15 characters when the password is the only factor, up to at least 64, every printable symbol and the space accepted, no "must contain" rules.',
-    rules: { minLength: 15, maxLength: 64, minUppercase: 0, minLowercase: 0, minDigits: 0, minSymbols: 0, allowedSymbols: ALL_SYMBOLS, allowSpaces: true },
+    // Every symbol of the bundled layout (typing.json's allSymbols): the presets are built when this module loads,
+    // before startup installs a catalogue, until they come into the catalogue (EP-M2.1 phase 5).
+    rules: { minLength: 15, maxLength: 64, minUppercase: 0, minLowercase: 0, minDigits: 0, minSymbols: 0, allowedSymbols: bundled().layout.typing.allSymbols, allowSpaces: true },
   },
 ];
 

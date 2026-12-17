@@ -3,7 +3,8 @@ import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
 import { COMFORT_CHOICES, isSymbolSeparator, SEPARATOR_KINDS, separatorChoices, separatorNote } from '../lib/choices';
 import { MAX_INITIALS, MAX_MADE_UP, MAX_SHORTHAND, MUST_CONTAIN, SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../lib/generate';
 import { madeUpNouns, pools } from '../lib/grammar';
-import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
+import { catalog } from '../lib/catalog';
+import { farShiftLetters, farShiftSymbols, pinkyStretchSymbols } from '../lib/keyboard';
 import { MINIMAL_BITS, modeLabel, optionValueText, PROFILE_LABELS, profileValues, unusedIn, type ProfileKey } from '../lib/modeProfiles';
 import { ignoredSymbols, MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT, MIN_LENGTH, ruleProblems, type RuleProblem } from '../lib/validation';
 import { Check, countOptions, NumberField, Segmented, titled } from './controls';
@@ -115,13 +116,15 @@ const anchorOf = (p: RuleProblem): Anchor => (Object.keys(ANCHORS) as (keyof typ
 const MINIMAL_LABEL = STRENGTH_PRESETS.find((p) => p.bits === MINIMAL_BITS)!.label;
 const STRENGTHS = STRENGTH_PRESETS.map((p) => ({ value: p.bits, hint: p.hint, label: titled(p.label, `${p.bits} bits`) }));
 
-/** The comfort options a typing mode may have no use for, each with what it does. */
-const COMFORT_OPTIONS: { key: 'avoidPinkyStretch' | 'shiftReach' | 'easeSwaps'; hint: ReactNode }[] = [
+type ComfortOption = 'avoidPinkyStretch' | 'shiftReach' | 'easeSwaps';
+
+/** The comfort options a typing mode may have no use for, each with what it does: its keys are the installed layout's. */
+const comfortOptions = (): { key: ComfortOption; hint: ReactNode }[] => [
   {
     key: 'avoidPinkyStretch',
     hint: (
       <>
-        Skips symbols more than one key from where your pinkies rest (<code>{PINKY_STRETCH_SYMBOLS.join(' ')}</code>) in twists
+        Skips symbols more than one key from where your pinkies rest (<code>{pinkyStretchSymbols().join(' ')}</code>) in twists
         and closing marks.
       </>
     ),
@@ -130,9 +133,9 @@ const COMFORT_OPTIONS: { key: 'avoidPinkyStretch' | 'shiftReach' | 'easeSwaps'; 
     key: 'shiftReach',
     hint: (
       <>
-        For one hand holding Shift: skips symbols more than {ONE_HAND_SHIFT_REACH} keys from both Shift keys
-        (<code>{FAR_SHIFT_SYMBOLS.join(' ')}</code>) in twists and closing marks, and puts the capital on a word that does not start
-        with <code>{FAR_SHIFT_LETTERS.join(' ')}</code> when the sentence has one.
+        For one hand holding Shift: skips symbols more than {catalog().layout.layout.oneHandShiftReach} keys from both Shift keys
+        (<code>{farShiftSymbols().join(' ')}</code>) in twists and closing marks, and puts the capital on a word that does not start
+        with <code>{farShiftLetters().join(' ')}</code> when the sentence has one.
       </>
     ),
   },
@@ -177,7 +180,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
       <NumberField value={value[key]} min={min} max={max} onCommit={(n) => n !== null && set(key, n)} {...mark(key)} />
     </label>
   );
-  const tick = (key: 'allowSpaces' | 'shortest' | 'glue' | (typeof COMFORT_OPTIONS)[number]['key'], label: ReactNode, disabled = false) => <Check label={label} checked={value[key]} disabled={disabled} onChange={(on) => set(key, on)} />;
+  const tick = (key: 'allowSpaces' | 'shortest' | 'glue' | ComfortOption, label: ReactNode, disabled = false) => <Check label={label} checked={value[key]} disabled={disabled} onChange={(on) => set(key, on)} />;
 
   const symbolSeparator = isSymbolSeparator(value.separator);
   const note = separatorNote(value);
@@ -266,7 +269,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
         <Segmented options={COMFORT_CHOICES} value={value.comfort} onPick={(comfort) => set('comfort', comfort)} />
         <p className="hint">{COMFORT_CHOICES.find((c) => c.value === value.comfort)?.hint}</p>
         {changed('comfort')}
-        {COMFORT_OPTIONS.map(({ key, hint }) => {
+        {comfortOptions().map(({ key, hint }) => {
           // Why the option has no meaning in the typing mode, when it has none: its box is disabled and the hint says why.
           const unused = unusedIn(typingMode).find((u) => u.key === key)?.reason;
           return (

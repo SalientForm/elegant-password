@@ -2,8 +2,8 @@
 // developer or model could rebuild it from. It is assembled from the live
 // constants, so it always matches the code.
 
-import { ONE_HAND_SECONDS, RUBRICS, SECONDS, LEVELS, LEVEL_WIDTH, TWO_FINGER_SECONDS, TYPING_MODES, type TypingMode } from '../lib/difficulty';
-import { COST, FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, isPinkyStretch, ONE_HAND_SHIFT_REACH, PINKY_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
+import { RUBRICS, LEVELS, LEVEL_WIDTH, TYPING_MODES, type TypingMode } from '../lib/difficulty';
+import { farShiftLetters, farShiftSymbols, isPinkyStretch, pinkyStretchSymbols } from '../lib/keyboard';
 import { LONG_REACH } from '../lib/ease';
 import { DEFAULT_SENTENCE_OPTIONS, FIT_BUDGET, MAX_ATTEMPTS_PER_SUGGESTION, MAX_RULE_TWISTS, SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE } from '../lib/fromSentence';
 import { MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT, MIN_LENGTH, MUST_CONTAIN } from '../lib/validation';
@@ -36,7 +36,7 @@ import {
   CLAUSES,
   COMFORT_SHARE,
   INITIAL_PRIORITY,
-  KEY_ROLLS,
+  keyRolls,
   madeUpNouns,
   MIN_POOL,
   NUMBER_RANGE,
@@ -49,7 +49,6 @@ import { MEMORABILITY, MEMORABILITY_BANDS, STRENGTH_BANDS, twistsToTry } from '.
 import { andList, ATTACK_SCENARIOS, STRENGTH_WORDS } from '../lib/readings';
 import {
   BITS_PER_ENGLISH_LETTER,
-  CLASS_SIZES,
   consonantChoices,
   KEY_WALK_CHOICES,
   MEMORABLE_DIGITS_CHOICES,
@@ -139,7 +138,7 @@ function requirementsTable(): string {
     ['madeUp', String(d.madeUp), `0-${MAX_MADE_UP} nouns replaced by made-up words of at most two key rolls`],
     ['glue', String(d.glue), 'Attach numbers and small-word initials to the next word'],
     ['avoidPinkyStretch', String(d.avoidPinkyStretch), 'Toggle; on by default'],
-    ['shiftReach', String(d.shiftReach), `Toggle "Keep Shift within reach": no shifted symbol more than ${ONE_HAND_SHIFT_REACH} keys from both Shift keys is picked, and the opening capital prefers a word whose first letter is in reach (section 6)`],
+    ['shiftReach', String(d.shiftReach), `Toggle "Keep Shift within reach": no shifted symbol more than ${catalog().layout.layout.oneHandShiftReach} keys from both Shift keys is picked, and the opening capital prefers a word whose first letter is in reach (section 6)`],
     ['easeSwaps', String(d.easeSwaps), 'Toggle "Ease awkward words with deliberate swaps" (section 7); on by default'],
     ['count', String(d.count), `${MIN_COUNT}-${MAX_COUNT} suggestions`],
   ];
@@ -173,6 +172,9 @@ function measuresTable(): string {
 
 export function buildSpecPrompt(): string {
   const { language, words } = catalog().language;
+  const { layout, typing } = catalog().layout;
+  const cost = typing.cost;
+  const seconds = typing.seconds;
   const pools = [
     ['adjectives', words.adjectives.length],
     ['plural nouns', words.nouns.length],
@@ -237,9 +239,9 @@ ${requirementsTable()}
 
 - US QWERTY with staggered rows: number row offset 0, top 1.5, home 1.75, bottom 2.25 key widths; space on the thumb; standard touch-typing fingers.
 - **Roll**: the neighbouring key on the same row under the same hand (${code('asdf')}, ${code('ert')}, the index finger's ${code('fg')}).
-- Transition cost: roll ${COST.roll}; repeat ${COST.repeat}; otherwise distance × ${COST.distance} + rows crossed × ${COST.rowChange} + ${COST.sameFinger} if one finger changes rows (${code('e→d')}); any move to or from space ${COST.thumb}; each shifted character +${COST.shift}.
+- Transition cost: roll ${cost.roll}; repeat ${cost.repeat}; otherwise distance × ${cost.distance} + rows crossed × ${cost.rowChange} + ${cost.sameFinger} if one finger changes rows (${code('e→d')}); any move to or from space ${cost.thumb}; each shifted character +${cost.shift}.
 - Characters the model has no key for (é, £, a tab) are charged as a shifted press of the key furthest from home (a dead key, AltGr or compose sequence); scoring never throws on pasted text.
-- **Pinky stretch**: a pinky-column key more than ${PINKY_REACH} key widths from that pinky's home (${code('a')} or ${code(';')}): ${codeAny(PINKY_STRETCH_SYMBOLS.join(' '))}, the digits ${andList([...'0123456789'].filter(isPinkyStretch))}. Not ${code("p [ ' / ? : \"")}.
+- **Pinky stretch**: a pinky-column key more than ${layout.pinkyReach} key widths from that pinky's home (${code('a')} or ${code(';')}): ${codeAny(pinkyStretchSymbols().join(' '))}, the digits ${andList([...'0123456789'].filter(isPinkyStretch))}. Not ${code("p [ ' / ? : \"")}.
 
 ## 6. Drawing a sentence (Generated)
 
@@ -247,7 +249,7 @@ ${requirementsTable()}
 ${list(pools.map(([name, n]) => `${n} ${name}`))}
 - Lowercase a-z, ${words.wordLength.min}-${words.wordLength.max} letters, common, no duplicates; a joiner pool of only ${code('and')}.
 - **Typing comfort** ranks each pool (words and numbers) by mean transition cost (of each word as typed with its deliberate swap when easeSwaps is on, section 7; the pools keep the words as written and the same sizes) and keeps the easiest share (${Object.entries(COMFORT_SHARE).map(([k, v]) => `${k} ${v * 100}%`).join(', ')}), never fewer than ${MIN_POOL}.
-- **Made-up nouns**: ${KEY_ROLLS.length} key rolls (2-4 contiguous letters along one row under one hand, either direction: ${code('ert')}, ${code('dfg')}, ${code('lkj')}); a made-up noun is one roll or two joined (${code('ertdfg')}), ${words.wordLength.min}-${words.wordLength.max} letters, all lowercase or ALL CAPS: ${madeUp.toLocaleString('en')} words, about ${Math.log2(madeUp).toFixed(1)} bits each, filling the first N noun slots.
+- **Made-up nouns**: ${keyRolls().length} key rolls (2-4 contiguous letters along one row under one hand, either direction: ${code('ert')}, ${code('dfg')}, ${code('lkj')}); a made-up noun is one roll or two joined (${code('ertdfg')}), ${words.wordLength.min}-${words.wordLength.max} letters, all lowercase or ALL CAPS: ${madeUp.toLocaleString('en')} words, about ${Math.log2(madeUp).toFixed(1)} bits each, filling the first N noun slots.
 
 ### Sentence templates
 Clauses, shortest first:
@@ -268,10 +270,10 @@ Plus every "clause + ${code('and')} + clause" whose first clause has at least 4 
 
 ### Rendering
 - **Separator**: as chosen; Automatic is a symbol drawn at random (${code('crypto.getRandomValues')}), once for each password and the same in every gap, from the allowed symbols that are comfortable to type (the default rules give ${separatorsFor(DEFAULT_REQUIREMENTS).map(code).join(' ')}, adding ${separatorBits(separatorsFor(DEFAULT_REQUIREMENTS)).toFixed(1)} bits), else a space if allowed, else none. The draw adds log2 of the number of choices to the plan's bits and to each card's, once per password (a single choice adds 0); one per gap would add a thing to remember at every gap. Automatic is never a problem, whatever the rules. Saved requirements carry ${code('version: 2')}. In an older record ${code(';')} was the default rather than a choice and loads as Automatic (which since EP-M1.2 draws its separator rather than always using ${code(';')}), and "auto" (which meant a space first) with spaces allowed loads as a space, so no passwords change. An older "Ease awkward words" off was likewise the default then (off) and loads as the default now (on).
-- **Comfortable symbols**: the allowed symbols less the pinky stretches while that rule is on, less the far Shift symbols (more than ${ONE_HAND_SHIFT_REACH} keys from both Shift keys: ${code(FAR_SHIFT_SYMBOLS.join(' '))}) while Keep Shift within reach is on; everything the tool picks on its own (automatic separator, closing marks, swap outputs, padding tags) is drawn from these.
+- **Comfortable symbols**: the allowed symbols less the pinky stretches while that rule is on, less the far Shift symbols (more than ${layout.oneHandShiftReach} keys from both Shift keys: ${code(farShiftSymbols().join(' '))}) while Keep Shift within reach is on; everything the tool picks on its own (automatic separator, closing marks, swap outputs, padding tags) is drawn from these.
 - **Symbols**: symbol separators count toward minSymbols; the shortfall is a closing symbol drawn at random for each password from the comfortable allowed symbols other than the separator (all allowed ones if every one is a stretch or out of reach), so a batch does not all end in the same mark, repeated as many times as needed; it adds no counted bits. The plan's own closing mark, used for overhead and warnings, prefers ${endPreference().map(code).join(' ')}. Shapes whose separators fall short with no other symbol for closing marks are skipped, so a longer sentence can meet the rule with separators alone; only when no shape can does the error name the separator.
 - **Edges**: the last step of making any password strips leading and trailing spaces and separator characters: ${code(';test;')} with ${code(';')} becomes ${code('test')}.
-- **Uppercase**: capital initials and ALL-CAPS made-up nouns count first; then for 1, capitalise the first letter of the first ordinary word, like a sentence (the start types fastest), for every sentence, chosen before the swaps, which keep its first character a letter, so the capital is always a word's first character; for more, whole ordinary words in capitals from the start until met. With Keep Shift within reach on, words whose first lowercase letter capitalises within reach (not ${FAR_SHIFT_LETTERS.join(' ')}) come first, so the capital lands on one of them whenever the sentence has one, and a warning says when it has none. The choice of word is not counted as bits. Made-up nouns are never recased.
+- **Uppercase**: capital initials and ALL-CAPS made-up nouns count first; then for 1, capitalise the first letter of the first ordinary word, like a sentence (the start types fastest), for every sentence, chosen before the swaps, which keep its first character a letter, so the capital is always a word's first character; for more, whole ordinary words in capitals from the start until met. With Keep Shift within reach on, words whose first lowercase letter capitalises within reach (not ${farShiftLetters().join(' ')}) come first, so the capital lands on one of them whenever the sentence has one, and a warning says when it has none. The choice of word is not counted as bits. Made-up nouns are never recased.
 - **Capital initials**: fitting turns N random words into one capital letter (§8 step 2). The plan counts them by fixed priority ${INITIAL_PRIORITY.map((s) => SLOT_LABELS[s]).join(' > ')}, skipping made-up nouns, each slot's pool becoming its distinct initials, so the sentence is drawn long enough for them.
 - **Two-letter words**: fitting types N random words of four or more letters, never small words or initials, as first letter + last consonant (${code('gently → gy')}; §8 step 2), the hint keeping the word. The plan counts them by priority ${SHORTHAND_PRIORITY.map((s) => SLOT_LABELS[s]).join(' > ')}, each slot's pool becoming its distinct pairs.
 - **Glue**: the number and small-word initials (${SMALL_SLOTS.map((s) => SLOT_LABELS[s]).join(', ')}) attach to the next word without a separator.
@@ -355,13 +357,13 @@ Ten-finger (the standard rubric; Minimal-quick uses its typing-time model):
 
 ${rubricTable('ten-finger')}
 
-Typing time: ${SECONDS.keystroke} s per keystroke + ${SECONDS.perCost} s × transition cost + ${SECONDS.shift} s per Shift. Memory load = words, the number and each random swap; a deliberate swap (section 7) is not counted, since it comes with its word by one fixed rule. The full rubric lives on the Scoring page.
+Typing time: ${seconds.tenFinger.keystroke} s per keystroke + ${seconds.tenFinger.perCost} s × transition cost + ${seconds.tenFinger.shift} s per Shift. Memory load = words, the number and each random swap; a deliberate swap (section 7) is not counted, since it comes with its word by one fixed rule. The full rubric lives on the Scoring page.
 
-Two-finger: ${TWO_FINGER_SECONDS.keystroke} s per key + ${TWO_FINGER_SECONDS.perKey} s per key width each index finger travels from the last key it pressed (left keys by the left, from F; right by the right, from J) + ${TWO_FINGER_SECONDS.shift} s per Shift.
+Two-finger: ${seconds.twoFinger.keystroke} s per key + ${seconds.twoFinger.perKey} s per key width each index finger travels from the last key it pressed (left keys by the left, from F; right by the right, from J) + ${seconds.twoFinger.shift} s per Shift.
 
 ${rubricTable('two-finger')}
 
-One-handed: ${ONE_HAND_SECONDS.keystroke} s per key + ${ONE_HAND_SECONDS.perKey} s per key width the hand travels (half a width for a roll) + ${ONE_HAND_SECONDS.shift} s per Shift, ${ONE_HAND_SECONDS.farShift} s for a shifted key more than ${ONE_HAND_SHIFT_REACH} key widths from both Shift keys (measured from the part of each Shift key next to Z and next to /), which the hand holding Shift cannot reach.
+One-handed: ${seconds.oneHand.keystroke} s per key + ${seconds.oneHand.perKey} s per key width the hand travels (half a width for a roll) + ${seconds.oneHand.shift} s per Shift, ${seconds.oneHand.farShift} s for a shifted key more than ${layout.oneHandShiftReach} key widths from both Shift keys (measured from the part of each Shift key next to Z and next to /), which the hand holding Shift cannot reach.
 
 ${rubricTable('one-handed')}
 
@@ -371,7 +373,7 @@ ${rubricTable('quick')}
 
 ## 12. Scores and the bits
 
-Three attackers, three strength figures. **Raw** and **Strength** are scores from the password alone (${code('src/lib/strength.ts')}): Raw is brute force over the characters used (the classes present make the alphabet: lower ${CLASS_SIZES.lower}, upper ${CLASS_SIZES.upper}, digits ${CLASS_SIZES.digit}, symbols ${CLASS_SIZES.symbol} including the space, anything else ${CLASS_SIZES.other}; each character one pick; a character repeating the one before it adds nothing); Strength is for an attacker who knows English and the usual habits but not this tool: a run of letters as English-like text at ${BITS_PER_ENGLISH_LETTER} bits a letter (never less than one letter's pick, a repeated letter counted once, one more bit when the run has a capital; a capital after a lower-case letter starts a new run); a run of two letters or more with no vowel (${andList([...language.strengthVowels])}) is not English, so it reads as consonants, each letter one pick of ${consonantChoices()} and each walk of ${MIN_CONSONANT_WALK} or more letters in it one pick of ${KEY_WALK_CHOICES}, at most its English reading plus log2 of its length plus log2 26 (an English word with one letter changed) and never below its English reading; such a run keeps the English reading when it is beside a digit, beside one of ${[...language.vowelStandIns].join(' ')}, or beside a symbol typed only once in the password with a letter on its far side (a word whose vowel was swapped out, "dr1lls"; a symbol typed more than once is a separator); a run of digits by its digits at log2 10 each (a single digit its own; a memorable run one pick of ${MEMORABLE_DIGITS_CHOICES}), each distinct symbol one pick of ${SYMBOL_CHOICES} however often it appears; a block typed again and again in a row once, plus log2 of the times (three or more characters from two copies, two characters from three, so "banana" stays a word); a walk of ${MIN_KEY_WALK} or more letters along a QWERTY row or the alphabet, one step each way, one pick of ${KEY_WALK_CHOICES}; and a password exactly on SecLists' list of the ${commonPasswordCount().toLocaleString('en')} most common passwords (${code('src/lib/commonPasswords.ts')}) log2 of its place on it, nothing else. No other lists, no patterns, no swap table, no hint. A password exactly on that list is never allowed: a check "Not a common password" drops any card that is one, My list refuses one, and the typing test says "Not allowed". Difficulty and memorability come from ${code('scoreCold(password, hint)')}, a pure function of those two strings. The **bits** also come from ${code('scoreCold')}, with the session's swap list as a third argument: the figure for an attacker who knows this tool, shown dim beside a card's badges and in ${code('tep g')}, and never saved. No count or history goes into any of them, so a password's scores are the same wherever it appears. The steps of ${code('scoreCold')}:
+Three attackers, three strength figures. **Raw** and **Strength** are scores from the password alone (${code('src/lib/strength.ts')}): Raw is brute force over the characters used (the classes present make the alphabet: lower ${typing.classSizes.lower}, upper ${typing.classSizes.upper}, digits ${typing.classSizes.digit}, symbols ${typing.classSizes.symbol} including the space, anything else ${typing.classSizes.other}; each character one pick; a character repeating the one before it adds nothing); Strength is for an attacker who knows English and the usual habits but not this tool: a run of letters as English-like text at ${BITS_PER_ENGLISH_LETTER} bits a letter (never less than one letter's pick, a repeated letter counted once, one more bit when the run has a capital; a capital after a lower-case letter starts a new run); a run of two letters or more with no vowel (${andList([...language.strengthVowels])}) is not English, so it reads as consonants, each letter one pick of ${consonantChoices()} and each walk of ${MIN_CONSONANT_WALK} or more letters in it one pick of ${KEY_WALK_CHOICES}, at most its English reading plus log2 of its length plus log2 26 (an English word with one letter changed) and never below its English reading; such a run keeps the English reading when it is beside a digit, beside one of ${[...language.vowelStandIns].join(' ')}, or beside a symbol typed only once in the password with a letter on its far side (a word whose vowel was swapped out, "dr1lls"; a symbol typed more than once is a separator); a run of digits by its digits at log2 10 each (a single digit its own; a memorable run one pick of ${MEMORABLE_DIGITS_CHOICES}), each distinct symbol one pick of ${SYMBOL_CHOICES} however often it appears; a block typed again and again in a row once, plus log2 of the times (three or more characters from two copies, two characters from three, so "banana" stays a word); a walk of ${MIN_KEY_WALK} or more letters along a QWERTY row or the alphabet, one step each way, one pick of ${KEY_WALK_CHOICES}; and a password exactly on SecLists' list of the ${commonPasswordCount().toLocaleString('en')} most common passwords (${code('src/lib/commonPasswords.ts')}) log2 of its place on it, nothing else. No other lists, no patterns, no swap table, no hint. A password exactly on that list is never allowed: a check "Not a common password" drops any card that is one, My list refuses one, and the typing test says "Not allowed". Difficulty and memorability come from ${code('scoreCold(password, hint)')}, a pure function of those two strings. The **bits** also come from ${code('scoreCold')}, with the session's swap list as a third argument: the figure for an attacker who knows this tool, shown dim beside a card's badges and in ${code('tep g')}, and never saved. No count or history goes into any of them, so a password's scores are the same wherever it appears. The steps of ${code('scoreCold')}:
 
 1. Normalise the hint into words (section 8, step 1).
 2. Align each word in the password in order, as the whole word, its deliberate swap (section 7, recomputed from the hint word; form "eased"), a shortened form (vowels dropped, interior trimmed, first + last consonant, a number's leading digits), a capital initial, or a swapped spelling of any of those (${twistsTried()}, since enumerating spellings grows with length; the built-in mappings, never the session's), and failing those the whole word or its deliberate spelling within a few single-character edits (the swaps tried for its length, never more than a third of its letters; the match starts on a letter or digit and prefers to end on one), each edit one step away, so a word reached through a custom swap is the word, not a dropped one; a repeated digit or symbol counts as the same word. Longest match wins, then fewest swaps, then the deliberate spelling as the base (reading it as random swaps of the plain word would overstate the bits; a random swap that happens to produce it is read as deliberate, the lower figure). Match in place first, then along the run of symbols that follows; a word found nowhere is "dropped".

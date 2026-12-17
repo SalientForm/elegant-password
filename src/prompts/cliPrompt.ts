@@ -35,9 +35,11 @@ const block = (s: string, lang = '') => `\`\`\`${lang}\n${s.trimEnd()}\n\`\`\``;
  * still names the one it was in: the prompt's text is held byte for byte
  * while the configuration moves into the catalogue (EP-M2.1's golden
  * master), so `mappingSettings` stays named after it folded into the swap
- * manager, `swaps`.
+ * manager, `swaps`. For the same reason `data` names the catalogue's value
+ * that replaced a name the prompt still gives, by its path in the catalogue:
+ * `ALL_SYMBOLS` is `layout.typing.allSymbols`.
  */
-export const SHARED_CORE: readonly { module: string; in?: string; names: string[]; for: string }[] = [
+export const SHARED_CORE: readonly { module: string; in?: string; names: string[]; data?: Readonly<Record<string, string>>; for: string }[] = [
   { module: 'engine', names: ['runInputs'], for: 'generation: one pure call, the same the web app makes' },
   { module: 'fitFixes', names: ['fitFixes', 'describeFix'], for: 'when no password can be made: the single changes that would make some, each tried twice with the engine, and their wording' },
   { module: 'pipeline', names: ['inputsFor', 'presentSuggestions'], for: 'settings to engine inputs, and suggestions rescored for the typing mode and ordered' },
@@ -46,7 +48,7 @@ export const SHARED_CORE: readonly { module: string; in?: string; names: string[
   { module: 'consistency', names: ['configProblems', 'drawProblems', 'warningsOf', 'reachableBits'], for: 'contradictions (the rules alone, whatever the sentence), what stops a sentence being drawn (the rules, then planning), and the unreachable-target warning' },
   { module: 'generate', names: ['planProblem', 'shortfallWarning', 'checkRequirements', 'DEFAULT_REQUIREMENTS', 'STRENGTH_PRESETS'], for: 'what stops planning, early exit; the engine\'s own shortfall warning, to drop as a duplicate' },
   { module: 'validation', names: ['ruleProblems', 'FIELD_LABELS', 'MIN_LENGTH', 'MAX_LENGTH', 'MIN_COUNT', 'MAX_COUNT'], for: 'rule contradictions with codes, labels and limits' },
-  { module: 'sitePresets', names: ['SITE_PRESETS', 'DEFAULT_SITE_PRESET', 'RULE_KEYS', 'ALL_SYMBOLS'], for: 'the site presets, named by slugs of their labels, and the one that is the defaults' },
+  { module: 'sitePresets', names: ['SITE_PRESETS', 'DEFAULT_SITE_PRESET', 'RULE_KEYS', 'ALL_SYMBOLS'], data: { ALL_SYMBOLS: 'layout.typing.allSymbols' }, for: 'the site presets, named by slugs of their labels, and the one that is the defaults' },
   { module: 'modeProfiles', names: ['profileValues', 'unusedIn', 'PROFILE_KEYS', 'PROFILE_LABELS', 'MINIMAL_BITS', 'modeLabel'], for: 'the options each typing mode fills in, and which it has no use for' },
   { module: 'ruleText', names: ['parseRuleText', 'mergeParsedRules'], for: 'rules pasted from a sign-up form, merged in as the web form merges them (never settled: tep reports a contradiction instead)' },
   { module: 'config/fields', names: ['APP_MODE_NAMES', 'MODE_NAMES', 'SITE_NAMES', 'lookup', 'closest', 'slugOf', 'FIELDS', 'parseValue', 'formatValue', 'describeValue', 'keyPath', 'OUTPUT_KINDS'], for: 'app mode, typing mode, site preset and strength names derived from the core\'s labels; "did you mean"; every configuration setting\'s key, label, accepted values, parsing and wording; what the keys of tep\'s output section accept, which the package checks the same way when it reads a tep.yml and leaves the section out' },

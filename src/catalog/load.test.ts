@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import commonPasswords from './languages/en/common-passwords.json';
 import language from './languages/en/language.json';
 import swaps from './languages/en/swaps.json';
+import layout from './layouts/us-qwerty/layout.json';
+import typing from './layouts/us-qwerty/typing.json';
 import { bundled, BUNDLED_PARTS, CatalogError, loadCatalog, type CatalogParts } from './load';
 
 /** The bundled parts with one file's contents replaced. */
@@ -58,13 +60,13 @@ describe('a catalogue that fails its check', () => {
 
   it('names every problem, in every part', () => {
     const parts = withFile('language', 'language', { ...language, locale: '', hooks: 'Not An Id' });
-    const e = failure({ ...parts, layout: { ...parts.layout, files: { layout: { id: 'us-qwerty', rows: [] } } } });
+    const e = failure({ ...parts, layout: { ...parts.layout, files: { ...parts.layout.files, layout: { ...layout, keys: [] } } } });
     expect(e.problems.map((p) => [p.file, p.path])).toEqual([
       ['layouts/us-qwerty/layout.json', ''],
       ['languages/en/language.json', 'locale'],
       ['languages/en/language.json', 'hooks'],
     ]);
-    expect(e.problems[0]!.message).toMatch(/rows/); // a key the schema does not know is a mistake, not ignored data
+    expect(e.problems[0]!.message).toMatch(/keys/); // a key the schema does not know is a mistake, not ignored data
   });
 
   it('names a file that is missing, and a file it does not know', () => {
@@ -141,6 +143,53 @@ describe('a catalogue that fails its check', () => {
     ]);
     expect(failure(withFile('language', 'swaps', { ...swaps, sets: [{ ...symbol, kind: 'leet' }] })).problems[0]).toMatchObject({ file: 'languages/en/swaps.json', path: 'sets[0].kind' });
     expect(failure(withFile('language', 'swaps', { ...swaps, endPreference: ['..'] })).problems[0]).toMatchObject({ path: 'endPreference[0]' });
+  });
+
+  it('names a layout whose keys disagree with each other', () => {
+    /** What is wrong in layout.json with these changes, as "file path: message" (a key gone from the board may fail typing.json and swaps.json too). */
+    const wrong = (changes: Record<string, unknown>) =>
+      failure(withFile('layout', 'layout', { ...layout, ...changes }))
+        .problems.filter((p) => p.file === 'layouts/us-qwerty/layout.json')
+        .map((p) => `${p.file} ${p.path}: ${p.message}`);
+    const [numbers, top, home, bottom] = layout.rows;
+    const file = 'layouts/us-qwerty/layout.json';
+    expect(wrong({ rows: [{ ...numbers!, shifted: '~!@#$%^&*()_' }, top, home, bottom] })).toEqual([
+      `${file} rows[0]: the row has 13 base characters and 12 shifted ones: each key types one of each`,
+    ]);
+    expect(wrong({ rows: [numbers, top, home, { ...bottom!, base: 'zxcvbnm,.a', shifted: 'ZXCVBNM<>A' }] })).toEqual([
+      `${file} rows[3].base: "a" is on the board twice (at rows[2].base too)`,
+      `${file} rows[3].shifted: "A" is on the board twice (at rows[2].shifted too)`,
+      `${file} fingers[7]: "/" is not a base key on the rows`,
+    ]);
+    expect(wrong({ rows: [numbers, top, home, { ...bottom!, base: 'zxcvbnm,.\t', shifted: 'ZXCVBNM<>?' }] })).toEqual([
+      `${file} rows[3].base: a key on the rows types white space: only the space bar does`,
+      `${file} fingers[7]: "/" is not a base key on the rows`,
+      `${file} fingers: no finger presses "\t"`,
+    ]);
+    expect(wrong({ fingers: [...layout.fingers.slice(0, 7), `${layout.fingers[7]}xé`] })).toEqual([`${file} fingers[7]: "x" is under two fingers`, `${file} fingers[7]: "é" is not a base key on the rows`]);
+    expect(wrong({ homeKeys: { left: 'j', right: 'f' } })).toEqual([`${file} homeKeys.left: "j" is not under the left hand`, `${file} homeKeys.right: "f" is not under the right hand`]);
+    expect(wrong({ pinkyHome: { left: 's', right: ':' } })).toEqual([`${file} pinkyHome.left: "s" is not under the left pinky`, `${file} pinkyHome.right: ":" is not a base key on the rows`]);
+    expect(wrong({ offModelPress: 'é' })).toEqual([`${file} offModelPress: "é" is not on the board`]);
+    expect(wrong({ fingers: layout.fingers.slice(1) })[0]).toMatch(/^layouts\/us-qwerty\/layout\.json fingers: /);
+  });
+
+  it('names typing.json\'s symbols that are not the layout\'s, and row names that do not match the rows', () => {
+    const e = failure(withFile('layout', 'typing', { ...typing, allSymbols: '!!a€', defaultAllowedSymbols: '!#', rowNames: ['top row', 'space bar'] }));
+    expect(e.problems.map((p) => `${p.path}: ${p.message}`)).toEqual([
+      'allSymbols: "!" is listed twice',
+      'allSymbols: "a" is not a symbol',
+      'allSymbols: "€" is not on the board',
+      'defaultAllowedSymbols: "#" is not one of allSymbols',
+      'rowNames: 2 names for 4 rows and the space bar: one each',
+    ]);
+    expect(e.file).toBe('layouts/us-qwerty/typing.json');
+    expect(failure(withFile('layout', 'typing', { ...typing, cost: { ...typing.cost, roll: -1 } })).problems[0]).toMatchObject({ file: 'layouts/us-qwerty/typing.json', path: 'cost.roll' });
+  });
+
+  it('names a swap to a character the layout has no key for', () => {
+    const [symbol, ...rest] = swaps.sets;
+    const e = failure(withFile('language', 'swaps', { ...swaps, sets: [{ ...symbol!, rules: `${symbol!.rules} e>€` }, ...rest] }));
+    expect(e.problems).toEqual([{ file: 'languages/en/swaps.json', path: 'sets[0].rules', message: '"e>€" swaps to "€", which layouts/us-qwerty has no key for' }]);
   });
 
   it('names a part that is missing', () => {

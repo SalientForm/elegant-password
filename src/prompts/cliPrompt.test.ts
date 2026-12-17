@@ -3,6 +3,7 @@ import { EXIT_MEANINGS } from '../cli/errors';
 import { FIELDS, keyPath, META_FLAGS } from '../cli/fields';
 import { main } from '../cli/main';
 import { fakeIo } from '../cli/testing';
+import { catalog } from '../lib/catalog';
 import { buildCliPrompt, CLI_FILES, SHARED_CORE } from './cliPrompt';
 import { buildSpecPrompt } from './specPrompt';
 
@@ -21,7 +22,10 @@ describe('the CLI prompt', () => {
     for (const m of SHARED_CORE) {
       const mod = modules[`../lib/${m.in ?? m.module}.ts`];
       expect(mod, m.module).toBeDefined();
-      for (const name of m.names) expect(mod![name], `${m.module}.${name}`).toBeDefined();
+      for (const name of m.names) {
+        const value = m.data?.[name] ? m.data[name].split('.').reduce<unknown>((at, key) => (at as Record<string, unknown> | undefined)?.[key], catalog()) : mod![name];
+        expect(value, `${m.module}.${name}`).toBeDefined();
+      }
       expect(prompt).toContain(`src/lib/${m.module}.ts`);
     }
   });
