@@ -34,8 +34,8 @@ import { scoreReadings, type Band, type Reading, type ScoreReadings } from './re
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from './ruleText';
 import { rulesOf } from './sitePresets';
 import { DEFAULT_SORT } from './sort';
-import { capitalise, sentenceProblem } from './text';
-import { MAX_COUNT, MAX_TARGET_BITS, MIN_COUNT } from './validation';
+import { capitalise, MAX_HINT_LENGTH, sentenceProblem } from './text';
+import { MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT } from './validation';
 
 export { CONFIG_VERSION };
 export type { Band, Config, ConfigValue, Reading, RequirementCheck };
@@ -378,9 +378,14 @@ export function generate(settings: Settings, request: GenerateRequest = {}): Out
  * scores a saved one, so it reads the same in a year. Difficulty is for
  * `typingMode` (a typing mode's name), ten-finger when left out. With no
  * hint, Memorability has nothing to compare with. Throws a RangeError for
- * a typing mode that does not exist.
+ * a typing mode that does not exist, and for a password or a hint longer
+ * than the front ends' fields hold (128 and 512 characters, as UTF-16
+ * units): scoring is quadratic in places, so no length is left open
+ * (docs/decisions.md, "Limits and caches").
  */
 export function scorePassword(password: string, hint: string, typingMode?: string): Readings {
+  if (password.length > MAX_LENGTH) throw new RangeError(`The password is ${password.length} characters; ${MAX_LENGTH} is the most this tool scores.`);
+  if (hint?.length > MAX_HINT_LENGTH) throw new RangeError(`The hint is ${hint.length} characters; ${MAX_HINT_LENGTH} is the most this tool takes.`);
   const found = typingMode === undefined ? undefined : lookup('typing mode', MODE_NAMES, typingMode);
   if (found && !found.ok) throw new RangeError(found.error);
   return scoreReadings(passwordScores(password, hint, found?.value ?? DEFAULT_TYPING_MODE));

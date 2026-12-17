@@ -3325,6 +3325,50 @@ test.describe('the library', () => {
     expect(() => lib.scorePassword(password, hint, 'three-finger')).toThrow(`"three-finger" is not a typing mode. ${TYPING_MODE_NAMES} Did you mean ten-finger?`);
   });
 
+  test('text longer than the fields of the web app hold is refused at once, each function its own way: nothing hangs or runs out of memory', { tag: '@feature:library' }, () => {
+    // In a process of its own, with little memory and a time limit: a password of 100,000 letters once ran out of memory,
+    // and 100,000 characters of a password or 52,000 of a hint overflowed the stack.
+    const file = path.join(APP, 'limits.mjs');
+    fs.writeFileSync(
+      file,
+      text(
+        "import { configFromYaml, generate, readRulesText, resolveConfig, scorePassword } from '@salientform/elegant-passwords';",
+        'const { settings } = resolveConfig({ version: 2 });',
+        'const thrown = (call) => { try { call(); return null; } catch (e) { return `${e.name}: ${e.message}`; } };',
+        "const long = 'x'.repeat(1_000_000);",
+        'const started = performance.now();',
+        'const out = {',
+        "  letters: thrown(() => scorePassword('a'.repeat(100_000), '')),",
+        "  mixed: thrown(() => scorePassword('ab1!'.repeat(25_000), '')),",
+        "  hint: thrown(() => scorePassword('Correct Horse', 'x'.repeat(52_000))),",
+        "  over: [thrown(() => scorePassword('a'.repeat(129), '')), thrown(() => scorePassword('a', 'x'.repeat(513)))],",
+        "  within: scorePassword('a'.repeat(128), 'x'.repeat(512)).strength.label,",
+        "  typingMode: thrown(() => scorePassword('a', '', long))?.slice(0, 14),",
+        "  sentence: generate(settings, { sentence: 'word '.repeat(200_000) }),",
+        "  rules: readRulesText('8-20 characters. '.repeat(200_000)),",
+        "  yaml: configFromYaml('version: 2\\n'.repeat(200_000)),",
+        "  names: resolveConfig({ version: 2, 'typing-mode': long, site: long, [long]: 1 }).problems.map((p) => p.message.slice(0, 16)),",
+        '};',
+        'console.log(JSON.stringify({ ...out, quick: performance.now() - started < 5_000 }));',
+      ),
+    );
+    const r = spawnSync(process.execPath, ['--max-old-space-size=256', file], { cwd: APP, env: { HOME, PATH: NO_TOOLS }, encoding: 'utf8', timeout: 60_000 });
+    expect({ status: r.status, stderr: r.stderr }).toEqual({ status: 0, stderr: '' });
+    expect(JSON.parse(r.stdout)).toEqual({
+      letters: 'RangeError: The password is 100000 characters; 128 is the most this tool scores.',
+      mixed: 'RangeError: The password is 100000 characters; 128 is the most this tool scores.',
+      hint: 'RangeError: The hint is 52000 characters; 512 is the most this tool takes.',
+      over: ['RangeError: The password is 129 characters; 128 is the most this tool scores.', 'RangeError: The hint is 513 characters; 512 is the most this tool takes.'],
+      within: 'Strength',
+      typingMode: 'RangeError: "x',
+      sentence: { ok: false, problem: { keys: [], message: 'The sentence is 1000000 characters; 512 is the most this tool takes. Use a shorter sentence.' } },
+      rules: { rules: {}, understood: [], unsupported: ['The rules text is 3400000 characters; 2000 is the most this tool reads. Copy just the password rules.'] },
+      yaml: { ok: false, problems: [{ line: 1, message: 'the text is 2148 KB, too big to be a configuration (they are a few hundred bytes).' }] },
+      names: ['unknown key "xxx'],
+      quick: true,
+    });
+  });
+
   test('readRulesText reads sign-up text as rules, with what it understood and what it cannot keep', { tag: '@feature:library' }, () => {
     expect(lib.readRulesText('8-20 characters, at least one number and one of !@#$%')).toEqual({
       rules: { 'min-length': 8, 'max-length': 20, 'min-digits': 1, 'min-symbols': 1, symbols: '!@#$%' },

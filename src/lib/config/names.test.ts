@@ -49,4 +49,15 @@ describe('names', () => {
     expect(closest('xyzzy', ['strict', 'balanced'])).toBeUndefined();
     expect(closest('', ['a'])).toBeUndefined();
   });
+
+  it('gives up at once on text far longer than every candidate: none is a slip for it, and counting the edits takes a table as large as the text', () => {
+    const long = 'x'.repeat(200_000);
+    const started = performance.now();
+    expect(closest(long, ['two-finger', 'ten-finger', 'one-handed', 'quick'])).toBeUndefined();
+    expect(lookup('typing mode', MODE_NAMES, long)).toMatchObject({ ok: false, error: expect.not.stringContaining('Did you mean') });
+    expect(performance.now() - started).toBeLessThan(250);
+    // Up to twice the longest candidate the edits are still counted: one letter too many is still a slip.
+    expect(closest('minimal-quickk', ['quick', 'minimal-quick'])).toBe('minimal-quick');
+    expect(closest('quickquickq', ['quick'])).toBeUndefined();
+  });
 });

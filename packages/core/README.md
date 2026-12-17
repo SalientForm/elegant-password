@@ -113,7 +113,21 @@ for the settings.
 ### Scoring a password already made
 
 `scorePassword(password, hint, typingMode?)` reads a password from itself and its hint alone, so a saved password
-reads the same in a year. Difficulty is for the typing mode given, `ten-finger` when left out.
+reads the same in a year. Difficulty is for the typing mode given, `ten-finger` when left out. It throws a
+`RangeError` for a typing mode that does not exist, and for a password or a hint over its limit.
+
+### Limits on text
+
+Text is taken up to the length the web app's fields hold, counted as a string's `length`. Longer text is refused
+whole, never cut, before any work is done on it.
+
+| Text | Most | Past it |
+| --- | --- | --- |
+| A password to score | 128 | `scorePassword` throws a `RangeError` |
+| Its hint | 512 | `scorePassword` throws a `RangeError` |
+| The user's own sentence | 512 | `generate` gives `{ ok: false, problem }` |
+| Sign-up text | 2,000 | `readRulesText` reads none of it and says so in `unsupported` |
+| `tep.yml` text | 64 KB | `configFromYaml` gives one problem |
 
 ### zxcvbn, on its own entry
 

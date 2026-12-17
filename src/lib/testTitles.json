@@ -508,6 +508,10 @@
       },
       {
         "kind": "test",
+        "title": "text longer than the fields of the web app hold is refused at once, each function its own way: nothing hangs or runs out of memory"
+      },
+      {
+        "kind": "test",
         "title": "readRulesText reads sign-up text as rules, with what it understood and what it cannot keep"
       },
       {
@@ -4072,6 +4076,10 @@
       {
         "kind": "test",
         "title": "finds the closest candidate within a third of its length, or by a unique prefix"
+      },
+      {
+        "kind": "test",
+        "title": "gives up at once on text far longer than every candidate: none is a slip for it, and counting the edits takes a table as large as the text"
       }
     ]
   },
@@ -5178,6 +5186,22 @@
       {
         "kind": "test",
         "title": "has no Memorability without a hint, and refuses a typing mode that does not exist"
+      },
+      {
+        "kind": "group",
+        "title": "the limits on text, which are those of the front ends' fields"
+      },
+      {
+        "kind": "test",
+        "title": "scorePassword takes a password up to 128 characters and a hint up to 512, and refuses longer with a RangeError before scoring anything"
+      },
+      {
+        "kind": "test",
+        "title": "generate gives a problem for a sentence over 512 characters, readRulesText reads nothing of text over 2,000, configFromYaml gives one problem for text over 64 KB"
+      },
+      {
+        "kind": "test",
+        "title": "resolveConfig answers at once for a name far too long to be one"
       },
       {
         "kind": "group",

@@ -224,6 +224,35 @@ describe('scorePassword', () => {
   });
 });
 
+describe('the limits on text, which are those of the front ends\' fields', () => {
+  it('scorePassword takes a password up to 128 characters and a hint up to 512, and refuses longer with a RangeError before scoring anything', () => {
+    expect(() => scorePassword('a'.repeat(129), '')).toThrow(RangeError);
+    expect(() => scorePassword('a'.repeat(129), '')).toThrow('The password is 129 characters; 128 is the most this tool scores.');
+    expect(() => scorePassword('Correct Horse', 'x'.repeat(513))).toThrow(RangeError);
+    expect(() => scorePassword('Correct Horse', 'x'.repeat(513))).toThrow('The hint is 513 characters; 512 is the most this tool takes.');
+    expect(scorePassword('a'.repeat(128), 'x'.repeat(512)).strength.label).toBe('Strength');
+  });
+
+  it('generate gives a problem for a sentence over 512 characters, readRulesText reads nothing of text over 2,000, configFromYaml gives one problem for text over 64 KB', () => {
+    const { settings } = settingsFor({ version: 2 });
+    expect(generate(settings, { sentence: 'word '.repeat(103) })).toEqual({ ok: false, problem: { keys: [], message: 'The sentence is 515 characters; 512 is the most this tool takes. Use a shorter sentence.' } });
+    expect(readRulesText(`8-20 characters ${'x'.repeat(MAX_RULES_TEXT_LENGTH)}`)).toEqual({ rules: {}, understood: [], unsupported: ['The rules text is 2016 characters; 2000 is the most this tool reads. Copy just the password rules.'] });
+    expect(configFromYaml(`version: 2\n#${'x'.repeat(64 * 1024)}\n`)).toEqual({ ok: false, problems: [{ line: 1, message: 'the text is 64 KB, too big to be a configuration (they are a few hundred bytes).' }] });
+  });
+
+  it('resolveConfig answers at once for a name far too long to be one', () => {
+    const started = performance.now();
+    const long = 'x'.repeat(200_000);
+    expect(resolveConfig({ version: 2, 'typing-mode': long, site: long, [long]: 1 })).toMatchObject({ ok: false, problems: [{ keys: [long] }] });
+    expect(resolveConfig({ version: 2, 'typing-mode': long, site: long, options: { strength: long, separator: long }, sentence: { shrink: long } })).toMatchObject({
+      ok: false,
+      problems: [{ keys: ['typing-mode'] }, { keys: ['site'] }, { keys: ['sentence.shrink'] }, { keys: ['options.strength'] }, { keys: ['options.separator'] }],
+    });
+    expect(() => scorePassword('x', 'y', long)).toThrow(RangeError);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});
+
 describe('readRulesText', () => {
   it('reads sign-up text as rules values in config keys, ready to merge into rules', () => {
     expect(readRulesText('8-20 characters, at least one number and one of !@#$%')).toEqual({

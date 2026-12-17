@@ -46,6 +46,9 @@ export function distance(a: string, b: string): number {
 export function closest(input: string, candidates: readonly string[]): string | undefined {
   const typed = input.toLowerCase();
   if (!typed) return undefined;
+  // Text over twice as long as every candidate is a slip for none of them (the edits alone pass a third of its
+  // length), and counting them fills a table as large as the text: a megabyte in place of a name took seconds.
+  if (typed.length > 2 * Math.max(...candidates.map((c) => c.length))) return undefined;
   const prefixed = candidates.filter((c) => c.startsWith(typed));
   if (prefixed.length === 1) return prefixed[0];
   let best: string | undefined;
