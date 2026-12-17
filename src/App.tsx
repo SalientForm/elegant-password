@@ -12,10 +12,12 @@ import { SentenceStrength, StrengthPanel } from './components/StrengthPanel';
 import { SuggestionCard, type CardContext } from './components/SuggestionCard';
 import { relevantTo, swapWords, TwistsPanel } from './components/TwistsPanel';
 import { TypingTest } from './components/TypingTest';
+import { Message } from './components/Message';
 import { sortChoices } from './lib/choices';
 import { presentSuggestions } from './lib/pipeline';
 import { describeFix } from './lib/fitFixes';
-import { capitalise, normalizeSentence } from './lib/text';
+import { plain } from './lib/messages';
+import { asSentence, capitalise, normalizeSentence } from './lib/text';
 import { PasswordsProvider, usePasswords } from './state/PasswordsProvider';
 import { clearSession } from './state/sessionStore';
 import { browserStore } from './state/storage';
@@ -32,24 +34,25 @@ const FunPage = lazy(() => import('./components/FunPage').then((m) => ({ default
 
 type Page = 'main' | 'scoring' | 'fun';
 const pageFromHash = (): Page => (window.location.hash === '#/fun' ? 'fun' : window.location.hash === '#/scoring' ? 'scoring' : 'main');
-const PAGES: { id: Page; href: string; label: string }[] = [
-  { id: 'main', href: '#/', label: 'Passwords' },
-  { id: 'scoring', href: '#/scoring', label: 'Scoring' },
-  { id: 'fun', href: '#/fun', label: 'Fun' },
+/** The pages, each named by its message (web.page.<id>). */
+const PAGES: { id: Page; href: string }[] = [
+  { id: 'main', href: '#/' },
+  { id: 'scoring', href: '#/scoring' },
+  { id: 'fun', href: '#/fun' },
 ];
+const pageLabel = (id: Page) => plain(`web.page.${id}`);
 
-const TITLE = '7he Eleg@nt Pa$$word!';
 const LICENSE_URL = 'https://github.com/SalientForm/elegant-password/blob/main/LICENSE';
-/** One line for the whole app, the same on every page. */
-const DESCRIPTION = 'Passwords that read like a sentence, sit comfortably under your fingers, and are still hard to guess.';
 
 type Column = 'options' | 'suggestions' | 'list';
-/** The three columns in order, each with the label of the button it shrinks to when there is no room for all three, and its class. */
-const COLUMNS: { id: Column; label: string; className: string }[] = [
-  { id: 'options', label: 'Options', className: 'sidebar' },
-  { id: 'suggestions', label: 'Suggestions', className: 'results' },
-  { id: 'list', label: 'Testing', className: 'aside' },
+/** The three columns in order, each with its class; its label (web.column.<id>) is the button it shrinks to when there is no room for all three. */
+const COLUMNS: { id: Column; className: string }[] = [
+  { id: 'options', className: 'sidebar' },
+  { id: 'suggestions', className: 'results' },
+  { id: 'list', className: 'aside' },
 ];
+/** The columns with their labels, as the phone bar's tabs and the strips name them. */
+const columnTabs = () => COLUMNS.map((c) => ({ ...c, label: plain(`web.column.${c.id}`) }));
 /** A column's element id: the panel the matching tab in the phone bar controls. */
 const columnId = (id: Column) => panelId('section', id);
 
@@ -67,20 +70,21 @@ export function App() {
           <div className="header-inner">
             <div className="topbar">
               <div className="topbar-text">
-                <h1>{TITLE}</h1>
-                <p className="tagline">{DESCRIPTION}</p>
+                <h1>{plain('web.app.title')}</h1>
+                {/* One line for the whole app, the same on every page. */}
+                <p className="tagline">{plain('web.app.description')}</p>
               </div>
               <div className="credits">
                 <span className="brand">
-                  brought to you by <strong>SalientForm</strong>
+                  <Message id="web.app.brand" />
                 </span>
                 <a className="license" href={LICENSE_URL} target="_blank" rel="noreferrer">
-                  MIT License
+                  {plain('web.app.license')}
                 </a>
               </div>
             </div>
             {!phone && (
-              <nav className="topnav" aria-label="Pages">
+              <nav className="topnav" aria-label={plain('web.app.pages')}>
                 <PageLinks page={page} />
               </nav>
             )}
@@ -93,7 +97,7 @@ export function App() {
             <ElegantPasswords column={column} onColumn={setColumn} active={page === 'main'} />
           </div>
         </PasswordsProvider>
-        <Suspense fallback={<main><p className="hint">Loading…</p></main>}>
+        <Suspense fallback={<main><p className="hint">{plain('web.app.loading')}</p></main>}>
           {page === 'scoring' && <ScoringPage />}
           {page === 'fun' && <FunPage />}
         </Suspense>
@@ -126,7 +130,10 @@ interface BoundaryState {
 
 /**
  * Catches a render error anywhere below it and shows the message with a way
- * out, instead of leaving a blank page.
+ * out, instead of leaving a blank page. Its words stay in the code, not the
+ * catalogue: it is also the page for a catalogue that failed its check, and
+ * for a bug in reading a message, when there is no message to read
+ * (src/catalog/README.md, "What stays English").
  */
 export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
   override state: BoundaryState = this.props.failed ? { error: this.props.failed } : {};
@@ -168,7 +175,7 @@ function PageLinks({ page, onPick }: { page: Page; onPick?: () => void }) {
     <>
       {PAGES.map((pg) => (
         <a key={pg.id} href={pg.href} className={page === pg.id ? 'active' : ''} aria-current={page === pg.id ? 'page' : undefined} onClick={onPick}>
-          {pg.label}
+          {pageLabel(pg.id)}
         </a>
       ))}
     </>
@@ -204,16 +211,16 @@ function PhoneBar({ page, column, onColumn }: { page: Page; column: Column; onCo
   return (
     <div className="phone-bar">
       <div className="phone-menu" ref={menu}>
-        <IconButton icon={<MenuIcon />} label="Pages" aria-expanded={open} aria-controls="phone-pages" onClick={() => setOpen(!open)} />
+        <IconButton icon={<MenuIcon />} label={plain('web.app.pages')} aria-expanded={open} aria-controls="phone-pages" onClick={() => setOpen(!open)} />
         {/* Always in the document, hidden while closed, so the button's aria-controls always has a target. */}
-        <nav id="phone-pages" aria-label="Pages" hidden={!open}>
+        <nav id="phone-pages" aria-label={plain('web.app.pages')} hidden={!open}>
           <PageLinks page={page} onPick={() => setOpen(false)} />
         </nav>
       </div>
       {page === 'main' ? (
-        <Tabs tabs={COLUMNS} value={column} onChange={onColumn} label="Sections" idPrefix="section" className="section-tabs" />
+        <Tabs tabs={columnTabs()} value={column} onChange={onColumn} label={plain('web.app.sections')} idPrefix="section" className="section-tabs" />
       ) : (
-        <span className="phone-page">{PAGES.find((pg) => pg.id === page)!.label}</span>
+        <span className="phone-page">{pageLabel(page)}</span>
       )}
     </div>
   );
@@ -269,7 +276,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   };
   const blocked = p.problems.length > 0;
   /** The tooltip of a button that submits the draft on its way: what stops it, or what it does. */
-  const submits = (does: string) => (blocked ? 'Fix the problems in the options first' : `${does}${p.dirty ? ' (submits your changes too)' : ''}`);
+  const submits = (does: string) => (blocked ? plain('web.submit.blocked') : p.dirty ? plain('web.submit.withChanges', { does }) : does);
   // Practise from a card: the typing test takes the password, and on a narrow screen its column opens.
   const practiseLatest = useRef<(s: { password: string; hint: string }) => void>(() => {});
   practiseLatest.current = (s) => {
@@ -314,15 +321,15 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
         )}
         {p.persistence.settings === 'failed' && (
           <div className="warning storage-failed" role="alert">
-            <p>Your settings could not be saved: this browser’s storage is full or blocked. They apply until this tab closes.</p>
+            <p>{plain('web.settings.saveFailed')}</p>
             <button type="button" onClick={p.retrySaving}>
-              Try again
+              {plain('web.storage.tryAgain')}
             </button>
           </div>
         )}
         {/* The Presets card: the typing mode, then the site's rules (one tap, or pasted); each fills in the options below. */}
         <section className="panel presets-card" aria-labelledby="presets-heading">
-          <h2 id="presets-heading">Presets</h2>
+          <h2 id="presets-heading">{plain('web.presets.heading')}</h2>
           <TypingMode />
           <SiteRules value={draft.req} onChange={p.setReq} />
         </section>
@@ -335,15 +342,15 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
     <>
       {/* The sentence card: one box, generated into or typed in, labelled by where its sentence comes from. */}
       <section className="panel sentence-card" aria-labelledby="source-text">
-        <h2 id="source-text">Source text</h2>
+        <h2 id="source-text">{plain('web.sentence.heading')}</h2>
         <div className="sentence">
           <div className="sentence-label">
             <label className="field-label" htmlFor="sentence">
-              Sentence
+              {plain('web.sentence.label')}
             </label>
             {p.sentenceSource && (
               <span id="sentence-source" className={`badge sentence-source ${p.sentenceSource}`} data-testid="sentence-source">
-                {custom ? 'Custom' : 'Generated'}
+                {plain(custom ? 'web.sentence.custom' : 'web.sentence.generated')}
               </span>
             )}
           </div>
@@ -355,56 +362,44 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
               describedBy={p.sentenceSource ? 'sentence-source' : undefined}
               ref={sentenceField}
             />
-            <CopyButton text={p.sentence} fallback={sentenceField} label="Copy sentence" icon />
-            <IconButton icon={<DiceIcon />} look="" label="Generate sentence" title={submits(`Generate a new sentence${custom ? ', replacing yours' : ''}`)} disabled={blocked} onClick={p.newSentence} />
+            <CopyButton text={p.sentence} fallback={sentenceField} label={plain('web.sentence.copy')} icon />
+            <IconButton icon={<DiceIcon />} look="" label={plain('web.sentence.generate')} title={submits(plain(custom ? 'web.sentence.generateReplacing' : 'web.sentence.generateNew'))} disabled={blocked} onClick={p.newSentence} />
           </div>
           <details className="more">
-            <summary>About this sentence</summary>
-            <p className="hint">
-              Every suggestion below is built from the sentence in this box, and every sentence is fitted to the rules the
-              same way, with the options under “Fitting the sentence”. The die generates one at random from the word lists,
-              sized to the rules, and it is labelled Generated: the bits panel counts the draw exactly, for an attacker who
-              knows this tool. It stays until you generate another, submit the box empty, or apply a new typing mode;
-              changing the rules or refreshing the suggestions keeps it, fitted to the new rules.
-            </p>
-            <p className="hint">
-              Type your own sentence, or edit the generated one, and submit it (Enter submits): it is then labelled Custom. A
-              custom sentence is no longer a random draw, so its bits are counted from the text, an estimate. Edit it back to
-              the generated words and it is Generated again.
-              The sentence stays in this tab until you close it and is never sent anywhere; it is only kept longer if you add
-              a password to your list, as that password’s hint.
-            </p>
+            <summary>{plain('web.sentence.about')}</summary>
+            <p className="hint">{plain('web.sentence.aboutDrawn')}</p>
+            <p className="hint">{plain('web.sentence.aboutOwn')}</p>
           </details>
         </div>
       </section>
 
       {/* The suggestions card: the heading, the order and Refresh row, messages, and a card per password. */}
       <section className="panel suggestions">
-        <h2>Suggestions</h2>
+        <h2>{plain('web.suggestions.heading')}</h2>
         <div className="results-tools">
           <span className="field-label" id="order-by">
-            Order by
+            {plain('web.suggestions.orderBy')}
           </span>
           <Segmented className="segmented sort" labelledBy="order-by" options={sortChoices()} value={p.sort} onPick={p.setSort} titles />
           <div className="actions">
             {p.busy && (
               <span className="working" role="status">
-                Working…
+                {plain('web.suggestions.working')}
               </span>
             )}
-            <IconButton icon={<RefreshIcon />} look="primary" label="Refresh" title={submits('New versions of the same sentence')} disabled={blocked} onClick={p.regenerate} />
+            <IconButton icon={<RefreshIcon />} look="primary" label={plain('web.suggestions.refresh')} title={submits(plain('web.suggestions.refreshTitle'))} disabled={blocked} onClick={p.regenerate} />
           </div>
         </div>
 
         {outcome && !outcome.ok && (
           <div className="error" role="alert">
-            <p>{outcome.unexpected ? `Unexpected error: ${outcome.error}` : outcome.error}</p>
+            <p>{outcome.unexpected ? plain('web.suggestions.unexpected', { error: outcome.error }) : outcome.error}</p>
             {p.fixes.length > 0 && (
               <>
-                <p>Any one of these makes passwords:</p>
+                <p>{plain('web.suggestions.fixes')}</p>
                 <ul className="fixes">
                   {p.fixes.map((f) => (
-                    <li key={`${f.kind}.${f.key}`}>{capitalise(describeFix(f))}.</li>
+                    <li key={`${f.kind}.${f.key}`}>{asSentence(capitalise(describeFix(f)))}</li>
                   ))}
                 </ul>
               </>
@@ -466,7 +461,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
     // Each page is a main landmark of its own. This one stays mounted behind Scoring and Fun, hidden, so the page
     // showing is the document's one main that is not.
     <main ref={columns} hidden={!active} className={medium ? `columns medium outer-${outer}` : narrow ? `columns narrow${phone ? ' phone' : ''} focus-${column}` : 'columns'}>
-      {COLUMNS.map(({ id, label, className }, i) => (
+      {columnTabs().map(({ id, label, className }, i) => (
         <Fragment key={id}>
           {/* A strip left of the open columns reads bottom to top, one right of them top to bottom (like a book spine either side). */}
           {strips && !isOpen(id) && (
