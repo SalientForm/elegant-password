@@ -125,8 +125,8 @@ const CASES: Case[] = [
   {
     name: 'a kind the text rules out is never kept: "2 of" uppercase, lowercase and digits, letters and numbers only',
     text: 'Password must be 8-20 characters, letters and numbers only, and include 2 of: uppercase, lowercase, digits',
-    rules: { minLength: 8, maxLength: 20, minUppercase: 1, minLowercase: 1, allowedSymbols: '', minSymbols: 0 },
-    understood: ['8-20 characters', 'at least 2 of uppercase, lowercase and digits (kept as an uppercase letter and a lowercase letter)', 'no symbols'],
+    rules: { minLength: 8, maxLength: 20, minUppercase: 1, minLowercase: 1, allowedSymbols: '', minSymbols: 0, allowSpaces: false },
+    understood: ['8-20 characters', 'at least 2 of uppercase, lowercase and digits (kept as an uppercase letter and a lowercase letter)', 'no symbols', 'no spaces'],
   },
   {
     name: '"1 uppercase letter or number" is a choice of one',
@@ -189,9 +189,13 @@ const CASES: Case[] = [
     text: 'Password must be 6-16 characters. It can contain letters, numbers and these symbols: _ - . @. It cannot contain spaces.',
     rules: { minLength: 6, maxLength: 16, allowedSymbols: '_-.@', allowSpaces: false },
   },
-  { name: '"letters and numbers only"', text: 'Letters and numbers only, 6 to 12 characters.', rules: { minLength: 6, maxLength: 12, allowedSymbols: '', minSymbols: 0 }, understood: ['6-12 characters', 'no symbols'] },
-  { name: '"must be alphanumeric"', text: 'Password must be alphanumeric and 8 to 15 characters in length.', rules: { minLength: 8, maxLength: 15, allowedSymbols: '', minSymbols: 0 } },
-  { name: '"can only contain letters and numbers"', text: 'Passwords can only contain letters and numbers.', rules: { allowedSymbols: '', minSymbols: 0 } },
+  // A space is neither a letter nor a number: "letters and numbers only" and its synonyms rule spaces out too (item 11).
+  { name: '"letters and numbers only"', text: 'Letters and numbers only, 6 to 12 characters.', rules: { minLength: 6, maxLength: 12, allowedSymbols: '', minSymbols: 0, allowSpaces: false }, understood: ['6-12 characters', 'no symbols', 'no spaces'] },
+  { name: '"must be alphanumeric"', text: 'Password must be alphanumeric and 8 to 15 characters in length.', rules: { minLength: 8, maxLength: 15, allowedSymbols: '', minSymbols: 0, allowSpaces: false } },
+  { name: '"can only contain letters and numbers"', text: 'Passwords can only contain letters and numbers.', rules: { allowedSymbols: '', minSymbols: 0, allowSpaces: false } },
+  { name: '"alphanumeric only"', text: 'Alphanumeric only.', rules: { allowedSymbols: '', minSymbols: 0, allowSpaces: false }, understood: ['no symbols', 'no spaces'] },
+  { name: '"only letters and digits"', text: 'Use only letters and digits.', rules: { allowedSymbols: '', minSymbols: 0, allowSpaces: false } },
+  { name: '"letters and numbers only" with spaces allowed', text: 'Letters and numbers only. Spaces are allowed.', rules: { allowedSymbols: '', minSymbols: 0, allowSpaces: true }, understood: ['no symbols', 'spaces allowed'] },
   { name: '"No special characters" and a bare maximum', text: 'No special characters. Maximum length: 20.', rules: { maxLength: 20, allowedSymbols: '', minSymbols: 0 }, understood: ['at most 20 characters', 'no symbols'] },
   { name: '"special characters are not permitted"', text: 'Special characters are not permitted.', rules: { allowedSymbols: '', minSymbols: 0 } },
   { name: '"no spaces or symbols other than" a list allows that list', text: 'No spaces or symbols other than !@#', rules: { allowedSymbols: '!@#', allowSpaces: false } },

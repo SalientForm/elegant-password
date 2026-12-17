@@ -375,6 +375,8 @@ interface Found {
   /** Kinds the text says "no" to. Symbols can be left out; the others cannot, which is said in `unsupported` unless the text also requires them. */
   ruledOut: Set<CountKind>;
   spaces?: boolean;
+  /** "Letters and numbers only" or a synonym: no symbols, and no spaces unless the text allows them. */
+  alnumOnly?: boolean;
   allowed: string[];
   examples: string[];
   excluded: string[];
@@ -406,7 +408,10 @@ export function parseRuleText(input: string): ParsedRules {
   for (const raw of text.split(/\n|[.!?;](?=\s|$)/)) {
     const read = readLengths(raw, lengths);
     const clause = read.replace(ONLY_ALNUM, blank);
-    if (clause !== read) f.ruledOut.add('symbol');
+    if (clause !== read) {
+      f.ruledOut.add('symbol');
+      f.alnumOnly = true;
+    }
     const mentions = findMentions(clause, lists);
     if (!mentions.length) {
       if (raw.trim()) close(); // a line that names no kind ends the list under a choice
@@ -620,6 +625,9 @@ function finish(l: Lengths, f: Found): ParsedRules {
   const excluded = [...unique(f.excluded)].filter((c) => !allowed.includes(c)).join('');
   if (excluded) understood.push(`not ${[...excluded].join(' ')}`);
 
+  // A space is neither a letter nor a number: "letters and numbers only" rules spaces out too, unless the text says
+  // otherwise. "No special characters" says nothing about spaces, so it leaves them as they were.
+  if (f.alnumOnly && f.spaces === undefined) f.spaces = false;
   if (f.spaces !== undefined) {
     rules.allowSpaces = f.spaces;
     understood.push(f.spaces ? 'spaces allowed' : 'no spaces');

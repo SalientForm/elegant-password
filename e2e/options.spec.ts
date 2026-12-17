@@ -991,22 +991,26 @@ test.describe('pasted rules', () => {
   test('a maximum longer than the tool makes is filled in as 128, and the message says so', { tag: '@feature:site-rules' }, ({ page }) => fillsIn(page, WORDINGS[5]!));
   test('a maximum below the minimum stated with it gives way to the minimum, and the message says so', { tag: '@feature:site-rules' }, ({ page }) => fillsIn(page, WORDINGS[6]!));
 
-  test('"Letters and numbers only" takes the symbols away and leaves spaces allowed, unlike the No symbols preset', { tag: '@feature:site-rules' }, async ({ page }) => {
-    // As it is: the passwords this makes can hold spaces, which a letters-and-numbers-only site would refuse.
+  test('"Letters and numbers only" takes the symbols and the spaces away, as the No symbols preset does', { tag: '@feature:site-rules' }, async ({ page }) => {
+    // A space is neither a letter nor a number: once spaces were left allowed, and the passwords held them (item 11).
     await settledPasswords(page);
-    const rules: Rules = { ...DEFAULT_RULES, 'min-length': 6, 'max-length': 12, 'min-symbols': 0, symbols: '' };
+    const rules: Rules = { ...DEFAULT_RULES, 'min-length': 6, 'max-length': 12, 'min-symbols': 0, symbols: '', spaces: false };
     await rulesBox(page).fill('Letters and numbers only, 6 to 12 characters.');
-    await expect(rulesStatus(page)).toHaveText('Understood: 6-12 characters, no symbols.');
+    await expect(rulesStatus(page)).toHaveText('Understood: 6-12 characters, no symbols, no spaces.');
     await fillIn(page).click();
-    await expect(rulesStatus(page)).toHaveText('Filled in: 6-12 characters, no symbols.');
+    await expect(rulesStatus(page)).toHaveText('Filled in: 6-12 characters, no symbols, no spaces.');
     await expectForm(page, { ...DEFAULT_CONFIG, rules });
-    await expect(tick(page, 'Spaces')).toBeChecked();
+    await expect(tick(page, 'Spaces')).not.toBeChecked();
     await expect(chosen(siteRules(page))).toHaveCount(0);
-    await expect(separatorHint(page)).toHaveText(`Auto: a space under these rules. ${autoDraw('none here')}`);
+    await expect(separatorHint(page)).toHaveText(`Auto: none, so the words run together under these rules. ${autoDraw('none here')} ${NO_SPACE}`);
     const made = await submit(page);
     expect(await savedConfig(page)).toEqual({ ...DEFAULT_CONFIG, rules });
     expectObeys(made, rules);
-    for (const password of made) expect(password, password).toMatch(/^[A-Za-z0-9 ]{6,12}$/);
+    for (const password of made) expect(password, password).toMatch(/^[A-Za-z0-9]{6,12}$/);
+
+    // "No special characters" says nothing about spaces: they stay allowed.
+    await rulesBox(page).fill('No special characters.');
+    await expect(rulesStatus(page)).toHaveText('Understood: no symbols.');
   });
 
   test('pasted "No spaces" is the No spaces preset, and a space between words it rules out becomes Auto, named in the message', { tag: '@feature:site-rules' }, async ({ page }) => {
