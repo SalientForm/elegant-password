@@ -376,7 +376,14 @@ test.describe('typing modes', () => {
     expect(await savedConfig(page)).toEqual(config);
     await expect(source(page)).toHaveText('Generated');
     await expect(sentenceBox(page)).not.toHaveValue(drawn);
-    expect(made).toHaveLength(5);
+    if (c.id === 'quick') {
+      // Five are asked for, and that is the most a batch holds: so short a sentence can have fewer versions that
+      // differ, and then the batch holds those and says how many there were.
+      expect(made.length).toBeGreaterThan(0);
+      expect(made.length).toBeLessThanOrEqual(5);
+      const fewer = made.length === 1 ? ONE_VERSION_WARNING : `Only ${made.length} different versions fit; add twists or initials for more variety.`;
+      await expect(warnings(page).filter({ hasText: 'different version' })).toHaveText(made.length < 5 ? [fewer] : []);
+    } else expect(made).toHaveLength(5);
     for (const password of made) expect(password, password).toMatch(/^\S+( \S+)+$/);
     expectObeys(made, DEFAULT_RULES);
     // At the Minimal target with "Shortest", a password is about as short as the site allows.
@@ -1733,9 +1740,32 @@ test.describe('number fields and contradictions', () => {
     await tick(page, 'Symbols').uncheck();
     await expect(page.locator('.field-errors')).toHaveCount(0);
     const made = await submit(page);
-    const rules: Rules = { ...DEFAULT_RULES, 'min-symbols': 0, symbols: 'abc' };
+    // What is saved is what is used: the letters were never symbols, and are not kept as any.
+    const rules: Rules = { ...DEFAULT_RULES, 'min-symbols': 0, symbols: '' };
     expect(((await savedConfig(page)) as Config).rules).toEqual(rules);
-    expectObeys(made, { ...rules, symbols: '' });
+    await expect(allowedSymbols(page)).toHaveValue('');
+    expectObeys(made, rules);
+  });
+
+  test('after Show, what is typed lands in the field at fault and focus stays there, on three columns, two and one', { tag: '@feature:site-rules' }, async ({ page }) => {
+    const show = applyBar(page).getByRole('button', { name: 'Show', exact: true });
+    for (const width of [1400, 1000, 760]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.reload();
+      await settledPasswords(page);
+      // One column fits at 760, and it is Suggestions: the options open from their strip.
+      if (width === 760) await page.getByRole('button', { name: 'Options', exact: true }).click();
+      await allowedSymbols(page).fill(''); // a symbol is required and none is allowed
+      await expect(show).toBeVisible();
+      // Show again finds the options open already, and all three columns are always open at 1400.
+      for (const [typed, held] of [['ab', 'ab'], ['cd', 'abcd']] as const) {
+        await show.click();
+        await expect(allowedSymbols(page), `${width}: Show puts focus in the field`).toBeFocused();
+        await page.keyboard.type(typed);
+        await expect(allowedSymbols(page), `${width}: every key typed lands in the field`).toHaveValue(held);
+        await expect(allowedSymbols(page), `${width}: and focus stays in it`).toBeFocused();
+      }
+    }
   });
 
   test('Space kept as the separator when spaces are ruled out is a problem on the Space button, which Auto solves', { tag: '@feature:site-rules' }, async ({ page }) => {
@@ -2572,6 +2602,43 @@ test.describe('saved settings', () => {
     await expect(switchedOff(page)).toHaveText(['a→@']);
     await expect(ownMappings(page)).toHaveText(['cat→k@×']);
     expect(await savedConfig(page)).toEqual({ ...DEFAULT_CONFIG, swaps: { off: ['a>@'], custom: [{ from: 'cat', to: 'k@' }] } });
+  });
+
+  test('what the Symbols field holds beside keyboard symbols is left out on Submit, so a reload brings back the same symbols and the same passwords', { tag: '@feature:site-rules' }, async ({ page }) => {
+    await settledPasswords(page);
+    // As pasted from a site's own list: spaces between the symbols, one of them twice, a letter and a character off the keyboard.
+    await allowedSymbols(page).fill('# $ #aé');
+    await expect(group(page, 'Site allows').getByRole('paragraph')).toHaveText(
+      'Not used: space "a" "é". Only keyboard symbols count here; letters and digits are always allowed, and spaces go by the Spaces box.',
+    );
+    await expect(page.locator('.field-error')).toHaveCount(0);
+    const made = await submit(page);
+    const rules: Rules = { ...DEFAULT_RULES, symbols: '#$' };
+    await expect(allowedSymbols(page)).toHaveValue('#$');
+    await expect(group(page, 'Site allows').getByRole('paragraph')).toHaveCount(0);
+    expect(await savedConfig(page)).toEqual({ ...DEFAULT_CONFIG, rules });
+    expectObeys(made, rules);
+
+    await page.reload();
+    expect(await settledPasswords(page), 'the same batch, not a new one').toEqual(made);
+    await expect(notice(page)).toHaveCount(0);
+    await expectForm(page, { ...DEFAULT_CONFIG, rules });
+    await expect(applyBar(page)).toHaveCount(0);
+    expect(await savedConfig(page)).toEqual({ ...DEFAULT_CONFIG, rules });
+  });
+
+  test('a configuration saved with the Symbols field as it was typed is read as the symbols in it, with no notice', { tag: '@feature:site-rules' }, async ({ page }) => {
+    // An earlier release saved the field's own text, which the next load then refused whole.
+    for (const typed of ['# $ #aé', '#$#', '#$a']) {
+      await loadWith(page, { [CONFIG_KEY]: JSON.stringify({ ...DEFAULT_CONFIG, rules: { ...DEFAULT_RULES, symbols: typed } }) });
+      const made = await settledPasswords(page);
+      await expect(notice(page), typed).toHaveCount(0);
+      const rules: Rules = { ...DEFAULT_RULES, symbols: '#$' };
+      await expectForm(page, { ...DEFAULT_CONFIG, rules });
+      await expect(applyBar(page)).toHaveCount(0);
+      expectObeys(made, rules);
+      expect(await savedConfig(page), typed).toEqual({ ...DEFAULT_CONFIG, rules }); // saved again as read
+    }
   });
 
   test('a configuration from a newer version, or one that is not a configuration at all, is left unread: the defaults, with no notice', { tag: '@feature:passwords' }, async ({ page }) => {

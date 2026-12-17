@@ -15,12 +15,12 @@ import { presentSuggestions } from './lib/pipeline';
 import { describeFix } from './lib/fitFixes';
 import { capitalise, normalizeSentence } from './lib/text';
 import { PasswordsProvider, usePasswords } from './state/PasswordsProvider';
-import { SESSION_KEY } from './state/sessionStore';
-import { browserStore, removeKey } from './state/storage';
+import { clearSession } from './state/sessionStore';
+import { browserStore } from './state/storage';
 
 /** The error page's way out: forget this tab's stored session (a bad record there would only crash again) and reload. */
 const forgetAndReload = () => {
-  removeKey(browserStore('session'), SESSION_KEY);
+  clearSession(browserStore('session'));
   window.location.reload();
 };
 
@@ -236,7 +236,9 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
     columns.current?.querySelector<HTMLElement>(`#${columnId(id)}`)?.focus({ preventScroll: true });
   });
   const open = (id: Column) => {
-    opened.current = id;
+    // Only a column that was shut: for one already open nothing is drawn again now, and the focus would move to it on
+    // some later render, out of the field the user had started typing in.
+    if (!isOpen(id)) opened.current = id;
     if (medium) setOuter(id);
     else onColumn(id);
   };
@@ -445,7 +447,9 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   // nothing in them is lost.
   const firstOpen = COLUMNS.findIndex((c) => isOpen(c.id));
   return (
-    <main ref={columns} className={medium ? `columns medium outer-${outer}` : narrow ? `columns narrow${phone ? ' phone' : ''} focus-${column}` : 'columns'}>
+    // Each page is a main landmark of its own. This one stays mounted behind Scoring and Fun, hidden, so the page
+    // showing is the document's one main that is not.
+    <main ref={columns} hidden={!active} className={medium ? `columns medium outer-${outer}` : narrow ? `columns narrow${phone ? ' phone' : ''} focus-${column}` : 'columns'}>
       {COLUMNS.map(({ id, label, className }, i) => (
         <Fragment key={id}>
           {/* A strip left of the open columns reads bottom to top, one right of them top to bottom (like a book spine either side). */}

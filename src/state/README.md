@@ -12,6 +12,10 @@ back as untrusted.
     `tep.yml` and the package use, as JSON. Options are written as values, never `preset`, so a typing mode re-measured
     later does not change your passwords; rules are written in full, with no site preset. The number of suggestions
     and the order keep keys of their own, as `tep` keeps them in its `output` section.
+  - The allowed symbols are applied and saved as the keyboard symbols in the field, each once. What else the field
+    held (a space, a letter, a symbol typed again: the form names them "Not used") is left out when the draft is
+    submitted, so what is saved passes the check on the next load. A configuration an earlier release saved with the
+    field as typed is read the same way.
   - Settings saved before (four keys: requirements, sentence options, typing mode, swaps) are read once with their
     repairs, written as the configuration, and removed.
   - Your list lives in localStorage too. Each password added from a card is saved with the configuration that made it;
@@ -33,6 +37,17 @@ back as untrusted.
   and draws a new sentence; My list and the settings stay.
 - **Stored data is untrusted.** A stored session that does not parse is removed on load, and a kept sentence the tool
   could not have drawn is dropped and a new one drawn.
+  - A session parses only when everything the page reads of it is there and of its kind: each figure the cards, the
+    bits panel and the difficulty table format, every measurement another typing mode scores a card again from, and
+    at least one password in a batch that made some.
+  - A stored password is at most 128 characters and its hint at most 640 (a sentence at its 512-character cap, plus
+    the number, the padding and the length tag fitting adds, which the password's length bounds). A session or a My
+    list entry with a longer one is dropped: every stored password is scored as the page is drawn, on every load.
+- **A batch that stopped the tab is not made again.** While the engine makes a batch, the key of its inputs is in
+  sessionStorage (`elegant-passwords:running:v1`), and removed when the batch is made. A tab that stopped in the
+  middle of one (it crashed, ran out of memory or was closed) finds the mark on its next load and does not make that
+  batch on its own: the Suggestions column says so, with the sentence still in the box and the options as applied.
+  Refresh, or any change, runs the engine as usual.
 
 ## Generation
 

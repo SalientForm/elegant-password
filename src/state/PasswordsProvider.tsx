@@ -24,12 +24,12 @@ import type { GeneratedSentence, Requirements, Suggestion } from '../lib/generat
 import { clearReadingCache, checkWithZxcvbn, type ZxcvbnCheck } from './zxcvbnCheck';
 import { activeMappings, type MappingSettings } from '../lib/mappingSettings';
 import type { Config } from '../lib/config/json';
-import { configOf, loadSettings, loadSort, resetNotice, saveSettings, saveSort } from './configStore';
+import { configOf, loadSettings, loadSort, resetNotice, saveSettings, saveSort, usedSymbols } from './configStore';
 import { withProfile } from '../lib/modeProfiles';
 import { inputsFor } from '../lib/pipeline';
 import { fitFixes, type FitFix } from '../lib/fitFixes';
 import { withListLock, persistListEdits, type ListEdit, loadSelected, SELECTED_KEY, withEntry, withoutEntry, withReading, type SelectedEntry } from './selectedStore';
-import { clearSession, loadSession, saveSession, SESSION_KEY } from './sessionStore';
+import { clearRunning, clearSession, loadRunning, loadSession, markRunning, saveSession, SESSION_KEY } from './sessionStore';
 import { browserStore, isOwnOrigin, memoryStore, removeKey, watchKey, type KeyValueStore } from './storage';
 import { ruleProblems } from '../lib/validation';
 
@@ -102,6 +102,10 @@ interface Result {
 
 const NO_FIXES: FitFix[] = [];
 
+/** Said in place of a batch this tab stopped in the middle of, which is not made again until the user asks. */
+export const UNFINISHED =
+  'This tab stopped while these passwords were being made, so they have not been made again: making them may be what stopped it. Change the sentence or the options, or press Refresh to try again.';
+
 const sameSettings = (a: Settings, b: Settings) => a === b || JSON.stringify(a) === JSON.stringify(b);
 /** The settings with the box holding the generated sentence again: a new draw replaces the sentence, edits and all. */
 const unedited = (s: Settings) => (s.editedSentence === null ? s : { ...s, editedSentence: null });
@@ -127,7 +131,7 @@ function useWrite(write: () => boolean, deps: unknown[]): boolean {
 function usePasswordsState({ engine = runInputs, local, session, debounceMs = 120, persistSecrets, zxcvbn = checkWithZxcvbn }: Omit<PasswordsProviderProps, 'children'>) {
   // Secrets stay in memory on a shared origin, where other sites could read the browser's storage; a list or a
   // session an earlier version left there is removed.
-  const [{ secretsPersisted, localStore, listStore, sessionStore, restored, loaded }] = useState(() => {
+  const [{ secretsPersisted, localStore, listStore, sessionStore, restored, loaded, stoppedOn }] = useState(() => {
     const secretsPersisted = persistSecrets ?? isOwnOrigin();
     const localStore = local ?? browserStore('local');
     const browserSession = session ?? browserStore('session');
@@ -137,7 +141,7 @@ function usePasswordsState({ engine = runInputs, local, session, debounceMs = 12
     }
     const sessionStore = secretsPersisted ? browserSession : memoryStore();
     // The settings are one configuration (configStore.ts); settings saved under the earlier keys move into it here, once.
-    return { secretsPersisted, localStore, listStore: secretsPersisted ? localStore : memoryStore(), sessionStore, restored: loadSession(sessionStore), loaded: loadSettings(localStore) };
+    return { secretsPersisted, localStore, listStore: secretsPersisted ? localStore : memoryStore(), sessionStore, restored: loadSession(sessionStore), loaded: loadSettings(localStore), stoppedOn: loadRunning(sessionStore) };
   });
 
   /** Saved settings that had to be reset on load, said once until the next submit; else null. */
@@ -224,8 +228,12 @@ function usePasswordsState({ engine = runInputs, local, session, debounceMs = 12
       // sentence, so it draws a new one in the mode's shape. Fitting could refit the kept one, but it would still be a
       // sentence drawn for the old mode. A custom sentence is the user's own and stays.
       if (blank || draft.typingMode !== applied.typingMode) setGenerated(null);
+      // What is applied is what is saved: the symbols field goes in as the configuration holds it, without what the
+      // form names "Not used", so a reload brings back these very rules, and the batch made from them.
+      const symbols = usedSymbols(draft.req.allowedSymbols);
+      let next = symbols === draft.req.allowedSymbols ? draft : { ...draft, req: { ...draft.req, allowedSymbols: symbols } };
       // An edit that is only spacing is the generated sentence as drawn.
-      const next = edited !== null && (blank || !isCustom(edited, drawnText(generated))) ? { ...draft, editedSentence: null } : draft;
+      if (edited !== null && (blank || !isCustom(edited, drawnText(generated)))) next = { ...next, editedSentence: null };
       if (next !== draft) setDraft(next);
       setApplied((current) => (sameSettings(current, next) ? current : next));
       setNotice(null);
@@ -326,16 +334,35 @@ function usePasswordsState({ engine = runInputs, local, session, debounceMs = 12
   // paint "Working…" and the dimmed old batch before the thread is taken, and
   // a change applied during it cancels the timer, so only the newest inputs
   // run. Nothing can arrive while a batch runs, so there is nothing to supersede.
+  //
+  // A batch is marked in the tab's storage while the engine has it. A tab
+  // that stopped in the middle of one (it crashed, or was closed) finds the
+  // mark on its next load, and does not make that batch again on its own: if
+  // making it is what stopped the tab, every reload would stop it again. It
+  // says so instead, with the sentence and the options there to change;
+  // Refresh, or any change, runs the engine as usual.
   const busy = !result || result.key !== key || result.round !== round;
+  const unfinished = useRef(stoppedOn);
   useEffect(() => {
-    if (!busy) return undefined;
+    if (!busy) {
+      unfinished.current = undefined; // the batch on screen is whole: a mark left beside it is not for the next one asked for
+      return undefined;
+    }
     const timer = setTimeout(() => {
       const { inputs: request, applied, engine } = now.current;
+      const stopped = unfinished.current === key;
+      unfinished.current = undefined; // only the first batch after a load can be the one it stopped on
+      if (stopped) {
+        setResult({ key, round, outcome: { ok: false, error: UNFINISHED } });
+        return;
+      }
       // The inputs and the applied settings are from the same render: this is the configuration that makes the batch.
       const config = configOf(applied);
+      markRunning(sessionStore, key);
       const outcome = timed('Making passwords', () => engine(request));
       // No passwords: try the ways out now, while "Working…" still shows, rather than when the error is drawn.
       const fixes = !outcome.ok && !outcome.unexpected ? timed('Finding fixes', () => fitFixes(request, { engine })) : undefined;
+      clearRunning(sessionStore);
       // A new draw becomes the kept sentence, and the batch is filed under the inputs with it, so it is not made again.
       const drawn = request.sentence === null && outcome.ok ? outcome.generated : undefined;
       if (drawn) setGenerated(drawn);

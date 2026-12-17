@@ -78,7 +78,7 @@ async function noSideways(page: Page, where: string) {
         })
         .map((el) => `${name(column)} > ${name(el)}`);
     });
-    const cut = [...document.querySelectorAll('button, label, span, h2, h3, p, th, td')]
+    const cut = [...document.querySelectorAll('button, label, span, h2, h3, h4, p, th, td')]
       .filter((el) => (el as HTMLElement).offsetWidth > 0 && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflow !== 'visible' && !el.closest('.pw-tip-anchor') && !el.classList.contains('sr-only')) // a screen-reader-only element is 1 px wide on purpose
       .map(name);
     window.scrollTo(400, window.scrollY);

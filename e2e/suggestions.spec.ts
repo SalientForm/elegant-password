@@ -9,11 +9,10 @@
 // reason); each says so above its title, so that a fix changes it on purpose.
 
 import type { Locator, Page } from '@playwright/test';
-import { applyBar, cards, CONFIG_KEY, everyCheckMet, expect, openWhy, passwords, savedConfig, settledPasswords, submit, test } from './support';
+import { applyBar, cards, CONFIG_KEY, CRASH_MESSAGE, CRASH_ROUND, crashOnRender, everyCheckMet, expect, markSessionToCrash, openWhy, passwords, savedConfig, SESSION_KEY, settledPasswords, submit, test } from './support';
 
 const SENTENCE = 'Sally eats sweets on Sundays';
 const SELECTED_KEY = 'elegant-passwords:selected:v1';
-const SESSION_KEY = 'elegant-passwords:session:v1';
 const SORT_KEY = 'elegant-passwords:sort:v1';
 const ZXCVBN_WORD = /^zxcvbn (very weak|weak|good|strong)$/;
 
@@ -780,6 +779,20 @@ test.describe('a suggestion card', () => {
     await page.getByRole('button', { name: `Remove ${shown[1]} from my list`, exact: true }).click();
     await expect(add(cards(page).nth(1))).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Added', exact: true })).toHaveCount(0);
+  });
+
+  test('a password removed from the list and added again becomes the one under test, like any other addition', { tag: '@feature:my-list' }, async ({ page }) => {
+    const shown = await settledPasswords(page);
+    await add(cards(page).nth(0)).click();
+    await expect(underTest(page).locator('.password')).toHaveText(shown[0]!);
+    await cards(page).nth(1).getByRole('button', { name: 'Practise', exact: true }).click();
+    await expect(underTest(page).locator('.password')).toHaveText(shown[1]!);
+    await page.getByRole('button', { name: `Remove ${shown[0]} from my list`, exact: true }).click();
+    await expect(entries(page)).toHaveCount(0);
+    await expect(underTest(page).locator('.password')).toHaveText(shown[1]!); // a removal changes nothing here
+    await add(cards(page).nth(0)).click();
+    await expect(entries(page)).toHaveCount(1);
+    await expect(underTest(page).locator('.password')).toHaveText(shown[0]!);
   });
 
   test('Practise carries the card\'s hint to the typing test, which reads the same badges and the same estimate as the card', { tag: '@feature:my-list' }, async ({ page }) => {
@@ -1614,10 +1627,12 @@ test.describe('My list', () => {
     // An entry added under other settings carries those; the first keeps its own.
     await page.getByRole('button', { name: 'Strict', exact: true }).click();
     const strict = await submit(page);
-    await add(cards(page).nth(0)).click();
+    // The new batch is made from the same sentence and can hold the password already listed, whose card reads "Added".
+    const fresh = strict.findIndex((password) => password !== shown[0]);
+    await add(cards(page).nth(fresh)).click();
     await expect.poll(async () => (await storedList(page))?.[1]?.zxcvbn?.label).toBeDefined();
     const list = (await storedList(page))!;
-    expect(list.map((e) => e.password)).toEqual([shown[0], strict[0]]);
+    expect(list.map((e) => e.password)).toEqual([shown[0], strict[fresh]]);
     expect(list.map((e) => e.config!.options.comfort)).toEqual(['balanced', 'strict']);
     expect(list[0]).toEqual(first);
     expect(list[1]!.config).toEqual(await savedConfig(page));
@@ -1841,6 +1856,28 @@ test.describe('this session', () => {
         record.outcome.suggestions[0].words[0].slot = 'gerund'; // a part of speech the tool does not have
         return JSON.stringify(record);
       },
+      (raw) => {
+        const record = JSON.parse(raw);
+        record.outcome.plan.lengthPenaltyBits = '9'; // text where the bits panel formats a number
+        return JSON.stringify(record);
+      },
+      (raw) => {
+        const record = JSON.parse(raw);
+        // Scored for another typing mode, so "Why?" would score each card again, from measurements that are not there.
+        for (const s of record.outcome.suggestions) s.difficulty = { ...s.difficulty, mode: 'two-finger', measurements: {} };
+        return JSON.stringify(record);
+      },
+      (raw) => {
+        const record = JSON.parse(raw);
+        record.outcome.suggestions = []; // a batch that made passwords, with none in it
+        return JSON.stringify(record);
+      },
+      (raw) => {
+        const record = JSON.parse(raw);
+        record.outcome.suggestions[1].hint = 'sassiest '.repeat(400); // a hint no sentence the app takes could leave
+        return JSON.stringify(record);
+      },
+      (raw) => JSON.stringify({ ...JSON.parse(raw), round: 1e308 }), // a count Refresh could not add one to
     ];
     for (const [i, change] of records.entries()) {
       const raw = (await page.evaluate((key) => sessionStorage.getItem(key), SESSION_KEY))!;
@@ -1912,30 +1949,81 @@ test.describe('this session', () => {
     expect(made).toHaveLength(5);
   });
 
+  test('passwords the tab stopped in the middle of making are not made again on reload: the page says so, the sentence stays in the box, and Refresh makes them', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
+    const RUNNING_KEY = 'elegant-passwords:running:v1';
+    const first = await settledPasswords(page);
+    // What a tab that stops while it makes a batch leaves in its storage is copied as the engine starts on the batch
+    // (its first draw of random numbers, with the mark on the batch in place), to be put back once the batch is made.
+    await page.evaluate((running) => {
+      const draw = crypto.getRandomValues.bind(crypto);
+      const state = window as unknown as { left?: Record<string, string> };
+      Object.defineProperty(crypto, 'getRandomValues', {
+        configurable: true,
+        value: (array: never) => {
+          if (!state.left && sessionStorage.getItem(running) !== null) state.left = Object.fromEntries(Object.entries(sessionStorage));
+          return draw(array);
+        },
+      });
+    }, RUNNING_KEY);
+    const made = await useSentence(page, SENTENCE);
+    const left = await page.evaluate(() => (window as unknown as { left: Record<string, string> }).left);
+    expect(Object.keys(left).sort()).toEqual([RUNNING_KEY, SESSION_KEY]);
+    expect(JSON.parse(left[RUNNING_KEY]!)).toContain(SENTENCE); // the mark is the key of the batch under way
+    const before = JSON.parse(left[SESSION_KEY]!) as StoredSession;
+    expect(before.edited).toBe(SENTENCE); // the applied sentence is stored before the engine has it
+    expect(before.outcome!.suggestions.map((s) => s.password).sort()).toEqual([...first].sort()); // beside the batch before
+    expect(await page.evaluate(() => Object.keys(sessionStorage)), 'the mark goes when the batch is made').toEqual([SESSION_KEY]);
+
+    const stopped = 'This tab stopped while these passwords were being made, so they have not been made again: making them may be what stopped it. Change the sentence or the options, or press Refresh to try again.';
+    await page.evaluate((entries) => {
+      sessionStorage.clear();
+      for (const [key, value] of Object.entries(entries)) sessionStorage.setItem(key, value);
+    }, left);
+    for (const reload of ['the reload after it stopped', 'and the one after that']) {
+      await page.reload();
+      await expect(failure(page), reload).toHaveText(stopped);
+      await expect(failure(page).locator('ul.fixes')).toHaveCount(0);
+      await expect(cards(page)).toHaveCount(0);
+      await expect(results(page)).toHaveAttribute('aria-busy', 'false');
+      await expect(sentenceBox(page)).toHaveValue(SENTENCE);
+      await expect(source(page)).toHaveText('Custom');
+      await page.waitForTimeout(400); // well past the debounce: nothing is being made
+      await expect(cards(page)).toHaveCount(0);
+    }
+
+    await refresh(page).click();
+    const again = await settledPasswords(page);
+    await expect(failure(page)).toHaveCount(0);
+    expect(again).toHaveLength(made.length);
+    await openWhy(page);
+    await expect(cards(page).first().locator('.hint-line')).toHaveText(new RegExp(`^Hint: .*${SENTENCE}`));
+    expect(await page.evaluate(() => Object.keys(sessionStorage))).toEqual([SESSION_KEY]);
+    await page.reload();
+    expect(await settledPasswords(page), 'and these are kept through a reload, as usual').toEqual(again);
+  });
+
   test('a stored session that crashes a render shows the error page, whose button forgets the session and reloads; My list and the settings stay', { tag: '@feature:passwords' }, async ({ page, consoleErrors }) => {
     await settledPasswords(page);
     await page.getByRole('button', { name: 'Strict', exact: true }).click();
     const before = await submit(page);
     await add(cards(page).first()).click();
     await expect.poll(async () => (await storedList(page))?.[0]?.zxcvbn?.label).toBeDefined();
-    // A record the load check lets through (every field is there and of the right kind) that "Why?" cannot draw: scored
-    // for another typing mode, so the card scores it again, from measurements that are not there.
-    await page.evaluate((key) => {
-      const record = JSON.parse(sessionStorage.getItem(key)!);
-      for (const s of record.outcome.suggestions) s.difficulty = { ...s.difficulty, mode: 'two-finger', measurements: {} };
-      sessionStorage.setItem(key, JSON.stringify(record));
-    }, SESSION_KEY);
+    // A record the load check turns away never reaches a render, so the failure is planted in the page: while this
+    // tab's stored session is the marked one, the figures of a card's difficulty table throw as "Why?" draws them.
+    await expect.poll(async () => (await storedSession(page)).outcome?.ok).toBe(true);
+    await markSessionToCrash(page);
+    await crashOnRender(page, 'why');
     await page.reload();
     expect([...(await settledPasswords(page))].sort()).toEqual([...before].sort()); // restored: the same cards show
     await openWhy(page);
 
     const crashed = page.getByRole('alert');
     await expect(crashed.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
-    await expect(crashed.locator('p.error')).toHaveText(/toFixed/); // the error's own message
+    await expect(crashed.locator('p.error')).toHaveText(CRASH_MESSAGE); // the error's own message
     await expect(crashed.locator('p.hint')).toHaveText('This is a bug in the app, not a problem with your settings. Nothing has been sent anywhere. Starting again forgets the passwords on screen and the sentences in this tab; My list and your settings stay.');
     await expect(page.locator('header, main, article.card')).toHaveCount(0); // the message is the whole page, never a blank one
     // A reload alone would only meet the same record again.
-    expect(await page.evaluate((key) => sessionStorage.getItem(key), SESSION_KEY)).toContain('"measurements":{}');
+    expect((await storedSession(page)).round).toBe(CRASH_ROUND);
 
     await crashed.getByRole('button', { name: 'Forget this session and reload', exact: true }).click();
     const fresh = await settledPasswords(page);
@@ -1948,7 +2036,7 @@ test.describe('this session', () => {
 
     // The crash is the point of this test: React and the error page each log it. Those lines, and only those, are taken
     // out of what the fixture checks; any other console error still fails the test.
-    const expected = consoleErrors.filter((e) => /toFixed|Elegant Passwords hit an unexpected error|error occurred in the <\w+> component/.test(e));
+    const expected = consoleErrors.filter((e) => e.includes(CRASH_MESSAGE) || /Elegant Passwords hit an unexpected error|error occurred in the <\w+> component/.test(e));
     expect(expected.length).toBeGreaterThan(0);
     const others = consoleErrors.filter((e) => !expected.includes(e));
     consoleErrors.splice(0, consoleErrors.length, ...others);

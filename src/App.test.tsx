@@ -28,6 +28,23 @@ beforeEach(() => {
 
 const cards = () => screen.getAllByRole('article');
 
+/**
+ * Empties Symbols (a symbol is required, so the bar names a problem), presses Show as many times as asked, then
+ * types in the field Show put focus in: the page is drawn again, and focus has to stay where the typing is.
+ */
+async function typeAfterShow(times = 1) {
+  const symbols = screen.getByRole('textbox', { name: 'Symbols', hidden: true }); // its column may be the shrunken one
+  fireEvent.change(symbols, { target: { value: '' } });
+  for (let i = 0; i < times; i++) {
+    symbols.blur();
+    fireEvent.click(within(screen.getByRole('region', { name: 'Unapplied changes' })).getByRole('button', { name: 'Show' }));
+    await waitFor(() => expect(document.activeElement).toBe(symbols));
+  }
+  fireEvent.change(symbols, { target: { value: 'a' } });
+  await new Promise((r) => setTimeout(r, 50));
+  expect(document.activeElement, 'focus stays in the field being typed in').toBe(symbols);
+}
+
 describe('App', () => {
   it('shows suggestions, lets one be added to the list, and keeps both across a reload', { timeout: 30_000 }, async () => {
     const first = render(<App />);
@@ -242,6 +259,12 @@ describe('App: apply changes', () => {
     await waitFor(() => expect(passwordsShown()).not.toEqual(before), { timeout: 10_000 });
   });
 
+  it('leaves focus in the field Show put it in while that field is typed in, however often Show was pressed', { timeout: 30_000 }, async () => {
+    render(<App />);
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    await typeAfterShow(2);
+  });
+
   it('turns a typed sentence into passwords when applied, and keeps them across a reload', { timeout: 30_000 }, async () => {
     const first = render(<App />);
     await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
@@ -454,6 +477,28 @@ describe('App: order and pages', () => {
     expect(screen.getByText(/600 suggestions per mode/)).toBeTruthy();
   });
 
+  it('has one main landmark and one level-1 heading, the title, on each page: the page showing is the main one, and the Passwords page behind is hidden', { timeout: 30_000 }, async () => {
+    render(<App />);
+    const TITLE = '7he Eleg@nt Pa$$word!';
+    const landmarks = () => ({
+      main: screen.getAllByRole('main').map((m) => m.className.split(' ')[0]),
+      notHidden: [...document.querySelectorAll('main:not([hidden])')].map((m) => m.className.split(' ')[0]),
+      titles: screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent),
+    });
+    expect(landmarks()).toEqual({ main: ['columns'], notHidden: ['columns'], titles: [TITLE] });
+    for (const [hash, heading, page] of [['#/scoring', 'Strength, Raw and bits', 'scoring'], ['#/fun', 'Rebuild this app from two prompts', 'fun']] as const) {
+      window.location.hash = hash;
+      fireEvent(window, new Event('hashchange'));
+      const shown = await screen.findByRole('heading', { name: heading }, { timeout: 10_000 }); // the page's code is loaded when it is first asked for
+      expect(landmarks(), page).toEqual({ main: [page], notHidden: [page], titles: [TITLE] });
+      expect(shown.closest('main')!.className, 'the page is inside its landmark').toBe(page);
+      expect(document.querySelectorAll('main').length, 'the Passwords page stays mounted behind').toBe(2);
+    }
+    window.location.hash = '';
+    fireEvent(window, new Event('hashchange'));
+    expect(landmarks()).toEqual({ main: ['columns'], notHidden: ['columns'], titles: [TITLE] });
+  });
+
   it('shows the title above the tabs with the description beside it and the SalientForm credit', () => {
     render(<App />);
     const title = screen.getByRole('heading', { level: 1 });
@@ -502,6 +547,33 @@ describe('App in the medium range', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Options' }));
     expect(main.className).toBe('columns medium outer-options');
     expect([shown('options'), shown('suggestions'), shown('list')]).toEqual([true, true, false]);
+  });
+});
+
+describe('App in the medium range: Show from the bar', () => {
+  beforeEach(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({ matches: query === MEDIUM, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }),
+    });
+  });
+  afterEach(() => {
+    delete (window as unknown as { matchMedia?: unknown }).matchMedia;
+  });
+
+  it('leaves focus in the field Show put it in while that field is typed in, when the options were open already', { timeout: 30_000 }, async () => {
+    render(<App />);
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    await typeAfterShow();
+  });
+
+  it('opens the options from Testing and puts focus in the field at fault, where typing keeps it', { timeout: 30_000 }, async () => {
+    render(<App />);
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Testing' }));
+    expect(document.getElementById('section-panel-options')!.hidden).toBe(true);
+    await typeAfterShow();
+    expect(document.getElementById('section-panel-options')!.hidden).toBe(false);
   });
 });
 
@@ -556,6 +628,14 @@ describe('App when too narrow for three columns', () => {
     expect(stripLabels()).toEqual(['Options', 'Testing']);
     expect(screen.getByLabelText('Sentence')).toBeTruthy();
     expect(cards().length).toBeGreaterThan(0);
+  });
+
+  it('leaves focus in the field Show put it in while that field is typed in, when the options were the open column', { timeout: 30_000 }, async () => {
+    narrowScreen();
+    render(<App />);
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Options' }));
+    await typeAfterShow();
   });
 
   it('keeps a shrunken column mounted, so what was open in it is still open when it comes back', { timeout: 30_000 }, async () => {
@@ -657,6 +737,36 @@ describe('App: Enter inside forms and number fields', () => {
     fireEvent.keyDown(count, { key: 'Enter' });
     await waitFor(() => expect(saved().req.count).toBe(20));
     expect(count.value).toBe('20');
+  });
+});
+
+describe('App: a stored session the page could not draw', () => {
+  const passwordsShown = () => cards().map((c) => within(c).getByText((_, el) => el?.classList.contains('password') === true).textContent!);
+  const SESSION = 'elegant-passwords:session:v1';
+  type Stored = { outcome: { suggestions: { difficulty: Record<string, unknown>; hint: string }[]; plan: Record<string, unknown> } };
+
+  it.each<[string, (record: Stored) => void]>([
+    ['a plan figure that is text', (r) => void (r.outcome.plan.lengthPenaltyBits = '9')],
+    ['measurements another typing mode cannot score the cards from', (r) => r.outcome.suggestions.forEach((s) => void (s.difficulty = { ...s.difficulty, mode: 'two-finger', measurements: {} }))],
+    ['a batch with no passwords in it', (r) => void (r.outcome.suggestions = [])],
+    ['a hint far longer than any the app makes', (r) => void (r.outcome.suggestions[0]!.hint = 'x'.repeat(3000))],
+  ])('is dropped on load and drawn afresh, never the error page: %s', { timeout: 30_000 }, async (_, tamper) => {
+    const first = render(<App />);
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    const before = passwordsShown();
+    await waitFor(() => expect(JSON.parse(window.sessionStorage.getItem(SESSION)!).outcome).toBeTruthy());
+    first.unmount();
+    const record = JSON.parse(window.sessionStorage.getItem(SESSION)!) as Stored;
+    tamper(record);
+    window.sessionStorage.setItem(SESSION, JSON.stringify(record));
+
+    render(<App />);
+    expect(screen.queryAllByRole('article')).toHaveLength(0); // nothing of the record is shown
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0), { timeout: 10_000 });
+    expect(passwordsShown().filter((p) => before.includes(p))).toEqual([]);
+    for (const why of screen.getAllByRole('button', { name: 'Why?' })) fireEvent.click(why);
+    expect(screen.queryByText('Something went wrong')).toBeNull();
+    expect(screen.getAllByText(/^Difficulty score: \d+ \/ 100/).length).toBe(cards().length);
   });
 });
 

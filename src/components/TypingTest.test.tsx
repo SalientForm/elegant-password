@@ -325,4 +325,31 @@ describe('TypingTest and the list shrinking', () => {
     expect(screen.getByRole('status').textContent).toContain('Testing: New;two'); // still, with its run
     expect(screen.getByRole('status').textContent).toContain('Typed correctly');
   });
+
+  it('takes a password added again after it was removed, like any other addition', () => {
+    const local = memoryStore();
+    local.setItem(SELECTED_KEY, JSON.stringify([{ password: 'Old;one', hint: 'old one' }, { password: 'New;two', hint: 'new two' }]));
+    function Buttons() {
+      const p = usePasswords();
+      return (
+        <>
+          <button onClick={() => p.removeSelected('New;two')}>remove latest</button>
+          <button onClick={() => p.addSelected({ password: 'New;two', hint: 'new two' })}>add it again</button>
+        </>
+      );
+    }
+    render(
+      <PasswordsProvider local={local} session={memoryStore()} debounceMs={0}>
+        <Buttons />
+        <TypingTest />
+      </PasswordsProvider>,
+    );
+    expect(screen.getByRole('status').textContent).toContain('Testing: New;two');
+    fireEvent.click(screen.getByText('remove latest'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByText(/Testing:/)).toBeNull(); // nothing is under test
+    fireEvent.click(screen.getByText('add it again'));
+    expect(screen.getByRole('status').textContent).toContain('Testing: New;two');
+    expect(screen.getByRole('status').textContent).toContain('Hint: new two');
+  });
 });

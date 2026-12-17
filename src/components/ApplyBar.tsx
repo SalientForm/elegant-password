@@ -5,7 +5,7 @@ import { listen } from './controls';
 import { useShownProblems } from './RequirementsForm';
 
 /** Controls where Enter already means something else; the global shortcut leaves them alone. */
-const OWN_ENTER = new Set(['BUTTON', 'A', 'SELECT', 'TEXTAREA']);
+const OWN_ENTER = new Set(['BUTTON', 'A', 'SELECT', 'TEXTAREA', 'SUMMARY']);
 
 /** Whether the key went to a text field, where Escape means "leave the field", not "discard the draft". */
 const inTextField = (el: HTMLElement | null) =>
@@ -23,8 +23,8 @@ interface Props {
  * card, 1.5 rem above the bottom, saying so at its left (or naming the first
  * problem, with Show) and holding the two buttons at its right. Discard
  * throws the changes away, Submit changes saves them and regenerates.
- * While they are showing, Enter anywhere submits (except on a button, link
- * or select, where Enter has its own job) and Escape discards; in a text
+ * While they are showing, Enter anywhere submits (except on a button, link,
+ * select or summary, where Enter has its own job) and Escape discards; in a text
  * field Escape means back: it leaves the field and discards nothing, so the
  * next Escape discards. Keys that are part of an IME composition are left
  * alone, and so is every key while another page is showing. Gone as soon as there is nothing to submit. Submitting while a batch is still being

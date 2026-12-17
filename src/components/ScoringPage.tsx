@@ -26,8 +26,11 @@ import { Segmented, StackTable, titled } from './controls';
 const band = (c: Criterion, level: number) => {
   const lo = level === 0 ? undefined : c.cutPoints[level - 1];
   const hi = level === MAX_LEVEL ? undefined : c.cutPoints[level];
-  if (lo === undefined) return `< ${c.format(hi!)}`;
-  if (hi === undefined) return `≥ ${c.format(lo)}`;
+  // Where more is easier the cut-points run downwards: a value at or below one reaches the next level, so the first
+  // level lies above the first cut-point and the last at or below the last.
+  const [before, from] = c.higherIsEasier ? ['>', '≤'] : ['<', '≥'];
+  if (lo === undefined) return `${before} ${c.format(hi!)}`;
+  if (hi === undefined) return `${from} ${c.format(lo)}`;
   return `${c.format(lo)}–${c.format(hi)}`;
 };
 
@@ -106,7 +109,7 @@ const LEVEL_TOTALS = LEVELS.map((label, level) => {
 /** The Scoring page: how difficulty and strength are scored, in one place. */
 export function ScoringPage() {
   return (
-    <div className="scoring">
+    <main className="scoring">
       <section className="panel">
         <h2>Strength, Raw and bits</h2>
         <p>
@@ -273,6 +276,6 @@ export function ScoringPage() {
           {MEMORABILITY_BANDS.yellow}, and red at {MEMORABILITY_BANDS.yellow} or below.
         </p>
       </section>
-    </div>
+    </main>
   );
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { downloadText, FunPage, REVOKE_DELAY_MS } from './FunPage';
+import { downloadText, FunPage, renderSpec, REVOKE_DELAY_MS } from './FunPage';
 
 afterEach(() => {
   cleanup();
@@ -49,6 +49,28 @@ describe('Fun page download', () => {
     expect(screen.queryByText(/Build "Elegant Passwords"/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Download/ }));
     expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('tep-cli-spec.md');
+  });
+});
+
+describe('Fun page headings', () => {
+  it('draws a prompt one heading level under the page, so the page keeps one title: "#" is a level-2 heading, "##" level 3, "###" level 4', () => {
+    expect(renderSpec('# Build it\n\nHow.\n\n## 1. Principles\n\n### In short\n')).toBe('<h2>Build it</h2>\n<p>How.</p>\n<h3>1. Principles</h3>\n<h4>In short</h4>\n');
+  });
+
+  it('shows each prompt under its own title as a level-2 heading with its numbered sections beneath, and no level-1 heading', () => {
+    render(<FunPage />);
+    const levels = (level: number) => screen.getAllByRole('heading', { level }).map((h) => h.textContent);
+    expect(screen.queryAllByRole('heading', { level: 1 })).toEqual([]); // the app's title, in the header, is the page's
+    expect(levels(2)).toEqual(['Rebuild this app from two prompts', 'Build "Elegant Passwords"']);
+    expect(levels(3).slice(0, 2)).toEqual(['How this app was made', '1. Principles']);
+    fireEvent.click(screen.getAllByRole('tab')[1]!);
+    expect(levels(2)).toEqual(['Rebuild this app from two prompts', 'Build "tep", the Elegant Passwords command line']);
+    expect(levels(3).slice(0, 2)).toEqual(['How this app was made', '1. Principles']);
+  });
+
+  it('is the main landmark of its page', () => {
+    render(<FunPage />);
+    expect(within(screen.getByRole('main')).getByRole('heading', { name: 'Rebuild this app from two prompts' })).toBeTruthy();
   });
 });
 

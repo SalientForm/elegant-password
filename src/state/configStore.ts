@@ -27,7 +27,7 @@ import { COMFORT_SHARE } from '../lib/grammar';
 import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
 import { DEFAULT_SORT, SORT_ORDERS, type SortOrder } from '../lib/pipeline';
 import { BUILT_IN_MAPPINGS, mappingKey } from '../lib/twists';
-import { FIELD_LABELS, MAX_COUNT, MIN_COUNT, ruleProblems } from '../lib/validation';
+import { allowedSymbolSet, FIELD_LABELS, MAX_COUNT, MIN_COUNT, ruleProblems } from '../lib/validation';
 import { attempt, isBoolean, isFiniteNumber, isRecord, isString, readJson, removeKey, writeJson, type KeyValueStore } from './storage';
 
 export const REQUIREMENTS_KEY = 'elegant-passwords:requirements:v1';
@@ -196,11 +196,20 @@ const DEFAULTS: LoadedSettings = {
   reset: [],
 };
 
+/**
+ * The symbols field as a configuration holds it: the keyboard symbols in it,
+ * each once. Whatever else the field held (a space, a letter, a symbol typed
+ * again: the form names them "Not used") the tool never used, and the check
+ * of a configuration refuses.
+ */
+export const usedSymbols = (allowedSymbols: string) => allowedSymbolSet({ allowedSymbols }).join('');
+
 /** The settings as a configuration: every rule, option and fitting option as a value, the typing mode, and the swaps. */
 export function configOf(s: Omit<StoredSettings, 'req'> & { req: Omit<Requirements, 'count'> }): Config {
+  const req = { ...s.req, allowedSymbols: usedSymbols(s.req.allowedSymbols) };
   const values = (group: 'rules' | 'options' | 'sentence') =>
     Object.fromEntries(
-      fieldsIn(group).map((f) => [f.name, f.target.kind === 'req' ? s.req[f.target.key] : s.sentenceOptions[f.target.key]]),
+      fieldsIn(group).map((f) => [f.name, f.target.kind === 'req' ? req[f.target.key] : s.sentenceOptions[f.target.key]]),
     );
   return configToJson({
     appMode: DEFAULT_APP_MODE,
@@ -230,6 +239,17 @@ function without(data: Record<string, unknown>, paths: readonly KeyPath[]): Reco
 }
 
 /**
+ * A stored configuration with its symbols as configOf writes them. An
+ * earlier release wrote the field as typed, which fails the check; read as
+ * the symbols in it, the record keeps the symbols it was used with instead
+ * of going back to the default list.
+ */
+function withUsedSymbols<T>(raw: T): T {
+  if (!isRecord(raw) || !isRecord(raw.rules) || !isString(raw.rules.symbols)) return raw;
+  return { ...raw, rules: { ...raw.rules, symbols: usedSymbols(raw.rules.symbols) } };
+}
+
+/**
  * A stored configuration as settings. A value that fails the check is left
  * out, and takes its default, rather than losing the rest; then any
  * contradiction is repaired as the requirements always were
@@ -238,7 +258,7 @@ function without(data: Record<string, unknown>, paths: readonly KeyPath[]): Reco
  */
 export function readConfig(raw: unknown): LoadedSettings {
   if (!isRecord(raw)) return DEFAULTS;
-  let data = raw;
+  let data = withUsedSymbols(raw);
   const dropped: KeyPath[] = [];
   let checked = checkConfig(data);
   for (let tries = 0; !checked.ok && tries < 4; tries++) {
@@ -301,6 +321,6 @@ export function loadSettings(store: KeyValueStore | undefined): LoadedSettings {
 /** A configuration saved with a My list entry, as the current version, or undefined when it fails the check. */
 export function entryConfig(raw: unknown): Config | undefined {
   if (raw === undefined) return undefined;
-  const checked = checkConfig(raw);
+  const checked = checkConfig(withUsedSymbols(raw));
   return checked.ok ? configToJson(checked.config) : undefined;
 }

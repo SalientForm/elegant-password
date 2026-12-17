@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadSelected, parseSelected, saveSelected, withEntry, withoutEntry } from './selectedStore';
-import { memoryStore } from './storage';
+import { MAX_STORED_HINT, memoryStore } from './storage';
+import { MAX_LENGTH } from '../lib/validation';
 
 const entry = (password: string, hint = 'a hint') => ({ password, hint });
 
@@ -21,6 +22,15 @@ describe('selected passwords', () => {
     expect(JSON.parse(store.getItem('elegant-passwords:selected:v1')!)).toEqual([{ password: 'p1', hint: 'h1' }]);
     expect(loadSelected(store)).toEqual([entry('p1', 'h1')]);
     expect(loadSelected(undefined)).toEqual([]);
+  });
+
+  it('drops an entry whose password or hint is longer than the app ever makes: each entry is scored on every load, and such text could hold every tab for good', () => {
+    const password = 'a'.repeat(MAX_LENGTH);
+    const hint = 'h'.repeat(MAX_STORED_HINT);
+    expect(parseSelected([{ password, hint }, { password: `${password}a`, hint: '' }, { password: 'p', hint: `${hint}h` }, { password: 'q', hint: '' }])).toEqual([
+      { password, hint },
+      { password: 'q', hint: '' },
+    ]);
   });
 
   it('drops malformed entries and repeats', () => {

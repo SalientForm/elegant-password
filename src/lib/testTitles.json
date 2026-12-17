@@ -826,6 +826,10 @@
       },
       {
         "kind": "test",
+        "title": "after Show, what is typed lands in the field at fault and focus stays there, on three columns, two and one"
+      },
+      {
+        "kind": "test",
         "title": "Space kept as the separator when spaces are ruled out is a problem on the Space button, which Auto solves"
       },
       {
@@ -943,6 +947,14 @@
       {
         "kind": "test",
         "title": "a saved configuration with a value that cannot be used keeps the rest, and names what went back to its default"
+      },
+      {
+        "kind": "test",
+        "title": "what the Symbols field holds beside keyboard symbols is left out on Submit, so a reload brings back the same symbols and the same passwords"
+      },
+      {
+        "kind": "test",
+        "title": "a configuration saved with the Symbols field as it was typed is read as the symbols in it, with no notice"
       },
       {
         "kind": "test",
@@ -1119,11 +1131,11 @@
       },
       {
         "kind": "test",
-        "title": "every page has one banner and one navigation named Pages; only the Passwords page has a main landmark"
+        "title": "every page has one banner, one navigation named Pages and one main landmark, which holds the page"
       },
       {
         "kind": "test",
-        "title": "headings run in order with no level skipped: one title, sections beneath it, and on the Fun page the prompt starting again at a title of its own"
+        "title": "headings run in order with no level skipped: one title, sections beneath it, and on the Fun page the prompt under a title of its own one level down"
       },
       {
         "kind": "test",
@@ -1151,7 +1163,7 @@
       },
       {
         "kind": "test",
-        "title": "with unapplied changes, Enter on About this sentence submits them and leaves it closed, while Space opens it and keeps them"
+        "title": "with unapplied changes, Enter and Space on About this sentence open and close it and keep them, while Ctrl+Enter there submits"
       },
       {
         "kind": "group",
@@ -1180,6 +1192,10 @@
       {
         "kind": "test",
         "title": "Escape inside the slow notice dismisses it and leaves unapplied changes alone; the notice stands above their bar"
+      },
+      {
+        "kind": "test",
+        "title": "the slow notice stands above the bar of unapplied changes only where the bar shows: on Scoring and Fun it is at the foot of the page"
       },
       {
         "kind": "group",
@@ -1473,6 +1489,10 @@
       },
       {
         "kind": "test",
+        "title": "a password removed from the list and added again becomes the one under test, like any other addition"
+      },
+      {
+        "kind": "test",
         "title": "Practise carries the card's hint to the typing test, which reads the same badges and the same estimate as the card"
       },
       {
@@ -1653,6 +1673,10 @@
       },
       {
         "kind": "test",
+        "title": "passwords the tab stopped in the middle of making are not made again on reload: the page says so, the sentence stays in the box, and Refresh makes them"
+      },
+      {
+        "kind": "test",
         "title": "a stored session that crashes a render shows the error page, whose button forgets the session and reloads; My list and the settings stay"
       },
       {
@@ -1767,6 +1791,10 @@
       },
       {
         "kind": "test",
+        "title": "leaves focus in the field Show put it in while that field is typed in, however often Show was pressed"
+      },
+      {
+        "kind": "test",
         "title": "turns a typed sentence into passwords when applied, and keeps them across a reload"
       },
       {
@@ -1811,6 +1839,10 @@
       },
       {
         "kind": "test",
+        "title": "has one main landmark and one level-1 heading, the title, on each page: the page showing is the main one, and the Passwords page behind is hidden"
+      },
+      {
+        "kind": "test",
         "title": "shows the title above the tabs with the description beside it and the SalientForm credit"
       },
       {
@@ -1823,11 +1855,27 @@
       },
       {
         "kind": "group",
+        "title": "App in the medium range: Show from the bar"
+      },
+      {
+        "kind": "test",
+        "title": "leaves focus in the field Show put it in while that field is typed in, when the options were open already"
+      },
+      {
+        "kind": "test",
+        "title": "opens the options from Testing and puts focus in the field at fault, where typing keeps it"
+      },
+      {
+        "kind": "group",
         "title": "App when too narrow for three columns"
       },
       {
         "kind": "test",
         "title": "keeps one column open and shrinks the other two to Options, Suggestions and Testing buttons, in column order"
+      },
+      {
+        "kind": "test",
+        "title": "leaves focus in the field Show put it in while that field is typed in, when the options were the open column"
       },
       {
         "kind": "test",
@@ -1852,6 +1900,10 @@
       {
         "kind": "test",
         "title": "applies the clamped number a field shows when Enter is pressed in it, not an earlier valid prefix"
+      },
+      {
+        "kind": "group",
+        "title": "App: a stored session the page could not draw"
       },
       {
         "kind": "group",
@@ -3187,6 +3239,10 @@
       },
       {
         "kind": "test",
+        "title": "leaves Enter on a summary to open what it folds: the key is not taken and the draft stays, while Ctrl+Enter there still submits"
+      },
+      {
+        "kind": "test",
         "title": "in a text field, Escape leaves the field and keeps the draft; the next Escape discards; a composing key is left alone"
       },
       {
@@ -3255,6 +3311,22 @@
       {
         "kind": "test",
         "title": "offers the app prompt first, then the command line prompt, each with its own download"
+      },
+      {
+        "kind": "group",
+        "title": "Fun page headings"
+      },
+      {
+        "kind": "test",
+        "title": "draws a prompt one heading level under the page, so the page keeps one title: \"#\" is a level-2 heading, \"##\" level 3, \"###\" level 4"
+      },
+      {
+        "kind": "test",
+        "title": "shows each prompt under its own title as a level-2 heading with its numbered sections beneath, and no level-1 heading"
+      },
+      {
+        "kind": "test",
+        "title": "is the main landmark of its page"
       },
       {
         "kind": "group",
@@ -3481,6 +3553,26 @@
       {
         "kind": "test",
         "title": "names the attackers' speeds under the bits panel"
+      },
+      {
+        "kind": "group",
+        "title": "the Scoring page"
+      },
+      {
+        "kind": "test",
+        "title": "is the main landmark of its page, with its sections as level-2 headings under the app's title"
+      },
+      {
+        "kind": "group",
+        "title": "the rubric table on the Scoring page"
+      },
+      {
+        "kind": "test",
+        "title": "writes a criterion that gets harder as its figure grows from below its first cut-point to at or above its last"
+      },
+      {
+        "kind": "test",
+        "title": "writes one where more is easier the other way round, as it is scored: above its first cut-point is effortless, at or below its last is hard"
       }
     ]
   },
@@ -3593,6 +3685,10 @@
       {
         "kind": "test",
         "title": "refuses a paste that would take the text past the cap, says why, and changes nothing"
+      },
+      {
+        "kind": "test",
+        "title": "says what \"Fill in\" did once it is pressed, not that an earlier paste was refused"
       },
       {
         "kind": "test",
@@ -3822,6 +3918,10 @@
       {
         "kind": "test",
         "title": "keeps the password under test, and its runs, when the latest list entry is removed; only an addition retargets"
+      },
+      {
+        "kind": "test",
+        "title": "takes a password added again after it was removed, like any other addition"
       }
     ]
   },
@@ -6382,6 +6482,10 @@
       },
       {
         "kind": "test",
+        "title": "applies the symbols field as the symbols the tool uses, so a reload brings back the same rules and the same passwords"
+      },
+      {
+        "kind": "test",
         "title": "on a shared origin keeps the list and the batch in memory, removes a list an earlier version stored, and says so"
       },
       {
@@ -6439,6 +6543,26 @@
       {
         "kind": "test",
         "title": "runs nothing, keeps the batch those inputs have, and is not busy"
+      },
+      {
+        "kind": "group",
+        "title": "PasswordsProvider: a batch the tab stopped in the middle of"
+      },
+      {
+        "kind": "test",
+        "title": "is marked in this tab's storage while the engine has it, and the mark goes once it is made"
+      },
+      {
+        "kind": "test",
+        "title": "is not made again on its own after a reload: the page says so with the sentence still in the box, and Refresh makes the passwords"
+      },
+      {
+        "kind": "test",
+        "title": "is made when the inputs are no longer the ones it stopped on"
+      },
+      {
+        "kind": "test",
+        "title": "does not stand in the way of Refresh when the batch restored on screen is whole"
       },
       {
         "kind": "group",
@@ -6520,6 +6644,14 @@
       {
         "kind": "test",
         "title": "repairs a contradiction as the requirements always were, resetting as few fields as will do"
+      },
+      {
+        "kind": "test",
+        "title": "writes the symbols the tool uses and nothing else the field held, so what is saved passes the check on the next load"
+      },
+      {
+        "kind": "test",
+        "title": "reads symbols saved as the field held them (a space, a letter, a symbol twice) as the symbols in it, not as the default list"
       },
       {
         "kind": "test",
@@ -6614,6 +6746,10 @@
       },
       {
         "kind": "test",
+        "title": "drops an entry whose password or hint is longer than the app ever makes: each entry is scored on every load, and such text could hold every tab for good"
+      },
+      {
+        "kind": "test",
         "title": "drops malformed entries and repeats"
       }
     ]
@@ -6651,6 +6787,18 @@
       },
       {
         "kind": "group",
+        "title": "the mark on a batch being made"
+      },
+      {
+        "kind": "test",
+        "title": "holds the key of the inputs while the batch is made, and is gone once it is, or when the session is forgotten"
+      },
+      {
+        "kind": "test",
+        "title": "reads anything but a key as no mark, and no storage as none"
+      },
+      {
+        "kind": "group",
         "title": "session records the cards cannot read"
       },
       {
@@ -6660,6 +6808,30 @@
       {
         "kind": "test",
         "title": "rejects swaps, criteria and words the \"Why?\" panel cannot read (a stored twists: [null] crashed it)"
+      },
+      {
+        "kind": "test",
+        "title": "rejects a plan whose figures the bits panel cannot format (text for the length penalty crashed it)"
+      },
+      {
+        "kind": "test",
+        "title": "rejects difficulty measurements short of a criterion: another typing mode scores the card again from them (a stored measurements: {} crashed \"Why?\")"
+      },
+      {
+        "kind": "test",
+        "title": "rejects a batch with no passwords in it, which the engine never makes and the page would draw as nothing at all"
+      },
+      {
+        "kind": "test",
+        "title": "rejects a password or a hint longer than the app ever makes: every card is scored again on load, and such text could hold the tab for good"
+      },
+      {
+        "kind": "test",
+        "title": "keeps every card made from a sentence at its cap, whose hint is longer than the sentence by the number, the padding and its tag"
+      },
+      {
+        "kind": "test",
+        "title": "rejects a round that is not a count Refresh can add one to"
       },
       {
         "kind": "test",

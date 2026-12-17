@@ -12,7 +12,7 @@
 import type { Config } from '../lib/config/json';
 import { entryConfig } from './configStore';
 import { ZXCVBN_ESTIMATOR, isZxcvbnLabel, type ZxcvbnReading } from '../lib/zxcvbnReading';
-import { attempt, browserStore, isRecord, isString, parseJson, readJson, shape, writeJson, type KeyValueStore } from './storage';
+import { attempt, browserStore, isRecord, isStoredHint, isStoredPassword, parseJson, readJson, shape, writeJson, type KeyValueStore } from './storage';
 
 export const SELECTED_KEY = 'elegant-passwords:selected:v1';
 
@@ -35,13 +35,13 @@ const isReading = shape(['crackTime', 'checkedAt'], ['fill', 'guessesLog10', 'sc
 const parseZxcvbn = (x: unknown): ZxcvbnReading | undefined =>
   isReading(x) ? { label: x.label, crackTime: x.crackTime, fill: x.fill, guessesLog10: x.guessesLog10, score: x.score, estimator: x.estimator, checkedAt: x.checkedAt } : undefined;
 
-/** The stored list, dropping anything malformed and any repeated password. */
+/** The stored list, dropping anything malformed, any password or hint longer than the app makes them, and any repeated password. */
 export function parseSelected(raw: unknown): SelectedEntry[] {
   if (!Array.isArray(raw)) return [];
   const out: SelectedEntry[] = [];
   const seen = new Set<string>();
   for (const item of raw) {
-    if (!isRecord(item) || !isString(item.password) || item.password === '' || !isString(item.hint)) continue;
+    if (!isRecord(item) || !isStoredPassword(item.password) || !isStoredHint(item.hint)) continue;
     if (seen.has(item.password)) continue;
     seen.add(item.password);
     const zxcvbn = parseZxcvbn(item.zxcvbn);
