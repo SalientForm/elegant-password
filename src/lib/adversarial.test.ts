@@ -7,7 +7,7 @@ import { clearScoreCaches } from './score';
 import { seeded } from './testRandom';
 import { MAX_HINT_LENGTH } from './text';
 import { cachedSpellingCount, VARIANT_CACHE_LIMIT } from './twists';
-import { MAX_LENGTH } from './validation';
+import { MAX_LENGTH, MAX_MADE_HINT_LENGTH } from './validation';
 
 // The adversarial sweep. Every input here is within what the fields hold (a password of MAX_LENGTH characters, a
 // sentence of MAX_HINT_LENGTH) and once ran for seconds, for ever, or out of memory: the work grew with the length of
@@ -101,7 +101,7 @@ describe('bounded work on any input: the adversarial sweep', () => {
     const blocks = Array.from({ length: 11 }, (_, i) => swapped(heavy(10, i)));
     const cases: Record<string, () => void> = {
       'only the symbol a swap makes': scoring('@'.repeat(128)),
-      'only swap symbols and digits': scoring('$5z'.repeat(42), 's'.repeat(640)),
+      'only swap symbols and digits': scoring('$5z'.repeat(42), 's'.repeat(MAX_MADE_HINT_LENGTH)),
       'a symbol against 58 different words': scoring('@'.repeat(128), tenLetterWords),
       'a symbol against one word 58 times': scoring('@'.repeat(128), `${heavy(10)} `.repeat(58)),
       'eleven swapped words, with their hint': scoring(blocks.join('-'), tenLetterWords),

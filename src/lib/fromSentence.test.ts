@@ -9,6 +9,7 @@ import { seeded } from './testRandom';
 import { applyTwists, BUILT_IN_MAPPINGS, type Mapping } from './twists';
 import { dropVowels, MAX_HINT_LENGTH, normalizeSentence, trimInterior } from './text';
 import { ADJECTIVES, NOUNS, VERBS } from './words';
+import { MAX_LENGTH, MAX_MADE_HINT_LENGTH } from './validation';
 import { isMadeUpNoun, MADE_UP_NOUNS, twoLetter, type Slot } from './grammar';
 
 // The scorers and the twist step are spied on, calling through, so the budget tests below can count them.
@@ -152,6 +153,23 @@ describe('fromSentence', () => {
     expect(() => fromSentence('hi', req({ minLength: 20 }), noPadding, { rng: seeded() })).toThrow(/under the 20 minimum/);
     const noDropping = { ...DEFAULT_SENTENCE_OPTIONS, allowDropping: false };
     expect(() => fromSentence('a b c d e f g h i j k l m n o p', req({ maxLength: 12 }), noDropping, { rng: seeded() })).toThrow(RequirementsError);
+  });
+
+  it('makes no hint longer than MAX_MADE_HINT_LENGTH: the sentence at its cap, and what fitting adds to it', () => {
+    // A sentence at its cap of one word and punctuation stays in the hint whole and is padded to 128; a long one of
+    // words gets a number and made-up nouns. Each with and without a separator, which padding puts between its pieces.
+    const sentences = [`cat${' !'.repeat(254)}`, `hi${' .'.repeat(255)}`, 'Sally eats sweets on Sundays and then some more words '.repeat(10).slice(0, MAX_HINT_LENGTH)];
+    let longest = 0;
+    for (const sentence of sentences) {
+      for (const rules of [{}, { minDigits: 4, madeUp: 3 }, { separator: '', allowSpaces: false, minDigits: 4, madeUp: 3 }, { separator: '', minDigits: 0, minSymbols: 0, minUppercase: 0 }]) {
+        for (const seed of [1, 2, 3]) {
+          const r = fromSentence(sentence, req({ minLength: MAX_LENGTH, maxLength: MAX_LENGTH, count: 5, ...rules }), undefined, { rng: seeded(seed) });
+          longest = Math.max(longest, ...r.suggestions.map((s) => s.hint.length));
+        }
+      }
+    }
+    expect(longest).toBeGreaterThan(MAX_HINT_LENGTH + MAX_LENGTH); // past the 640 the stored cards once allowed
+    expect(longest).toBeLessThanOrEqual(MAX_MADE_HINT_LENGTH);
   });
 
   it('refuses a sentence past the cap the fields enforce, so a stored or scripted sentence cannot run for seconds', () => {

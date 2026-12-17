@@ -13,7 +13,7 @@
 import { COMMON_PASSWORD_COUNT, commonPasswordProblem, commonRank } from './common';
 import { COMFORTS, MAX_DIGITS, type Comfort } from './grammar';
 import { lookupKey } from './keyboard';
-import { capitalise, plural, wordList } from './text';
+import { capitalise, MAX_HINT_LENGTH, plural, wordList } from './text';
 
 /**
  * What goes between words: 'auto' (Automatic: see resolveSeparator), ''
@@ -31,6 +31,20 @@ export interface RequirementCheck {
 export const MIN_LENGTH = 1;
 export const MIN_COUNT = 1;
 export const MAX_LENGTH = 128;
+
+/**
+ * The longest hint the engine makes, and so the longest any part of the
+ * tool takes back (the library's scorePassword, the stored cards): the
+ * sentence at its cap and what fitting adds to it. Without padding that is
+ * a leading number, a number for the digit rule (MAX_DIGITS and a space
+ * each) and made-up nouns longer than the nouns they stand for, a few dozen
+ * characters. Padding comes only when every word is typed whole, and then
+ * all it adds is typed in the password too (at most MAX_LENGTH characters,
+ * one at least a piece) with a space before each piece in the hint: at most
+ * twice MAX_LENGTH. A 512-character sentence of one word and punctuation,
+ * padded to 128, makes a hint of some 655.
+ */
+export const MAX_MADE_HINT_LENGTH = MAX_HINT_LENGTH + 2 * MAX_LENGTH;
 export const MAX_TARGET_BITS = 256;
 export const MAX_COUNT = 20;
 export const MAX_TWISTS = 3;

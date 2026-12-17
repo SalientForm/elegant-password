@@ -4759,6 +4759,10 @@
       },
       {
         "kind": "test",
+        "title": "makes no hint longer than MAX_MADE_HINT_LENGTH: the sentence at its cap, and what fitting adds to it"
+      },
+      {
+        "kind": "test",
         "title": "refuses a sentence past the cap the fields enforce, so a stored or scripted sentence cannot run for seconds"
       },
       {
@@ -5382,7 +5386,11 @@
       },
       {
         "kind": "test",
-        "title": "scorePassword takes a password up to 128 characters and a hint up to 512, and refuses longer with a RangeError before scoring anything"
+        "title": "scorePassword takes a password up to 128 characters and a hint up to 768, the longest generate returns, and refuses longer with a RangeError before scoring anything"
+      },
+      {
+        "kind": "test",
+        "title": "scorePassword takes back every hint generate returns, one made from a sentence at its 512 and padded to 128 too"
       },
       {
         "kind": "test",

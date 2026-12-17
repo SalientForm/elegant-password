@@ -225,12 +225,23 @@ describe('scorePassword', () => {
 });
 
 describe('the limits on text, which are those of the front ends\' fields', () => {
-  it('scorePassword takes a password up to 128 characters and a hint up to 512, and refuses longer with a RangeError before scoring anything', () => {
+  it('scorePassword takes a password up to 128 characters and a hint up to 768, the longest generate returns, and refuses longer with a RangeError before scoring anything', () => {
     expect(() => scorePassword('a'.repeat(129), '')).toThrow(RangeError);
     expect(() => scorePassword('a'.repeat(129), '')).toThrow('The password is 129 characters; 128 is the most this tool scores.');
-    expect(() => scorePassword('Correct Horse', 'x'.repeat(513))).toThrow(RangeError);
-    expect(() => scorePassword('Correct Horse', 'x'.repeat(513))).toThrow('The hint is 513 characters; 512 is the most this tool takes.');
-    expect(scorePassword('a'.repeat(128), 'x'.repeat(512)).strength.label).toBe('Strength');
+    expect(() => scorePassword('Correct Horse', 'x'.repeat(769))).toThrow(RangeError);
+    expect(() => scorePassword('Correct Horse', 'x'.repeat(769))).toThrow('The hint is 769 characters; 768 is the most this tool takes.');
+    expect(scorePassword('a'.repeat(128), 'x'.repeat(768)).strength.label).toBe('Strength');
+  });
+
+  it('scorePassword takes back every hint generate returns, one made from a sentence at its 512 and padded to 128 too', () => {
+    // One word and punctuation: the sentence stays in the hint whole, and padding adds what it types to it.
+    const { settings } = settingsFor({ version: 2, rules: { 'min-length': 128, 'max-length': 128, 'min-digits': 4 } });
+    const made = generate(settings, { sentence: `cat${' !'.repeat(254)}`, count: 5 });
+    if (!made.ok) throw new Error(made.problem.message);
+    for (const s of made.suggestions) {
+      expect(s.hint.length).toBeGreaterThan(512);
+      expect(scorePassword(s.password, s.hint).strength.label).toBe('Strength');
+    }
   });
 
   it('generate gives a problem for a sentence over 512 characters, readRulesText reads nothing of text over 2,000, configFromYaml gives one problem for text over 64 KB', () => {

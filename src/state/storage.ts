@@ -3,8 +3,7 @@
 // store has a parse function that turns unknown JSON into a known shape or
 // a default, so nothing read from the browser is trusted.
 
-import { MAX_HINT_LENGTH } from '../lib/text';
-import { MAX_LENGTH } from '../lib/validation';
+import { MAX_LENGTH, MAX_MADE_HINT_LENGTH } from '../lib/validation';
 
 export interface KeyValueStore {
   getItem(key: string): string | null;
@@ -94,12 +93,8 @@ export const keyOf =
   (x) =>
     isString(x) && Object.hasOwn(o, x);
 
-/**
- * The longest hint a stored password carries: its sentence at the cap, and
- * what fitting adds to both (a number, padding, the length tag), which the
- * password's own length bounds.
- */
-export const MAX_STORED_HINT = MAX_HINT_LENGTH + MAX_LENGTH;
+/** The longest hint a stored password carries: the longest the engine makes (its sentence at the cap, and what fitting adds). */
+export const MAX_STORED_HINT = MAX_MADE_HINT_LENGTH;
 // A stored password and its hint, no longer than the app ever makes them. Every stored password is scored as the
 // page is drawn, on every load, and text far past these lengths could hold the tab for good.
 export const isStoredPassword = (x: unknown): x is string => isString(x) && x !== '' && x.length <= MAX_LENGTH;
