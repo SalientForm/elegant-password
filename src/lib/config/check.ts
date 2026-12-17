@@ -7,10 +7,8 @@
 
 import { z } from 'zod';
 import { mappingSettingsProblems, type MappingSettings } from '../mappingSettings';
-import { fieldsIn, parseValue, shownValue, type FieldGroup, type FieldOf } from './fields';
-import { emptyModel, type ConfigModel } from './model';
-import { APP_MODE_NAMES, lookup, meant, MODE_NAMES, SITE_NAMES, type Named } from './names';
-import { CONFIG_VERSION, READ_VERSIONS, VERSIONS_READ } from './version';
+import { APP_MODE_NAMES, fieldsIn, lookup, meant, MODE_NAMES, parseValue, shownValue, SITE_NAMES, type FieldGroup, type FieldOf, type Named } from './fields';
+import { CONFIG_VERSION, emptyModel, READ_VERSIONS, VERSIONS_READ, type ConfigModel } from './json';
 
 /** Where a problem is: ["rules", "max-length"], ["swaps", "custom", 1, "to"]; [] for the configuration as a whole. */
 export type KeyPath = readonly (string | number)[];

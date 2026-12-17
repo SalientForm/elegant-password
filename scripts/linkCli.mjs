@@ -4,23 +4,13 @@
 // on it takes a directory and adds it as a dependency of this project, which
 // leaves node_modules out of step with the lockfile.
 // Run with `pnpm link:cli` (builds first); `pnpm unlink:cli` removes the link.
-import { existsSync, lstatSync, mkdirSync, readlinkSync, rmSync, statSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BUILT_TEP, isTepLink } from '../src/cli/tepLink.ts';
+import { BUILT_TEP, isTepLink, linkAt } from '../src/cli/tepLink.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
-
-/** Whether anything, even a broken symlink, is at the path. */
-const occupied = (p) => {
-  try {
-    lstatSync(p);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 /** The first `tep` a shell would run with this PATH, if any. */
 function firstOnPath(path) {
@@ -45,21 +35,22 @@ export function linkCli({ root = ROOT, env = process.env, remove = false } = {})
   const dir = resolve(env.TEP_BIN_DIR || join(env.HOME || homedir(), '.local/bin'));
   const link = join(dir, 'tep');
   const target = join(root, BUILT_TEP);
-  const ours = occupied(link) && lstatSync(link).isSymbolicLink() ? readlinkSync(link) : undefined;
+  // Where the link points now, even a broken one; false for something there that is not a link, undefined for nothing.
+  const ours = linkAt(link);
 
   if (remove) {
-    if (!occupied(link)) return { code: 0, lines: [`There is no ${link}; nothing to remove.`] };
-    if (ours === undefined || !isTepLink(ours)) return { code: 1, lines: [`${link} is not a link to a built tep (${ours ?? 'a file'}); left as it is.`] };
+    if (ours === undefined) return { code: 0, lines: [`There is no ${link}; nothing to remove.`] };
+    if (!ours || !isTepLink(ours)) return { code: 1, lines: [`${link} is not a link to a built tep (${ours || 'a file'}); left as it is.`] };
     rmSync(link);
     return { code: 0, lines: [`Removed ${link} (it pointed to ${ours}).`] };
   }
 
   if (!existsSync(target)) return { code: 1, lines: [`${target} is not built yet. Run pnpm build:cli first (pnpm link:cli does both).`] };
-  if (occupied(link) && ours === undefined) {
+  if (ours === false) {
     return { code: 1, lines: [`${link} is already there and is not a link; tep left it alone.`, `  Move it away, or set TEP_BIN_DIR to another directory on your PATH, and run this again.`] };
   }
   // A link to another checkout's tep is moved here; a link to anything else is someone else's, as a file would be.
-  if (ours !== undefined && ours !== target && !isTepLink(ours)) {
+  if (ours && ours !== target && !isTepLink(ours)) {
     return { code: 1, lines: [`${link} is a link to ${ours}, not to a built tep; tep left it alone.`, `  Move it away, or set TEP_BIN_DIR to another directory on your PATH, and run this again.`] };
   }
 
@@ -67,9 +58,9 @@ export function linkCli({ root = ROOT, env = process.env, remove = false } = {})
   if (ours === target) lines.push(`${link} already points to ${target}.`);
   else {
     mkdirSync(dir, { recursive: true });
-    if (ours !== undefined) rmSync(link);
+    if (ours) rmSync(link);
     symlinkSync(target, link);
-    lines.push(`Linked ${link} -> ${target}${ours !== undefined ? ` (it pointed to ${ours})` : ''}.`);
+    lines.push(`Linked ${link} -> ${target}${ours ? ` (it pointed to ${ours})` : ''}.`);
   }
 
   const path = env.PATH ?? '';

@@ -3,16 +3,18 @@
 // with the flag or key to change and, where the engine can tell, the value
 // that would work ("raise the maximum length to 14 or more"). The facts
 // come from the shared core (drawProblems, warningsOf); only the words are
-// the CLI's.
+// the CLI's. Pure, so the Fun page's CLI prompt shows real ones.
 
-import type { Problem, TargetWarning } from '../lib/consistency';
-import { drawProblems } from '../lib/consistency';
+import { drawProblems, type Problem, type TargetWarning } from '../lib/consistency';
+import { runInputs } from '../lib/engine';
+import { describeFix, type FitFix } from '../lib/fitFixes';
 import { plan, type Requirements } from '../lib/generate';
+import { inputsFor } from '../lib/pipeline';
 import { capitalise, lowerFirst, plural, wordList } from '../lib/text';
 import { allowedSymbolSet, MAX_LENGTH, MIN_LENGTH } from '../lib/validation';
-import { describeFix, type FitFix } from '../lib/fitFixes';
-import { describeValue, FIELDS, reqField, type CliField } from './fields';
-import { describeSource, howToChange, type Source } from './sources';
+import { CliError, EXIT } from './errors';
+import { describeValue, FIELDS, reqField, type CliField, type ConfigField } from './fields';
+import { describeSource, howToChange, type Resolved, type Source } from './resolve';
 
 export interface Explained {
   /** What is wrong, in one sentence. */
@@ -23,10 +25,8 @@ export interface Explained {
   fix: string;
 }
 
-/** How a message refers to settings: where a value came from, and how to change it. */
-export interface Refer {
-  source(f: CliField): Source;
-}
+/** How a message refers to a setting: where its value came from, which also says how to change it. */
+export type Refer = (f: CliField) => Source;
 
 const drawable = (req: Requirements) => drawProblems(req).length === 0;
 
@@ -61,7 +61,7 @@ export const smallestMaxForTarget = (req: Requirements) =>
   bound(Math.max(req.minLength, req.maxLength + 1), MAX_LENGTH, (maxLength) => drawable({ ...req, maxLength }) && plan({ ...req, maxLength }).plan.meetsTarget);
 
 function valueLine(req: Requirements, f: CliField, refer: Refer): string {
-  return `${f.label}: ${describeValue(f, f.target.kind === 'req' ? req[f.target.key] : undefined)} (from ${describeSource(refer.source(f))})`;
+  return `${f.label}: ${describeValue(f, f.target.kind === 'req' ? req[f.target.key] : undefined)} (from ${describeSource(refer(f))})`;
 }
 
 /**
@@ -78,7 +78,7 @@ const toDrawExactly = (fix: string) => `To draw a sentence that fits exactly, ${
  */
 export function explainProblem(problem: Problem, req: Requirements, refer: Refer, makes?: (req: Requirements) => boolean): Explained {
   const F = (key: keyof Requirements) => reqField(key)!;
-  const change = (key: keyof Requirements) => howToChange(F(key), refer.source(F(key)));
+  const change = (key: keyof Requirements) => howToChange(F(key), refer(F(key)));
   const values = (...keys: (keyof Requirements)[]) => keys.filter((k) => reqField(k)).map((k) => valueLine(req, F(k), refer));
   const counts = (['minUppercase', 'minLowercase', 'minDigits', 'minSymbols'] as const).filter((k) => req[k] > 0);
   /** The required characters as a phrase: "2 uppercase letters and 1 digit". */
@@ -163,11 +163,11 @@ export function explainProblem(problem: Problem, req: Requirements, refer: Refer
     case 'range':
     case 'rules':
     default: {
-      const f = problem.fields.map((k) => reqField(k)).filter((x): x is CliField => !!x);
+      const f = problem.fields.map((k) => reqField(k)).filter((x): x is ConfigField => !!x);
       return {
         title: problem.message,
         values: f.map((x) => valueLine(req, x, refer)),
-        fix: f.length ? `Change ${wordList(f.map((x) => howToChange(x, refer.source(x))))}.` : 'Change the settings named above.',
+        fix: f.length ? `Change ${wordList(f.map((x) => howToChange(x, refer(x))))}.` : 'Change the settings named above.',
       };
     }
   }
@@ -177,10 +177,10 @@ export function explainProblem(problem: Problem, req: Requirements, refer: Refer
 export function explainWarning(w: TargetWarning, req: Requirements, refer: Refer): Explained {
   const strength = reqField('targetBits')!;
   const maxLength = reqField('maxLength')!;
-  const maxSource = refer.source(maxLength);
+  const maxSource = refer(maxLength);
   const sitesRule = maxSource.kind === 'site' || maxSource.kind === 'rules-text';
   const reach = sitesRule ? undefined : smallestMaxForTarget(req);
-  const lower = `lower the target (${howToChange(strength, refer.source(strength))})`;
+  const lower = `lower the target (${howToChange(strength, refer(strength))})`;
   return {
     title: `The strength target, ${describeValue(strength, w.target)}, is out of reach: these rules allow at most ${w.reached.toFixed(1)} bits, so tep makes the strongest passwords they allow.`,
     values: [valueLine(req, strength, refer), valueLine(req, maxLength, refer)],
@@ -197,6 +197,36 @@ export function renderExplained(e: Explained, indent = '  '): string[] {
   return [e.title, ...e.values.map((v) => `${indent}${v}`), `${indent}Fix: ${e.fix}`];
 }
 
+/** Each problem with its values, their sources and a fix, numbered when there are several. */
+function explainedLines(problems: Problem[], r: Resolved): string[] {
+  const refer: Refer = (f) => r.sources[f.name]!;
+  // Whether requirements make passwords from these settings' sentence and options: twice, as drawing and fitting are random.
+  const makes = (req: Requirements) => {
+    const trial = () => runInputs({ ...inputsFor(r.generation), req: { ...req, count: 1 } }).ok;
+    return trial() && trial();
+  };
+  const details = problems.flatMap((p, i) => {
+    const [title, ...rest] = renderExplained(explainProblem(p, r.generation.req, refer, makes), '     ');
+    return [`${problems.length > 1 ? `${i + 1}. ` : ''}${title}`, ...rest, ''];
+  });
+  details.pop();
+  return details;
+}
+
+/** Every contradiction in resolved settings, as one error: each problem with its values, their sources and a fix. */
+export function contradictionError(problems: Problem[], r: Resolved): CliError {
+  return new CliError(
+    EXIT.contradiction,
+    `these settings contradict each other${problems.length > 1 ? ` (${problems.length} problems)` : ''}, so no passwords were made:`,
+    explainedLines(problems, r),
+  );
+}
+
+/** Settings that agree but that no sentence tep draws fits: not a contradiction, since the nearest is drawn and fitted. A warning's lines, with each problem's values, sources and fixes. */
+export function drawingWarning(problems: Problem[], r: Resolved): string[] {
+  return ['no sentence tep draws fits these settings, so the nearest was drawn and fitted to them:', ...explainedLines(problems, r)];
+}
+
 /** The setting a fit fix changes. */
 export const fixField = (fix: FitFix): CliField | undefined =>
   fix.kind === 'req' ? reqField(fix.key) : FIELDS.find((f) => f.target.kind === 'sentence' && f.target.key === fix.key);
@@ -209,7 +239,7 @@ export const fixField = (fix: FitFix): CliField | undefined =>
 export function fitFixLines(fixes: readonly FitFix[], refer: Refer): string[] {
   return fixes.flatMap((fix) => {
     const f = fixField(fix);
-    return f ? [`${capitalise(describeFix(fix))} (${howToChange(f, refer.source(f))}).`] : [];
+    return f ? [`${capitalise(describeFix(fix))} (${howToChange(f, refer(f))}).`] : [];
   });
 }
 

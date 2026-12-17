@@ -2,8 +2,9 @@ import {lstatSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, 
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
-import { emptyModel, layerOf, loadConfig, MAX_CONFIG_BYTES, parseConfig, readConfigFile, writeAtomic, type ConfigModel, type WriteFs } from './config';
-import { serializeConfig } from './configText';
+import { MAX_CONFIG_BYTES } from '../lib/config/json';
+import { layerOf, loadConfig, parseConfig, readConfigFile, writeAtomic, type WriteFs } from './config';
+import { emptyModel, serializeConfig, type ConfigModel } from './fields';
 import { CliError, EXIT } from './errors';
 import { resolve } from './resolve';
 import { flagsLayer, scratch } from './testing';
@@ -67,7 +68,7 @@ output:
     const r = resolve(layer, flagsLayer({}), { tty: true });
     expect(r.generation.req).toMatchObject({ minLength: 8, maxLength: 14, allowedSymbols: '!@#', twists: 3, separator: ' ' });
     expect(r.generation.mappingSettings).toEqual({ disabled: ['a>@'], custom: [{ from: 'cat', to: 'k@' }] });
-    expect(r.count).toBe(2);
+    expect(r.generation.req.count).toBe(2);
   });
 
   it('reads version 2 the same, the typing mode\'s source naming its key as the file has it', () => {

@@ -6,7 +6,7 @@
 
 import { isAlias, isMap, isPair, isScalar, isSeq, LineCounter, parseDocument, visit, type Document, type Node } from 'yaml';
 import { checkConfig, valueAt, type CheckCode, type CheckedModel, type ExtraSections, type KeyPath } from './check';
-import { MAX_CONFIG_BYTES } from './version';
+import { MAX_CONFIG_BYTES } from './json';
 
 /**
  * A problem a front end may word its own way, with what its wording needs:

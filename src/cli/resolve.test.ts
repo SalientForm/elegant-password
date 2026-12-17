@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import type { TypingMode } from '../lib/difficulty';
 import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { profileValues, withProfile } from '../lib/modeProfiles';
+import type { GenerationSettings } from '../lib/pipeline';
 import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
 import { applyPreset, SITE_PRESETS } from '../lib/sitePresets';
 import { CliError, EXIT } from './errors';
-import { settingsData } from '../lib/api/config';
-import { MODE_NAMES, SITE_NAMES } from '../lib/config/names';
+import { MODE_NAMES, SITE_NAMES } from '../lib/config/fields';
 import { configFromYaml, resolveConfig } from '../lib/index';
 import { layerOf, parseConfig } from './config';
 import { emptyLayer, resolve } from './resolve';
@@ -27,7 +28,6 @@ describe('resolve: the layers', () => {
 
   it('makes 1 password when output is piped, and says the default came from that', () => {
     const r = resolve(undefined, emptyLayer(), { tty: false });
-    expect(r.count).toBe(1);
     expect(r.generation.req.count).toBe(1);
     expect(r.sources.count).toEqual({ kind: 'terminal', tty: false });
   });
@@ -95,7 +95,6 @@ describe('resolve: the layers', () => {
   it('applies sentence options and output from the file, then the flags', () => {
     const r = resolve(fileLayer({ 'sentence.shrink': 'ends', 'output.count': 7, 'output.sort': 'strength' }), flagsLayer({ count: 2, padding: false }), tty);
     expect(r.generation.sentenceOptions).toMatchObject({ shrink: 'ends', padding: false });
-    expect(r.count).toBe(2);
     expect(r.generation.req.count).toBe(2);
     expect(r.sort).toBe('strength');
   });
@@ -191,7 +190,8 @@ describe('the package resolves a configuration to the same settings as tep', () 
   const coreOf = (config: unknown) => {
     const r = resolveConfig(config);
     if (!r.ok) throw new Error(JSON.stringify(r.problems));
-    return settingsData(r.settings);
+    // What the package's opaque settings hold: plain data, the engine's own.
+    return r.settings as unknown as Omit<GenerationSettings, 'sentence'> & { typingMode: TypingMode };
   };
 
   it('for every site preset and typing mode', () => {

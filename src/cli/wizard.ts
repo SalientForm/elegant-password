@@ -18,7 +18,6 @@ import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../lib/
 import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
 import { DEFAULT_SORT, type SortOrder } from '../lib/sort';
 import { capitalise, lowerFirst } from '../lib/text';
-import type { ConfigModel } from './configModel';
 import {
   bitsShape,
   fieldShape,
@@ -26,6 +25,7 @@ import {
   modeShape,
   noAnswers,
   optionsHowShape,
+  optionsSet,
   OTHER_BITS,
   outputHowShape,
   presetReq,
@@ -45,12 +45,10 @@ import {
   type Where,
 } from './constraints';
 import { CliError, EXIT, ISSUES } from './errors';
-import { COUNT_PIPED, describeValue, fieldNamed, fieldsIn, type CliField } from './fields';
-import { Cancelled, type Prompter } from './io';
+import { COUNT_PIPED, describeValue, fieldNamed, fieldsIn, SITE_NAMES, siteName, type CliField, type ConfigModel } from './fields';
+import { Cancelled, wrapHanging, type Prompter } from './io';
 import { explainProblem, explainWarning, FIT_FIXES_INTRO, fitFixLines, type Refer } from './messages';
-import { SITE_NAMES, siteName } from '../lib/config/names';
 import { badges, PLAIN } from './output';
-import { wrapHanging } from './wrap';
 
 /** The site preset pasted rules and a file without one start from, by name. */
 const DEFAULT_SITE = siteName(DEFAULT_SITE_PRESET);
@@ -89,11 +87,10 @@ export interface ReviewLine {
 /** The review screen's lines for these answers. */
 export function reviewLines(a: Answers): ReviewLine[] {
   const lines: Omit<ReviewLine, 'n'>[] = [];
-  const req = reqOf(a);
-  const value = (f: CliField) => describeValue(f, f.target.kind === 'req' ? req[f.target.key] : f.target.key === 'count' ? req.count : (a.output.sort ?? DEFAULT_SORT));
+  const value = (f: CliField) => describeValue(f, valueIn(a, f));
   const names = (fields: readonly CliField[]) => fields.map((f) => f.name);
   const fieldLine = (f: CliField, label = `  ${capitalise(f.label)}`, shown = value(f)) => ({ label, value: shown, edit: f, fields: [f.name] });
-  const mode = modeLabel(a.mode ?? DEFAULT_TYPING_MODE);
+  const mode = modeLabel(a.typingMode ?? DEFAULT_TYPING_MODE);
   lines.push({ label: 'Typing mode', value: mode, edit: 'mode', fields: ['mode'] });
 
   const rules = fieldsIn('rules');
@@ -110,7 +107,7 @@ export function reviewLines(a: Answers): ReviewLine[] {
   const options = fieldsIn('options');
   const unused = unusedOptions(a);
   const used = options.filter((f) => !unused.has(f.name));
-  if (a.optionsHow === 'each') lines.push({ label: 'Options', value: 'set one by one:', edit: 'options-how', fields: names(options.filter((f) => unused.has(f.name))) }, ...used.map((f) => fieldLine(f)));
+  if (typeof a.options === 'object') lines.push({ label: 'Options', value: 'set one by one:', edit: 'options-how', fields: names(options.filter((f) => unused.has(f.name))) }, ...used.map((f) => fieldLine(f)));
   else lines.push({ label: 'Options', value: `the ${mode} preset: ${used.map((f) => `${f.label} ${value(f)}`).join(', ')}`, edit: 'options-how', fields: names(options) });
   for (const f of fieldsIn('output')) lines.push(fieldLine(f, capitalise(f.name === 'count' ? 'count' : f.label), f.name === 'count' && !('count' in a.output) ? `${value(f)} at a terminal, ${COUNT_PIPED} when piped` : value(f)));
   return lines.map((l, i) => ({ ...l, n: i + 1 }));
@@ -140,43 +137,27 @@ export function reviewPrompt(count: number, noteWidth: number): string {
 const hang = (lead: string, text: string, width: number) => wrapHanging(lead + text, width, lead.length);
 
 /** Where each field is on the review screen. */
-const whereIn = (lines: ReviewLine[]): Where => ({ lineOf: (f) => lines.find((l) => l.fields.includes(f.name))?.n });
-const BEFORE_REVIEW: Where = { lineOf: () => undefined };
+const whereIn = (lines: ReviewLine[]): Where => (f) => lines.find((l) => l.fields.includes(f.name))?.n;
+const BEFORE_REVIEW: Where = () => undefined;
+/** How a review message refers to a setting: by its line. */
+const referIn = (lines: ReviewLine[]): Refer => (f) => ({ kind: 'wizard', line: whereIn(lines)(f) ?? 0, label: f.label });
 
-/** Preserve explicit options from the loaded file, including overrides hidden by this mode. */
-export function modelOf(a: Answers): ConfigModel {
+/** The config file these answers make: the options the typing mode has no use for left out, but for those a loaded file states, overrides hidden by this mode included. */
+export function modelOf({ loadedOptions, dropped, ...a }: Answers): ConfigModel {
   const unused = unusedOptions(a);
   return {
+    ...a,
     appMode: a.appMode ?? DEFAULT_APP_MODE,
-    typingMode: a.mode ?? DEFAULT_TYPING_MODE,
-    ...(a.site ? { site: a.site } : {}),
-    rules: a.site ? { ...a.rules } : rulesOf(a),
-    options: a.optionsHow === 'each' ? valuesOf(fieldsIn('options').filter((f) => !unused.has(f.name) || a.loadedOptions?.includes(f.name)), reqOf(a)) : 'preset',
-    sentence: { ...a.sentence },
-    ...(a.swaps ? { swaps: a.swaps } : {}),
-    output: { ...a.output },
+    typingMode: a.typingMode ?? DEFAULT_TYPING_MODE,
+    rules: a.site ? a.rules : rulesOf(a),
+    options: typeof a.options === 'object' ? valuesOf(fieldsIn('options').filter((f) => !unused.has(f.name) || loadedOptions?.includes(f.name)), reqOf(a)) : 'preset',
   };
 }
 
-/** The answers a loaded config stands for. Rules a file leaves out are the defaults, as tep g reads them. */
+/** The answers a loaded config stands for. Rules a file leaves out are the defaults, as tep g reads them; options set one by one are the file's over the mode's preset. */
 export function answersOf(model: ConfigModel): Answers {
-  const a: Answers = {
-    mode: model.typingMode ?? DEFAULT_TYPING_MODE,
-    ...(model.appMode ? { appMode: model.appMode } : {}),
-    ...(model.site ? { site: model.site } : {}),
-    rules: { ...(model.site ? {} : rulesOf({ ...noAnswers(), site: DEFAULT_SITE })), ...model.rules },
-    rulesAnswered: true,
-    optionsHow: model.options === 'preset' ? 'preset' : 'each',
-    options: {},
-    output: { ...model.output },
-    sentence: { ...model.sentence },
-    ...(model.swaps ? { swaps: model.swaps } : {}),
-  };
-  if (model.options !== 'preset') {
-    a.loadedOptions = Object.keys(model.options);
-    a.options = { ...valuesOf(fieldsIn('options'), presetReq(a)), ...model.options };
-  }
-  return a;
+  const a: Answers = { ...model, typingMode: model.typingMode ?? DEFAULT_TYPING_MODE, rules: { ...(model.site ? {} : rulesOf({ ...noAnswers(), site: DEFAULT_SITE })), ...model.rules } };
+  return model.options === 'preset' ? a : { ...a, loadedOptions: Object.keys(model.options), options: { ...valuesOf(fieldsIn('options'), presetReq(a)), ...model.options } };
 }
 
 type Failed = { ok: false; error: string; fixes: string[] };
@@ -324,18 +305,14 @@ export class Wizard {
 
   // ------------------------------------------------------------ the first pass
 
-  private async firstPass(start: Answers, from: 'mode' | 'rules' | 'options' | 'output' = 'mode', defaults: Record<string, unknown> = {}): Promise<Answers> {
+  /** The questions in order: the typing mode, the rules, the options, the output; or, for a loaded file that stopped fitting, from its rules or its options on. */
+  private async firstPass(start: Answers, from: 'mode' | 'rules' | 'options' = 'mode', defaults: Record<string, unknown> = {}): Promise<Answers> {
     let a = start;
-    const stages = ['mode', 'rules', 'options', 'output'] as const;
-    for (const stage of stages.slice(stages.indexOf(from))) {
-      if (stage === 'mode') a = (await this.select(a, modeShape(a, BEFORE_REVIEW), BEFORE_REVIEW)).answers;
-      if (stage === 'rules') a = await this.askRules(a, BEFORE_REVIEW, defaults);
-      if (stage === 'options') a = await this.askOptions(a, BEFORE_REVIEW, defaults);
-      if (stage === 'output') {
-        const change = (await this.select(a, outputHowShape(), BEFORE_REVIEW)).value;
-        if (change) for (const f of fieldsIn('output')) a = await this.field(a, f, BEFORE_REVIEW);
-      }
-    }
+    if (from === 'mode') a = (await this.select(a, modeShape(a, BEFORE_REVIEW), BEFORE_REVIEW)).answers;
+    if (from !== 'options') a = await this.askRules(a, BEFORE_REVIEW, defaults);
+    a = await this.askOptions(a, BEFORE_REVIEW, defaults);
+    const change = (await this.select(a, outputHowShape(), BEFORE_REVIEW)).value;
+    if (change) for (const f of fieldsIn('output')) a = await this.field(a, f, BEFORE_REVIEW);
     return a;
   }
 
@@ -348,9 +325,8 @@ export class Wizard {
   }
 
   private async askEachRule(a: Answers, where: Where, defaults: Record<string, unknown>, from = 'the file'): Promise<Answers> {
-    let x: Answers = { ...a, rulesAnswered: true };
-    for (const name of RULE_ORDER) x = await this.field(x, fieldNamed(name)!, where, defaults, false, from);
-    return x;
+    for (const name of RULE_ORDER) a = await this.field(a, fieldNamed(name)!, where, defaults, false, from);
+    return a;
   }
 
   /** The site's rules from its sign-up form's wording. */
@@ -375,7 +351,7 @@ export class Wizard {
     this.p.info(`Read as: ${parsed.understood.join('; ')}.`);
     // What the text says that the tool cannot keep is dropped, and said, never applied cut down.
     if (parsed.unsupported.length) this.p.warn(`Dropped, as this tool cannot keep ${parsed.unsupported.length === 1 ? 'it' : 'them'}: ${parsed.unsupported.join('; ')}.`);
-    const next: Answers = { ...a, site: undefined, rules: values, rulesAnswered: true };
+    const next: Answers = { ...a, site: undefined, rules: values };
     const why = whyNot(next, [], where);
     if (why === undefined) return next;
     this.p.warn(`Those rules do not fit together: ${why}. Asking each rule, starting from what the text said where that fits; a rule that cannot be kept is named as it is dropped.`);
@@ -397,27 +373,21 @@ export class Wizard {
   private async repair(a: Answers): Promise<Answers> {
     const problems = problemsWith(a);
     if (!problems.length) return a;
-    const rulesAlone: Answers = { ...a, optionsHow: undefined, options: {} };
+    const rulesAlone: Answers = { ...a, options: undefined };
     const stage = problemsWith(rulesAlone).length ? 'rules' : 'options';
-    const e = explainProblem(problems[0]!, reqOf(a), this.refer(reviewLines(a)));
+    const e = explainProblem(problems[0]!, reqOf(a), referIn(reviewLines(a)));
     this.p.warn(`${this.opts.file} contradicts itself: ${e.title} Asking the ${stage === 'rules' ? 'site\'s rules' : 'options'} again, starting from the file's values where they fit.`);
-    const defaults = stage === 'rules' ? { ...rulesOf(a), ...a.options } : { ...a.options };
-    return this.firstPass(stage === 'rules' ? { ...rulesAlone, site: undefined, rules: {}, rulesAnswered: false } : rulesAlone, stage, defaults);
+    const defaults = stage === 'rules' ? { ...rulesOf(a), ...optionsSet(a) } : optionsSet(a);
+    return this.firstPass(stage === 'rules' ? { ...rulesAlone, site: undefined, rules: {} } : rulesAlone, stage, defaults);
   }
 
   // ------------------------------------------------------------ review
-
-  /** How a review message refers to a setting: by its line. */
-  private refer(lines: ReviewLine[]): Refer {
-    const where = whereIn(lines);
-    return { source: (f: CliField) => ({ kind: 'wizard' as const, line: where.lineOf(f) ?? 0, label: f.label }) };
-  }
 
   private show(a: Answers, lines: ReviewLine[]) {
     const width = this.p.noteWidth;
     const body = formatReview(lines, width);
     const req = reqOf(a);
-    const refer = this.refer(lines);
+    const refer = referIn(lines);
     const sample = this.sample(a, refer);
     const warn = (title: string, fix: string) => body.push('', ...hang('Warning: ', title, width), ...hang('  ', fix, width));
     // No sentence can be drawn for these answers: not a contradiction, since tep draws the nearest and fits it.
@@ -435,16 +405,12 @@ export class Wizard {
       if (valueIn(a, f) !== d.value) body.push('', ...hang('Dropped: ', `${f.label} ${describeValue(f, d.value)} (${d.from} asked for it): ${lowerFirst(d.reason)}.`, width));
     }
     if (sample.ok) body.push('', ...hang('Sample: ', `${sample.password}   ${sample.badges}`, width), ...hang('        hint: ', sample.hint, width));
-    else body.push('', ...this.failureLines(sample, width));
+    else {
+      // Why no password can be made, and the lines to change.
+      body.push('', ...hang('Problem: ', `tep g can make no passwords from these answers. ${sample.error}`, width));
+      if (sample.fixes.length) body.push(...hang('  ', FIT_FIXES_INTRO, width), ...sample.fixes.flatMap((l) => hang('    ', l, width)));
+    }
     this.p.note(body.join('\n'), `Your answers, for ${this.opts.file}`);
-  }
-
-  /** Why no password can be made, and the lines to change: the review's problem, and the refusal to save. */
-  private failureLines(f: Failed, width: number): string[] {
-    return [
-      ...hang('Problem: ', `tep g can make no passwords from these answers. ${f.error}`, width),
-      ...(f.fixes.length ? [...hang('  ', FIT_FIXES_INTRO, width), ...f.fixes.flatMap((l) => hang('    ', l, width))] : []),
-    ];
   }
 
   /** The last failure worked out, so the review redrawn, and saving, do not try every fix again. */
@@ -464,7 +430,7 @@ export class Wizard {
       this.failed = { key, failed };
       return failed;
     }
-    const [s] = presentSuggestions(outcome.suggestions, a.mode ?? DEFAULT_TYPING_MODE, (a.output.sort as SortOrder | undefined) ?? DEFAULT_SORT);
+    const [s] = presentSuggestions(outcome.suggestions, a.typingMode ?? DEFAULT_TYPING_MODE, (a.output.sort as SortOrder | undefined) ?? DEFAULT_SORT);
     return { ok: true, password: s!.password, hint: s!.hint, badges: badges(scoreReadings(s!), PLAIN) };
   }
 
@@ -501,7 +467,7 @@ export class Wizard {
           continue;
         }
         // A file tep g makes no passwords from is not worth writing: the review has said why, and which lines to change.
-        const sample = this.sample(a, this.refer(lines));
+        const sample = this.sample(a, referIn(lines));
         if (!sample.ok) {
           this.p.error(`Not saved: tep g could make no passwords from these answers. ${sample.fixes.length ? 'Change one of the lines named under Problem' : 'Change the rules or the options'}, then save.`);
           continue;
@@ -533,14 +499,14 @@ export class Wizard {
 
     if (line.edit === 'mode') {
       const shape = modeShape(a, where);
-      const why = blocked(shape, a.mode ?? DEFAULT_TYPING_MODE);
+      const why = blocked(shape, a.typingMode ?? DEFAULT_TYPING_MODE);
       if (why) return holdIt(why);
       let next = (await this.select(a, shape, where, true)).answers;
-      if (next.optionsHow === 'each' && next.mode !== a.mode) {
+      if (typeof next.options === 'object' && next.typingMode !== a.typingMode) {
         const presetShape = optionsHowShape(next, where, true);
         const preset = presetShape.choices.find((c) => c.value === 'preset')!;
-        if (preset.blocked) this.p.info(`The ${modeLabel(next.mode!)} preset does not fit these rules (${lowerFirst(preset.blocked)}), so your options stay as they are.`);
-        else if (await this.p.confirm({ message: `Take the ${modeLabel(next.mode!)} preset for the options? It replaces the options you set one by one.`, initialValue: false })) {
+        if (preset.blocked) this.p.info(`The ${modeLabel(next.typingMode!)} preset does not fit these rules (${lowerFirst(preset.blocked)}), so your options stay as they are.`);
+        else if (await this.p.confirm({ message: `Take the ${modeLabel(next.typingMode!)} preset for the options? It replaces the options you set one by one.`, initialValue: false })) {
           next = presetShape.apply(next, 'preset');
         }
       }

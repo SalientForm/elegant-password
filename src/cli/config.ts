@@ -2,24 +2,26 @@
 // (src/lib/config/yaml.ts) with tep's output section, every problem
 // reported at once, each with its line, the line itself, what was found and
 // what is expected, in tep's words; written back with comments, atomically,
-// so a file is never left half-written.
+// so a file is never left half-written. And tep config [file], which asks
+// for one: load the file if there is one, ask the questions (or open on
+// the review), and write the answers. Never writes a contradiction, never
+// overwrites without asking.
 
 import * as nodeFs from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve as resolvePath } from 'node:path';
+import { CONFIG_VERSION, MAX_CONFIG_BYTES, VERSIONS_READ } from '../lib/config/json';
+import { configLayer } from '../lib/config/resolve';
 import { configFromYaml, type YamlProblem } from '../lib/config/yaml';
 import { plural } from '../lib/text';
-import { CliError, configError } from './errors';
-import { fieldsIn } from './fields';
-import { configLayer } from '../lib/config/resolve';
-import type { Layer } from './resolve';
-import type { Source } from './sources';
+import { CliError, configError, EXIT, usageError } from './errors';
+import { fieldsIn, serializeConfig, type ConfigModel } from './fields';
+import { parseCommandArgs } from './flags';
+import { CONFIG_HELP } from './help';
+import type { Io } from './io';
+import type { Layer, Source } from './resolve';
+import { answersOf, modelOf, runHint, Wizard, type WizardHooks } from './wizard';
 
-export { CONFIG_VERSION, MAX_CONFIG_BYTES } from '../lib/config/version';
-import { CONFIG_VERSION, MAX_CONFIG_BYTES, VERSIONS_READ } from '../lib/config/version';
 export const DEFAULT_CONFIG_FILE = 'tep.yml';
-
-export { emptyModel, type ConfigModel } from './configModel';
-import type { ConfigModel } from './configModel';
 
 export interface LoadedConfig {
   model: ConfigModel;
@@ -97,7 +99,7 @@ function fsError(e: unknown, display: string) {
 /** Load and check a config file. */
 export const loadConfig = (path: string, display = path): LoadedConfig => parseConfig(readConfigFile(path, display), display);
 
-// ---------------------------------------------------------------- writing (the text itself: configText.ts)
+// ---------------------------------------------------------------- writing (the text itself: serializeConfig, fields.ts)
 
 /** What writing needs of the file system, for a test to stand in for: without the last two, the path is written as given, as a new file. */
 export type WriteFs = Pick<typeof nodeFs, 'openSync' | 'writeFileSync' | 'fsyncSync' | 'closeSync' | 'renameSync' | 'unlinkSync'> & Partial<Pick<typeof nodeFs, 'realpathSync' | 'statSync'>>;
@@ -150,4 +152,57 @@ export function writeAtomic(path: string, text: string, fs: WriteFs = nodeFs, di
       'Nothing was changed.',
     );
   }
+}
+
+// ---------------------------------------------------------------- tep config
+
+/** A date as the config's header writes it: 2026-10-20, local time. */
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+export async function configCommand(argv: string[], io: Io, hooks?: WizardHooks): Promise<number> {
+  const parsed = parseCommandArgs(argv, { help: { type: 'boolean', short: 'h' } }, 'tep config', 'tep config takes a file name and nothing else: tep config bank.yml', true);
+  if (parsed.values.help) {
+    io.stdout.write(CONFIG_HELP);
+    return EXIT.ok;
+  }
+  if (parsed.positionals.length > 1) {
+    throw usageError(`it takes one file name; found ${parsed.positionals.length}: ${parsed.positionals.join(' ')}.`, 'Write one file at a time: tep config bank.yml');
+  }
+  const file = parsed.positionals[0] ?? DEFAULT_CONFIG_FILE;
+  if (!io.stdin.isTTY) {
+    throw usageError(
+      'it asks questions, so it needs a terminal, and stdin is not one.',
+      `Run it in a terminal, or write ${file} by hand: "tep help config" shows the format, and tep g checks it.`,
+    );
+  }
+
+  const abs = resolvePath(io.cwd, file);
+  if (!nodeFs.existsSync(dirname(abs))) throw configError(`${file} cannot be written: the directory ${dirname(file)} does not exist.`, 'Make the directory first, or name a file in one that exists.');
+  const exists = nodeFs.existsSync(abs);
+  if (exists && nodeFs.statSync(abs).isDirectory()) throw configError(`${file} is a directory, not a config file.`, `Name a file, as in tep config ${file.replace(/\/$/, '')}/${DEFAULT_CONFIG_FILE}`);
+
+  let start;
+  if (exists) {
+    try {
+      start = answersOf(loadConfig(abs, file).model);
+    } catch (e) {
+      if (e instanceof CliError && e.exitCode === EXIT.config) {
+        throw new CliError(EXIT.config, e.title, [...e.details, `tep config does not overwrite a file it cannot read: fix ${file}, or move it aside and run tep config again.`]);
+      }
+      throw e;
+    }
+  }
+
+  const prompter = io.prompter();
+  prompter.info(exists ? `Editing ${file}: every answer is below, ready to change.` : `Writing ${file}. Ctrl+C stops at any point without writing anything.`);
+  const confirmSave = exists ? () => prompter.confirm({ message: `Overwrite ${file}? Comments added to it by hand are not kept.`, initialValue: true }) : undefined;
+  const wizard = new Wizard({ prompter, file, hooks, confirmSave });
+  const result = await wizard.run(start);
+  if (result.kind === 'quit') {
+    prompter.info('Quit; nothing was written.');
+    return EXIT.ok;
+  }
+  writeAtomic(abs, serializeConfig(modelOf(result.answers), isoDay(io.now())), undefined, file);
+  prompter.info(`Saved ${file}. Make passwords with: ${runHint(file)}`);
+  return EXIT.ok;
 }

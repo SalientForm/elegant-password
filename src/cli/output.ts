@@ -1,7 +1,9 @@
 // How tep g prints passwords: a table at a terminal, the passwords alone
 // when piped, or JSON. Every figure and every sentence comes from the shared
 // core (scoreReadings, the explain lines), so the terminal says what the web
-// card says.
+// card says. And how errors, warnings and notes read on stderr: "tep g:
+// error: <what is wrong>", then the details indented. Pure, so the Fun
+// page's CLI prompt shows real ones.
 
 import type { TypingMode } from '../lib/difficulty';
 import type { Outcome } from '../lib/engine';
@@ -9,7 +11,10 @@ import { easedIn, easedLine, twistLine, twistOptionsLine, typingLines } from '..
 import { roleLabel, type Plan, type Suggestion } from '../lib/generate';
 import { READING_ORDER, scoreReadings, type Band, type ScoreReadings } from '../lib/readings';
 import type { SortOrder } from '../lib/sort';
-import type { Format } from './flagList';
+import type { CliError } from './errors';
+
+export type Format = 'table' | 'plain' | 'json';
+export const FORMATS: readonly Format[] = ['table', 'plain', 'json'];
 
 /** ANSI styling, or none. */
 export type Paint = Record<'green' | 'yellow' | 'red' | 'dim' | 'bold', (s: string) => string>;
@@ -100,8 +105,6 @@ export function renderTable(shown: Shown, p: Paint, explain: boolean): string {
   return `${lines.join('\n')}\n`;
 }
 
-export const renderPlain = (shown: Shown) => `${shown.suggestions.map((s) => s.password).join('\n')}\n`;
-
 export function renderJson(shown: Shown, explain: boolean): string {
   const { outcome } = shown;
   return `${JSON.stringify(
@@ -138,6 +141,15 @@ export function renderJson(shown: Shown, explain: boolean): string {
 
 export function render(format: Format, shown: Shown, p: Paint, explain: boolean): string {
   if (format === 'json') return renderJson(shown, explain);
-  if (format === 'plain') return renderPlain(shown);
+  if (format === 'plain') return `${shown.suggestions.map((s) => s.password).join('\n')}\n`;
   return renderTable(shown, p, explain);
+}
+
+/** An error as main prints it, under the command's name. */
+export const renderError = (name: string, e: CliError, p: Paint) => `${p.red(`${name}: error:`)} ${e.title}\n${e.details.map((d) => (d ? `  ${d}\n` : '\n')).join('')}`;
+
+/** A warning or a note as tep g prints it on stderr: the first line after the label, the rest indented. */
+export function renderNotice(name: string, kind: 'warning' | 'note', lines: readonly string[], p: Paint): string {
+  const [first, ...rest] = lines;
+  return `${(kind === 'warning' ? p.yellow : p.dim)(`${name}: ${kind}:`)} ${first}\n${rest.map((l) => `  ${l}\n`).join('')}`;
 }

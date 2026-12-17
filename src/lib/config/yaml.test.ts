@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { int } from './fields';
-import { emptyModel } from './model';
-import { MAX_CONFIG_BYTES } from './version';
+import { emptyModel, MAX_CONFIG_BYTES } from './json';
 import { configFromYaml, type YamlProblem } from './yaml';
 
 /** The problems a text has. */

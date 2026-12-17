@@ -8,55 +8,46 @@
 // warning: tep draws the nearest sentence and fits it.
 // Pure: the wizard asks, this decides.
 
-import type { AppMode } from '../lib/appModes';
 import { SLOW_MS } from '../lib/budget';
 import { configProblems, drawProblems, reachableBits, type Problem } from '../lib/consistency';
 import { DEFAULT_TYPING_MODE, TYPING_MODES, type TypingMode } from '../lib/difficulty';
 import { separatorChoices } from '../lib/choices';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
-import type { MappingSettings } from '../lib/mappingSettings';
 import { MINIMAL_BITS, modeLabel, profileValues, PROFILE_KEYS, unusedIn } from '../lib/modeProfiles';
 import { ALL_SYMBOLS, RULE_KEYS } from '../lib/sitePresets';
 import { DEFAULT_SORT } from '../lib/sort';
 import { capitalise } from '../lib/text';
 import { MAX_LENGTH, MAX_TARGET_BITS } from '../lib/validation';
 import { bound, explainProblem } from './messages';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, fieldNamed, fieldsIn, parseValue, reqField, STRENGTH_NAMES, type CliField } from './fields';
-import { MODE_NAMES, SITE_NAMES } from '../lib/config/names';
-import type { Source } from './sources';
-
+import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, fieldNamed, fieldsIn, MODE_NAMES, parseValue, reqField, SITE_NAMES, STRENGTH_NAMES, type CliField, type ConfigField, type ConfigModel } from './fields';
 
 /** How long working out one question's choices may take, in milliseconds on a typical laptop (user decision, 2026-10-20). src/cli/walk.test.ts asserts it as work; pnpm measure:wizard times it, naming the questions over it. */
 export const QUESTION_BUDGET_MS = 750;
 /** The time past which pnpm measure:wizard fails a question: the core's line for slow work (user decision, 2026-10-21). The budget is the target, this is the failure. */
 export const QUESTION_FAIL_MS = SLOW_MS;
 
-/** What the wizard has been told. Fields absent are not answered yet. */
-export interface Answers {
-  /** Carried over from a loaded file: the wizard does not ask it while there is only one. */
-  appMode?: AppMode;
-  mode?: TypingMode;
-  /** The site preset the rules come from, by name. */
-  site?: string;
-  /** Rule values by field name: over the site preset, or every rule when set one by one. */
-  rules: Record<string, unknown>;
-  /** Whether the rules question has been answered at all. */
-  rulesAnswered: boolean;
-  optionsHow?: 'preset' | 'each';
-  /** Option values by field name, when set one by one. */
-  options: Record<string, unknown>;
+/**
+ * What the wizard has been told: a config file's contents as far as they
+ * are answered, and what the wizard remembers beside them. A rule or an
+ * option that is absent is not answered yet. The rules are over the site
+ * preset, or every rule when set one by one; the output is the count and
+ * order, when set. The app mode (there is only one), the sentence section
+ * and the swaps are carried over from a loaded file untouched: the wizard
+ * does not ask about them.
+ */
+export interface Answers extends Omit<ConfigModel, 'options'> {
+  /** Absent until the options are answered. Set one by one: every option asked or filled in so far, by field name. */
+  options?: ConfigModel['options'];
   /** Explicit keys retained when a loaded file has options hidden in the current mode. */
   loadedOptions?: string[];
-  /** Count and order, when set. */
-  output: Record<string, unknown>;
-  /** Carried over from a loaded file untouched: the wizard does not ask about these. */
-  sentence: Record<string, unknown>;
   /** Values the pasted rules or a loaded file asked for that could not be kept, for the review to show; never saved. */
   dropped?: { field: string; value: unknown; from: string; reason: string }[];
-  swaps?: MappingSettings;
 }
 
-export const noAnswers = (): Answers => ({ rules: {}, rulesAnswered: false, options: {}, output: {}, sentence: {} });
+export const noAnswers = (): Answers => ({ rules: {}, output: {}, sentence: {} });
+
+/** The options set one by one, by field name: none while they are unanswered or follow the mode's preset. */
+export const optionsSet = (a: Answers): Record<string, unknown> => (typeof a.options === 'object' ? a.options : {});
 
 /**
  * The value a question not yet answered is checked with, the one that rules out least: for a count the least it
@@ -91,11 +82,11 @@ export function reqOf(a: Answers, fill: Record<string, unknown> = LOOSEST): Requ
     const f = reqField(key)!;
     req[key] = f.name in a.rules ? a.rules[f.name] : preset ? preset[key] : fill[f.name];
   }
-  const mode = a.mode ?? DEFAULT_TYPING_MODE;
-  const profile = profileValues(mode, req as unknown as Requirements) as unknown as Record<string, unknown>;
+  const profile = profileValues(a.typingMode ?? DEFAULT_TYPING_MODE, req as unknown as Requirements) as unknown as Record<string, unknown>;
+  const options = optionsSet(a);
   for (const key of PROFILE_KEYS) {
     const f = reqField(key)!;
-    req[key] = a.optionsHow === 'preset' ? profile[key] : a.optionsHow === 'each' && f.name in a.options ? a.options[f.name] : fill[f.name];
+    req[key] = a.options === 'preset' ? profile[key] : f.name in options ? options[f.name] : fill[f.name];
   }
   req.count = (a.output.count as number | undefined) ?? COUNT_AT_TERMINAL;
   return req as unknown as Requirements;
@@ -105,26 +96,22 @@ export function reqOf(a: Answers, fill: Record<string, unknown> = LOOSEST): Requ
 export const valuesOf = (fields: readonly CliField[], req: Requirements): Record<string, unknown> => Object.fromEntries(fields.map((f) => [f.name, req[f.target.key as keyof Requirements]]));
 
 /** The requirements these answers stand for with the mode's preset for every option: what an option not yet asked starts from. */
-export const presetReq = (a: Answers) => reqOf({ ...a, optionsHow: 'preset' });
+export const presetReq = (a: Answers) => reqOf({ ...a, options: 'preset' });
 
 /** The options the answers' typing mode has no use for, by field name. */
-export const unusedOptions = (a: Answers) => new Set(unusedIn(a.mode ?? DEFAULT_TYPING_MODE).map((u) => reqField(u.key)!.name));
+export const unusedOptions = (a: Answers) => new Set(unusedIn(a.typingMode ?? DEFAULT_TYPING_MODE).map((u) => reqField(u.key)!.name));
 
-/** Fields that are still unanswered, by name. */
-function unanswered(a: Answers): Set<string> {
-  const out = new Set<string>();
-  if (!a.site) for (const f of fieldsIn('rules')) if (!(f.name in a.rules)) out.add(f.name);
-  if (a.optionsHow !== 'preset') for (const f of fieldsIn('options')) if (a.optionsHow !== 'each' || !(f.name in a.options)) out.add(f.name);
-  return out;
-}
+/** Whether a rule or an option has been answered, itself or by the site preset or the mode's preset. */
+const isAnswered = (a: Answers, f: CliField) => (f.group === 'rules' ? a.site !== undefined || f.name in a.rules : a.options === 'preset' || f.name in optionsSet(a));
+
+/** The rules and options that are still unanswered, by name. */
+const unanswered = (a: Answers) => new Set([...fieldsIn('rules'), ...fieldsIn('options')].filter((f) => !isAnswered(a, f)).map((f) => f.name));
 
 /**
  * The problems with these answers: none when some completion of what is
  * unanswered passes configProblems, else the problems of the loosest one.
  */
-export function problemsWith(a: Answers): Problem[] {
-  return loosest(a, problemsFor);
-}
+export const problemsWith = (a: Answers) => loosest(a, problemsFor);
 
 /**
  * What stops a sentence being drawn for these answers: none when some
@@ -132,9 +119,7 @@ export function problemsWith(a: Answers): Problem[] {
  * tep draws the nearest sentence and fits it, so a choice with these is
  * allowed, with a warning.
  */
-export function drawingWith(a: Answers): Problem[] {
-  return loosest(a, drawingFor);
-}
+export const drawingWith = (a: Answers) => loosest(a, drawingFor);
 
 function loosest(a: Answers, problemsFor: (req: Requirements) => Problem[]): Problem[] {
   const open = unanswered(a);
@@ -175,12 +160,12 @@ const drawingFor = remembered(drawProblems);
 const reachFor = remembered(reachableBits, (req) => ({ ...req, targetBits: 0, shortest: false }));
 
 /** The answers a field's answer is kept in: the rule values, the option values, or the output's. */
-export const kept = (a: Answers, f: CliField) => (f.group === 'rules' ? a.rules : f.group === 'options' ? a.options : a.output);
+export const kept = (a: Answers, f: CliField) => (f.group === 'rules' ? a.rules : f.group === 'options' ? optionsSet(a) : a.output);
 
-/** These answers with one field set. */
+/** These answers with one field set. An option set while the options follow the mode's preset changes nothing: the preset's value stands. */
 export function withField(a: Answers, f: CliField, value: unknown): Answers {
   const group = f.group === 'rules' || f.group === 'options' ? f.group : 'output';
-  return { ...a, ...(group === 'options' ? { optionsHow: a.optionsHow ?? 'each' } : {}), [group]: { ...a[group], [f.name]: value } };
+  return { ...a, [group]: a[group] === 'preset' ? 'preset' : { ...kept(a, f), [f.name]: value } };
 }
 
 /** A field's value under these answers (answered or filled in). */
@@ -190,45 +175,28 @@ export const valueIn = (a: Answers, f: CliField) => {
   return a.sentence[f.name];
 };
 
-/** How a reason refers to the answers that rule a choice out: their review line, or their question. */
-export interface Where {
-  /** The review line a field is on, or undefined before the review. */
-  lineOf(field: CliField): number | undefined;
-}
+/** How a reason refers to the answers that rule a choice out: the review line a field is on, or undefined before the review, when it is their question. */
+export type Where = (field: CliField) => number | undefined;
 
-/** Why a choice is not allowed, naming the answers that rule it out. */
-export function reasonFor(problems: Problem[], a: Answers, own: readonly string[], where: Where): string {
-  const p = problems[0]!;
+/** Why these answers cannot stand, naming the answers that rule them out; undefined when they can. */
+export function whyNot(a: Answers, own: readonly string[], where: Where): string | undefined {
+  const [p] = problemsWith(a);
+  if (!p) return undefined;
   const req = reqOf(a);
-  const refer = {
-    source: (f: CliField): Source => {
-      const line = where.lineOf(f);
-      return line ? { kind: 'wizard', line, label: f.label } : { kind: 'default' };
-    },
-  };
-  const title = explainProblem(p, req, refer).title;
+  const title = explainProblem(p, req, (f) => {
+    const line = where(f);
+    return line ? { kind: 'wizard', line, label: f.label } : { kind: 'default' };
+  }).title;
   // A separator the rules forbid comes down to the rule as well: spaces, or the allowed symbols.
   const fields = p.code === 'separator-not-allowed' ? [...p.fields, req.separator === ' ' ? ('allowSpaces' as const) : ('allowedSymbols' as const)] : p.fields;
   const blocking = fields
     .map((k) => reqField(k))
-    .filter((f): f is CliField => !!f && !own.includes(f.name) && isAnswered(a, f));
-  const lines = [...new Set(blocking.map((f) => where.lineOf(f)).filter((n): n is number => n !== undefined))];
+    .filter((f): f is ConfigField => !!f && !own.includes(f.name) && isAnswered(a, f));
+  const lines = [...new Set(blocking.map(where).filter((n) => n !== undefined))];
   const labels = [...new Set(blocking.map((f) => f.label))];
   if (lines.length) return `${title.replace(/\.$/, '')} (see line ${lines.join(', ')})`;
   if (labels.length) return `${title.replace(/\.$/, '')} (from your answer for ${labels.join(', ')})`;
   return title;
-}
-
-/** Whether a rule or an option has been answered, itself or by the site preset or the mode's preset. */
-function isAnswered(a: Answers, f: CliField): boolean {
-  if (f.group === 'rules') return a.site !== undefined || f.name in a.rules;
-  return a.optionsHow === 'preset' || (a.optionsHow === 'each' && f.name in a.options);
-}
-
-/** Why these answers cannot stand, naming the answers that rule them out; undefined when they can. */
-export function whyNot(a: Answers, own: readonly string[], where: Where): string | undefined {
-  const problems = problemsWith(a);
-  return problems.length ? reasonFor(problems, a, own, where) : undefined;
 }
 
 // ---------------------------------------------------------------- shapes
@@ -293,16 +261,15 @@ function check<T>(a: Answers, choices: Omit<Choice<T>, 'blocked'>[], apply: (a: 
   });
 }
 
-
 /** The typing mode question. With options following the preset, a mode whose preset contradicts the rules is not allowed. */
 export function modeShape(a: Answers, where: Where): SelectShape<TypingMode> {
-  const apply = (x: Answers, mode: TypingMode) => ({ ...x, mode });
+  const apply = (x: Answers, typingMode: TypingMode) => ({ ...x, typingMode });
   const modes = MODE_NAMES.map((m) => ({ value: m.value, label: m.label, hint: TYPING_MODES.find((t) => t.id === m.value)!.hint }));
   return {
     kind: 'select',
     message: 'How will you type it?',
     choices: check(a, modes, apply, ['mode'], where),
-    initial: a.mode ?? DEFAULT_TYPING_MODE,
+    initial: a.typingMode ?? DEFAULT_TYPING_MODE,
     apply,
   };
 }
@@ -312,7 +279,7 @@ export type RulesHow = { kind: 'site'; site: string } | { kind: 'paste' } | { ki
 /** Where the site's rules come from: a preset, pasted text, or each rule. */
 export function rulesHowShape(a: Answers, where: Where): SelectShape<RulesHow> {
   const apply = (x: Answers, how: RulesHow): Answers =>
-    how.kind === 'site' ? { ...x, site: how.site, rules: {}, rulesAnswered: true } : how.kind === 'each' && x.site ? { ...x, site: undefined, rules: { ...rulesOf(x) }, rulesAnswered: true } : { ...x, rulesAnswered: true };
+    how.kind === 'site' ? { ...x, site: how.site, rules: {} } : how.kind === 'each' && x.site ? { ...x, site: undefined, rules: { ...rulesOf(x) } } : x;
   const presets = SITE_NAMES.map((s) => ({ value: { kind: 'site' as const, site: s.name }, label: s.label, hint: s.value.note }));
   const own = fieldsIn('rules').map((f) => f.name);
   return {
@@ -339,12 +306,12 @@ export const rulesOf = (a: Answers) => valuesOf(fieldsIn('rules'), reqOf(a));
  */
 export function optionsHowShape(a: Answers, where: Where, prefill = false): SelectShape<'preset' | 'each'> {
   const apply = (x: Answers, how: 'preset' | 'each'): Answers => {
-    if (how === 'preset') return { ...x, optionsHow: 'preset', options: {}, loadedOptions: undefined };
-    if (x.optionsHow === 'each') return x;
+    if (how === 'preset') return { ...x, options: 'preset', loadedOptions: undefined };
+    if (typeof x.options === 'object') return x;
     const unused = unusedOptions(x);
-    return { ...x, optionsHow: 'each', options: valuesOf(fieldsIn('options').filter((f) => prefill || unused.has(f.name)), presetReq(x)) };
+    return { ...x, options: valuesOf(fieldsIn('options').filter((f) => prefill || unused.has(f.name)), presetReq(x)) };
   };
-  const mode = modeLabel(a.mode ?? DEFAULT_TYPING_MODE);
+  const mode = modeLabel(a.typingMode ?? DEFAULT_TYPING_MODE);
   return {
     kind: 'select',
     message: 'Options',
@@ -352,7 +319,7 @@ export function optionsHowShape(a: Answers, where: Where, prefill = false): Sele
       ...check(a, [{ value: 'preset' as const, label: `Use the ${mode} preset`, hint: 'the options that suit the mode, as tep measures them' }], (x) => apply(x, 'preset'), fieldsIn('options').map((f) => f.name), where),
       { value: 'each' as const, label: 'Set each option', hint: 'strength, comfort, separator, swaps and the rest' },
     ],
-    initial: a.optionsHow,
+    initial: typeof a.options === 'object' ? 'each' : a.options,
     apply,
   };
 }
@@ -385,7 +352,7 @@ export function fieldShape(f: CliField, a: Answers, where: Where, defaults: Reco
     case 'strength': {
       // What the rules reach with the answers so far and, for options not yet asked, the mode's preset: the values they start from.
       const reach = reachFor(reqOf(apply(a, MINIMAL_BITS), { ...LOOSEST, ...valuesOf(fieldsIn('options'), presetReq(a)) }));
-      const rest = unanswered(apply(a, MINIMAL_BITS)).size ? ` with your answers so far and the ${modeLabel(a.mode ?? DEFAULT_TYPING_MODE)} preset for the rest` : '';
+      const rest = unanswered(apply(a, MINIMAL_BITS)).size ? ` with your answers so far and the ${modeLabel(a.typingMode ?? DEFAULT_TYPING_MODE)} preset for the rest` : '';
       options = STRENGTH_NAMES.map((s) => ({
         value: s.bits,
         label: `${s.label} (${s.bits} bits)`,

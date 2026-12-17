@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXIT_MEANINGS } from '../cli/errors';
-import { FIELDS, keyPath } from '../cli/fields';
-import { META_FLAGS } from '../cli/flagList';
+import { FIELDS, keyPath, META_FLAGS } from '../cli/fields';
 import { buildCliPrompt, CLI_FILES, SHARED_CORE } from './cliPrompt';
 import { buildSpecPrompt } from './specPrompt';
 

@@ -1,18 +1,17 @@
-// tep g's command line: every setting in the field table is a flag
-// (--max-length 20, --spaces / --no-spaces), plus the flags that are not
-// settings (-c, --typing-mode, --site, --format...). Each refusal says which flag,
-// what was wrong with it, and what it takes; Node's own parser errors are
-// reworded in those terms.
+// The command lines, parsed with Node's parseArgs, its errors reworded in
+// tep's terms so Node's own wording never reaches the user. tep g's: every
+// setting in the field table is a flag (--max-length 20, --spaces /
+// --no-spaces), plus the flags that are not settings (-c, --typing-mode,
+// --site, --format...); each refusal says which flag, what was wrong with
+// it, and what it takes. And one parser for the commands that take only a
+// few flags (tep config, tep uninstall).
 
 import { parseArgs } from 'node:util';
 import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
-import { flagNamed } from './args';
 import { punctuated, usageError } from './errors';
-import { FIELDS, fieldNamed, parseValue } from './fields';
-import { FORMATS, META_FLAGS, SHORT_SETTINGS as SHORT, type Format } from './flagList';
-import { lookup, meant, MODE_NAMES, SITE_NAMES, siteName, type Named } from '../lib/config/names';
-import { emptyLayer, type Layer } from './resolve';
-import type { Source } from './sources';
+import { FIELDS, fieldNamed, lookup, meant, META_FLAGS, MODE_NAMES, parseValue, SHORT_SETTINGS as SHORT, SITE_NAMES, siteName, type Named } from './fields';
+import { FORMATS, type Format } from './output';
+import { emptyLayer, type Layer, type Source } from './resolve';
 
 export interface GenerateFlags {
   layer: Layer;
@@ -30,6 +29,11 @@ export interface GenerateFlags {
 }
 
 type Options = NonNullable<Parameters<typeof parseArgs>[0]>['options'];
+
+/** The flag Node's message names, in its long form where it has one ("-h, --help" names --help). */
+function flagNamed(message: string): string | undefined {
+  return message.match(/Option '(?:-\w, )?(--?[^' ]+)/)?.[1] ?? message.match(/Unknown option '([^']+)'/)?.[1];
+}
 
 function options(): Options {
   const out: Record<string, { type: 'string' | 'boolean'; short?: string }> = {};
@@ -209,4 +213,32 @@ export function parseGenerateArgs(argv: string[]): GenerateFlags {
     quiet: values.quiet === true,
     help: values.help === true,
   };
+}
+
+/**
+ * Parse a command's arguments, or throw a usage error (exit 2) that names
+ * the flag at fault and ends with `hint`, how the command is used.
+ */
+export function parseCommandArgs(args: string[], options: Options, command: string, hint: string, allowPositionals = false) {
+  // --no-color is every command's: main reads it, so a command only has to accept it.
+  const all = { ...options, 'no-color': { type: 'boolean' } } satisfies Options;
+  try {
+    const { values, positionals } = parseArgs({ args, options: all, strict: true, allowPositionals });
+    return { values: values as Record<string, string | boolean | undefined>, positionals };
+  } catch (e) {
+    const err = e as { code?: string; message: string };
+    const flag = flagNamed(err.message) ?? '?';
+    switch (err.code) {
+      case 'ERR_PARSE_ARGS_UNKNOWN_OPTION':
+        throw usageError(`unknown flag ${flag}.${meant(flag, Object.keys(all).map((name) => `--${name}`))}`, hint);
+      case 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE':
+        throw usageError(/does not take an argument/.test(err.message) ? `${flag} takes no value.` : `${flag} needs a value.`, hint);
+      case 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL': {
+        const arg = err.message.match(/Unexpected argument '([^']*)'/)?.[1] ?? '';
+        throw usageError(`"${arg}" is not a flag: ${command} takes only flags.`, hint);
+      }
+      default:
+        throw usageError(err.message, hint);
+    }
+  }
 }
