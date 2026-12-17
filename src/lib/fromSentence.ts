@@ -89,7 +89,7 @@ import {
 } from './generate';
 import { isListWord, isMadeUpNoun, MADE_UP_NOUNS, pools, twoLetter } from './grammar';
 import { FAR_SHIFT_LETTERS, isFarShift } from './keyboard';
-import { cryptoRandom, randomInt, type RandomSource } from './random';
+import { cryptoRandom, everyOutcome, randomInt, type RandomSource } from './random';
 import { scoreCold } from './score';
 import { rawBits, strengthBits } from './strength';
 import { dropVowels, letterCount, normalizeSentence, plural, sentenceLengthProblem, SMALL_WORDS, trimInterior, wordSpans } from './text';
@@ -289,6 +289,18 @@ function randomShorthand(tokens: Token[], count: number, minLetters: number, rng
 
 /** How many attempts a batch makes per password asked for before it settles for fewer. */
 export const MAX_ATTEMPTS_PER_SUGGESTION = 3;
+
+/**
+ * How far a batch that came up short walks the outcomes of an attempt to
+ * find every version of its sentence: this many outcomes, and this much
+ * fitting work (an eighth of FIT_BUDGET, some tens of milliseconds). A short
+ * sentence with little to vary has from one outcome to a few hundred (one
+ * per separator, times the draws of the states the search tried on its
+ * way); past either limit the batch says how many versions came up, not how
+ * many there are.
+ */
+export const MAX_VERSION_WALK = 512;
+const VERSION_WALK_WORK = 500_000;
 
 /**
  * A finished candidate before scoring: everything a Suggestion carries that
@@ -607,8 +619,12 @@ function fitLength(start: Token[], ctx: Context, pad = false): Fitted {
 /** Steps 4-7 on one compression state: deliberate swaps, required digits and symbols, random twists, case and joining, and padding when asked. Not scored: see `scored`. */
 function finish(state: readonly Token[], limit: number, ctx: Context, pad = false): Fitted {
   const { base, req, opts, separator, mappings, rng, own } = ctx;
-  // This password's own closing mark, drawn from the allowed comfortable symbols other than the separator.
-  const closing = ctx.closingChoices.length ? ctx.closingChoices[randomInt(ctx.closingChoices.length, rng)] : undefined;
+  // This password's own closing mark, drawn from the allowed comfortable symbols other than the separator: before
+  // anything else, used or not. A walk of every outcome (everyOutcome) takes it only where it is typed: a mark that is
+  // not in the password is not another version of it.
+  const marks = ctx.closingChoices;
+  let drawn = marks.length && !rng.choose ? marks[randomInt(marks.length, rng)] : undefined;
+  const closing = () => (marks.length ? (drawn ??= marks[randomInt(marks.length, rng)]) : undefined);
   let { hint } = ctx;
   // Deliberate swaps first, so random swaps land on the words as typed.
   const typed = easeWhole(state, req);
@@ -655,8 +671,8 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
   // Some of the rule by swaps, the rest by closing marks: how many swaps is drawn at random, up to the cap.
   const symbolSwaps = symbolsShort() > 0 ? randomInt(Math.min(symbolsShort(), MAX_RULE_TWISTS) + 1, rng) : 0;
   const symbolTwists = symbolSwaps > 0 ? twist(symbolSwaps, mappings.symbol) : [];
-  if (symbolsShort() > 0 && !closing) return { problem: ctx.closingProblem, length: joinTokens(texts(), glue, separator).length };
-  const endSymbol = closing?.repeat(symbolsShort()) ?? '';
+  if (symbolsShort() > 0 && !marks.length) return { problem: ctx.closingProblem, length: joinTokens(texts(), glue, separator).length };
+  const endSymbol = symbolsShort() > 0 ? closing()!.repeat(symbolsShort()) : '';
 
   // 5. The user's random twists, kept inside the length limits (and the target).
   const current = joinTokens(texts(), glue, separator).length + endSymbol.length;
@@ -687,7 +703,7 @@ function finish(state: readonly Token[], limit: number, ctx: Context, pad = fals
       tag: opts.lengthTag,
       totalSymbol: lengthTagSymbol('total', comfortable),
       factorSymbol: lengthTagSymbol('factor', comfortable),
-      mark: comfortable.includes('!') ? '!' : closing,
+      mark: comfortable.includes('!') ? '!' : closing(),
       repeatable,
       words: [...p.adj, ...p.noun],
       rng,
@@ -889,16 +905,31 @@ function fit(
   let problem: string | undefined;
   let missedTarget = false;
   const endings = new Set<string>();
-  for (let attempts = 0; suggestions.length < req.count && attempts < req.count * MAX_ATTEMPTS_PER_SUGGESTION && work.left > 0; attempts++) {
-    // One separator for the whole password, drawn before anything else about it.
-    const ctx = contexts[separators.indexOf(drawSeparator(separators, rng))]!;
-    const a = attempt(ctx);
+  /** An attempt's password kept, unless the attempt made none or one the batch has. */
+  const keep = (a: Fitted, ctx: Context) => {
     if (a.problem) problem = a.problem;
-    if (!a.draft || seen.has(a.draft.password)) continue;
+    if (!a.draft || seen.has(a.draft.password)) return;
     missedTarget ||= !!a.missedTarget;
     seen.add(a.draft.password);
     if (a.draft.endSymbol) endings.add(a.draft.endSymbol[0]!);
     suggestions.push(scored(a.draft, ctx));
+  };
+  let attempts = 0;
+  for (; suggestions.length < req.count && attempts < req.count * MAX_ATTEMPTS_PER_SUGGESTION && work.left > 0; attempts++) {
+    // One separator for the whole password, drawn before anything else about it.
+    const ctx = contexts[separators.indexOf(drawSeparator(separators, rng))]!;
+    keep(attempt(ctx), ctx);
+  }
+  // Fewer than asked for: the attempts drew what came up, which says nothing of what else there is. So every
+  // outcome an attempt can have is walked, under each separator, when there are few enough to walk: the versions
+  // the draws missed join the batch, and "only N fit" is then a count of them all, not of a run's luck.
+  let everyVersion = false;
+  if (suggestions.length > 0 && suggestions.length < req.count) {
+    const walk = { left: MAX_VERSION_WALK };
+    const floor = work.left - VERSION_WALK_WORK;
+    const versions = contexts.map((ctx) => everyOutcome((choices) => attempt({ ...ctx, rng: choices }), walk, () => work.left > floor));
+    everyVersion = work.left > floor && versions.every((found) => found);
+    if (everyVersion) for (const [i, found] of versions.entries()) for (const a of found!) if (suggestions.length < req.count) keep(a, contexts[i]!);
   }
   if (options.work) options.work.left -= budget - work.left;
   if (suggestions.length === 0) throw new RequirementsError(problem ?? 'Could not fit this sentence to the requirements.');
@@ -911,7 +942,9 @@ function fit(
   if (short) warnings.push(fewerSwapsWarning(short, req.twists));
   if (missedTarget) warnings.push(`Some versions could not get down to ${opts.targetLength} characters while keeping the required digits and symbols.`);
   if (suggestions.length < req.count) {
-    warnings.push(`Only ${plural(suggestions.length, 'different version')} ${suggestions.length === 1 ? 'fits' : 'fit'}; add twists or initials for more variety.`);
+    // Every version walked: these are all there are. Else what is known is how many came up, in how many attempts.
+    const found = everyVersion ? (suggestions.length === 1 ? 'fits' : 'fit') : `came up in ${plural(attempts, 'attempt')}`;
+    warnings.push(`Only ${plural(suggestions.length, 'different version')} ${found}; add twists or initials for more variety.`);
   }
   return { words, separators, suggestions, warnings };
 }
