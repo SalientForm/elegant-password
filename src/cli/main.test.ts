@@ -9,7 +9,10 @@ import { main } from './main';
 import { fakeIo } from './testing';
 
 /** A catalogue whose language file fails its check. */
-const broken = () => loadCatalog({ ...BUNDLED_PARTS, language: { folder: 'languages/en', files: { language: { locale: 'en', hooks: 'English!' } } } });
+const broken = () => {
+  const { files } = BUNDLED_PARTS.language;
+  return loadCatalog({ ...BUNDLED_PARTS, language: { folder: 'languages/en', files: { ...files, language: { ...(files.language as object), hooks: 'English!' } } } });
+};
 
 describe('tep and its catalogue', () => {
   it('runs on the bundled catalogue, installed first', async () => {

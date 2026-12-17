@@ -6,10 +6,11 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
 import { generate } from './engine';
-import { MADE_UP_NOUNS, pools, twoLettersOf } from './grammar';
+import { catalog } from './catalog';
+import { madeUpNouns, pools, twoLettersOf } from './grammar';
 import { activeMappings, DEFAULT_MAPPING_SETTINGS } from './mappingSettings';
 import { MINIMAL_BITS, MODE_PROFILES, withProfile } from './modeProfiles';
-import { letterBits, VOWELS } from './strength';
+import { letterBits } from './strength';
 import { seeded } from './testRandom';
 import type { TypingMode } from './difficulty';
 
@@ -17,7 +18,7 @@ const mappings = activeMappings(DEFAULT_MAPPING_SETTINGS);
 const MODES = Object.keys(MODE_PROFILES) as TypingMode[];
 const BATCHES = 20;
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-const hasVowel = (w: string) => [...w.toLowerCase()].some((c) => VOWELS.includes(c));
+const hasVowel = (w: string) => [...w.toLowerCase()].some((c) => catalog().language.language.strengthVowels.includes(c));
 
 /**
  * Every card of seeded batches: Strength, the card's bits, the separator's draw, and the exact figure (the plan's bits
@@ -31,9 +32,10 @@ function cards(req: Requirements) {
 
 describe('Strength against the bits', { timeout: 60_000 }, () => {
   it('reads the made-up nouns at least their pick on average, where the English reading fell short', () => {
-    const pick = Math.log2(MADE_UP_NOUNS.length);
-    expect(mean(MADE_UP_NOUNS.map((w) => letterBits(w)))).toBeGreaterThan(pick);
-    expect(mean(MADE_UP_NOUNS.map((w) => letterBits(w, true)))).toBeLessThan(pick); // read as English, as before
+    const madeUp = madeUpNouns();
+    const pick = Math.log2(madeUp.length);
+    expect(mean(madeUp.map((w) => letterBits(w)))).toBeGreaterThan(pick);
+    expect(mean(madeUp.map((w) => letterBits(w, true)))).toBeLessThan(pick); // read as English, as before
   });
 
   it('reads every two-letter form with no vowel above its pick', () => {

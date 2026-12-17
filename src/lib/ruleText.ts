@@ -23,6 +23,7 @@
 // listed, the ones already met first and then the cheapest to type, and
 // the line says what was asked and what was kept; never all of them.
 
+import { derived } from './catalog';
 import type { Requirements } from './generate';
 import { settleRules, type RuleFields, type RuleKey } from './sitePresets';
 import { wordList } from './text';
@@ -103,16 +104,21 @@ interface ChoiceDraft extends Choice {
 
 // ---------------------------------------------------------------- normalising
 
-const NUMBER_WORDS: Record<string, number> = {
-  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
-  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
-};
-const UNITS = 'one|two|three|four|five|six|seven|eight|nine';
-const TENS = 'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety';
+/**
+ * The language's number words as the rules text spells them (language.json):
+ * their values, a tens word joined to a unit ("twenty-one", "forty five"),
+ * and any one alone.
+ */
+const numberWords = () =>
+  derived('ruleText.numberWords', ({ language: { language: l } }) => ({
+    values: l.ruleNumberWords,
+    joined: new RegExp(`\\b(${l.tens.join('|')})[\\s-](${l.units.join('|')})\\b`, 'g'),
+    alone: new RegExp(`\\b(${Object.keys(l.ruleNumberWords).join('|')})\\b`, 'g'),
+  }));
 
 /** Plain lowercase ASCII, one rule per line: dashes, quotes, bullets and number words all made regular. */
 function normalise(text: string): string {
+  const numbers = numberWords();
   return text
     .normalize('NFKC') // full-width "！" and friends become ASCII
     .replace(/\r\n?/g, '\n')
@@ -130,8 +136,8 @@ function normalise(text: string): string {
     .toLowerCase()
     .replace(/\b(e\.g|i\.e|etc|min|max|incl|approx)\./g, (_, w: string) => w.replace('.', '')) // abbreviations are not sentence ends: "e.g." reads "eg"
     .replace(/\bbase[\s-]?10\b/g, ' ') // "base 10 digits" is not ten of them
-    .replace(new RegExp(`\\b(${TENS})[\\s-](${UNITS})\\b`, 'g'), (_, t: string, u: string) => String(NUMBER_WORDS[t]! + NUMBER_WORDS[u]!))
-    .replace(new RegExp(`\\b(${Object.keys(NUMBER_WORDS).join('|')})\\b`, 'g'), (w) => String(NUMBER_WORDS[w]))
+    .replace(numbers.joined, (_, t: string, u: string) => String(numbers.values[t]! + numbers.values[u]!))
+    .replace(numbers.alone, (w) => String(numbers.values[w]))
     .replace(/^[ \t]*(?:[-*+>]|\d{1,2}[.)]|\(\d{1,2}\))[ \t]+/gm, ''); // list markers: "- ", "* ", "1. ", "(2) "
 }
 

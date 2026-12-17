@@ -1,1 +1,62 @@
-{ "locale": "en", "hooks": "en" }
+{
+  "locale": "en",
+  "hooks": "en",
+  "alphabet": "abcdefghijklmnopqrstuvwxyz",
+  "vowels": "aeiou",
+  "strengthVowels": "aeiouy",
+  "vowelStandIns": "@!|",
+  "smallWords": [
+    "a", "an", "the", "of", "for", "to", "in", "on", "at", "by", "with", "from", "into", "onto", "over", "under", "up",
+    "off", "out", "and", "or", "but", "nor", "so", "as", "than", "that", "this", "these", "those", "my", "your", "his",
+    "her", "its", "our", "their", "is", "are", "was", "were", "be", "am"
+  ],
+  "easeExcluded": ["bust", "reads", "sax", "codas", "steads", "gayly"],
+  "numberWords": [
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"
+  ],
+  "scales": [
+    { "word": "trillion", "size": 1000000000000 },
+    { "word": "billion", "size": 1000000000 },
+    { "word": "million", "size": 1000000 }
+  ],
+  "ruleNumberWords": {
+    "zero": 0,
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "thirteen": 13,
+    "fourteen": 14,
+    "fifteen": 15,
+    "sixteen": 16,
+    "seventeen": 17,
+    "eighteen": 18,
+    "nineteen": 19,
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40,
+    "fifty": 50,
+    "sixty": 60,
+    "seventy": 70,
+    "eighty": 80,
+    "ninety": 90
+  },
+  "units": ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
+  "tens": ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"],
+  "paddingSequences": [
+    ["1", "7", "9"],
+    ["12", "21", "77", "99"],
+    ["123", "321", "789", "987"],
+    ["1234", "4321", "2468", "7890"],
+    ["12345", "54321", "13579"]
+  ],
+  "memorableDigitSets": ["2468", "8642", "13579", "97531", "1357", "7531"]
+}

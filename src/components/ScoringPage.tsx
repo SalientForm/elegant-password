@@ -7,19 +7,17 @@ import { MEMORABILITY, MEMORABILITY_BANDS, STRENGTH_BANDS } from '../lib/score';
 import { andList, ATTACK_SCENARIOS, crackEstimates, formatDuration, largeNumber, numberWord, STRENGTH_WORDS } from '../lib/readings';
 import { BUILT_IN_MAPPINGS } from '../lib/twists';
 import { ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LABELS, ZXCVBN_LEVELS, ZXCVBN_URL, ZXCVBN_VERSION } from '../lib/zxcvbnReading';
-import { COMMON_PASSWORD_COUNT } from '../lib/common';
-import { COMMON_PASSWORDS_SOURCE } from '../lib/commonPasswords';
+import { catalog } from '../lib/catalog';
+import { commonPasswordCount } from '../lib/common';
 import {
   BITS_PER_ENGLISH_LETTER,
   CLASS_SIZES,
-  CONSONANT_CHOICES,
+  consonantChoices,
   KEY_WALK_CHOICES,
   MEMORABLE_DIGITS_CHOICES,
   MIN_CONSONANT_WALK,
   MIN_KEY_WALK,
   SYMBOL_CHOICES,
-  VOWEL_STAND_INS,
-  VOWELS,
 } from '../lib/strength';
 import { Segmented, StackTable, titled } from './controls';
 
@@ -108,6 +106,7 @@ const LEVEL_TOTALS = LEVELS.map((label, level) => {
 
 /** The Scoring page: how difficulty and strength are scored, in one place. */
 export function ScoringPage() {
+  const { language, commonPasswords } = catalog().language;
   return (
     <main className="scoring">
       <section className="panel">
@@ -137,19 +136,19 @@ export function ScoringPage() {
           anyone's mapping.
         </p>
         <p>
-          English words have a vowel ({andList([...VOWELS])}). A run of two letters or more with none is not English
-          (<code>bvsd</code>, <code>HJK</code>): each letter is one pick of the {CONSONANT_CHOICES} consonants and a
+          English words have a vowel ({andList([...language.strengthVowels])}). A run of two letters or more with none is not English
+          (<code>bvsd</code>, <code>HJK</code>): each letter is one pick of the {consonantChoices()} consonants and a
           walk of {numberWord(MIN_CONSONANT_WALK)} letters or more in it one pick of {KEY_WALK_CHOICES.toLocaleString('en')},
           but never more than an English word with one letter changed (which letter, and which of {CLASS_SIZES.lower} it
           was), and never less than it would read as English. A run beside a digit, beside{' '}
-          <code>{[...VOWEL_STAND_INS].join(' ')}</code>, or beside a symbol typed once between letters keeps the English
+          <code>{[...language.vowelStandIns].join(' ')}</code>, or beside a symbol typed once between letters keeps the English
           reading: it may be a word whose vowel was swapped out (<code>dr1lls</code>, <code>c@lm</code>). A symbol typed
           more than once is taken for a separator.
         </p>
         <p>
           The usual habits are the ones attackers try first. A password that is exactly one of the{' '}
-          <a href={COMMON_PASSWORDS_SOURCE} target="_blank" rel="noreferrer">
-            {COMMON_PASSWORD_COUNT.toLocaleString('en')} most common passwords
+          <a href={commonPasswords.source} target="_blank" rel="noreferrer">
+            {commonPasswordCount().toLocaleString('en')} most common passwords
           </a>{' '}
           (SecLists) is the guesses it takes to reach it on that list, log2 of its place: <code>password</code>, first on
           it, is 0 bits. Such a password is not allowed anywhere here: no suggestion is one, My list will not take one,

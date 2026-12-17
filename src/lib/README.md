@@ -227,7 +227,8 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   two-letter word (`ht`), reads as consonants, not as English, unless a digit or symbol beside it may be its word's
   swapped vowel (`dr1lls`).
 - **No common passwords.** A password that is exactly one of the 10,001 most common passwords (SecLists'
-  `10k-most-common.txt`, in `src/lib/commonPasswords.ts`; `pnpm common:passwords` rewrites it):
+  `10k-most-common.txt`, in the catalogue's `languages/en/common-passwords.json`; `pnpm common:passwords` rewrites
+  it):
   - is never suggested;
   - is never added to My list;
   - is refused by the typing test;
@@ -249,10 +250,10 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 
 - `catalog.ts`: the catalogue (`src/catalog/`, the data this core reads) a front end installed at startup, read
   through `catalog()`, and the tables built from it (`derived`), rebuilt when another is installed
-- `words.ts`: word pools per part of speech
 - `keyboard.ts`: QWERTY model, typing cost, and the one walk over a text's key moves
 - `ease.ts`: deliberate swaps for typing ease
-- `grammar.ts`: sentence templates, every shape a sentence is drawn in, and comfort-filtered pools
+- `grammar.ts`: sentence templates, every shape a sentence is drawn in, and comfort-filtered pools of the
+  catalogue's word lists (`languages/en/words.json`)
 - `lengthModel.ts`: exact counting and uniform sampling under length limits
 - `generate.ts`: drawing a sentence: plan selection, exact counting of the draw
 - `validation.ts`: the shape of a site's requirements and the plain types they are written with, the defaults and
@@ -265,7 +266,7 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 - `difficulty.ts`: the difficulty rubric
 - `score.ts`: cold scoring of a password from its hint: memorability, difficulty, and the session's bits
 - `strength.ts`: the Strength and Raw scores, from the password alone
-- `common.ts`, `commonPasswords.ts`: a password's rank among the most common passwords, and the list
+- `common.ts`: a password's rank among the catalogue's most common passwords
 - `engine.ts`: generation as one pure function of plain inputs: draw when there is no sentence, then fit
 - `fitFixes.ts`: when no password can be made, the single changes that would make some, each tried twice with the
   engine on draws seeded by what is tried, within a fixed number of tries and one batch's fitting work between them,

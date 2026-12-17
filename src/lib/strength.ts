@@ -20,6 +20,7 @@
 // figure, for an attacker who knows it exactly, is the bits model in
 // score.ts and the plan; it needs the session and stays there.
 
+import { derived } from './catalog';
 import { commonRank } from './common';
 
 /** Bits per letter of English-like text. */
@@ -38,21 +39,36 @@ export const KEY_WALK_CHOICES = 1000;
 /** The shortest walk read as one: three adjacent letters are common in English ("rst", "nop"), four almost never. */
 export const MIN_KEY_WALK = 4;
 
-/** The letters an English word all but always has one of ("rhythm" and "fly" count y). */
-export const VOWELS = 'aeiouy';
-/** The letters a run with no vowel is made of: each one pick from this many. */
-export const CONSONANT_CHOICES = 26 - VOWELS.length;
 /** In a run with no vowel, which is not English, a walk this long is already one pick: the reason to wait for four does not apply. */
 export const MIN_CONSONANT_WALK = 3;
-/** Symbols that often stand for a vowel (a → @, i → !, i → |); every digit can too (o → 0, e → 3, "ate" → 8). */
-export const VOWEL_STAND_INS = '@!|';
 
-const MEMORABLE_SETS = new Set(['2468', '8642', '13579', '97531', '1357', '7531']);
+/** The keyboard's three rows of letters, which a walk can run along as it can along the alphabet. */
+const LETTER_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+
+/**
+ * What Strength takes from the language (language.json): the letters a word
+ * all but always has one of (strengthVowels: "rhythm" and "fly" count y);
+ * how many letters a run with no vowel is made of, each one pick from that
+ * many; the symbols that often stand for a vowel (a → @, i → !, i → |;
+ * every digit can too: o → 0, e → 3, "ate" → 8); the memorable digit sets;
+ * and the lines a walk can run along, the keyboard's rows and the alphabet.
+ */
+const lexicon = () =>
+  derived('strength.lexicon', ({ language: { language: l } }) => ({
+    vowel: new RegExp(`[${l.strengthVowels}]`, 'i'),
+    consonants: l.alphabet.length - l.strengthVowels.length,
+    standIns: l.vowelStandIns,
+    memorable: new Set(l.memorableDigitSets),
+    walkLines: [...LETTER_ROWS, l.alphabet],
+  }));
+
+/** How many consonants a run with no vowel is made of: each letter of one is one pick from this many. */
+export const consonantChoices = (): number => lexicon().consonants;
 
 /** A run of digits anyone would remember: one digit repeated, consecutive digits up or down (123, 4321), or a well-known skip pattern. */
 export function isMemorableDigits(digits: string): boolean {
   if (digits.length < 2) return true;
-  if (/^(\d)\1*$/.test(digits) || MEMORABLE_SETS.has(digits)) return true;
+  if (/^(\d)\1*$/.test(digits) || lexicon().memorable.has(digits)) return true;
   const step = Number(digits[1]) - Number(digits[0]);
   if (Math.abs(step) !== 1) return false;
   for (let i = 1; i < digits.length; i++) if (Number(digits[i]) - Number(digits[i - 1]) !== step) return false;
@@ -84,9 +100,6 @@ export interface StrengthPart {
   bits: number;
 }
 
-/** The lines a walk can run along: the keyboard's three rows of letters, and the alphabet. */
-const WALK_LINES = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', 'abcdefghijklmnopqrstuvwxyz'];
-
 /** The step from one letter to the next along a line (+1 or -1), or 0 when they are not neighbours on it. */
 const stepAlong = (line: string, a: string, b: string) => {
   const d = line.indexOf(b) - line.indexOf(a);
@@ -96,12 +109,13 @@ const stepAlong = (line: string, a: string, b: string) => {
 /** How many letters of a run lie in keyboard or alphabet walks of `min` letters or more (MIN_KEY_WALK unless given), and how many such walks there are. */
 export function keyWalks(run: string, min = MIN_KEY_WALK): { letters: number; walks: number } {
   const chars = [...run.toLowerCase()];
+  const lines = lexicon().walkLines;
   let letters = 0;
   let walks = 0;
   let i = 0;
   while (i < chars.length - 1) {
     let best = 1;
-    for (const line of WALK_LINES) {
+    for (const line of lines) {
       const dir = stepAlong(line, chars[i]!, chars[i + 1]!);
       if (!dir) continue;
       let j = i + 1;
@@ -197,20 +211,18 @@ function englishBits(run: string): number {
   return textBits + walks * Math.log2(KEY_WALK_CHOICES);
 }
 
-const VOWEL_RE = new RegExp(`[${VOWELS}]`, 'i');
-
 /**
  * Whether a run of letters is not English: two or more Latin letters with no
  * vowel ("bvsd", "HJK", "ht"), unless it may be part of a longer word with a
  * letter swapped out (`inWord`, see strengthParts), as "dr" is in "dr1lls".
  */
-export const isNotEnglish = (run: string, inWord = false) => !inWord && /^[a-z]{2,}$/i.test(run) && !VOWEL_RE.test(run);
+export const isNotEnglish = (run: string, inWord = false) => !inWord && /^[a-z]{2,}$/i.test(run) && !lexicon().vowel.test(run);
 
 /**
  * Bits for a run of letters. English-like text as englishBits, one more bit
  * when it has a capital. A run that is not English (isNotEnglish) is the
  * fewer of two readings, and never less than the English one: consonants,
- * each one pick of CONSONANT_CHOICES, with each walk of MIN_CONSONANT_WALK
+ * each one pick of consonantChoices(), with each walk of MIN_CONSONANT_WALK
  * or more one pick; or an English word with one letter changed, its English
  * reading plus which letter and what it was.
  */
@@ -220,7 +232,7 @@ export function letterBits(run: string, inWord = false): number {
   if (isNotEnglish(run, inWord)) {
     const n = run.length;
     const { letters, walks } = keyWalks(run, MIN_CONSONANT_WALK);
-    const consonants = (n - letters) * Math.log2(CONSONANT_CHOICES) + walks * Math.log2(KEY_WALK_CHOICES);
+    const consonants = (n - letters) * Math.log2(consonantChoices()) + walks * Math.log2(KEY_WALK_CHOICES);
     const edited = english + Math.log2(n) + Math.log2(26);
     bits = Math.max(english, Math.min(consonants, edited));
   }
@@ -243,6 +255,7 @@ export function strengthParts(password: string): StrengthPart[] {
   if (rank !== undefined) return [{ text: password, kind: 'common', bits: Math.log2(rank) }];
   const { text: once, repeats } = collapseBlocks(collapseRuns(password));
   const parts = partsOf(collapseRuns(once));
+  const { standIns } = lexicon();
   const typed = new Map<string, number>();
   for (const { text, kind } of parts) if (kind === 'symbol') typed.set(text, (typed.get(text) ?? 0) + 1);
   // Whether the part at j, beside a run of letters, may be a letter of the run's word swapped out: a digit, a vowel
@@ -251,7 +264,7 @@ export function strengthParts(password: string): StrengthPart[] {
   const swappedIn = (j: number, k: number) => {
     const part = parts[j];
     if (!part || part.kind === 'letters') return false;
-    if (part.kind === 'digits' || VOWEL_STAND_INS.includes(part.text)) return true;
+    if (part.kind === 'digits' || standIns.includes(part.text)) return true;
     return part.text !== ' ' && typed.get(part.text) === 1 && parts[k]?.kind === 'letters';
   };
   const seenSymbols = new Set<string>();

@@ -47,13 +47,14 @@
 // a random swap and be charged as one.
 
 import { Capped, memo } from './cache';
+import { derived } from './catalog';
 import { scoreDifficulty, type Difficulty } from './difficulty';
 import {
   COMFORTS,
   initialsOf,
   isListWord,
   isMadeUpNoun,
-  MADE_UP_NOUNS,
+  madeUpNouns,
   MAX_DIGITS,
   pools,
   SHAPES,
@@ -65,7 +66,7 @@ import {
 import { typingProfile, type TypingProfile } from './keyboard';
 import { easedText, clearEaseCache } from './ease';
 import { BITS_PER_ENGLISH_LETTER, collapseRuns, isMemorableDigits, MEMORABLE_DIGITS_CHOICES } from './strength';
-import { dropVowels, normalizeSentence, SMALL_WORDS, trimInterior } from './text';
+import { dropVowels, normalizeSentence, smallWords, trimInterior } from './text';
 import { BUILT_IN_MAPPINGS, spellingsOf, twistOutcomes, type Mapping, type Spelling, clearSpellingCache } from './twists';
 
 /** 'eased': whole, with its deliberate swap for typing ease ("wise" typed "wyse"). */
@@ -526,7 +527,7 @@ function measureMatch(words: readonly string[], scored: readonly ScoredWord[], s
   const comfort = COMFORTS[level]!;
   const sizes = words.map((word, i) => {
     if (slots[i] === 'and') return 1;
-    if (isMadeUpNoun(word)) return MADE_UP_NOUNS.length;
+    if (isMadeUpNoun(word)) return madeUpNouns().length;
     const pool = poolOf(i, comfort);
     const form = scored[i];
     if (form?.form === 'dropped') return 1; // not in the password: adds nothing
@@ -545,7 +546,7 @@ export const MEMORABILITY_BANDS = { green: 75, yellow: 45 } as const;
 /** The smallest of the tool's lists containing a word, or undefined. */
 function smallestPoolFor(word: string): readonly string[] | undefined {
   const candidates = listSlots(word).map((slot) => pools('relaxed', 1)[slot]);
-  if (isMadeUpNoun(word)) candidates.push(MADE_UP_NOUNS);
+  if (isMadeUpNoun(word)) candidates.push(madeUpNouns());
   return candidates.sort((a, b) => a.length - b.length)[0];
 }
 
@@ -577,7 +578,8 @@ const choose = (n: number, k: number) => {
 let listIds = 0;
 const listId = memo((_mappings: readonly Mapping[]) => ++listIds);
 
-const cache = new Capped<ColdScore>(400);
+/** Scores kept by text, for each catalogue: a score reads the catalogue's word lists. */
+const cache = () => derived('score.cold', () => new Capped<ColdScore>(400));
 
 /**
  * Score a password from its text and hint alone. Deterministic: the same
@@ -586,7 +588,7 @@ const cache = new Capped<ColdScore>(400);
  * figures mean and what they leave out.
  */
 export function scoreCold(password: string, hint: string, mappings: readonly Mapping[] = BUILT_IN_MAPPINGS): ColdScore {
-  return cache.take(`${listId(mappings)}\u0000${password}\u0000${hint}`, () => {
+  return cache().take(`${listId(mappings)}\u0000${password}\u0000${hint}`, () => {
     const words = normalizeSentence(hint);
     const { scored, leftover } = align(password, words);
     const match = matchTemplate(words, scored);
@@ -618,7 +620,8 @@ export function scoreCold(password: string, hint: string, mappings: readonly Map
 
     // Which words became random initials is a choice too, for every sentence: fitting draws them, from the tool's
     // sentences as from the user's own. A made-up noun in one of the tool's sentences is never one.
-    const eligible = words.filter((w) => !/^[0-9]+$/.test(w) && !SMALL_WORDS.has(w) && !(match && isMadeUpNoun(w)));
+    const small = smallWords();
+    const eligible = words.filter((w) => !/^[0-9]+$/.test(w) && !small.has(w) && !(match && isMadeUpNoun(w)));
     const chosen = scored.filter((s) => s.form === 'initial' && eligible.includes(s.word)).length;
     const initialBits = Math.log2(choose(eligible.length, chosen)); // no initials is one way: no bits
 
@@ -673,7 +676,7 @@ interface Recovered {
   list?: string;
   letters?: string;
 }
-const recoverCache = new Capped<Recovered>(5000);
+const recoverCache = () => derived('score.recovered', () => new Capped<Recovered>(5000));
 const RECOVER_FRONTIER_LIMIT = 2000;
 
 /**
@@ -685,7 +688,7 @@ const RECOVER_FRONTIER_LIMIT = 2000;
 function recover(token: string, mappings: readonly Mapping[]): Recovered {
   if (!token || token.length > 24) return {};
   if (onLists(token)) return { list: token, letters: token };
-  return recoverCache.take(`${listId(mappings)}:${token}`, () => {
+  return recoverCache().take(`${listId(mappings)}:${token}`, () => {
     const { swaps } = reverseOf(mappings);
     let frontier = new Set([token]);
     const seen = new Set(frontier);
@@ -760,7 +763,7 @@ function readRun(run: string, mappings: readonly Mapping[]): string[] {
   return around(pieces);
 }
 
-const inferredCache = new Capped<string>(1000);
+const inferredCache = () => derived('score.inferred', () => new Capped<string>(1000));
 
 /**
  * The hint a password carries in its own text, read as this tool would have
@@ -779,7 +782,7 @@ const inferredCache = new Capped<string>(1000);
  * "naive".
  */
 export function inferredHint(password: string, mappings: readonly Mapping[] = BUILT_IN_MAPPINGS): string {
-  return inferredCache.take(`${listId(mappings)}:${password}`, () => {
+  return inferredCache().take(`${listId(mappings)}:${password}`, () => {
     const { chars } = reverseOf(mappings);
     const plain = password.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     // Runs of letters, digits and twist symbols; anything else separates. A capital after a lower-case letter starts a
@@ -806,9 +809,9 @@ export function difficultyAlone(password: string): Difficulty {
 }
 
 export function clearScoreCaches(): void {
-  cache.clear();
-  recoverCache.clear();
-  inferredCache.clear();
+  cache().clear();
+  recoverCache().clear();
+  inferredCache().clear();
   clearEaseCache();
   clearSpellingCache();
 }

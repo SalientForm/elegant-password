@@ -4,7 +4,9 @@
 // with the file and the path of every problem. `bundled()` is the English
 // catalogue this folder holds, built once.
 
+import commonPasswords from './languages/en/common-passwords.json';
 import language from './languages/en/language.json';
+import words from './languages/en/words.json';
 import layout from './layouts/us-qwerty/layout.json';
 import { PART_SCHEMAS, type Catalog, type PartName } from './schema';
 import limits from './shared/limits.json';
@@ -39,6 +41,9 @@ export class CatalogError extends Error {
   }
 }
 
+/** The file a part's key names: `commonPasswords` is common-passwords.json. */
+const fileOf = (folder: string, key: string) => `${folder}/${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}.json`;
+
 /** A key path as written in a message: "rows[2].keys". */
 const pathText = (path: readonly PropertyKey[]) => path.map((k, i) => (typeof k === 'number' ? `[${k}]` : `${i ? '.' : ''}${String(k)}`)).join('');
 
@@ -53,22 +58,65 @@ function checkPart(name: PartName, part: PartFiles | undefined): { data?: unknow
     const [file, ...rest] = issue.path;
     // A file the part does not know comes as an unknown key of the part itself.
     if (file === undefined && issue.code === 'unrecognized_keys') {
-      return issue.keys.map((key) => ({ file: `${part.folder}/${key}.json`, path: '', message: 'a file the catalogue does not know' }));
+      return issue.keys.map((key) => ({ file: fileOf(part.folder, key), path: '', message: 'a file the catalogue does not know' }));
     }
     if (file === undefined) return [{ file: part.folder, path: '', message: issue.message }];
-    return [{ file: `${part.folder}/${String(file)}.json`, path: pathText(rest), message: rest.length === 0 && issue.code === 'invalid_type' && issue.input === undefined ? 'the file is missing' : issue.message }];
+    return [{ file: fileOf(part.folder, String(file)), path: pathText(rest), message: rest.length === 0 && issue.code === 'invalid_type' && issue.input === undefined ? 'the file is missing' : issue.message }];
   });
   return { problems };
 }
 
 /**
- * The parts checked against each other. None can disagree yet; as data moves
- * in, the checks of spec §5.1 go here: every message id the data names
- * exists, every preset's typing mode exists, every swap's characters are on
- * the layout, every word is spelled in the language's alphabet.
+ * A language's files checked against each other: every word spelled in its
+ * alphabet, every list word within the word-length range and on its list
+ * once, the vowels among the letters, the rule number words' units and tens
+ * among them, each padding run as long as its place says, and the common
+ * passwords each listed once.
  */
-function crossProblems(_catalog: Catalog, _parts: CatalogParts): CatalogProblem[] {
-  return [];
+function languageProblems({ language, words, commonPasswords }: Catalog['language'], folder: string): CatalogProblem[] {
+  const problems: CatalogProblem[] = [];
+  const at = (key: string, path: string, message: string) => problems.push({ file: fileOf(folder, key), path, message });
+  const alphabet = new Set(language.alphabet);
+  if (alphabet.size !== language.alphabet.length || language.alphabet !== language.alphabet.toLowerCase()) at('language', 'alphabet', 'the alphabet is lowercase letters, each once');
+  const spelled = (w: string) => [...w].every((c) => alphabet.has(c));
+  for (const key of ['vowels', 'strengthVowels'] as const) if (!spelled(language[key])) at('language', key, `"${language[key]}" has a letter outside the alphabet`);
+  for (const key of ['smallWords', 'easeExcluded'] as const) {
+    language[key].forEach((w, i) => spelled(w) || at('language', `${key}[${i}]`, `"${w}" is not spelled in the alphabet`));
+  }
+  for (const key of ['units', 'tens'] as const) {
+    language[key].forEach((w, i) => w in language.ruleNumberWords || at('language', `${key}[${i}]`, `"${w}" is not one of ruleNumberWords`));
+  }
+  language.paddingSequences.forEach((runs, i) =>
+    runs.forEach((run, j) => run.length === i + 1 || at('language', `paddingSequences[${i}][${j}]`, `"${run}" is not ${i + 1} digit${i ? 's' : ''} long, as its place says`)),
+  );
+
+  const { min, max } = words.wordLength;
+  if (min > max) at('words', 'wordLength', `the shortest, ${min}, is longer than the longest, ${max}`);
+  for (const key of ['adjectives', 'nouns', 'verbs', 'adverbs', 'endings', 'prepositions'] as const) {
+    const seen = new Set<string>();
+    words[key].forEach((w, i) => {
+      const problem = !spelled(w) ? 'is not spelled in the alphabet' : w.length < min || w.length > max ? `is not ${min}-${max} letters long` : seen.has(w) ? 'is on the list twice' : undefined;
+      if (problem) at('words', `${key}[${i}]`, `"${w}" ${problem}`);
+      seen.add(w);
+    });
+  }
+
+  const passwords = new Set<string>();
+  commonPasswords.passwords.forEach((p, i) => {
+    if (passwords.has(p)) at('commonPasswords', `passwords[${i}]`, `"${p}" is on the list twice`);
+    passwords.add(p);
+  });
+  return problems;
+}
+
+/**
+ * The parts checked against each other, and the files of a part against
+ * each other. As more data moves in, the checks of spec §5.1 join them:
+ * every message id the data names exists, every preset's typing mode
+ * exists, every swap's characters are on the layout.
+ */
+function crossProblems(catalog: Catalog, parts: CatalogParts): CatalogProblem[] {
+  return languageProblems(catalog.language, parts.language.folder);
 }
 
 /** Freeze plain data all the way down. */
@@ -100,7 +148,7 @@ export function loadCatalog(parts: CatalogParts): Catalog {
 export const BUNDLED_PARTS: CatalogParts = {
   shared: { folder: 'shared', files: { limits } },
   layout: { folder: 'layouts/us-qwerty', files: { layout } },
-  language: { folder: 'languages/en', files: { language } },
+  language: { folder: 'languages/en', files: { language, words, commonPasswords } },
 };
 
 let built: Catalog | undefined;

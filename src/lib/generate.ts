@@ -4,13 +4,13 @@
 // the sentence; generate() puts the two together.
 
 import { memo } from './cache';
+import { catalog, derived } from './catalog';
 import type { Difficulty } from './difficulty';
 import { easedText, plainOf } from './ease';
-import { formsOf, initialsOf, isListWord, isMadeUpNoun, MADE_UP_NOUNS, numberPlacements, pools, SHAPES, SLOT_LABELS, SMALL_SLOTS, templates, twoLetter, twoLettersOf, type Form, type Slot, type Template } from './grammar';
+import { formsOf, initialsOf, isListWord, isMadeUpNoun, madeUpNouns, numberPlacements, pools, SHAPES, SLOT_LABELS, SMALL_SLOTS, templates, twoLetter, twoLettersOf, type Form, type Slot, type Template } from './grammar';
 import { isFarShift, isPinkyStretch, type TypingProfile } from './keyboard';
 import { LengthModel } from './lengthModel';
 import { cryptoRandom, randomInt, weightedIndex, type RandomSource } from './random';
-import { VOWEL_STAND_INS } from './strength';
 import { letterCount, plural, wordList } from './text';
 import type { AppliedTwist, Mapping } from './twists';
 import { allowedSymbolSet, countUpper, isSymbol, MAX_DIGITS, MAX_LENGTH, MUST_CONTAIN, RequirementsError, separatorProblem, validate, type RequirementCheck, type Requirements } from './validation';
@@ -139,10 +139,13 @@ export const comfortableSymbols = (req: Requirements): string[] => allowedSymbol
  * The symbols Auto draws a separator from: every allowed symbol that is
  * comfortable to type (no pinky stretch while that rule is on, no far Shift
  * while Keep Shift within reach is on) and that Strength does not read as a
- * vowel (`@ ! |`, VOWEL_STAND_INS: between words they make the words beside
+ * vowel (`@ ! |`, the language's vowelStandIns: between words they make the words beside
  * them read as English, and Strength low).
  */
-export const autoSymbols = (req: Requirements): string[] => comfortableSymbols(req).filter((c) => !VOWEL_STAND_INS.includes(c));
+export const autoSymbols = (req: Requirements): string[] => {
+  const standIns = catalog().language.language.vowelStandIns;
+  return comfortableSymbols(req).filter((c) => !standIns.includes(c));
+};
 
 /**
  * The separators a password's is drawn from under these rules. Auto: its
@@ -239,7 +242,7 @@ const FORMS: Record<Form, { pool: (pool: readonly string[], eased: boolean) => r
   word: { pool: (pool, eased) => (eased ? typedPool(pool) : pool), label: (slot) => slot },
   initial: { pool: memo(initialsOf), typed: (word) => word[0]!.toUpperCase(), label: (slot) => `${slot} initial` },
   shorthand: { pool: memo(twoLettersOf), typed: twoLetter, label: (slot) => `${slot} (two letters)` },
-  madeUp: { pool: () => MADE_UP_NOUNS, label: () => 'made-up noun' },
+  madeUp: { pool: madeUpNouns, label: () => 'made-up noun' },
 };
 
 /** What each slot of a shape chooses from, as typed. */
@@ -255,24 +258,26 @@ const bounds = memo((pool: readonly string[]) => ({
   letters: Math.min(...pool.map(letterCount)),
 }));
 
-const modelCache = new Map<string, LengthModel>();
 /**
  * Length models hold only their counts (the word groups are shared per
  * pool), about 12 KB; the one used longest ago is dropped when the cache is
- * full. 1,000 holds three plans at the widest lengths.
+ * full. 1,000 holds three plans at the widest lengths. They are kept for
+ * each catalogue, whose word lists the pools are cut from.
  */
+const modelCache = () => derived('generate.models', () => new Map<string, LengthModel>());
 export const MODEL_CACHE_LIMIT = 1000;
 
 /** How many length models planning holds, for the tests. */
-export const cachedModelCount = (): number => modelCache.size;
+export const cachedModelCount = (): number => modelCache().size;
 
 function modelFor(shape: Shape, slotPools: readonly (readonly string[])[], req: Requirements): LengthModel {
   const key = `${req.comfort}:${req.minDigits}:${req.easeSwaps}:${shape.slots.join(' ')}:${shape.forms.join(' ')}`;
-  const cached = modelCache.get(key);
+  const models = modelCache();
+  const cached = models.get(key);
   const model = cached ?? new LengthModel(slotPools);
-  if (cached) modelCache.delete(key); // to the end of the Map: the most recently used
-  else if (modelCache.size >= MODEL_CACHE_LIMIT) modelCache.delete(modelCache.keys().next().value!);
-  modelCache.set(key, model);
+  if (cached) models.delete(key); // to the end of the Map: the most recently used
+  else if (models.size >= MODEL_CACHE_LIMIT) models.delete(models.keys().next().value!);
+  models.set(key, model);
   return model;
 }
 

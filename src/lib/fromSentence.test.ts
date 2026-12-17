@@ -8,9 +8,9 @@ import { randomInt, type RandomSource } from './random';
 import { seeded } from './testRandom';
 import { applyTwists, BUILT_IN_MAPPINGS, type Mapping } from './twists';
 import { dropVowels, MAX_HINT_LENGTH, normalizeSentence, trimInterior } from './text';
-import { ADJECTIVES, NOUNS, VERBS } from './words';
+import { catalog } from './catalog';
 import { MAX_LENGTH, MAX_MADE_HINT_LENGTH } from './validation';
-import { isMadeUpNoun, MADE_UP_NOUNS, twoLetter, type Slot } from './grammar';
+import { isMadeUpNoun, madeUpNouns, twoLetter, type Slot } from './grammar';
 
 // The scorers and the twist step are spied on, calling through, so the budget tests below can count them.
 vi.mock('./score', { spy: true });
@@ -18,6 +18,8 @@ vi.mock('./strength', { spy: true });
 vi.mock('./twists', { spy: true });
 
 // Without the leading number the defaults ask for, so each test sees only the step it is about; the drawing options have their own tests below.
+/** The word lists the sentences are drawn from. */
+const W = catalog().language.words;
 const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, minLength: 8, includeNumber: false, ...over });
 
 describe('normalizing', () => {
@@ -503,7 +505,7 @@ describe('a rule the most compressed state cannot meet', () => {
     const small = ['a', 'an', 'the', 'of', 'for', 'to', 'in', 'on', 'and', 'or', 'my', 'is'];
     for (let i = 0; i < 400; i++) {
       const n = 1 + randomInt(6, rng);
-      const words = Array.from({ length: n }, () => (randomInt(4, rng) === 0 ? pick(small, rng) : pick([...ADJECTIVES, ...NOUNS, ...VERBS], rng)));
+      const words = Array.from({ length: n }, () => (randomInt(4, rng) === 0 ? pick(small, rng) : pick([...W.adjectives, ...W.nouns, ...W.verbs], rng)));
       if (randomInt(4, rng) === 0) words.push(String(randomInt(100, rng)));
       const sentence = words.join(' ');
       const letters = sentence.replace(/[^a-z]/g, '').length;
@@ -730,7 +732,7 @@ describe('the drawing options on any sentence', () => {
     const before = normalizeSentence(sentence);
     const replaced = before.filter((w, i) => r.words[i] !== w);
     expect(replaced).toHaveLength(1);
-    expect(NOUNS).toContain(replaced[0]);
+    expect(W.nouns).toContain(replaced[0]);
     for (const x of r.suggestions) {
       expect(x.hint).toContain(made[0]);
       expect(x.password).toContain(made[0]); // typed as it is: never shrunk, swapped or recased
@@ -741,7 +743,7 @@ describe('the drawing options on any sentence', () => {
   });
 
   it('counts the made-up nouns a drawn sentence already holds when it says too few were used', () => {
-    const drawn = { slots: ['num', 'noun', 'verb', 'noun'] as Slot[], words: ['80', MADE_UP_NOUNS[0]!, 'nurture', MADE_UP_NOUNS[1]!] };
+    const drawn = { slots: ['num', 'noun', 'verb', 'noun'] as Slot[], words: ['80', madeUpNouns()[0]!, 'nurture', madeUpNouns()[1]!] };
     const r = fitDrawn(drawn, { ...DEFAULT_REQUIREMENTS, madeUp: 3, count: 1 }, undefined, { rng: seeded(4) });
     expect(r.warnings).toContain("This sentence has no more nouns on the tool's noun list to replace, so only 2 of the 3 made-up nouns asked for were used.");
     const none = fromSentence('Sally sings quickly', req({ madeUp: 1 }), undefined, { rng: seeded(4) });

@@ -6,7 +6,8 @@ change wherever English or QWERTY is assumed. "Config" already means the user's 
 which say *which* preset or swap a user chose; the catalogue says what the presets and swaps *are*.
 
 The data moves in phase by phase (EP-M2.1, `docs/plans/2026-12-17-configuration-library-plan.md`). Today it holds the
-skeleton: the schema, the loader and the three parts, with the language's locale and hooks and the layout's id.
+schema, the loader and the three parts: the language's words and lexicons and its common passwords, and the layout's
+id.
 
 ## Parts
 
@@ -17,18 +18,61 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
 | --- | --- | --- |
 | `shared/` | Data that is the same in every language: limits, presets, scoring tables, measures | `limits.json` (empty) |
 | `layouts/<id>/` | A keyboard layout | `layout.json`: its `id` |
-| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`: `locale`, `hooks` |
+| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `common-passwords.json` (below) |
+
+### languages/en/
+
+- `language.json`: what the core needs to know about the language itself:
+  - `locale` and `hooks` (which language hooks its algorithms use);
+  - `alphabet`, `vowels` (dropped from shortened words), `strengthVowels` (Strength's: `y` counts) and
+    `vowelStandIns` (`@!|`);
+  - `smallWords`, the first to become initials or be dropped;
+  - `easeExcluded`, spellings a deliberate swap for typing ease must not make;
+  - `numberWords` (a count as a sentence spells it, to twelve) and `scales` (large figures' words);
+  - `ruleNumberWords`, `units` and `tens`, the number words the rules-text reader turns into figures;
+  - `paddingSequences`, padding's memorable runs of digits by length (the first list one digit long, and so on);
+  - `memorableDigitSets`, the runs Strength reads as one pick besides repeats and steps of one.
+- `words.json`: the sentence grammar's six word lists and `wordLength`, the 3-8 letters every word has.
+- `common-passwords.json`: the 10,001 most common passwords, most common first, and their `source`. It is written by
+  `pnpm common:passwords` (`scripts/commonPasswords.mjs`) from SecLists' `10k-most-common.txt`; never edit it by hand.
+
+Seeded draws index into the lists, so their order is part of the data: a word moved changes every password drawn after
+it.
+
+### The word lists
+
+2,242 words in total. Every word is lowercase a-z, 3-8 letters, easy to remember, and fits its slot:
+
+| List | Slot | Example |
+| --- | --- | --- |
+| `adjectives` | describe a plural noun | sleepy |
+| `nouns` | plural, subject or object | otters |
+| `verbs` | transitive, plural present | paint |
+| `adverbs` | sit before the verb | gently |
+| `endings` | close the sentence | tonight |
+| `prepositions` | open a trailing phrase | near |
+
+The lists were hand-written and spell-checked against the dwyl english-words list. A 2026-10-15 review swapped 169
+hard-to-type, uncommon words for easier ones ("tweedy", "fjords", "squirt"); memorable words were then added back on top
+("unicorns", "narwhals", "zap"), since any easy-to-remember word is valid. 107 of the 169 came back that way. Of the
+other 62, three were restored once deliberate swaps for typing ease existed (`src/lib/ease.ts`), as their swap puts them
+inside the balanced comfort share: "blazing" (blasing), "bleak" (bleek) and "seize" (seise). No swap helps the rest
+enough, so they stay out.
 
 ## Files
 
 - `schema.ts`: one zod schema per file, grouped by part, and the `Catalog` type. Every object is strict: a key the
-  schema does not know is a mistake.
+  schema does not know is a mistake. A part's key is its file's name in camelCase: `commonPasswords` is
+  `common-passwords.json`.
 - `load.ts`:
-  - `loadCatalog(parts)` checks each part's files with its schema, then the parts against each other, and returns the
-    catalogue frozen;
+  - `loadCatalog(parts)` checks each part's files with its schema, then the files against each other, and returns the
+    catalogue frozen. A language's words, small words and vowels must be spelled in its alphabet, each list word must
+    be within `wordLength` and on its list once, `units` and `tens` must be rule number words, each padding run as
+    long as its place says, and each common password listed once;
   - a failure throws a `CatalogError` naming each problem's file and path (`languages/en/language.json at locale`);
   - `bundled()` is the English catalogue, built once.
 - `load.test.ts`: the bundled catalogue passes; broken ones fail with their file and path.
+- `words.test.ts`: the English word lists hold only lowercase words of 3-8 letters, once each, and a broken list fails.
 
 ## How it is read
 

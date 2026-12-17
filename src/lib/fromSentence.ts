@@ -87,12 +87,12 @@ import {
   type Suggestion,
   type WordRole,
 } from './generate';
-import { isListWord, isMadeUpNoun, MADE_UP_NOUNS, pools, twoLetter } from './grammar';
+import { isListWord, isMadeUpNoun, madeUpNouns, pools, twoLetter } from './grammar';
 import { FAR_SHIFT_LETTERS, isFarShift } from './keyboard';
 import { cryptoRandom, everyOutcome, randomInt, type RandomSource } from './random';
 import { scoreCold } from './score';
 import { rawBits, strengthBits } from './strength';
-import { dropVowels, letterCount, normalizeSentence, plural, sentenceLengthProblem, SMALL_WORDS, trimInterior, wordSpans } from './text';
+import { dropVowels, letterCount, normalizeSentence, plural, sentenceLengthProblem, smallWords, trimInterior, wordSpans } from './text';
 import { applyTwists, BUILT_IN_MAPPINGS, type AppliedTwist, type Mapping } from './twists';
 
 export type ShrinkStyle = 'none' | 'vowels' | 'ends';
@@ -482,12 +482,13 @@ const madeUpAt = (word: string, role: WordRole) => role === 'noun' && isMadeUpNo
 function attempt(ctx: Context): Fitted {
   const { base, roles, req, opts, rng } = ctx;
   const minLetters = Math.max(1, req.minUppercase);
+  const small = smallWords();
   // 1-2. Tokens, initials and shorthand.
   let start: Token[] = base.map((w, i) => ({
     text: w,
     original: w,
     kind: isNumber(w) ? 'number' : madeUpAt(w, roles[i]!) ? 'madeUp' : 'word',
-    small: SMALL_WORDS.has(w),
+    small: small.has(w),
     role: roles[i]!,
   }));
   // Small words become initials, but never the letters the uppercase rule needs: the longest stay whole until enough remain.
@@ -858,8 +859,9 @@ function sentenceLevel(words: readonly string[], roles: readonly WordRole[], hin
     const nouns = w.flatMap((x, i) => ((r[i] === 'noun' || r[i] === 'yours') && isListWord('noun', x) ? [i] : []));
     const chosen = drawSubset(nouns, Math.min(need, nouns.length), rng).sort((a, b) => a - b);
     const made: string[] = [];
+    const nounsMadeUp = madeUpNouns();
     for (const i of chosen) {
-      const noun = MADE_UP_NOUNS[randomInt(MADE_UP_NOUNS.length, rng)]!;
+      const noun = nounsMadeUp[randomInt(nounsMadeUp.length, rng)]!;
       hint = swapInHint(hint, i, noun);
       made.push(`“${w[i]}” → “${noun}”`);
       w[i] = noun;

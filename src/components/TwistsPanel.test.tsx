@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
 import { DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
 import { BUILT_IN_MAPPINGS } from '../lib/twists';
-import { MADE_UP_NOUNS } from '../lib/grammar';
+import { madeUpNouns } from '../lib/grammar';
 import { easedText } from '../lib/ease';
 import { relevantTo, swapWords, TwistsPanel } from './TwistsPanel';
 
@@ -119,7 +119,7 @@ describe('TwistsPanel', () => {
   });
 
   it('finds the words a swap could land in for any sentence in the box, drawn or custom', () => {
-    const noun = MADE_UP_NOUNS.find((w) => w === w.toLowerCase())!;
+    const noun = madeUpNouns().find((w) => w === w.toLowerCase())!;
     expect(swapWords('3 red foxes nap', 0, undefined)).toEqual(['3', 'red', 'foxes', 'nap']); // no batch yet: the box's own words
     expect(swapWords('3 red foxes nap', 0, ['7', 'red', noun, 'nap'])).toEqual(['7', 'red', noun, 'nap']); // the batch's sentence, made-up noun and all, when made from this box
     expect(swapWords('3 red foxes nap', 1, undefined)).toBeUndefined(); // a made-up noun still to come may bring letters in: grey nothing

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { awkwardMoves, describeRemoved, EASE_EXCLUDED, EASE_RULES, easedText, easeOf, LONG_REACH, plainOf, typingSeconds } from './ease';
+import { awkwardMoves, describeRemoved, EASE_RULES, easedText, easeOf, LONG_REACH, plainOf, typingSeconds } from './ease';
 import { pools } from './grammar';
 import { BUILT_IN_MAPPINGS, mappingKey } from './twists';
-import { ADJECTIVES, ADVERBS, ENDINGS, NOUNS, PREPOSITIONS, VERBS } from './words';
+import { catalog } from './catalog';
 
-const LIST_WORDS = [...new Set([...ADJECTIVES, ...NOUNS, ...VERBS, ...ADVERBS, ...ENDINGS, ...PREPOSITIONS])];
+const { words: W, language: L } = catalog().language;
+const LIST_WORDS = [...new Set([...W.adjectives, ...W.nouns, ...W.verbs, ...W.adverbs, ...W.endings, ...W.prepositions])];
 
 describe('awkward moves', () => {
   it('are same-finger jumps and reaches of six key widths or more, never rolls, repeats or the thumb', () => {
@@ -99,7 +100,7 @@ describe('the deliberate swap rule', () => {
       const e = easeOf(word);
       if (!e) continue;
       expect(listed.has(e.text), `${word} -> ${e.text}`).toBe(false);
-      expect(EASE_EXCLUDED.has(e.text), `${word} -> ${e.text}`).toBe(false);
+      expect(L.easeExcluded.includes(e.text), `${word} -> ${e.text}`).toBe(false);
       expect(spellings.get(e.text), `${word} and ${spellings.get(e.text)} -> ${e.text}`).toBeUndefined();
       spellings.set(e.text, word);
       expect(plainOf(e.text)).toBe(word);

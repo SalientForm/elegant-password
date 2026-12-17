@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import type { TypingMode } from '../lib/difficulty';
 import { DEFAULT_REQUIREMENTS, SEPARATOR_EXAMPLE, type Requirements } from '../lib/generate';
-import { MADE_UP_NOUNS, pools } from '../lib/grammar';
+import { madeUpNouns, pools } from '../lib/grammar';
 import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
 import { RequirementsForm, SETTLE_MS } from './RequirementsForm';
 import { SiteRules } from './SiteRules';
@@ -305,7 +305,7 @@ describe('RequirementsForm', () => {
     expect(screen.getByText(new RegExp(`more than ${ONE_HAND_SHIFT_REACH} keys from both Shift keys`))).toBeTruthy();
     const numberBits = Math.round(Math.log2(pools(DEFAULT_REQUIREMENTS.comfort).num.length));
     expect(screen.getByRole('checkbox', { name: new RegExp(`about ${numberBits} bits for two keystrokes`) })).toBeTruthy();
-    expect(screen.getByText(new RegExp(`each is worth\\s+about ${Math.round(Math.log2(MADE_UP_NOUNS.length))} bits`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`each is worth\\s+about ${Math.round(Math.log2(madeUpNouns().length))} bits`))).toBeTruthy();
     expect((screen.getByLabelText('Separator symbol') as HTMLInputElement).placeholder).toBe(`or ${SEPARATOR_EXAMPLE}`);
   });
 

@@ -3,10 +3,23 @@
 // the catalogue that was installed when its module was imported.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bundled, BUNDLED_PARTS, catalog, derived, loadCatalog, useCatalog } from './catalog';
+import { bundled, BUNDLED_PARTS, catalog, derived, loadCatalog, useCatalog, type Catalog } from './catalog';
+import { commonPasswordCount, commonRank } from './common';
+import { easedText } from './ease';
+import { isListWord, isMadeUpNoun, madeUpNouns, pools } from './grammar';
+import { smallWords } from './text';
 
-/** The bundled catalogue with another locale: the smallest change a derived table can see. */
-const modified = () => loadCatalog({ ...BUNDLED_PARTS, language: { folder: 'languages/xx', files: { language: { locale: 'en-GB', hooks: 'en' } } } });
+const { files } = BUNDLED_PARTS.language;
+
+/** The bundled catalogue with language.json and words.json changed: another language, as far as a derived table can see. */
+const modified = (language: Partial<Catalog['language']['language']> = {}, words: Partial<Catalog['language']['words']> = {}) =>
+  loadCatalog({
+    ...BUNDLED_PARTS,
+    language: {
+      folder: 'languages/xx',
+      files: { ...files, language: { ...(files.language as object), locale: 'en-GB', ...language }, words: { ...(files.words as object), ...words } },
+    },
+  });
 
 afterEach(() => useCatalog(bundled()));
 
@@ -54,5 +67,35 @@ describe('a derived table', () => {
   it('is kept apart from another key on the same catalogue', () => {
     expect(derived('test.other', () => 'other')).toBe('other');
     expect(locale()).toBe('EN');
+  });
+});
+
+describe('the core\'s tables from the catalogue', () => {
+  it('follow another catalogue: its word lists, small words and common passwords, and come back with the bundled one', () => {
+    const nouns = ['otters', 'lakes', 'rivers', 'boats', 'whales', 'ferns', 'stones', 'clouds', 'kites', 'moons', 'hills', 'roads', 'pods'];
+    useCatalog(modified({ smallWords: ['the', 'xyz'] }, { nouns }));
+    expect(pools('relaxed').noun).toEqual(nouns);
+    expect(isListWord('noun', 'pods')).toBe(true);
+    expect(isListWord('noun', 'cats')).toBe(false);
+    expect(isMadeUpNoun('pods')).toBe(false); // a key roll that is a word on the installed lists
+    expect(smallWords().has('xyz')).toBe(true);
+
+    useCatalog(bundled());
+    expect(pools('relaxed').noun).toBe(catalog().language.words.nouns);
+    expect(isListWord('noun', 'cats')).toBe(true);
+    expect(smallWords().has('xyz')).toBe(false);
+    expect(commonRank('password')).toBe(1);
+    expect(commonPasswordCount()).toBe(10_001);
+  });
+
+  it('keep a made-up noun and an eased spelling to the installed lists', () => {
+    const made = madeUpNouns();
+    const word = made.find((w) => /^[a-z]+$/.test(w))!;
+    useCatalog(modified({}, { nouns: [word, ...catalog().language.words.nouns] }));
+    expect(isMadeUpNoun(word)).toBe(false);
+    expect(madeUpNouns()).toHaveLength(made.length - 2); // lowercase and ALL CAPS
+    useCatalog(bundled());
+    expect(isMadeUpNoun(word)).toBe(true);
+    expect(easedText('wise')).toBe('wyse');
   });
 });

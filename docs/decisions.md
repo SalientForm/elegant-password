@@ -160,7 +160,7 @@ accepted or declined; each item's decisions are recorded here.
   `separatorsFor`, `drawSeparator` in `src/lib/generate.ts`; the draw is
   made at the start of each attempt in `fit` (`src/lib/fromSentence.ts`).
 - **Never `@ ! |`** (2026-12-10, measured while building). Strength reads
-  them as vowels (`VOWEL_STAND_INS`), so between words they make the words
+  them as vowels (the language's `vowelStandIns`), so between words they make the words
   beside them read as English: `@` passwords read about 8 bits lower in
   Strength than the same passwords with `;` (55.6 against 63.9 at the
   defaults), and 44 % of ten-finger cards with two-letter words and `@`
@@ -850,7 +850,7 @@ undone).
   `readings.ts`; the stylesheet paints the bands. A value a front end
   states is a named constant that the module owning it uses in its own
   code (2026-10-22, audit L18): the number's `NUMBER_RANGE` (`grammar.ts`),
-  `WORD_LENGTH_RANGE` (`words.ts`, which the made-up nouns are cut to as
+  the word length (the catalogue's `words.json`, which the made-up nouns are cut to as
   well), `MAX_SENTENCE_DRAWS` (`generate.ts`; the engine draws again when
   fitting a new draw fails, eight sentences in all, the first included), `MAX_TARGET_DRAWS` (`generate.ts`;
   it draws again when a new draw's plan reaches the target and fitting takes every card below it, three sentences in

@@ -2,7 +2,7 @@
 title: Passwords from a sentence
 status: live
 summary: One sentence, generated or the user's own, fitted to the site's rules with every option so each password reads as one picture.
-sources: ['src/lib/{fromSentence,engine,pipeline,grammar,words,fluff,lengthModel,random,testRandom,text}.*', 'src/lib/generate*', src/components/Sentence.tsx]
+sources: ['src/lib/{fromSentence,engine,pipeline,grammar,fluff,lengthModel,random,testRandom,text}.*', 'src/lib/generate*', src/components/Sentence.tsx, 'src/catalog/languages/*/{words,language}.json', src/catalog/words.test.ts]
 tests: [src/lib/reduceTo12.test.ts, src/lib/adversarial.test.ts]
 ---
 

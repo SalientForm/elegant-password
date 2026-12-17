@@ -190,10 +190,11 @@ describe('crack estimates', () => {
 
 describe('made-up nouns', () => {
   it('are at most two key rolls, all lowercase or all caps, and counted exactly', async () => {
-    const { KEY_ROLLS, MADE_UP_NOUNS } = await import('./grammar');
+    const { KEY_ROLLS, madeUpNouns } = await import('./grammar');
+    const madeUp = madeUpNouns();
     const { isRoll, lookupKey } = await import('./keyboard');
-    expect(MADE_UP_NOUNS).toContain('ertdfg');
-    expect(MADE_UP_NOUNS).toContain('ERTDFG');
+    expect(madeUp).toContain('ertdfg');
+    expect(madeUp).toContain('ERTDFG');
     // Every made-up noun splits into at most two rolls.
     const rollRuns = (w: string) => {
       let runs = 1;
@@ -202,7 +203,7 @@ describe('made-up nouns', () => {
       }
       return runs;
     };
-    for (const w of MADE_UP_NOUNS) {
+    for (const w of madeUp) {
       expect(w === w.toLowerCase() || w === w.toUpperCase(), w).toBe(true);
       expect(rollRuns(w), w).toBeLessThanOrEqual(2);
     }
@@ -212,12 +213,12 @@ describe('made-up nouns', () => {
     expect(r.plan!.breakdown.filter((b) => b.slot === 'madeUp')).toHaveLength(2);
     for (const s of r.suggestions) {
       for (const c of s.checks) expect(c.met, `${s.password}: ${c.rule}`).toBe(true);
-      const made = s.words.filter((w) => MADE_UP_NOUNS.includes(w.text));
+      const made = s.words.filter((w) => madeUp.includes(w.text));
       expect(made.length).toBeGreaterThanOrEqual(2);
       // Never mixed case, even when the sentence needs an opening capital.
       for (const w of made) expect(w.text === w.text.toLowerCase() || w.text === w.text.toUpperCase()).toBe(true);
       for (const piece of s.password.split(/[^A-Za-z]+/)) {
-        if (MADE_UP_NOUNS.includes(piece.toLowerCase())) {
+        if (madeUp.includes(piece.toLowerCase())) {
           expect(piece === piece.toLowerCase() || piece === piece.toUpperCase(), s.password).toBe(true);
         }
       }

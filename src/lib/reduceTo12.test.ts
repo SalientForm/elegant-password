@@ -9,11 +9,13 @@ import { DEFAULT_SENTENCE_OPTIONS, fromSentence, type SentenceOptions, type Shri
 import { DEFAULT_REQUIREMENTS, type Requirements, type Separator } from './generate';
 import { randomInt, type RandomSource } from './random';
 import { seeded } from './testRandom';
+import { catalog } from './catalog';
 
 /** How many random sentences each sweep tries: a tenth by default, so the suite stays quick; FULL_SWEEP=1 runs the lot (the audit found it took 58 of the suite's 60 seconds). */
 const sweep = (n: number) => (process.env.FULL_SWEEP ? n : Math.max(3, Math.ceil(n / 10)));
-import { ADJECTIVES, NOUNS, VERBS } from './words';
 
+/** The word lists the sentences are drawn from. */
+const W = catalog().language.words;
 const pick = <T,>(items: readonly T[], rng: RandomSource): T => items[randomInt(items.length, rng)]!;
 
 const LONG_WORDS = ['supercalifragilisticexpialidocious', 'antidisestablishmentarianism', 'pneumonoultramicroscopic', 'strengths', 'rhythms'];
@@ -25,13 +27,13 @@ function randomSentence(rng: RandomSource): string {
   const n = 1 + randomInt(30, rng);
   const pieces = Array.from({ length: n }, () => {
     const kind = randomInt(10, rng);
-    if (kind < 4) return pick([...ADJECTIVES, ...NOUNS, ...VERBS], rng);
+    if (kind < 4) return pick([...W.adjectives, ...W.nouns, ...W.verbs], rng);
     if (kind < 6) return pick(SMALL, rng);
     if (kind < 7) return pick(LONG_WORDS, rng);
     if (kind < 8) return String(randomInt(10 ** (1 + randomInt(9, rng)), rng));
     return pick(ODD, rng);
   });
-  if (!pieces.some((p) => /[a-z]/i.test(p))) pieces.push(pick(NOUNS, rng));
+  if (!pieces.some((p) => /[a-z]/i.test(p))) pieces.push(pick(W.nouns, rng));
   return pieces.join(pick([' ', '  ', ', ', ' - '], rng));
 }
 

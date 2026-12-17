@@ -6,7 +6,7 @@ import {
   BITS_PER_ENGLISH_LETTER,
   collapseBlocks,
   collapseRuns,
-  CONSONANT_CHOICES,
+  consonantChoices,
   isMemorableDigits,
   isNotEnglish,
   KEY_WALK_CHOICES,
@@ -23,7 +23,7 @@ const L = (n: number) => n * BITS_PER_ENGLISH_LETTER;
 const S = Math.log2(SYMBOL_CHOICES);
 const D = Math.log2(10);
 const W = Math.log2(KEY_WALK_CHOICES);
-const C = Math.log2(CONSONANT_CHOICES);
+const C = Math.log2(consonantChoices());
 /** An English word of n letters with one letter changed: which letter, and what it was. */
 const edited = (n: number) => L(n) + Math.log2(n) + Math.log2(26);
 

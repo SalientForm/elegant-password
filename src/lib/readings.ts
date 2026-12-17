@@ -4,6 +4,7 @@
 // disagree. With them, how the bits read: the time an attacker needs at a
 // few speeds.
 
+import { catalog } from './catalog';
 import { difficultyIn, typingModeLabel, type Difficulty, type TypingMode } from './difficulty';
 import { difficultyAlone, MEMORABILITY_BANDS, scoreCold, STRENGTH_BANDS } from './score';
 import { rawBits, strengthBits } from './strength';
@@ -61,21 +62,16 @@ export interface ScoreReadings {
 // A figure the core defines reads the same in every front end's text: "six
 // key widths", "100 billion guesses", "a, b and c".
 
-const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+/** A count as it reads in a sentence: a word up to the language's last number word, twelve ("three", "six"), figures above ("65"). */
+export const numberWord = (n: number) => catalog().language.language.numberWords[n] ?? n.toLocaleString('en');
 
-/** A count as it reads in a sentence: a word up to twelve ("three", "six"), figures above ("65"). */
-export const numberWord = (n: number) => NUMBER_WORDS[n] ?? n.toLocaleString('en');
-
-const SCALES: readonly [string, number][] = [
-  ['trillion', 1e12],
-  ['billion', 1e9],
-  ['million', 1e6],
-];
+/** The language's words for large figures, largest first (language.json). */
+const scales = () => catalog().language.language.scales;
 
 /** A large figure in words: "10", "100,000", "100 billion". */
 export function largeNumber(n: number): string {
-  const scale = SCALES.find(([, size]) => n >= size);
-  return scale ? `${(n / scale[1]).toLocaleString('en')} ${scale[0]}` : n.toLocaleString('en');
+  const scale = scales().find(({ size }) => n >= size);
+  return scale ? `${(n / scale.size).toLocaleString('en')} ${scale.word}` : n.toLocaleString('en');
 }
 
 /** Items joined as in a sentence: "a", "a and b", "a, b and c". */
@@ -149,10 +145,11 @@ export function formatDuration(seconds: number): string {
   if (seconds < 1) return 'instantly';
   const [unit, size] = UNITS.find(([, s]) => seconds >= s)!;
   const n = seconds / size;
-  if (unit === 'year' && n >= 1e6) {
-    const [word, scale] = SCALES.find(([, s]) => n >= s)!;
-    const v = n / scale;
-    return `${v >= 1000 ? v.toExponential(1) : Math.round(v)} ${word} years`;
+  // Years from the smallest large figure up (a million) read in its words: "3 billion years".
+  const scale = unit === 'year' ? scales().find((s) => n >= s.size) : undefined;
+  if (scale) {
+    const v = n / scale.size;
+    return `${v >= 1000 ? v.toExponential(1) : Math.round(v)} ${scale.word} years`;
   }
   const rounded = n < 10 ? Math.round(n * 10) / 10 : Math.round(n);
   return `${rounded.toLocaleString('en')} ${unit}${rounded === 1 ? '' : 's'}`;

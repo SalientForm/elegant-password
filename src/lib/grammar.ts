@@ -4,10 +4,11 @@
 //   adj noun adv verb num adj noun prep adj noun end
 //   "sleepy otters gently paint 7 rusty boats near quiet lakes tonight"
 
-import { ADJECTIVES, ADVERBS, ENDINGS, NOUNS, PREPOSITIONS, VERBS, WORD_LENGTH_RANGE } from './words';
 import { Capped } from './cache';
+import { derived } from './catalog';
 import { easedText } from './ease';
 import { wordCost } from './keyboard';
+import { vowelsPattern } from './text';
 
 export type Slot = 'num' | 'adj' | 'noun' | 'verb' | 'adv' | 'end' | 'prep' | 'and';
 
@@ -112,39 +113,44 @@ export const KEY_ROLLS: readonly string[] = (() => {
   return [...out].sort();
 })();
 
-const RAW_POOLS: Record<Exclude<Slot, 'num'>, readonly string[]> = {
-  adj: ADJECTIVES,
-  noun: NOUNS,
-  verb: VERBS,
-  adv: ADVERBS,
-  end: ENDINGS,
-  prep: PREPOSITIONS,
-  and: ['and'],
-};
-const LIST_SETS = new Map(Object.entries(RAW_POOLS).map(([slot, words]) => [slot, new Set(words)]));
+/** Each slot's full word list: the language's lists (words.json), and the joiner. */
+const rawPools = (): Record<Exclude<Slot, 'num'>, readonly string[]> =>
+  derived('grammar.rawPools', ({ language: { words } }) => ({
+    adj: words.adjectives,
+    noun: words.nouns,
+    verb: words.verbs,
+    adv: words.adverbs,
+    end: words.endings,
+    prep: words.prepositions,
+    and: ['and'],
+  }));
+const listSets = () => derived('grammar.listSets', () => new Map(Object.entries(rawPools()).map(([slot, words]) => [slot, new Set(words)])));
 
 /**
  * Whether a word, as written, is on its slot's full list: before any comfort
  * share is taken, so a word stays on its list whatever the comfort setting.
  */
-export const isListWord = (slot: Exclude<Slot, 'num'>, word: string): boolean => LIST_SETS.get(slot)!.has(word);
+export const isListWord = (slot: Exclude<Slot, 'num'>, word: string): boolean => listSets().get(slot)!.has(word);
 
 /**
  * Every made-up noun: one or two key rolls joined ("ertdfg"), as long as a
- * word on the lists (WORD_LENGTH_RANGE, 3-8 letters), in all lowercase or
- * ALL CAPS (never mixed). Treated as nouns.
+ * word on the lists (words.json's word length, 3-8 letters), in all
+ * lowercase or ALL CAPS (never mixed). Treated as nouns.
  */
-export const MADE_UP_NOUNS: readonly string[] = (() => {
-  const rolls = new Set([...KEY_ROLLS, ...KEY_ROLLS.flatMap((a) => KEY_ROLLS.map((b) => a + b))]);
-  // A roll that spells a real word on the lists ("pods") is that word, never a made-up noun: read back, it
-  // would be taken for one, and a kept sentence holding the word refused for a made-up noun it never had.
-  const real = (w: string) => [...LIST_SETS.values()].some((list) => list.has(w));
-  const words = [...rolls].filter((w) => w.length >= WORD_LENGTH_RANGE.min && w.length <= WORD_LENGTH_RANGE.max && !real(w)).sort();
-  return [...words, ...words.map((w) => w.toUpperCase())];
-})();
+export const madeUpNouns = (): readonly string[] =>
+  derived('grammar.madeUpNouns', ({ language: { words: lists } }) => {
+    const rolls = new Set([...KEY_ROLLS, ...KEY_ROLLS.flatMap((a) => KEY_ROLLS.map((b) => a + b))]);
+    // A roll that spells a real word on the lists ("pods") is that word, never a made-up noun: read back, it
+    // would be taken for one, and a kept sentence holding the word refused for a made-up noun it never had.
+    const sets = [...listSets().values()];
+    const real = (w: string) => sets.some((list) => list.has(w));
+    const { min, max } = lists.wordLength;
+    const words = [...rolls].filter((w) => w.length >= min && w.length <= max && !real(w)).sort();
+    return [...words, ...words.map((w) => w.toUpperCase())];
+  });
 
-const MADE_UP_SET = new Set(MADE_UP_NOUNS);
-export const isMadeUpNoun = (word: string) => MADE_UP_SET.has(word);
+const madeUpSet = () => derived('grammar.madeUpSet', () => new Set(madeUpNouns()));
+export const isMadeUpNoun = (word: string) => madeUpSet().has(word);
 
 /**
  * A word as two letters: its first letter and its last consonant
@@ -154,7 +160,7 @@ export const isMadeUpNoun = (word: string) => MADE_UP_SET.has(word);
 export function twoLetter(word: string): string {
   if (word.length <= 2) return word;
   const rest = word.slice(1);
-  return word[0]! + (rest.replace(/[aeiou]/g, '').at(-1) ?? rest.at(-1)!);
+  return word[0]! + (rest.replace(vowelsPattern(), '').at(-1) ?? rest.at(-1)!);
 }
 
 /** The distinct two-letter forms a pool can produce: what a two-letter slot really chooses from. */
@@ -207,8 +213,8 @@ function easiest(words: readonly string[], share: number, typed: (w: string) => 
     .map((x) => x.w);
 }
 
-/** Every set of pools made: one per comfort level, digit count and family, so few that it is never full. */
-const poolCache = new Capped<Record<Slot, readonly string[]>>(Infinity);
+/** Every set of pools made for the catalogue: one per comfort level, digit count and family, so few that it is never full. */
+const poolCache = () => derived('grammar.pools', () => new Capped<Record<Slot, readonly string[]>>(Infinity));
 
 /**
  * Word and number pools filtered to the easiest-to-type share for a
@@ -218,9 +224,9 @@ const poolCache = new Capped<Record<Slot, readonly string[]>>(Infinity);
  * the words as written, and keep the same sizes.
  */
 export function pools(comfort: Comfort, minDigits = 1, eased = false): Record<Slot, readonly string[]> {
-  return poolCache.take(`${comfort}:${minDigits}:${eased ? 1 : 0}`, () => {
+  return poolCache().take(`${comfort}:${minDigits}:${eased ? 1 : 0}`, () => {
     const share = COMFORT_SHARE[comfort];
-    const words = Object.entries(RAW_POOLS).map(([slot, list]) => [slot, slot === 'and' ? list : easiest(list, share, eased ? easedText : undefined)]);
+    const words = Object.entries(rawPools()).map(([slot, list]) => [slot, slot === 'and' ? list : easiest(list, share, eased ? easedText : undefined)]);
     // Numbers are ranked like words: close-together digits ("357") beat far-apart ones ("129").
     return { num: easiest(numbers(minDigits), share), ...Object.fromEntries(words) } as Record<Slot, readonly string[]>;
   });

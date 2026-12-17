@@ -31,6 +31,8 @@ export function catalog(): Catalog {
 
 /** Tables built so far, by catalogue, then by key. A catalogue no longer installed or held takes its tables with it. */
 const tables = new WeakMap<Catalog, Map<string, unknown>>();
+/** The last catalogue a table was asked of, and its tables: the core asks in tight loops, nearly always of the same one. */
+let last: { catalog: Catalog; built: Map<string, unknown> } | undefined;
 
 /**
  * A table built from the installed catalogue, built once for each
@@ -38,9 +40,14 @@ const tables = new WeakMap<Catalog, Map<string, unknown>>();
  * two tables never share one.
  */
 export function derived<T>(key: string, build: (c: Catalog) => T): T {
-  const c = catalog();
-  let built = tables.get(c);
-  if (!built) tables.set(c, (built = new Map()));
-  if (!built.has(key)) built.set(key, build(c));
-  return built.get(key) as T;
+  const c = installed ?? bundled();
+  if (last?.catalog !== c) {
+    let built = tables.get(c);
+    if (!built) tables.set(c, (built = new Map()));
+    last = { catalog: c, built };
+  }
+  const { built } = last;
+  let table = built.get(key);
+  if (table === undefined && !built.has(key)) built.set(key, (table = build(c)));
+  return table as T;
 }

@@ -1,8 +1,12 @@
 // Word-level text helpers shared by fitting and the cold scorer, and
 // the small wording helpers every module that writes a sentence uses (a
-// count and its noun, a first letter up or down). Kept free of other
-// imports so the scorer never depends on the generator, and any module,
-// either front end's included, can take a helper without drawing in more.
+// count and its noun, a first letter up or down). They import nothing but
+// the catalogue's accessor (the small words and the vowels are the
+// language's), so the scorer never depends on the generator, and any
+// module, either front end's included, can take a helper without drawing in
+// more.
+
+import { derived } from './catalog';
 
 /**
  * The longest sentence or hint either front end takes, in characters (the
@@ -33,11 +37,8 @@ export function sentenceProblem(sentence: string): string | undefined {
   return undefined;
 }
 
-/** Small words: these become capital initials and are the first to be dropped. */
-export const SMALL_WORDS: ReadonlySet<string> = new Set(
-  `a an the of for to in on at by with from into onto over under up off out and or but nor so as than that
-   this these those my your his her its our their is are was were be am`.split(/\s+/),
-);
+/** The language's small words (language.json): these become capital initials and are the first to be dropped. */
+export const smallWords = (): ReadonlySet<string> => derived('text.smallWords', (c) => new Set(c.language.language.smallWords));
 
 /** Lowercase a-z and 0-9 words: accents stripped, apostrophes removed, everything else is a separator. */
 export function normalizeSentence(sentence: string): string[] {
@@ -75,9 +76,12 @@ export function wordSpans(sentence: string): [number, number][] {
   return spans;
 }
 
+/** Any of the language's vowels (language.json), everywhere in a text. */
+export const vowelsPattern = (): RegExp => derived('text.vowels', (c) => new RegExp(`[${c.language.language.vowels}]`, 'g'));
+
 /** "sweets" -> "swts": keep the first letter, drop the vowels after it. */
 export function dropVowels(word: string): string {
-  const short = word[0] + word.slice(1).replace(/[aeiou]/g, '');
+  const short = word[0] + word.slice(1).replace(vowelsPattern(), '');
   return short.length >= 2 && short !== word ? short : word;
 }
 

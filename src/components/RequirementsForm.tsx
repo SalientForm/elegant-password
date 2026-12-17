@@ -2,7 +2,7 @@ import { Fragment, memo, useEffect, useReducer, useRef, type ReactNode } from 'r
 import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
 import { COMFORT_CHOICES, isSymbolSeparator, SEPARATOR_KINDS, separatorChoices, separatorNote } from '../lib/choices';
 import { MAX_INITIALS, MAX_MADE_UP, MAX_SHORTHAND, MUST_CONTAIN, SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../lib/generate';
-import { MADE_UP_NOUNS, pools } from '../lib/grammar';
+import { madeUpNouns, pools } from '../lib/grammar';
 import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
 import { MINIMAL_BITS, modeLabel, optionValueText, PROFILE_LABELS, profileValues, unusedIn, type ProfileKey } from '../lib/modeProfiles';
 import { ignoredSymbols, MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT, MIN_LENGTH, ruleProblems, type RuleProblem } from '../lib/validation';
@@ -143,10 +143,10 @@ const COMFORT_OPTIONS: { key: 'avoidPinkyStretch' | 'shiftReach' | 'easeSwaps'; 
 ];
 
 /** How many words take each shape, each with what the shape is. A made-up noun is worth one pick from every made-up noun. */
-const SHAPES: { key: 'initials' | 'shorthand' | 'madeUp'; max: number; hint: string }[] = [
-  { key: 'initials', max: MAX_INITIALS, hint: 'Words typed as one capital letter: “brings” → B. Shorter, but each counts for less.' },
-  { key: 'shorthand', max: MAX_SHORTHAND, hint: 'First letter and last consonant: “gently” → gy, “jupiter” → jr.' },
-  { key: 'madeUp', max: MAX_MADE_UP, hint: `Nouns made of up to two key rolls, all lowercase or ALL CAPS: “ert” + “dfg” → ertdfg. Fast, and each is worth about ${Math.round(Math.log2(MADE_UP_NOUNS.length))} bits.` },
+const SHAPES: { key: 'initials' | 'shorthand' | 'madeUp'; max: number; hint: () => string }[] = [
+  { key: 'initials', max: MAX_INITIALS, hint: () => 'Words typed as one capital letter: “brings” → B. Shorter, but each counts for less.' },
+  { key: 'shorthand', max: MAX_SHORTHAND, hint: () => 'First letter and last consonant: “gently” → gy, “jupiter” → jr.' },
+  { key: 'madeUp', max: MAX_MADE_UP, hint: () => `Nouns made of up to two key rolls, all lowercase or ALL CAPS: “ert” + “dfg” → ertdfg. Fast, and each is worth about ${Math.round(Math.log2(madeUpNouns().length))} bits.` },
 ];
 
 export const RequirementsForm = memo(function RequirementsForm({ value, onChange, typingMode = DEFAULT_TYPING_MODE }: Props) {
@@ -330,7 +330,7 @@ export const RequirementsForm = memo(function RequirementsForm({ value, onChange
           <Fragment key={key}>
             <span className="field-label">{PROFILE_LABELS[key]}</span>
             <Segmented className="segmented four" options={countOptions(max)} value={value[key]} onPick={(n) => set(key, n)} />
-            <p className="hint">{hint}</p>
+            <p className="hint">{hint()}</p>
             {changed(key)}
           </Fragment>
         ))}

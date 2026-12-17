@@ -10,7 +10,7 @@
 // rule instead. generate.ts re-exports all of it, so callers keep one import
 // for requirements.
 
-import { COMMON_PASSWORD_COUNT, commonPasswordProblem, commonRank } from './common';
+import { commonPasswordCount, commonPasswordProblem, commonRank } from './common';
 import { COMFORTS, MAX_DIGITS, type Comfort } from './grammar';
 import { lookupKey } from './keyboard';
 import { capitalise, MAX_HINT_LENGTH, plural, wordList } from './text';
@@ -302,7 +302,7 @@ export function checkRequirements(password: string, req: Requirements, ctx?: Che
     {
       rule: 'Not a common password',
       met: rank === undefined,
-      how: rank === undefined ? `not one of the ${COMMON_PASSWORD_COUNT.toLocaleString('en')} most common passwords` : commonPasswordProblem(rank),
+      how: rank === undefined ? `not one of the ${commonPasswordCount().toLocaleString('en')} most common passwords` : commonPasswordProblem(rank),
     },
   ];
 }
