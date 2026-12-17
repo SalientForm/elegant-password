@@ -5,9 +5,9 @@
 import { ONE_HAND_SECONDS, RUBRICS, SECONDS, LEVELS, LEVEL_WIDTH, TWO_FINGER_SECONDS, TYPING_MODES, type TypingMode } from '../lib/difficulty';
 import { COST, FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, isPinkyStretch, ONE_HAND_SHIFT_REACH, PINKY_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
 import { EASE_EXCLUDED, EASE_RULES, LONG_REACH } from '../lib/ease';
-import { DEFAULT_SENTENCE_OPTIONS, MAX_ATTEMPTS_PER_SUGGESTION, MAX_RULE_TWISTS, SHRINK_FROM_RANGE, SMALL_WORDS, TAG_SYMBOLS, TARGET_LENGTH_RANGE } from '../lib/fromSentence';
+import { DEFAULT_SENTENCE_OPTIONS, MAX_ATTEMPTS_PER_SUGGESTION, MAX_RULE_TWISTS, SHRINK_FROM_RANGE, TAG_SYMBOLS, TARGET_LENGTH_RANGE } from '../lib/fromSentence';
 import { MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT, MIN_LENGTH, MUST_CONTAIN } from '../lib/validation';
-import { lowerFirst, MAX_HINT_LENGTH, wordList } from '../lib/text';
+import { lowerFirst, MAX_HINT_LENGTH, SMALL_WORDS, wordList } from '../lib/text';
 import { DEFAULT_SORT, SLOW_MS } from '../lib/pipeline';
 import { SORT_CHOICES } from '../lib/choices';
 import { MAX_REPEATS, MIN_WORD } from '../lib/fluff';

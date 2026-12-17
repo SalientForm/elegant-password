@@ -93,9 +93,6 @@ export function separatorNote(req: Requirements): SeparatorNote {
   return { text: `Words are joined with "${req.separator}".`, kind: 'symbol' };
 }
 
-/** The "must contain" counts, in form order: kept with the rules that check them. */
-export { MUST_CONTAIN } from './validation';
-
 /** The orders suggestions can be shown in, with the toggle's words. */
 export const SORT_CHOICES: readonly Choice<SortOrder>[] = [
   { value: 'memorability', label: 'Memorability', hint: 'Most memorable first' },

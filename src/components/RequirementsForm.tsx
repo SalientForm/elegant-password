@@ -1,7 +1,7 @@
 import { Fragment, memo, useEffect, useReducer, useRef, type ReactNode } from 'react';
 import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
-import { COMFORT_CHOICES, isSymbolSeparator, MUST_CONTAIN, SEPARATOR_KINDS, separatorChoices, separatorNote } from '../lib/choices';
-import { MAX_INITIALS, MAX_MADE_UP, MAX_SHORTHAND, SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../lib/generate';
+import { COMFORT_CHOICES, isSymbolSeparator, SEPARATOR_KINDS, separatorChoices, separatorNote } from '../lib/choices';
+import { MAX_INITIALS, MAX_MADE_UP, MAX_SHORTHAND, MUST_CONTAIN, SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../lib/generate';
 import { MADE_UP_NOUNS, pools } from '../lib/grammar';
 import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
 import { MINIMAL_BITS, modeLabel, optionValueText, PROFILE_LABELS, profileValues, unusedIn, type ProfileKey } from '../lib/modeProfiles';

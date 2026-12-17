@@ -91,8 +91,6 @@ import { rawBits, strengthBits } from './strength';
 import { dropVowels, letterCount, normalizeSentence, plural, sentenceLengthProblem, SMALL_WORDS, trimInterior, wordSpans } from './text';
 import { applyTwists, BUILT_IN_MAPPINGS, type AppliedTwist, type Mapping } from './twists';
 
-export { dropVowels, normalizeSentence, SMALL_WORDS, trimInterior } from './text';
-
 export type ShrinkStyle = 'none' | 'vowels' | 'ends';
 
 /** How a sentence is fitted to the rules, and what each option is until the user changes it. */
