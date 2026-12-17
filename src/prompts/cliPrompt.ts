@@ -14,7 +14,7 @@ import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
 import { capitalise } from '../lib/text';
 import { MAX_LENGTH, MAX_TARGET_BITS } from '../lib/validation';
 import { configProblems, drawProblems, warningsOf } from '../lib/consistency';
-import testTitles from '../lib/testTitles.json';
+import { code, table, testList } from './markdown';
 import { clipboardTools } from '../cli/clipboardTools';
 import { emptyModel } from '../cli/configModel';
 import { serializeConfig } from '../cli/configText';
@@ -32,7 +32,6 @@ import { emptyLayer, resolve, type Layer } from '../cli/resolve';
 import type { Source } from '../cli/sources';
 import { answersOf, formatReview, reviewLines } from '../cli/wizard';
 
-const code = (s: string) => `\`${s}\``;
 const block = (s: string, lang = '') => `\`\`\`${lang}\n${s.trimEnd()}\n\`\`\``;
 
 /**
@@ -94,14 +93,14 @@ export const CLI_FILES: readonly [string, string][] = [
   ['help.ts', 'help text, generated from the field table and the flag list'],
 ];
 
-function flagRow(f: CliField): string {
+function flagRow(f: CliField): string[] {
   const k = f.kind;
   const takes =
     k.type === 'bool'
       ? `${code(`--${f.name}`)} / ${code(`--no-${f.name}`)}`
       : `${code(`--${f.name} <${k.type === 'int' ? `${k.min}-${k.max}` : k.type === 'choice' ? k.choices.map((c) => c.value).join('|') : k.type === 'symbols' ? 'symbols' : k.type === 'separator' ? [...SEPARATOR_NAMES.map((n) => n.name), 'symbol'].join('|') : k.type === 'strength' ? 'preset|bits' : 'n|none'}>`)}`;
   const target = f.target.kind === 'req' ? `${code(`req.${f.target.key}`)}` : f.target.kind === 'sentence' ? `${code(`sentenceOptions.${f.target.key}`)}` : code(f.target.key);
-  return `| ${takes}${f.name === 'count' ? ` (${code('-n')})` : ''} | ${code(keyPath(f))} | ${target} | ${f.label} | ${f.description} |`;
+  return [`${takes}${f.name === 'count' ? ` (${code('-n')})` : ''}`, code(keyPath(f)), target, f.label, f.description];
 }
 
 /** Flags with a source each, as tep g's parser would give them. */
@@ -185,7 +184,6 @@ export function buildCliPrompt(): string {
     },
     '2026-10-20',
   );
-  const cliTests = testTitles.filter((f) => f.file.startsWith('src/cli/') || f.file === 'src/boundaries.test.ts');
   const tools = [
     ['macOS', clipboardTools('darwin', {})],
     ['Wayland', clipboardTools('linux', { WAYLAND_DISPLAY: '1' })],
@@ -216,9 +214,7 @@ ${CLI_FILES.map(([f, what]) => `- ${code(`src/cli/${f.includes(',') ? f.split(',
 
 ${block(OVERVIEW)}
 
-| Code | Meaning |
-| --- | --- |
-${EXIT_MEANINGS.map((e) => `| ${e.code} | ${e.meaning} |`).join('\n')}
+${table(['Code', 'Meaning'], EXIT_MEANINGS.map((e) => [e.code, e.meaning]))}
 
 Errors print to stderr as ${code('<command>: error: <what is wrong>')} (the command is ${code('tep g')}, ${code('tep config')}, ${code('tep uninstall')}, ${code('tep help')} or ${code('tep')}), then each detail indented two spaces; ${code('tep: error:')} is red at a terminal. Anything thrown that is not tep's own error is exit ${EXIT.unexpected}: "something went wrong inside tep: this is a bug", the stack, and where to report it. Ctrl+C at a prompt prints ${code('<command>: cancelled; nothing was written.')} (${code('removed')}, for ${code('tep uninstall')}) and exits ${EXIT.interrupted}.
 
@@ -238,9 +234,7 @@ ${block(generateHelp())}
 
 Every setting is a row of one table (${code('src/cli/fields.ts')}), which the parser, the config schema, help, messages and the wizard all read:
 
-| Flag | Config key | Engine field | Label in messages | Help |
-| --- | --- | --- | --- | --- |
-${FIELDS.map(flagRow).join('\n')}
+${table(['Flag', 'Config key', 'Engine field', 'Label in messages', 'Help'], FIELDS.map(flagRow))}
 
 Values are parsed by one function for flags and config alike, and refused with what was found and what is expected: whole numbers in range; ${code('true')}/${code('false')} in a file, ${code('--x')}/${code('--no-x')} on the command line; a choice by value, with "Did you mean" for a near miss (edit distance counting a swap of neighbouring letters as one, within a third of the length, or a unique prefix); allowed symbols as keyboard symbols only, each once (a letter, digit, space or off-keyboard character is refused, naming it); a separator as ${SEPARATOR_NAMES.map((n) => code(n.name)).join(', ')} or one keyboard symbol; a strength as a preset name (${STRENGTH_INPUTS.slice(0, -1).map(code).join(', ')} or ${code(STRENGTH_INPUTS.at(-1)!)}) or bits 0-${MAX_TARGET_BITS}; a target length as a number or ${code('none')}. Modes: ${MODE_NAMES.map((m) => code(m.name) + (m.aliases.length ? ` (or ${m.aliases.map(code).join(', ')})` : '')).join(', ')}. Site presets: ${SITE_NAMES.map((s) => code(s.name)).join(', ')} (slugs of the core's labels). Formats: ${FORMATS.map(code).join(', ')}.
 
@@ -285,9 +279,7 @@ Then the review (6.3).
 
 A choice is allowed when the answers so far, the choice, and the loosest value of every question not yet answered pass ${code('configProblems')}; an unanswered glue and separator are tried every way (glue on or off, separator Auto or none), as neither is always looser, and the choice is allowed if any way works. An allowed answer therefore always leaves a way to finish. A choice for which no completion passes ${code('drawProblems')} is allowed, marked "warning: no sentence tep draws fits, so the nearest would be drawn and fitted", and the review says the same with the problem and its fix. The loosest values:
 
-| Setting | Loosest |
-| --- | --- |
-${Object.entries(LOOSEST).map(([name, v]) => `| ${capitalise(fieldNamed(name)!.label)} | ${describeValue(fieldNamed(name)!, v)} |`).join('\n')}
+${table(['Setting', 'Loosest'], Object.entries(LOOSEST).map(([name, v]) => [capitalise(fieldNamed(name)!.label), describeValue(fieldNamed(name)!, v)]))}
 
 - A choice not allowed is shown, dimmed, and cannot be picked, with the reason naming the answer that rules it out ("(from your answer for spaces)" while asking, "(see line 2)" on the review).
 - A question left with one allowed choice is not asked: the wizard states the value and why.
@@ -311,7 +303,7 @@ A fake terminal (captured streams, a scripted prompter that records every questi
 
 ### Every test, by file
 
-${cliTests.map((f) => `**${f.file}**\n${f.titles.map((t) => (t.kind === 'group' ? `- ${t.title}` : `  - ${t.title}`)).join('\n')}`).join('\n\n')}
+${testList((file) => file.startsWith('src/cli/') || file === 'src/boundaries.test.ts')}
 
 ## 8. Acceptance
 

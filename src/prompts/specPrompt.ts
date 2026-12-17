@@ -68,14 +68,13 @@ import { RULE_KEYS, SITE_PRESETS } from '../lib/sitePresets';
 import { BUILT_IN_KINDS, BUILT_IN_MAPPINGS, MAPPING_KIND_LABELS, MAX_MAPPING_LENGTH } from '../lib/twists';
 import { ADJECTIVES, ADVERBS, ENDINGS, NOUNS, PREPOSITIONS, VERBS, WORD_LENGTH_RANGE } from '../lib/words';
 import algorithmFlow from '../../docs/algorithm-flow.md?raw';
-import testTitles from '../lib/testTitles.json';
+import { code, table, testList } from './markdown';
 import { MAX_RULES_TEXT_LENGTH, parseRuleText, rulesTextLengthProblem } from '../lib/ruleText';
 
 /** How the paste box says a choice of kinds it keeps, and one it cannot: the parser's own words. */
 const CHOICE_EXAMPLE = parseRuleText('At least 3 of the following 4: uppercase, lowercase, numbers, symbols').understood[0]!;
 const CHOICE_UNKNOWN = parseRuleText('Use at least 3 of the following: uppercase letters, emoji, numbers').unsupported[0]!;
 
-const code = (s: string) => `\`${s}\``;
 /** A code span that may hold a backtick: fenced with two, padded so a backtick at either end reads. */
 const codeAny = (s: string) => (s.includes('`') ? `\`\` ${s} \`\`` : code(s));
 const list = (items: readonly string[]) => items.map((i) => `- ${i}`).join('\n');
@@ -117,14 +116,11 @@ function easeRules(): string {
   return `anywhere after the first letter ${shown(false).join(' ')}; at the end of the word only ${shown(true).join(' ')}`;
 }
 
-function rubricTable(mode: TypingMode): string {
-  const head = `| Criterion | Measures | Weight | ${LEVELS.slice(1).map((l) => `${l} from`).join(' | ')} |`;
-  const rule = `|${' --- |'.repeat(3 + LEVELS.length - 1)}`;
-  const rows = RUBRICS[mode].map(
-    (c) => `| ${c.name} | ${c.measures} | ${c.weight} | ${c.cutPoints.map((v) => c.format(v)).join(' | ')} |`,
+const rubricTable = (mode: TypingMode) =>
+  table(
+    ['Criterion', 'Measures', 'Weight', ...LEVELS.slice(1).map((l) => `${l} from`)],
+    RUBRICS[mode].map((c) => [c.name, c.measures, c.weight, ...c.cutPoints.map((v) => c.format(v))]),
   );
-  return [head, rule, ...rows].join('\n');
-}
 
 function requirementsTable(): string {
   const d = DEFAULT_REQUIREMENTS;
@@ -151,35 +147,32 @@ function requirementsTable(): string {
     ['easeSwaps', String(d.easeSwaps), 'Toggle "Ease awkward words with deliberate swaps" (section 7); on by default'],
     ['count', String(d.count), `${MIN_COUNT}-${MAX_COUNT} suggestions`],
   ];
-  return ['| Option | Default | Range / meaning |', '| --- | --- | --- |', ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
+  return table(['Option', 'Default', 'Range / meaning'], rows);
 }
 
 /** The options each typing mode fills in, one column per mode; an unused option is "—" with its reason in a footnote. */
 function profileTable(): string {
   const reasons: string[] = [];
   for (const m of TYPING_MODES) for (const u of unusedIn(m.id)) if (!reasons.includes(u.reason)) reasons.push(u.reason);
-  const head = `| Option | ${TYPING_MODES.map((m) => m.label).join(' | ')} |`;
-  const rule = `|${' --- |'.repeat(TYPING_MODES.length + 1)}`;
   const rows = PROFILE_KEYS.map((key) => {
     const cells = TYPING_MODES.map((m) => {
       const unused = MODE_PROFILES[m.id].unused.find((u) => u.key === key);
       return `${formatProfileValue(key, m.id)}${unused ? ` (${reasons.indexOf(unused.reason) + 1})` : ''}`;
     });
-    return `| ${PROFILE_LABELS[key]} | ${cells.join(' | ')} |`;
+    return [PROFILE_LABELS[key], ...cells];
   });
   const notes = reasons.map((r, i) => `(${i + 1}) ${r}`);
-  return [head, rule, ...rows, '', ...notes].join('\n');
+  return [table(['Option', ...TYPING_MODES.map((m) => m.label)], rows), '', ...notes].join('\n');
 }
 
 /** What each mode's options measure at the Typical site rules. */
 function measuresTable(): string {
   const { byMode, defaults } = MODE_MEASURES;
-  const head = '| Mode | Difficulty (own rubric) | Defaults scored in this mode | Bits | Memorability | Length |';
   const rows = TYPING_MODES.map((m) => {
     const r = byMode[m.id];
-    return `| ${m.label} | ${r.difficulty.toFixed(1)} | ${defaults[m.id].toFixed(1)} | ${r.bits.toFixed(1)} | ${r.memorability.toFixed(1)} | ${r.length.toFixed(1)} |`;
+    return [m.label, ...[r.difficulty, defaults[m.id], r.bits, r.memorability, r.length].map((n) => n.toFixed(1))];
   });
-  return [head, '| --- | --- | --- | --- | --- | --- |', ...rows].join('\n');
+  return table(['Mode', 'Difficulty (own rubric)', 'Defaults scored in this mode', 'Bits', 'Memorability', 'Length'], rows);
 }
 
 export function buildSpecPrompt(): string {
@@ -432,7 +425,7 @@ Vitest for units and components (jsdom), Playwright for the browser against the 
 
 Everything a test checks is part of this spec. Generated from the test files (${code('pnpm test:titles')}); a test fails if it is out of date. Indented lines are the tests inside a group.
 
-${testTitles.filter((f) => !f.file.startsWith('src/cli/')).map((f) => `**${f.file}**\n${f.titles.map((t) => (t.kind === 'group' ? `- ${t.title}` : `  - ${t.title}`)).join('\n')}`).join('\n\n')}
+${testList((file) => !file.startsWith('src/cli/'))}
 
 ## 18. Acceptance
 
