@@ -221,10 +221,8 @@ export function formatValue(f: FieldOf, value: unknown): string | number | boole
   switch (f.kind.type) {
     case 'separator':
       return SEPARATOR_NAMES.find((s) => s.value === value)?.name ?? String(value);
-    case 'strength': {
-      const preset = STRENGTH_NAMES.find((s) => s.bits === value);
-      return preset ? preset.name : (value as number);
-    }
+    case 'strength':
+      return STRENGTH_NAMES.find((s) => s.bits === value)?.name ?? (value as number);
     case 'target-length':
       return value === null ? 'none' : (value as number);
     default:

@@ -163,22 +163,16 @@ export function answersOf(model: ConfigModel): Answers {
   const a: Answers = {
     mode: model.typingMode ?? DEFAULT_TYPING_MODE,
     ...(model.appMode ? { appMode: model.appMode } : {}),
-    rules: {},
+    ...(model.site ? { site: model.site } : {}),
+    rules: { ...(model.site ? {} : rulesOf({ ...noAnswers(), site: DEFAULT_SITE })), ...model.rules },
     rulesAnswered: true,
+    optionsHow: model.options === 'preset' ? 'preset' : 'each',
     options: {},
     output: { ...model.output },
     sentence: { ...model.sentence },
     ...(model.swaps ? { swaps: model.swaps } : {}),
   };
-  if (model.site) {
-    a.site = model.site;
-    a.rules = { ...model.rules };
-  } else {
-    a.rules = { ...rulesOf({ ...a, rules: {}, site: DEFAULT_SITE }), ...model.rules };
-  }
-  if (model.options === 'preset') a.optionsHow = 'preset';
-  else {
-    a.optionsHow = 'each';
+  if (model.options !== 'preset') {
     a.loadedOptions = Object.keys(model.options);
     a.options = { ...valuesOf(fieldsIn('options'), presetReq(a)), ...model.options };
   }
