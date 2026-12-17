@@ -2114,6 +2114,18 @@
       },
       {
         "kind": "test",
+        "title": "names a grammar whose parts disagree: a clause twice, a joiner outside the alphabet, a priority on the number or twice, a number range out of order"
+      },
+      {
+        "kind": "test",
+        "title": "names a grammar with a slot it does not know, a pool of a word list words.json lacks, or a slot without a label"
+      },
+      {
+        "kind": "test",
+        "title": "names comfort shares that do not rise from the strictest comfort"
+      },
+      {
+        "kind": "test",
         "title": "names a part that is missing"
       }
     ]
@@ -4295,6 +4307,14 @@
       {
         "kind": "test",
         "title": "follow another layout: its keys, its rows of letters, its reaches and its typing figures"
+      },
+      {
+        "kind": "test",
+        "title": "follow another grammar: its clauses, joiner, number range, shares and vowels, and come back with the bundled one"
+      },
+      {
+        "kind": "test",
+        "title": "split a sentence into words of the installed alphabet"
       }
     ]
   },
@@ -5733,6 +5753,27 @@
       {
         "kind": "test",
         "title": "names the stretch and far Shift keys in keyboard order"
+      }
+    ]
+  },
+  {
+    "file": "src/lib/language.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "English's hooks"
+      },
+      {
+        "kind": "test",
+        "title": "type a word as two letters: its first letter and its last consonant"
+      },
+      {
+        "kind": "test",
+        "title": "keep the last letter of a word with no consonant after its first, and a word of two letters or fewer whole"
+      },
+      {
+        "kind": "test",
+        "title": "are the ones the installed language names, and read its vowels"
       }
     ]
   },

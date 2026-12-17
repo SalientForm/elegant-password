@@ -839,8 +839,8 @@ undone).
   `capitalise` and `lowerFirst` are in `text.ts`, which imports nothing,
   so the validator, the checks, the CLI and the prompts take them without
   drawing in the scorer (`readings.ts`, the other candidate, imports it);
-  the comfort levels in order are `COMFORTS` in `grammar.ts`, beside
-  `COMFORT_SHARE`.
+  the comfort levels in order are `comforts()` in `grammar.ts`, from the
+  catalogue's comfort shares (`shared/presets.json`).
 - **A figure, list or label the core defines is interpolated, never
   typed out** (2026-10-21): the web app's hints and the Scoring page read
   the class sizes, bands, key lists, speeds and preset and option labels
@@ -849,7 +849,7 @@ undone).
   code does. Which score or level is which colour is decided only in
   `readings.ts`; the stylesheet paints the bands. A value a front end
   states is a named constant that the module owning it uses in its own
-  code (2026-10-22, audit L18): the number's `NUMBER_RANGE` (`grammar.ts`),
+  code (2026-10-22, audit L18): the number's range (the catalogue's `grammar.json`),
   the word length (the catalogue's `words.json`, which the made-up nouns are cut to as
   well), `MAX_SENTENCE_DRAWS` (`generate.ts`; the engine draws again when
   fitting a new draw fails, eight sentences in all, the first included), `MAX_TARGET_DRAWS` (`generate.ts`;

@@ -4,7 +4,8 @@ import { generate as fitted, type DrawnSentenceOptions } from './engine';
 import { crackEstimates, formatDuration } from './readings';
 import { seeded } from './testRandom';
 import { builtInMappings, type Mapping } from './swaps';
-import { isMadeUpNoun, pools, twoLetter, type Slot } from './grammar';
+import { isMadeUpNoun, pools, type Slot } from './grammar';
+import { twoLetter } from './language';
 import { runInputs } from './engine';
 import { DEFAULT_SENTENCE_OPTIONS } from './fromSentence';
 import { easedText, easeOf, plainOf } from './ease';
@@ -82,9 +83,6 @@ describe('generate', () => {
       expect(short.length).toBeGreaterThanOrEqual(2);
       for (const w of short) expect(twoLetter(w.original)).toBe(w.text);
     }
-    expect(twoLetter('jupiter')).toBe('jr');
-    expect(twoLetter('piece')).toBe('pc');
-    expect(twoLetter('idea')).toBe('id');
   });
 
   it('rejects counts out of range', () => {

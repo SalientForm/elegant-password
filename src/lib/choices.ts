@@ -8,7 +8,8 @@
 
 import type { LengthTag } from './fluff';
 import type { ShrinkStyle } from './fromSentence';
-import { COMFORT_SHARE, type Comfort } from './grammar';
+import { bundled } from './catalog';
+import type { Comfort } from './grammar';
 import { autoSymbols, separatorBits, separatorsFor, type Requirements } from './generate';
 import { isFarShift, isPinkyStretch } from './keyboard';
 import type { SortOrder } from './pipeline';
@@ -30,6 +31,14 @@ export const APP_MODES: readonly { id: AppMode; label: string; hint: string }[] 
 export const DEFAULT_APP_MODE: AppMode = 'sentences';
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
+
+/**
+ * The bundled catalogue's comfort shares (presets.json), which the hints
+ * below name: the choices are built when this module loads, before startup
+ * installs a catalogue, until they come into the catalogue with the presets
+ * (EP-M2.1 phase 5).
+ */
+const COMFORT_SHARE = bundled().shared.presets.comfortShares;
 
 export const COMFORT_CHOICES: readonly Choice<Comfort>[] = [
   { value: 'strict', label: 'Strict', hint: `Only the easiest ${percent(COMFORT_SHARE.strict)} of words. Smoothest to type, a little longer.` },

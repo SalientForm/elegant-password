@@ -6,8 +6,8 @@ change wherever English or QWERTY is assumed. "Config" already means the user's 
 which say *which* preset or swap a user chose; the catalogue says what the presets and swaps *are*.
 
 The data moves in phase by phase (EP-M2.1, `docs/plans/2026-12-17-configuration-library-plan.md`). Today it holds the
-schema, the loader and the three parts: the language's words and lexicons, its swap sets and its common passwords,
-and the keyboard layout with its typing figures.
+schema, the loader and the three parts: the language's words and lexicons, its grammar, its swap sets and its common
+passwords, the keyboard layout with its typing figures, and the comfort shares.
 
 ## Parts
 
@@ -16,9 +16,15 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
 
 | Folder | Holds | Files today |
 | --- | --- | --- |
-| `shared/` | Data that is the same in every language: limits, presets, scoring tables, measures | `limits.json` (empty) |
+| `shared/` | Data that is the same in every language: limits, presets, scoring tables, measures | `limits.json` (empty), `presets.json` (below) |
 | `layouts/<id>/` | A keyboard layout | `layout.json`, `typing.json` (below) |
-| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `swaps.json`, `common-passwords.json` (below) |
+| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `grammar.json`, `swaps.json`, `common-passwords.json` (below) |
+
+### shared/
+
+- `presets.json`: the presets and the choices' values. Today `comfortShares`, the share of each word pool a typing
+  comfort keeps, easiest-to-type words first: `strict` 0.4, `balanced` 0.7, `relaxed` 1. The comforts are the
+  code's (a configuration names them); their shares rise from the strictest.
 
 ### layouts/us-qwerty/
 
@@ -48,9 +54,12 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
 ### languages/en/
 
 - `language.json`: what the core needs to know about the language itself:
-  - `locale` and `hooks` (which language hooks its algorithms use);
-  - `alphabet`, `vowels` (dropped from shortened words), `strengthVowels` (Strength's: `y` counts) and
-    `vowelStandIns` (`@!|`);
+  - `locale` and `hooks`, which language hooks its algorithms use (`src/lib/language.ts`: the English assumptions
+    that are algorithms, not data, such as the two-letter shape). The schema lists the hooks the code has
+    (`LANGUAGE_HOOKS`), so a language cannot name hooks that do not exist;
+  - `alphabet`, the letters a word is made of (with the digits: a sentence is split into words of them),
+    `vowels` (dropped from shortened words, and passed over by the two-letter shape), `strengthVowels`
+    (Strength's: `y` counts) and `vowelStandIns` (`@!|`);
   - `smallWords`, the first to become initials or be dropped;
   - `easeExcluded`, spellings a deliberate swap for typing ease must not make;
   - `numberWords` (a count as a sentence spells it, to twelve) and `scales` (large figures' words);
@@ -58,6 +67,24 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
   - `paddingSequences`, padding's memorable runs of digits by length (the first list one digit long, and so on);
   - `memorableDigitSets`, the runs Strength reads as one pick besides repeats and steps of one.
 - `words.json`: the sentence grammar's six word lists and `wordLength`, the 3-8 letters every word has.
+- `grammar.json`: the sentence grammar (`src/lib/grammar.ts` builds the templates and shapes from it). Every
+  sentence is a clause, or two joined by the joiner, with a number before one of its noun phrases or none:
+  - `clauses`, shortest first, each a complete sentence of word slots (`adj`, `noun`, `verb`, `adv`, `end`, `prep`);
+    the order is the order sentences are planned in;
+  - `joinedFirstClauseWords` (4): two clauses are joined only after a first clause that long, and any clause may
+    follow; `joiner` (`and`), the one word of the joiner's slot (`and`);
+  - `phraseStarts`, what a noun phrase follows (`null` for the sentence's start, then `verb`, `prep`, `and`), and
+    `numberPlacements`, the slots a number goes before when they start one (`adj`, `noun`): "7 sleepy otters";
+  - `numberRange` (2-99: plural nouns stay grammatical), the number when at most one digit is required, and
+    `maxDigits` (4), the most a number has (every number that long is built, so it is at most 6);
+  - `minPool` (12), the fewest words a comfort share cuts a pool to;
+  - `pools`, the word list each word slot draws from;
+  - `slotPriorities`: `small`, the slots whose initials glue onto the next word; `initial` and `shorthand`, the
+    order slots become capital initials and two-letter words in;
+  - `slotLabels`, each slot's name in the plan's breakdown and on the word chips (message ids from phase 7).
+
+  The slots themselves are the code's (`SLOTS` in `schema.ts`): the code places the number and the joiner, and types
+  each slot.
 - `swaps.json`: every kind of swap, as swap sets (below), and two short lists padding and closing draw on:
   `tagSymbols`, the symbols each length tag may start with (`total`: `%`, `$`, `#`; `factor`: `@`), and
   `endPreference`, the closing marks a sentence's plan prefers (`.`, `!`, `?`), each in order of preference.
@@ -127,7 +154,10 @@ ease swaps go to the rule listed first.
   - `loadCatalog(parts)` checks each part's files with its schema, then the files against each other, and returns the
     catalogue frozen. A language's words, small words and vowels must be spelled in its alphabet, each list word must
     be within `wordLength` and on its list once, `units` and `tens` must be rule number words, each padding run as
-    long as its place says, and each common password listed once. Its swap sets have ids once each, one `custom` set
+    long as its place says, and each common password listed once. Its grammar has each clause once, its joiner
+    spelled in its alphabet, its slot priorities each naming a slot once (never the number), and its number range
+    from 1, low to high, within `maxDigits`; the schema keeps its clauses to word slots and its pools to the lists of
+    `words.json`. The comfort shares rise from the strictest. Its swap sets have ids once each, one `custom` set
     with no rules and one `ease` set, every rule in the notation with `from` in the alphabet, positions on the ease
     set only, ease swaps to letters only, no capital in a `to`, and no built-in key in two sets. Its layout has each
     character on the board once and none of the rows' white space, as many shifted characters as base ones in each
@@ -136,8 +166,8 @@ ease swaps go to the rule listed first.
     for each row and the space bar. Across the parts, every swap's `to` is on the layout;
   - a failure throws a `CatalogError` naming each problem's file and path (`languages/en/language.json at locale`);
   - `bundled()` is the English catalogue, built once.
-- `load.test.ts`: the bundled catalogue passes; broken ones fail with their file and path, the swap sets' and the
-  layout's included.
+- `load.test.ts`: the bundled catalogue passes; broken ones fail with their file and path, the swap sets', the
+  layout's, the grammar's and the comfort shares' included.
 - `words.test.ts`: the English word lists hold only lowercase words of 3-8 letters, once each, and a broken list fails.
 
 ## How it is read
@@ -153,8 +183,9 @@ ease swaps go to the rule listed first.
   before startup installs anything. It goes through `derived`, which also rebuilds it when another catalogue is
   installed.
 - Until the presets come into the catalogue (phase 5), the preset tables built when their module loads read the
-  bundled layout's figures they name: the one-hand Shift reach in the typing modes' and rubric's words, the default
-  allowed symbols, and every symbol for the NIST preset and `tep`'s loosest answers.
+  bundled catalogue's figures they name: the one-hand Shift reach in the typing modes' and rubric's words, the
+  default allowed symbols, every symbol for the NIST preset and `tep`'s loosest answers, the comfort shares in the
+  comfort choices' hints, and `maxDigits` as `MAX_DIGITS`, the most digits a rule may require.
 
 ## Rules
 
@@ -171,4 +202,4 @@ ease swaps go to the rule listed first.
 Once the data has moved in: copy `languages/en/` (or `layouts/us-qwerty/`) to a folder of its own, translate or
 re-map every file, and load it with `loadCatalog` in place of the bundled part. The schema checks each file; the
 cross-checks in `load.ts` check the parts against each other. A language whose algorithms differ from English (the
-two-letter shape, the rules-text reader) needs hooks of its own in `src/lib/language.ts`, named by `hooks`.
+two-letter shape, the rules-text reader) needs hooks of its own in `src/lib/language.ts`, named by `hooks`, and their id in `schema.ts`'s `LANGUAGE_HOOKS`.

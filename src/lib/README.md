@@ -257,8 +257,11 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   place and finger, the pinky stretches and far Shift keys, the rows of letters walks and key rolls run along, typing
   cost (`typing.json`), and the one walk over a text's key moves
 - `ease.ts`: deliberate swaps for typing ease
-- `grammar.ts`: sentence templates, every shape a sentence is drawn in, and comfort-filtered pools of the
-  catalogue's word lists (`languages/en/words.json`)
+- `grammar.ts`: sentence templates and every shape a sentence is drawn in, from the catalogue's grammar
+  (`languages/en/grammar.json`: clauses, phrase starts, number placements and range, slot priorities and labels),
+  and comfort-filtered pools of its word lists (`words.json`), cut by the comfort shares (`shared/presets.json`)
+- `language.ts`: the language hooks, the English assumptions that are algorithms rather than data (the two-letter
+  shape), one object per hooks id the catalogue's language names
 - `lengthModel.ts`: exact counting and uniform sampling under length limits
 - `generate.ts`: drawing a sentence: plan selection, exact counting of the draw
 - `validation.ts`: the shape of a site's requirements and the plain types they are written with, the defaults and
@@ -286,6 +289,7 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 - `explain.ts`: the card's "Why?" sentences, shared with `tep g --explain`
 - `zxcvbnReading.ts`: the zxcvbn library's crack time read as one of four words
 - `cache.ts`: the one memo (per object) and the one capped cache (per text) the modules share
-- `random.ts`, `text.ts`, `typingTest.ts`, `fluff.ts`: randomness, text helpers, the typing test's maths, padding
+- `random.ts`, `text.ts`, `typingTest.ts`, `fluff.ts`: randomness, text helpers (a sentence split into words of the
+  language's alphabet and digits, vowels dropped), the typing test's maths, padding
 - `devStats.ts`, `testRandom.ts`: measurement and seeded randomness for the tests and `pnpm stats`
 - `index.ts`, `config/`, `zxcvbnEntry.ts`: the library's entry (its whole API) and its config format

@@ -1,0 +1,42 @@
+{
+  "clauses": [
+    ["noun", "verb", "noun"],
+    ["adj", "noun", "verb", "noun"],
+    ["adj", "noun", "verb", "adj", "noun"],
+    ["adj", "noun", "adv", "verb", "adj", "noun"],
+    ["adj", "noun", "adv", "verb", "adj", "noun", "end"],
+    ["adj", "noun", "adv", "verb", "adj", "noun", "prep", "noun"],
+    ["adj", "noun", "adv", "verb", "adj", "noun", "prep", "adj", "noun"],
+    ["adj", "noun", "adv", "verb", "adj", "noun", "prep", "adj", "noun", "end"]
+  ],
+  "joinedFirstClauseWords": 4,
+  "joiner": "and",
+  "phraseStarts": [null, "verb", "prep", "and"],
+  "numberPlacements": ["adj", "noun"],
+  "numberRange": { "min": 2, "max": 99 },
+  "maxDigits": 4,
+  "minPool": 12,
+  "pools": {
+    "adj": "adjectives",
+    "noun": "nouns",
+    "verb": "verbs",
+    "adv": "adverbs",
+    "end": "endings",
+    "prep": "prepositions"
+  },
+  "slotPriorities": {
+    "small": ["prep", "and"],
+    "initial": ["prep", "and", "adv", "end", "verb", "adj", "noun"],
+    "shorthand": ["adv", "adj", "noun", "verb", "end"]
+  },
+  "slotLabels": {
+    "num": "number",
+    "adj": "adjective",
+    "noun": "noun",
+    "verb": "verb",
+    "adv": "adverb",
+    "end": "ending",
+    "prep": "preposition",
+    "and": "joiner"
+  }
+}

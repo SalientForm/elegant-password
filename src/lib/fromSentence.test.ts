@@ -11,7 +11,8 @@ import { builtInMappings, type Mapping } from './swaps';
 import { dropVowels, MAX_HINT_LENGTH, normalizeSentence, trimInterior } from './text';
 import { catalog } from './catalog';
 import { MAX_LENGTH, MAX_MADE_HINT_LENGTH } from './validation';
-import { isMadeUpNoun, madeUpNouns, twoLetter, type Slot } from './grammar';
+import { isMadeUpNoun, madeUpNouns, type Slot } from './grammar';
+import { twoLetter } from './language';
 
 // The scorers and the twist step are spied on, calling through, so the budget tests below can count them.
 vi.mock('./score', { spy: true });

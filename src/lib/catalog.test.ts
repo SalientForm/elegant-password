@@ -6,10 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bundled, BUNDLED_PARTS, catalog, derived, loadCatalog, useCatalog, type Catalog } from './catalog';
 import { commonPasswordCount, commonRank } from './common';
 import { easedText } from './ease';
-import { isListWord, isMadeUpNoun, keyRolls, madeUpNouns, pools } from './grammar';
+import { comforts, isListWord, isMadeUpNoun, keyRolls, madeUpNouns, pools, shapes, templates } from './grammar';
 import { isFarShift, letterRows, lookupKey, rollRows } from './keyboard';
 import { rawBits } from './strength';
-import { smallWords } from './text';
+import { twoLetter } from './language';
+import { normalizeSentence, smallWords } from './text';
 
 const { files } = BUNDLED_PARTS.language;
 
@@ -130,5 +131,50 @@ describe('the core\'s tables from the catalogue', () => {
     expect(lookupKey('q')!.key.y).toBe(1);
     expect(keyRolls()).toContain('qwe');
     expect(rawBits('1234')).toBe(bits);
+  });
+
+  it('follow another grammar: its clauses, joiner, number range, shares and vowels, and come back with the bundled one', () => {
+    const grammar = files.grammar as Catalog['language']['grammar'];
+    const bare = templates().length;
+    const drawn = shapes().length;
+    const noun = pools('relaxed').noun.length;
+    const changed = loadCatalog({
+      ...BUNDLED_PARTS,
+      shared: { folder: 'shared', files: { ...BUNDLED_PARTS.shared.files, presets: { comfortShares: { strict: 0.2, balanced: 0.5, relaxed: 1 } } } },
+      language: {
+        folder: 'languages/xx',
+        files: {
+          ...files,
+          // The shortest clause gone, the joiner "und", numbers 3-9, and "y" a vowel.
+          grammar: { ...grammar, clauses: grammar.clauses.slice(1), joiner: 'und', numberRange: { min: 3, max: 9 } },
+          language: { ...(files.language as object), vowels: 'aeiouy', alphabet: 'abcdefghijklmnopqrstuvwxyz' },
+        },
+      },
+    });
+    useCatalog(changed);
+    // Seven clauses alone, then each of the seven joined to every one: 7 + 7 * 7.
+    expect(templates()).toHaveLength(7 + 7 * 7);
+    expect(templates()[0]!.slots).toEqual(['adj', 'noun', 'verb', 'noun']);
+    expect(shapes().every(({ slots }) => String(slots) !== 'noun,verb,noun')).toBe(true);
+    expect(pools('relaxed').and).toEqual(['und']);
+    expect(pools('relaxed').num).toEqual(['3', '4', '5', '6', '7', '8', '9']);
+    expect(pools('strict').noun).toHaveLength(Math.round(noun * 0.2));
+    expect(comforts()).toEqual(['strict', 'balanced', 'relaxed']);
+    expect(twoLetter('gently')).toBe('gl'); // y is a vowel here
+    expect(easedText('wise')).toBe('wyse');
+
+    useCatalog(bundled());
+    expect(templates()).toHaveLength(bare);
+    expect(shapes()).toHaveLength(drawn);
+    expect(templates()[0]!.slots).toEqual(['noun', 'verb', 'noun']);
+    expect(pools('relaxed').and).toEqual(['and']);
+    expect(pools('strict').noun).toHaveLength(Math.round(noun * 0.4));
+    expect(twoLetter('gently')).toBe('gy');
+  });
+
+  it('split a sentence into words of the installed alphabet', () => {
+    expect(normalizeSentence('Die Straße, 3 Mal')).toEqual(['die', 'stra', 'e', '3', 'mal']);
+    useCatalog(modified({ alphabet: 'abcdefghijklmnopqrstuvwxyzß' }));
+    expect(normalizeSentence('Die Straße, 3 Mal')).toEqual(['die', 'straße', '3', 'mal']);
   });
 });

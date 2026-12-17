@@ -32,18 +32,7 @@ import {
 } from '../lib/generate';
 import { catalog } from '../lib/catalog';
 import { commonPasswordCount } from '../lib/common';
-import {
-  CLAUSES,
-  COMFORT_SHARE,
-  INITIAL_PRIORITY,
-  keyRolls,
-  madeUpNouns,
-  MIN_POOL,
-  NUMBER_RANGE,
-  SHORTHAND_PRIORITY,
-  SLOT_LABELS,
-  SMALL_SLOTS,
-} from '../lib/grammar';
+import { comfortShares, keyRolls, madeUpNouns } from '../lib/grammar';
 import { formatProfileValue, MODE_MEASURES, MODE_PROFILES, PROFILE_KEYS, PROFILE_LABELS, unusedIn } from '../lib/modeProfiles';
 import { MEMORABILITY, MEMORABILITY_BANDS, STRENGTH_BANDS, twistsToTry } from '../lib/score';
 import { andList, ATTACK_SCENARIOS, STRENGTH_WORDS } from '../lib/readings';
@@ -131,7 +120,7 @@ function requirementsTable(): string {
     ['includeNumber', String(d.includeNumber), 'Include a number even when digits are not required (ticked and disabled while digits are)'],
     ['targetBits', String(d.targetBits), `Presets: ${STRENGTH_PRESETS.map((p) => `${p.label} ${p.bits}`).join(', ')}; or custom (0-${MAX_TARGET_BITS}). Minimal is a target, not a strength: the badge reads ${STRENGTH_WORDS.low} (red) below ${STRENGTH_BANDS.yellow}`],
     ['shortest', String(d.shortest), 'Toggle "Shortest that meets the target": each shape\'s length window is cut to the fewest characters at which its count reaches 2^targetBits (section 6), and fitting types any sentence, drawn or the user\'s own, as short as it can while its bits still reach the target (section 8, step 7a)'],
-    ['comfort', d.comfort, `strict / balanced / relaxed (keeps ${Object.values(COMFORT_SHARE).map((s) => `${s * 100}%`).join(' / ')} of each word pool)`],
+    ['comfort', d.comfort, `strict / balanced / relaxed (keeps ${Object.values(comfortShares()).map((s) => `${s * 100}%`).join(' / ')} of each word pool)`],
     ['twists ("Minimum swaps")', String(d.twists), `0-${MAX_TWISTS} random swaps or misspellings per password, applied whenever the letters allow`],
     ['initials', String(d.initials), `0-${MAX_INITIALS} words typed as one capital letter`],
     ['shorthand', String(d.shorthand), `0-${MAX_SHORTHAND} words typed as first letter + last consonant`],
@@ -171,7 +160,7 @@ function measuresTable(): string {
 }
 
 export function buildSpecPrompt(): string {
-  const { language, words } = catalog().language;
+  const { language, words, grammar } = catalog().language;
   const { layout, typing } = catalog().layout;
   const cost = typing.cost;
   const seconds = typing.seconds;
@@ -248,17 +237,17 @@ ${requirementsTable()}
 ### Word pools
 ${list(pools.map(([name, n]) => `${n} ${name}`))}
 - Lowercase a-z, ${words.wordLength.min}-${words.wordLength.max} letters, common, no duplicates; a joiner pool of only ${code('and')}.
-- **Typing comfort** ranks each pool (words and numbers) by mean transition cost (of each word as typed with its deliberate swap when easeSwaps is on, section 7; the pools keep the words as written and the same sizes) and keeps the easiest share (${Object.entries(COMFORT_SHARE).map(([k, v]) => `${k} ${v * 100}%`).join(', ')}), never fewer than ${MIN_POOL}.
+- **Typing comfort** ranks each pool (words and numbers) by mean transition cost (of each word as typed with its deliberate swap when easeSwaps is on, section 7; the pools keep the words as written and the same sizes) and keeps the easiest share (${Object.entries(comfortShares()).map(([k, v]) => `${k} ${v * 100}%`).join(', ')}), never fewer than ${grammar.minPool}.
 - **Made-up nouns**: ${keyRolls().length} key rolls (2-4 contiguous letters along one row under one hand, either direction: ${code('ert')}, ${code('dfg')}, ${code('lkj')}); a made-up noun is one roll or two joined (${code('ertdfg')}), ${words.wordLength.min}-${words.wordLength.max} letters, all lowercase or ALL CAPS: ${madeUp.toLocaleString('en')} words, about ${Math.log2(madeUp).toFixed(1)} bits each, filling the first N noun slots.
 
 ### Sentence templates
 Clauses, shortest first:
-${list(CLAUSES.map((c) => c.map((s) => SLOT_LABELS[s]).join(' ')))}
+${list(grammar.clauses.map((c) => c.map((s) => grammar.slotLabels[s]).join(' ')))}
 
 Plus every "clause + ${code('and')} + clause" whose first clause has at least 4 words.
 
 ### Number
-- ${NUMBER_RANGE.min}-${NUMBER_RANGE.max} (plural nouns stay grammatical); for N required digits, every N-digit number; comfort-filtered like words.
+- ${grammar.numberRange.min}-${grammar.numberRange.max} (plural nouns stay grammatical); for N required digits, every N-digit number; comfort-filtered like words.
 - Placed before a randomly chosen noun phrase (sentence start, after the verb, after a preposition, after "and"); each placement is a variant and the position is counted as bits.
 
 ### Exact entropy and sampling
@@ -274,9 +263,9 @@ Plus every "clause + ${code('and')} + clause" whose first clause has at least 4 
 - **Symbols**: symbol separators count toward minSymbols; the shortfall is a closing symbol drawn at random for each password from the comfortable allowed symbols other than the separator (all allowed ones if every one is a stretch or out of reach), so a batch does not all end in the same mark, repeated as many times as needed; it adds no counted bits. The plan's own closing mark, used for overhead and warnings, prefers ${endPreference().map(code).join(' ')}. Shapes whose separators fall short with no other symbol for closing marks are skipped, so a longer sentence can meet the rule with separators alone; only when no shape can does the error name the separator.
 - **Edges**: the last step of making any password strips leading and trailing spaces and separator characters: ${code(';test;')} with ${code(';')} becomes ${code('test')}.
 - **Uppercase**: capital initials and ALL-CAPS made-up nouns count first; then for 1, capitalise the first letter of the first ordinary word, like a sentence (the start types fastest), for every sentence, chosen before the swaps, which keep its first character a letter, so the capital is always a word's first character; for more, whole ordinary words in capitals from the start until met. With Keep Shift within reach on, words whose first lowercase letter capitalises within reach (not ${farShiftLetters().join(' ')}) come first, so the capital lands on one of them whenever the sentence has one, and a warning says when it has none. The choice of word is not counted as bits. Made-up nouns are never recased.
-- **Capital initials**: fitting turns N random words into one capital letter (§8 step 2). The plan counts them by fixed priority ${INITIAL_PRIORITY.map((s) => SLOT_LABELS[s]).join(' > ')}, skipping made-up nouns, each slot's pool becoming its distinct initials, so the sentence is drawn long enough for them.
-- **Two-letter words**: fitting types N random words of four or more letters, never small words or initials, as first letter + last consonant (${code('gently → gy')}; §8 step 2), the hint keeping the word. The plan counts them by priority ${SHORTHAND_PRIORITY.map((s) => SLOT_LABELS[s]).join(' > ')}, each slot's pool becoming its distinct pairs.
-- **Glue**: the number and small-word initials (${SMALL_SLOTS.map((s) => SLOT_LABELS[s]).join(', ')}) attach to the next word without a separator.
+- **Capital initials**: fitting turns N random words into one capital letter (§8 step 2). The plan counts them by fixed priority ${grammar.slotPriorities.initial.map((s) => grammar.slotLabels[s]).join(' > ')}, skipping made-up nouns, each slot's pool becoming its distinct initials, so the sentence is drawn long enough for them.
+- **Two-letter words**: fitting types N random words of four or more letters, never small words or initials, as first letter + last consonant (${code('gently → gy')}; §8 step 2), the hint keeping the word. The plan counts them by priority ${grammar.slotPriorities.shorthand.map((s) => grammar.slotLabels[s]).join(' > ')}, each slot's pool becoming its distinct pairs.
+- **Glue**: the number and small-word initials (${grammar.slotPriorities.small.map((s) => grammar.slotLabels[s]).join(', ')}) attach to the next word without a separator.
 - **Warnings** (above the cards): the target is out of reach within the length limits (what to relax); swaps are on but every enabled mapping is unusable (naming the pinky rule or Shift reach when they are why); every allowed symbol is a pinky stretch, or out of one hand's reach, (the closing mark used); Automatic found no separator and there is no glue, so words run together (never when the user chose None); no drawn sentence fits the rules, so the nearest was drawn and fitted (said again while that sentence is kept, with the same plan, which never claims a target it misses); no password in the batch reaches the target though the plan does (after ${MAX_TARGET_DRAWS} sentences drawn in all, the first included, for a new draw), or from the user's own sentence (the figure to one decimal, or more where one would round up to the target: "39.97"; what to change: the fitting options, the rules when the nearest was drawn, a longer sentence for the user's own; a card below the target is marked on its own bits figure); no word starts with a letter one hand can capitalise while holding Shift; some passwords got fewer swaps than the minimum.
 
 ## 7. Swaps (twists)

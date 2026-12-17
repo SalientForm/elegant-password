@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { COMFORT_CHOICES, comfortLabel, isSymbolSeparator, SEPARATOR_KINDS, separatorChoices, separatorNote, SORT_CHOICES } from './choices';
 import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
-import { COMFORT_SHARE } from './grammar';
+import { comforts } from './grammar';
 import { SORT_ORDERS } from './pipeline';
 
 const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, ...over });
 
 describe('choice lists', () => {
   it('cover every comfort level and every order, in the order the form shows them', () => {
-    expect(COMFORT_CHOICES.map((c) => c.value)).toEqual(Object.keys(COMFORT_SHARE));
+    expect(COMFORT_CHOICES.map((c) => c.value)).toEqual(comforts());
     expect(SORT_CHOICES.map((c) => c.value).sort()).toEqual([...SORT_ORDERS].sort());
     expect(comfortLabel('balanced')).toBe('Balanced');
   });

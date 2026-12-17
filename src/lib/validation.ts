@@ -12,7 +12,7 @@
 
 import { bundled } from './catalog';
 import { commonPasswordCount, commonPasswordProblem, commonRank } from './common';
-import { COMFORTS, MAX_DIGITS, type Comfort } from './grammar';
+import { comforts, type Comfort } from './grammar';
 import { lookupKey } from './keyboard';
 import { capitalise, MAX_HINT_LENGTH, plural, wordList } from './text';
 
@@ -54,7 +54,13 @@ export const MAX_SHORTHAND = 3;
 export const MAX_MADE_UP = 3;
 export const MAX_UPPERCASE = 8;
 export const MAX_LOWERCASE = 8;
-export { MAX_DIGITS };
+/**
+ * The most digits a rule may require: the most a number the tool draws has
+ * (grammar.json's maxDigits). The bundled language's, as the limits below
+ * are built when this module loads, until the limits come into the
+ * catalogue (EP-M2.1 phase 5).
+ */
+export const MAX_DIGITS = bundled().language.grammar.maxDigits;
 export const MAX_SYMBOLS = 8;
 
 /** Every requirement: its default, and how it is named in messages. */
@@ -253,7 +259,7 @@ export function ruleProblems(req: Requirements): RuleProblem[] {
   if (!(typeof req.targetBits === 'number' && req.targetBits >= 0 && req.targetBits <= MAX_TARGET_BITS)) {
     add('range', `The ${FIELD_LABELS.targetBits} must be from 0 to ${MAX_TARGET_BITS} bits.`, 'targetBits');
   }
-  if (!COMFORTS.includes(req.comfort)) add('range', `${capitalise(FIELD_LABELS.comfort)} must be ${wordList(COMFORTS)}.`, 'comfort');
+  if (!comforts().includes(req.comfort)) add('range', `${capitalise(FIELD_LABELS.comfort)} must be ${wordList(comforts())}.`, 'comfort');
 
   // Style.
   if (typeof req.separator !== 'string') add('separator-invalid', `The ${FIELD_LABELS.separator} must be text.`, 'separator');

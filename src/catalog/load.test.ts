@@ -4,10 +4,12 @@
 
 import { describe, expect, it } from 'vitest';
 import commonPasswords from './languages/en/common-passwords.json';
+import grammar from './languages/en/grammar.json';
 import language from './languages/en/language.json';
 import swaps from './languages/en/swaps.json';
 import layout from './layouts/us-qwerty/layout.json';
 import typing from './layouts/us-qwerty/typing.json';
+import presets from './shared/presets.json';
 import { bundled, BUNDLED_PARTS, CatalogError, loadCatalog, type CatalogParts } from './load';
 
 /** The bundled parts with one file's contents replaced. */
@@ -70,7 +72,10 @@ describe('a catalogue that fails its check', () => {
   });
 
   it('names a file that is missing, and a file it does not know', () => {
-    expect(failure({ ...BUNDLED_PARTS, shared: { folder: 'shared', files: {} } }).problems).toEqual([{ file: 'shared/limits.json', path: '', message: 'the file is missing' }]);
+    expect(failure({ ...BUNDLED_PARTS, shared: { folder: 'shared', files: {} } }).problems).toEqual([
+      { file: 'shared/limits.json', path: '', message: 'the file is missing' },
+      { file: 'shared/presets.json', path: '', message: 'the file is missing' },
+    ]);
     expect(failure(withFile('shared', 'limts', {})).problems).toEqual([{ file: 'shared/limts.json', path: '', message: 'a file the catalogue does not know' }]);
   });
 
@@ -190,6 +195,45 @@ describe('a catalogue that fails its check', () => {
     const [symbol, ...rest] = swaps.sets;
     const e = failure(withFile('language', 'swaps', { ...swaps, sets: [{ ...symbol!, rules: `${symbol!.rules} e>€` }, ...rest] }));
     expect(e.problems).toEqual([{ file: 'languages/en/swaps.json', path: 'sets[0].rules', message: '"e>€" swaps to "€", which layouts/us-qwerty has no key for' }]);
+  });
+
+  it('names a grammar whose parts disagree: a clause twice, a joiner outside the alphabet, a priority on the number or twice, a number range out of order', () => {
+    const e = failure(
+      withFile('language', 'grammar', {
+        ...grammar,
+        clauses: [...grammar.clauses, grammar.clauses[0]],
+        joiner: 'und!',
+        slotPriorities: { ...grammar.slotPriorities, small: ['prep', 'num'], initial: ['prep', 'adv', 'prep'] },
+        numberRange: { min: 0, max: 99999 },
+      }),
+    );
+    expect(e.problems.map((p) => `${p.path}: ${p.message}`)).toEqual([
+      'clauses[8]: the clause is listed twice',
+      'joiner: "und!" is not spelled in the alphabet',
+      'slotPriorities.small[1]: the number is no word: it takes no priority',
+      'slotPriorities.initial[2]: "prep" is listed twice',
+      'numberRange.min: a number starts at 1: it never starts with 0',
+      'numberRange.max: 99999 has more than maxDigits (4) digits',
+    ]);
+    expect(e.file).toBe('languages/en/grammar.json');
+    expect(failure(withFile('language', 'grammar', { ...grammar, numberRange: { min: 50, max: 9 } })).problems.map((p) => p.message)).toEqual(['the lowest, 50, is above the highest, 9']);
+  });
+
+  it('names a grammar with a slot it does not know, a pool of a word list words.json lacks, or a slot without a label', () => {
+    const { and: _, ...labels } = grammar.slotLabels;
+    const e = failure(withFile('language', 'grammar', { ...grammar, clauses: [['noun', 'verb', 'num']], pools: { ...grammar.pools, adv: 'adverbials' }, slotLabels: labels }));
+    expect(e.problems.map((p) => [p.file, p.path])).toEqual([
+      ['languages/en/grammar.json', 'clauses[0][2]'],
+      ['languages/en/grammar.json', 'pools.adv'],
+      ['languages/en/grammar.json', 'slotLabels.and'],
+    ]);
+    expect(failure(withFile('language', 'grammar', { ...grammar, maxDigits: 9 })).problems[0]).toMatchObject({ path: 'maxDigits' });
+  });
+
+  it('names comfort shares that do not rise from the strictest comfort', () => {
+    const e = failure(withFile('shared', 'presets', { ...presets, comfortShares: { strict: 0.7, balanced: 0.7, relaxed: 1 } }));
+    expect(e.problems).toEqual([{ file: 'shared/presets.json', path: 'comfortShares.balanced', message: '0.7 is not above the stricter comfort\'s 0.7: each comfort keeps more words than the one before' }]);
+    expect(failure(withFile('shared', 'presets', { ...presets, comfortShares: { ...presets.comfortShares, relaxed: 1.5 } })).problems[0]).toMatchObject({ path: 'comfortShares.relaxed' });
   });
 
   it('names a part that is missing', () => {

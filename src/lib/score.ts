@@ -49,21 +49,9 @@
 import { Capped, memo } from './cache';
 import { derived } from './catalog';
 import { scoreDifficulty, type Difficulty } from './difficulty';
-import {
-  COMFORTS,
-  initialsOf,
-  isListWord,
-  isMadeUpNoun,
-  madeUpNouns,
-  MAX_DIGITS,
-  pools,
-  SHAPES,
-  twoLetter,
-  twoLettersOf,
-  type Comfort,
-  type Slot,
-} from './grammar';
+import { comforts, grammar, initialsOf, isListWord, isMadeUpNoun, madeUpNouns, pools, shapes, twoLettersOf, type Comfort, type Slot } from './grammar';
 import { typingProfile, type TypingProfile } from './keyboard';
+import { twoLetter } from './language';
 import { easedText, clearEaseCache } from './ease';
 import { BITS_PER_ENGLISH_LETTER, collapseRuns, isMemorableDigits, MEMORABLE_DIGITS_CHOICES } from './strength';
 import { dropVowels, normalizeSentence, smallWords, trimInterior } from './text';
@@ -164,7 +152,6 @@ export interface ColdScore {
 export const MAX_TWISTS_PER_WORD = 3;
 /** Fewer for long words: enumerating spellings grows combinatorially with length (a 34-letter word with three swaps took seconds). */
 export const twistsToTry = (length: number) => (length <= 10 ? MAX_TWISTS_PER_WORD : length <= 16 ? 2 : 1);
-const POOL_SLOTS: readonly Exclude<Slot, 'num' | 'and'>[] = ['adj', 'noun', 'verb', 'adv', 'end', 'prep'];
 
 /** The most characters one built-in swap takes off a word ("four" -> "4"). */
 const mostASwapShortens = () => derived('score.mostASwapShortens', () => Math.max(...builtInMappings().map((m) => m.from.length - m.to.length)));
@@ -468,15 +455,19 @@ function align(password: string, words: readonly string[]): { scored: ScoredWord
 
 const setOf = memo((pool: readonly string[]) => new Set(pool));
 
+/** The slots a word list fills, in the grammar's order (grammar.json's pools). */
+const poolSlots = () => derived('score.poolSlots', (c) => Object.keys(c.language.grammar.pools) as Exclude<Slot, 'num' | 'and'>[]);
+
 /** The tool's full word lists that hold a word, by part of speech. */
-const listSlots = (word: string) => POOL_SLOTS.filter((slot) => isListWord(slot, word));
+const listSlots = (word: string) => poolSlots().filter((slot) => isListWord(slot, word));
 
 /** Parts of speech a hint word could fill, from the full word lists. */
 function slotsFor(word: string): Slot[] {
   // A number of more digits than the tool ever draws is not the tool's: it fills no slot, so the hint is none of the
   // tool's sentences, and no pool of every number that long is built to look for it.
-  if (/^[0-9]+$/.test(word)) return word.length <= MAX_DIGITS ? ['num'] : [];
-  if (word === 'and') return ['and'];
+  const { maxDigits, joiner } = grammar();
+  if (/^[0-9]+$/.test(word)) return word.length <= maxDigits ? ['num'] : [];
+  if (word === joiner) return ['and'];
   if (isMadeUpNoun(word)) return ['noun'];
   return listSlots(word);
 }
@@ -503,7 +494,7 @@ function matchTemplate(words: readonly string[], scored: readonly ScoredWord[]):
   if (options.some((o) => o.length === 0)) return undefined;
   let best: Match | undefined;
   // A hint with a number fits only shapes with a number placed, and one without only the bare templates: a number fills no other slot.
-  for (const { slots, placements } of SHAPES) {
+  for (const { slots, placements } of shapes()) {
     if (slots.length !== words.length || !slots.every((slot, i) => options[i]!.includes(slot))) continue;
     for (const eased of EASE_FAMILIES) {
       const match = measureMatch(words, scored, slots, placements, eased);
@@ -517,15 +508,16 @@ function measureMatch(words: readonly string[], scored: readonly ScoredWord[], s
   // The pool word i was drawn from at a comfort level; a number's holds the numbers of as many digits.
   const poolOf = (i: number, comfort: Comfort) => pools(comfort, slots[i] === 'num' ? words[i]!.length : 1, eased)[slots[i]!];
   // The most restrictive comfort level whose pools contain every word.
+  const levels = comforts();
   let level = 0;
   for (let i = 0; i < words.length; i++) {
     const word = words[i]!;
     if (slots[i] === 'and' || isMadeUpNoun(word)) continue;
-    const found = COMFORTS.findIndex((c, j) => j >= level && setOf(poolOf(i, c)).has(word));
+    const found = levels.findIndex((c, j) => j >= level && setOf(poolOf(i, c)).has(word));
     if (found < 0) return undefined;
     level = found;
   }
-  const comfort = COMFORTS[level]!;
+  const comfort = levels[level]!;
   const sizes = words.map((word, i) => {
     if (slots[i] === 'and') return 1;
     if (isMadeUpNoun(word)) return madeUpNouns().length;

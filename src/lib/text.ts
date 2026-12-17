@@ -1,8 +1,8 @@
 // Word-level text helpers shared by fitting and the cold scorer, and
 // the small wording helpers every module that writes a sentence uses (a
 // count and its noun, a first letter up or down). They import nothing but
-// the catalogue's accessor (the small words and the vowels are the
-// language's), so the scorer never depends on the generator, and any
+// the catalogue's accessor (the small words, the alphabet and the vowels
+// are the language's), so the scorer never depends on the generator, and any
 // module, either front end's included, can take a helper without drawing in
 // more.
 
@@ -40,14 +40,28 @@ export function sentenceProblem(sentence: string): string | undefined {
 /** The language's small words (language.json): these become capital initials and are the first to be dropped. */
 export const smallWords = (): ReadonlySet<string> => derived('text.smallWords', (c) => new Set(c.language.language.smallWords));
 
-/** Lowercase a-z and 0-9 words: accents stripped, apostrophes removed, everything else is a separator. */
+/** Letters written into a regular expression's character class: each escaped where the class would read it as syntax. */
+const inClass = (letters: string) => letters.replace(/[\\\]^-]/g, '\\$&');
+
+/**
+ * What a word is made of, as regular expressions: a run of anything else
+ * (`between`, which splits words apart) and a text of nothing else (`only`).
+ * A word is the language's letters (language.json's alphabet) and digits.
+ */
+const wordChars = () =>
+  derived('text.wordChars', (c) => {
+    const kept = `${inClass(c.language.language.alphabet)}0-9`;
+    return { between: new RegExp(`[^${kept}]+`), only: new RegExp(`^[${kept}]+$`) };
+  });
+
+/** Lowercase words of the language's letters and 0-9: accents stripped, apostrophes removed, everything else is a separator. */
 export function normalizeSentence(sentence: string): string[] {
   return sentence
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/['’]/g, '')
-    .split(/[^a-z0-9]+/)
+    .split(wordChars().between)
     .filter(Boolean);
 }
 
@@ -61,10 +75,11 @@ export function wordSpans(sentence: string): [number, number][] {
   const spans: [number, number][] = [];
   let start = -1;
   let end = -1;
+  const { only } = wordChars();
   for (let i = 0; i < sentence.length; i++) {
     const c = sentence[i]!.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     if (c === '' || c === "'" || c === '’') continue;
-    if (/^[a-z0-9]+$/.test(c)) {
+    if (only.test(c)) {
       if (start < 0) start = i;
       end = i + 1;
     } else if (start >= 0) {
@@ -77,7 +92,7 @@ export function wordSpans(sentence: string): [number, number][] {
 }
 
 /** Any of the language's vowels (language.json), everywhere in a text. */
-export const vowelsPattern = (): RegExp => derived('text.vowels', (c) => new RegExp(`[${c.language.language.vowels}]`, 'g'));
+export const vowelsPattern = (): RegExp => derived('text.vowels', (c) => new RegExp(`[${inClass(c.language.language.vowels)}]`, 'g'));
 
 /** "sweets" -> "swts": keep the first letter, drop the vowels after it. */
 export function dropVowels(word: string): string {

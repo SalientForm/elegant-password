@@ -25,7 +25,7 @@ describe('tep and its catalogue', () => {
     const io = fakeIo();
     expect(await main(['g'], io, broken)).toBe(EXIT.config);
     expect(io.out()).toBe('');
-    expect(io.err()).toMatch(/^tep g: error: tep's configuration library is not valid, so tep cannot start\.\n {2}languages\/en\/language\.json at hooks: an id is lowercase letters and digits joined by hyphens\n {2}This is a bug in tep: please report it at https:\/\/github\.com\/SalientForm\/elegant-password\/issues\.\n$/);
+    expect(io.err()).toMatch(/^tep g: error: tep's configuration library is not valid, so tep cannot start\.\n {2}languages\/en\/language\.json at hooks: hooks the code does not have: the language hooks are en\n {2}This is a bug in tep: please report it at https:\/\/github\.com\/SalientForm\/elegant-password\/issues\.\n$/);
     expect(catalog()).toBe(bundled()); // the catalogue installed before stays
   });
 

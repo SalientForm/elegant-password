@@ -87,7 +87,8 @@ import {
   type Suggestion,
   type WordRole,
 } from './generate';
-import { isListWord, isMadeUpNoun, madeUpNouns, pools, twoLetter } from './grammar';
+import { isListWord, isMadeUpNoun, madeUpNouns, pools } from './grammar';
+import { twoLetter } from './language';
 import { farShiftLetters, isFarShift } from './keyboard';
 import { cryptoRandom, everyOutcome, randomInt, type RandomSource } from './random';
 import { scoreCold } from './score';

@@ -5,13 +5,15 @@
 // catalogue this folder holds, built once.
 
 import commonPasswords from './languages/en/common-passwords.json';
+import grammar from './languages/en/grammar.json';
 import language from './languages/en/language.json';
 import words from './languages/en/words.json';
 import layout from './layouts/us-qwerty/layout.json';
 import typing from './layouts/us-qwerty/typing.json';
 import swaps from './languages/en/swaps.json';
-import { PART_SCHEMAS, type Catalog, type PartName } from './schema';
+import { PART_SCHEMAS, WORD_LISTS, type Catalog, type PartName } from './schema';
 import limits from './shared/limits.json';
+import presets from './shared/presets.json';
 import { hasPosition, parseRule, ruleTokens } from './swapRules';
 
 /** One part as read from its folder: the folder, for messages, and each file's contents by its name without ".json". */
@@ -95,7 +97,7 @@ function languageProblems({ language, words, commonPasswords }: Catalog['languag
 
   const { min, max } = words.wordLength;
   if (min > max) at('words', 'wordLength', `the shortest, ${min}, is longer than the longest, ${max}`);
-  for (const key of ['adjectives', 'nouns', 'verbs', 'adverbs', 'endings', 'prepositions'] as const) {
+  for (const key of WORD_LISTS) {
     const seen = new Set<string>();
     words[key].forEach((w, i) => {
       const problem = !spelled(w) ? 'is not spelled in the alphabet' : w.length < min || w.length > max ? `is not ${min}-${max} letters long` : seen.has(w) ? 'is on the list twice' : undefined;
@@ -170,6 +172,47 @@ function swapProblems({ language, swaps }: Catalog['language'], folder: string):
     }
   });
   return problems;
+}
+
+/**
+ * A language's grammar checked: no clause listed twice; the joiner spelled
+ * in the alphabet; the slot priorities each naming a slot once, and never
+ * the number (it is no word: it never becomes an initial or two letters,
+ * and glues onto the next word on its own); the number range low to high,
+ * from 1 (a number never starts with 0) and within the most digits.
+ * Which slots a clause holds, and which word list a pool names, the schema
+ * checks.
+ */
+function grammarProblems({ language, grammar }: Catalog['language'], folder: string): CatalogProblem[] {
+  const problems: CatalogProblem[] = [];
+  const at = (path: string, message: string) => problems.push({ file: fileOf(folder, 'grammar'), path, message });
+  const clauses = new Set<string>();
+  grammar.clauses.forEach((clause, i) => {
+    if (clauses.has(String(clause))) at(`clauses[${i}]`, 'the clause is listed twice');
+    clauses.add(String(clause));
+  });
+  if (![...grammar.joiner].every((c) => language.alphabet.includes(c))) at('joiner', `"${grammar.joiner}" is not spelled in the alphabet`);
+  for (const [key, slots] of Object.entries(grammar.slotPriorities)) {
+    slots.forEach((slot, i) => {
+      if (slot === 'num') at(`slotPriorities.${key}[${i}]`, 'the number is no word: it takes no priority');
+      else if (slots.indexOf(slot) !== i) at(`slotPriorities.${key}[${i}]`, `"${slot}" is listed twice`);
+    });
+  }
+  const { min, max } = grammar.numberRange;
+  if (min < 1) at('numberRange.min', 'a number starts at 1: it never starts with 0');
+  if (min > max) at('numberRange', `the lowest, ${min}, is above the highest, ${max}`);
+  if (String(max).length > grammar.maxDigits) at('numberRange.max', `${max} has more than maxDigits (${grammar.maxDigits}) digits`);
+  return problems;
+}
+
+/** The shared presets checked: the comfort shares rise from the strictest comfort to the most relaxed. */
+function presetProblems({ presets }: Catalog['shared'], folder: string): CatalogProblem[] {
+  const shares = Object.entries(presets.comfortShares);
+  return shares.flatMap(([comfort, share], i) =>
+    i > 0 && share <= shares[i - 1]![1]
+      ? [{ file: fileOf(folder, 'presets'), path: `comfortShares.${comfort}`, message: `${share} is not above the stricter comfort's ${shares[i - 1]![1]}: each comfort keeps more words than the one before` }]
+      : [],
+  );
 }
 
 /** Every character a layout's keys type: each row's base and shifted characters, and the space bar's. */
@@ -272,6 +315,8 @@ function crossProblems(catalog: Catalog, parts: CatalogParts): CatalogProblem[] 
   return [
     ...layoutProblems(catalog.layout, parts.layout.folder),
     ...languageProblems(catalog.language, parts.language.folder),
+    ...grammarProblems(catalog.language, parts.language.folder),
+    ...presetProblems(catalog.shared, parts.shared.folder),
     ...swapProblems(catalog.language, parts.language.folder),
     ...swapsOnLayout(catalog, parts),
   ];
@@ -304,9 +349,9 @@ export function loadCatalog(parts: CatalogParts): Catalog {
 
 /** The files of the bundled catalogue: the shared part, us-qwerty and English. */
 export const BUNDLED_PARTS: CatalogParts = {
-  shared: { folder: 'shared', files: { limits } },
+  shared: { folder: 'shared', files: { limits, presets } },
   layout: { folder: 'layouts/us-qwerty', files: { layout, typing } },
-  language: { folder: 'languages/en', files: { language, words, swaps, commonPasswords } },
+  language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords } },
 };
 
 let built: Catalog | undefined;

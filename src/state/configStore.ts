@@ -23,7 +23,7 @@ import { DEFAULT_TYPING_MODE, TYPING_MODE_IDS, type TypingMode } from '../lib/di
 import type { LengthTag } from '../lib/fluff';
 import { DEFAULT_SENTENCE_OPTIONS, SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE, type SentenceOptions, type ShrinkStyle } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
-import { COMFORT_SHARE } from '../lib/grammar';
+import { comforts, type Comfort } from '../lib/grammar';
 import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, isBuiltInKey, type MappingSettings } from '../lib/swaps';
 import { DEFAULT_SORT, SORT_ORDERS, type SortOrder } from '../lib/pipeline';
 import { allowedSymbolSet, FIELD_LABELS, MAX_COUNT, MIN_COUNT, ruleProblems } from '../lib/validation';
@@ -70,7 +70,7 @@ export function readRequirements(raw: unknown): LoadedRequirements {
     if (!own(raw, key)) continue; // saved before the field existed: the default, and nothing to report
     const value = raw[key];
     // The default's own type; a comfort the core knows; never NaN or an infinity.
-    const ok = typeof value === typeof DEFAULT_REQUIREMENTS[key] && (key !== 'comfort' || own(COMFORT_SHARE, value as string)) && (typeof value !== 'number' || Number.isFinite(value));
+    const ok = typeof value === typeof DEFAULT_REQUIREMENTS[key] && (key !== 'comfort' || comforts().includes(value as Comfort)) && (typeof value !== 'number' || Number.isFinite(value));
     if (ok) out[key] = value;
     else reset.add(key);
   }

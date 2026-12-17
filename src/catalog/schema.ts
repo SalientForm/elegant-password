@@ -17,9 +17,26 @@ const id = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'an id is lowercase lett
 /** shared/limits.json: every limit a user can meet, and every work budget (spec §5.7). Empty until phase 5. */
 export const limitsSchema = z.strictObject({});
 
+/** A share of a word pool: more than none, at most all of it. */
+const share = z.number().gt(0).max(1);
+
+/**
+ * shared/presets.json: the presets and the choices' values (spec §5.7). Today
+ * the comfort shares; the rest comes in phase 5.
+ */
+export const presetsSchema = z.strictObject({
+  /**
+   * The share of each word pool a typing comfort keeps, easiest-to-type words
+   * first, strictest comfort first (load.ts checks they rise). The comforts
+   * are the code's: a configuration names them.
+   */
+  comfortShares: z.strictObject({ strict: share, balanced: share, relaxed: share }),
+});
+
 /** The part every language shares. */
 export const sharedSchema = z.strictObject({
   limits: limitsSchema,
+  presets: presetsSchema,
 });
 
 // ---------------------------------------------------------------- layouts/<id>/
@@ -135,12 +152,20 @@ const letters = z.string().min(1);
 /** A count spelled out, as a figure: 12. */
 const count = z.number().int().nonnegative();
 
+/**
+ * The language hooks the code has (src/lib/language.ts, spec §5.6): the
+ * English assumptions that are algorithms, not data. A language names the
+ * hooks its algorithms use; a language whose algorithms differ adds its own
+ * hook object there, and its id here.
+ */
+export const LANGUAGE_HOOKS = ['en'] as const;
+
 /** languages/<code>/language.json: what the core needs to know about the language itself. */
 export const languageFileSchema = z.strictObject({
   /** The locale numbers and lists are formatted in: "en". */
   locale: z.string().min(1),
   /** Which language hooks (src/lib/language.ts) its algorithms use: "en". */
-  hooks: id,
+  hooks: z.enum(LANGUAGE_HOOKS, { error: `hooks the code does not have: the language hooks are ${LANGUAGE_HOOKS.join(', ')}` }),
   /** The letters its words are spelled in, lowercase, in alphabetical order: an alphabet walk runs along it. */
   alphabet: letters,
   /** The vowels a word's shortened forms drop ("sweets" -> "swts"). */
@@ -168,6 +193,9 @@ export const languageFileSchema = z.strictObject({
   memorableDigitSets: z.array(z.string().regex(/^[0-9]{2,}$/, 'a memorable digit set is two digits or more')),
 });
 
+/** The word lists of words.json, by their key. */
+export const WORD_LISTS = ['adjectives', 'nouns', 'verbs', 'adverbs', 'endings', 'prepositions'] as const;
+
 /** languages/<code>/words.json: the sentence grammar's word lists, in the order seeded draws index into. */
 export const wordsFileSchema = z.strictObject({
   /** How many letters every word on the lists has; made-up nouns are cut to the same. */
@@ -184,6 +212,54 @@ export const wordsFileSchema = z.strictObject({
   endings: words,
   /** Open a trailing phrase ("near"). */
   prepositions: words,
+});
+
+/**
+ * The slots of a sentence, as the code names them: a number, the parts of
+ * speech a word list fills, and the joiner of two clauses. A language's
+ * grammar arranges them and labels them; the code places the number and the
+ * joiner and types each slot.
+ */
+export const SLOTS = ['num', 'adj', 'noun', 'verb', 'adv', 'end', 'prep', 'and'] as const;
+/** The slots a word list fills: a clause is made of them. */
+export const WORD_SLOTS = ['adj', 'noun', 'verb', 'adv', 'end', 'prep'] as const;
+
+const slot = z.enum(SLOTS);
+const wordSlot = z.enum(WORD_SLOTS);
+/** One label for each slot. */
+const slotLabel = z.string().min(1);
+/** A word list of words.json, by its key. */
+const wordList = z.enum(WORD_LISTS);
+
+/**
+ * languages/<code>/grammar.json: the sentence grammar. Every sentence is a
+ * clause, or two joined by the joiner, with a number before one of its noun
+ * phrases or none. The clauses' order is the order sentences are planned
+ * in, so it is kept.
+ */
+export const grammarFileSchema = z.strictObject({
+  /** The clauses, shortest first, each a complete sentence of word slots. */
+  clauses: z.array(z.array(wordSlot).min(1)).min(1),
+  /** Two clauses are joined only after a first clause of at least this many words: every clause may follow it. */
+  joinedFirstClauseWords: z.number().int().positive(),
+  /** The word that joins two clauses: the one word of the joiner's slot ("and"). */
+  joiner: word,
+  /** What a noun phrase follows: null for the start of the sentence, else the slot before it. */
+  phraseStarts: z.array(slot.nullable()).min(1),
+  /** The slots a number may go before when they start a noun phrase ("7 sleepy otters", "7 otters"). */
+  numberPlacements: z.array(wordSlot).min(1),
+  /** The number a sentence holds when at most one digit is required. It starts at 2 in English, so plural nouns stay grammatical. */
+  numberRange: z.strictObject({ min: count, max: count }),
+  /** The most digits a number the tool draws has, and so the most a rule may require: every number that long is built, so it stays small. */
+  maxDigits: z.number().int().min(1).max(6),
+  /** No pool is cut by a comfort share below this many words, so small lists keep some variety. */
+  minPool: z.number().int().positive(),
+  /** The word list each word slot draws from. */
+  pools: z.strictObject({ adj: wordList, noun: wordList, verb: wordList, adv: wordList, end: wordList, prep: wordList }),
+  /** The orders slots are taken in: which glue onto the next word as initials, which become initials first, which two letters first. */
+  slotPriorities: z.strictObject({ small: z.array(slot), initial: z.array(slot), shorthand: z.array(slot) }),
+  /** Each slot's name, as the plan's breakdown and the word chips show it (a message id from phase 7). */
+  slotLabels: z.strictObject({ num: slotLabel, adj: slotLabel, noun: slotLabel, verb: slotLabel, adv: slotLabel, end: slotLabel, prep: slotLabel, and: slotLabel }),
 });
 
 /** languages/<code>/common-passwords.json: the most common passwords, most common first, an exact match with which is never allowed. */
@@ -229,6 +305,7 @@ export const swapsFileSchema = z.strictObject({
 export const languageSchema = z.strictObject({
   language: languageFileSchema,
   words: wordsFileSchema,
+  grammar: grammarFileSchema,
   swaps: swapsFileSchema,
   commonPasswords: commonPasswordsFileSchema,
 });

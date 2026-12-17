@@ -7,14 +7,15 @@ import { memo } from './cache';
 import { catalog, derived } from './catalog';
 import type { Difficulty } from './difficulty';
 import { easedText, plainOf } from './ease';
-import { formsOf, initialsOf, isListWord, isMadeUpNoun, madeUpNouns, numberPlacements, pools, SHAPES, SLOT_LABELS, SMALL_SLOTS, templates, twoLetter, twoLettersOf, type Form, type Slot, type Template } from './grammar';
+import { formsOf, grammar, initialsOf, isListWord, isMadeUpNoun, madeUpNouns, numberPlacements, pools, shapes as allShapes, templates, twoLettersOf, type Form, type Slot, type Template } from './grammar';
+import { twoLetter } from './language';
 import { isFarShift, isPinkyStretch, type TypingProfile } from './keyboard';
 import { LengthModel } from './lengthModel';
 import { cryptoRandom, randomInt, weightedIndex, type RandomSource } from './random';
 import { letterCount, plural, wordList } from './text';
 import { endPreference, type Mapping } from './swaps';
 import type { AppliedTwist } from './twists';
-import { allowedSymbolSet, countUpper, isSymbol, MAX_DIGITS, MAX_LENGTH, MUST_CONTAIN, RequirementsError, separatorProblem, validate, type RequirementCheck, type Requirements } from './validation';
+import { allowedSymbolSet, countUpper, isSymbol, MAX_LENGTH, MUST_CONTAIN, RequirementsError, separatorProblem, validate, type RequirementCheck, type Requirements } from './validation';
 
 // The requirements, their rule checks and the checks every password must pass live in validation.ts; re-exported so callers keep one import for requirements.
 export * from './validation';
@@ -48,11 +49,12 @@ export interface Plan {
 /** A generated word's part of speech, 'yours' for a word from the user's own sentence, or 'fluff' for padding. */
 export type WordRole = Slot | 'yours' | 'fluff';
 
-export const ROLE_LABELS: Record<WordRole, string> = { ...SLOT_LABELS, yours: 'your word', fluff: 'padding' };
+/** Each role's name: the slots' (grammar.json), your own words' and padding's. */
+export const roleLabels = (): Readonly<Record<WordRole, string>> => derived('generate.roleLabels', (c) => ({ ...c.language.grammar.slotLabels, yours: 'your word', fluff: 'padding' }));
 
 /** Label for a word chip: a made-up noun in a noun slot gets its own label; your own words and padding never do. */
 export function roleLabel(word: { original: string; slot: WordRole }): string {
-  return word.slot === 'noun' && isMadeUpNoun(word.original) ? 'made-up noun' : ROLE_LABELS[word.slot];
+  return word.slot === 'noun' && isMadeUpNoun(word.original) ? 'made-up noun' : roleLabels()[word.slot];
 }
 
 /**
@@ -326,11 +328,12 @@ function planContext(req: Requirements): PlanContext {
 function candidateFor(template: Template, req: Requirements, ctx: PlanContext): Candidate | undefined {
   const { separator } = ctx;
   const shapes = (ctx.withNumber ? numberPlacements(template) : [template]).map(({ slots }): Shape => ({ slots, forms: formsOf(slots, req) }));
+  const small = grammar().slotPriorities.small;
   let variants: Variant[] = [];
   for (const shape of shapes) {
     const { slots, forms } = shape;
     // Gluing: a number, or a small word typed as its initial, takes no separator after it.
-    const glued = req.glue ? slots.slice(0, -1).filter((slot, i) => slot === 'num' || (forms[i] === 'initial' && SMALL_SLOTS.includes(slot))).length : 0;
+    const glued = req.glue ? slots.slice(0, -1).filter((slot, i) => slot === 'num' || (forms[i] === 'initial' && small.includes(slot))).length : 0;
     const separators = slots.length - 1 - glued;
     // Closing marks: whatever symbols the separators do not supply.
     const closing = Math.max(0, req.minSymbols - (isSymbol(separator) ? separators : 0));
@@ -370,7 +373,7 @@ function candidateFor(template: Template, req: Requirements, ctx: PlanContext): 
   const row = (slot: Plan['breakdown'][number]['slot'], label: string, poolSize: number) => ({ slot, label, poolSize, bits: Math.log2(poolSize) });
   const breakdown = slotPools(first, req).map((pool, i) => {
     const form = first.forms[i]!;
-    return row(form === 'word' ? first.slots[i]! : form, FORMS[form].label(SLOT_LABELS[first.slots[i]!]), pool.length);
+    return row(form === 'word' ? first.slots[i]! : form, FORMS[form].label(grammar().slotLabels[first.slots[i]!]), pool.length);
   });
   if (shapes.length > 1) breakdown.push(row('position', 'number position', shapes.length));
   if (drawBits > 0) breakdown.push(row('separator', 'separator', ctx.separators.length));
@@ -564,18 +567,19 @@ export function mappingBlock(m: Pick<Mapping, 'to'>, req: Requirements, separato
 /**
  * Whether some settings draw this sentence: a template's shape, bare or with
  * its number placed; each word as written on its slot's full list, whatever
- * the comfort; a number in NUMBER_RANGE, or of up to MAX_DIGITS digits, without
- * a leading zero; made-up nouns only in the noun slots before the first real
- * noun. An empty word is on no list. It lives here rather than in grammar.ts
- * because it needs MAX_DIGITS, and takes the two arrays rather than a
- * GeneratedSentence, so grammar.ts never imports validation.ts.
+ * the comfort; a number in the grammar's number range, or of 2 to maxDigits
+ * digits, without a leading zero; made-up nouns only in the noun slots before
+ * the first real noun. An empty word is on no list. It takes the two arrays
+ * rather than a GeneratedSentence, so a stored record is checked before it
+ * is trusted as one.
  */
 export function couldBeDrawn(slots: readonly Slot[], words: readonly string[]): boolean {
-  if (words.length !== slots.length || !SHAPES.some((shape) => String(shape.slots) === String(slots))) return false;
+  if (words.length !== slots.length || !allShapes().some((shape) => String(shape.slots) === String(slots))) return false;
+  const { maxDigits, numberRange } = grammar();
   let realNoun = false;
   return slots.every((slot, i) => {
     const word = words[i]!;
-    if (slot === 'num') return /^[1-9]\d*$/.test(word) && word.length <= MAX_DIGITS && Number(word) >= 2;
+    if (slot === 'num') return /^[1-9]\d*$/.test(word) && word.length <= maxDigits && (word.length > 1 || (Number(word) >= numberRange.min && Number(word) <= numberRange.max));
     if (slot === 'noun' && !realNoun && isMadeUpNoun(word)) return true;
     if (slot === 'noun') realNoun = true;
     return isListWord(slot, word);

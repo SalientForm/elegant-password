@@ -78,9 +78,9 @@ export interface Ease {
   removed: AwkwardMove[];
 }
 
-/** Every word on the lists (words.json), and the joiner. */
+/** Every word on the lists (words.json), and the joiner (grammar.json). */
 const allWords = (): ReadonlySet<string> =>
-  derived('ease.allWords', ({ language: { words: w } }) => new Set([...w.adjectives, ...w.nouns, ...w.verbs, ...w.adverbs, ...w.endings, ...w.prepositions, 'and']));
+  derived('ease.allWords', ({ language: { words: w, grammar } }) => new Set([...w.adjectives, ...w.nouns, ...w.verbs, ...w.adverbs, ...w.endings, ...w.prepositions, grammar.joiner]));
 /** Spellings that pass the rule but read as a different word (language.json); such a word is left alone. */
 const excluded = (): ReadonlySet<string> => derived('ease.excluded', (c) => new Set(c.language.language.easeExcluded));
 

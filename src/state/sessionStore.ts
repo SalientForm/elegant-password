@@ -8,8 +8,8 @@
 import { SENTENCE_KINDS, type Outcome, type SentenceKind } from '../lib/engine';
 import type { GeneratedSentence, Suggestion } from '../lib/generate';
 import { isCriterionId, LEVELS, RUBRICS, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
-import { couldBeDrawn, ROLE_LABELS } from '../lib/generate';
-import { SLOT_LABELS } from '../lib/grammar';
+import { couldBeDrawn, roleLabels } from '../lib/generate';
+import { grammar } from '../lib/grammar';
 import { isMappingKind } from '../lib/swaps';
 import { isBoolean, isFiniteNumber, isRecord, isStoredHint, isStoredPassword, isString, keyOf, listOf, optional, readJson, removeKey, shape, writeJson, type Guard, type KeyValueStore } from './storage';
 
@@ -57,7 +57,7 @@ const isTyping = shape([], ['shiftPresses', 'caseChanges', 'sameRowShare', 'aver
 export const isSuggestion = shape(['separator'], ['twistBits', 'twistOptions', 'separatorOptions', 'separatorBits', 'bits', 'strength', 'raw', 'memorability'], {
   password: isStoredPassword,
   hint: isStoredHint,
-  words: listOf(shape(['text', 'original'], [], { slot: keyOf(ROLE_LABELS) })),
+  words: listOf(shape(['text', 'original'], [], { slot: (x) => keyOf(roleLabels())(x) })),
   steps: isStringArray,
   twists: listOf(isTwist),
   typing: isTyping,
@@ -73,7 +73,7 @@ export const isSuggestion = shape(['separator'], ['twistBits', 'twistOptions', '
 export const isGeneratedSentence = (x: unknown): x is GeneratedSentence =>
   isRecord(x) &&
   isStringArray(x.slots) &&
-  x.slots.every((slot) => Object.hasOwn(SLOT_LABELS, slot)) &&
+  x.slots.every((slot) => Object.hasOwn(grammar().slotLabels, slot)) &&
   isStringArray(x.words) &&
   x.words.length > 0 &&
   x.words.length === x.slots.length;
