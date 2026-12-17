@@ -11,7 +11,7 @@
 // output). Pure: the readers, tep's wizard and the Fun page's CLI prompt
 // share it.
 
-import { DEFAULT_APP_MODE, type AppMode } from '../appModes';
+import { DEFAULT_APP_MODE, type AppMode } from '../choices';
 import { DEFAULT_TYPING_MODE, type TypingMode } from '../difficulty';
 import type { MappingSettings } from '../mappingSettings';
 import { modeLabel } from '../modeProfiles';

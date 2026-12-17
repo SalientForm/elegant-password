@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COMFORT_CHOICES, comfortLabel, isSymbolSeparator, SEPARATOR_KINDS, separatorChoices, separatorNote, SORT_CHOICES } from './choices';
 import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
 import { COMFORT_SHARE } from './grammar';
-import { SORT_ORDERS } from './sort';
+import { SORT_ORDERS } from './pipeline';
 
 const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, ...over });
 

@@ -16,7 +16,7 @@ import {
   readRequirements,
   resetNotice,
 } from './configStore';
-import { DEFAULT_SORT } from '../lib/sort';
+import { DEFAULT_SORT } from '../lib/pipeline';
 import { memoryStore } from './storage';
 
 /** Requirements as this version saves them. */

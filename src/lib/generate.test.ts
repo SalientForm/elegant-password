@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cachedModelCount, closingSymbol, couldBeDrawn, crackEstimates, DEFAULT_REQUIREMENTS, formatDuration, MODEL_CACHE_LIMIT, NEAREST_WARNING, plan, RequirementsError, trimSeparators, applyUppercase, checkRequirements, countUpper, type Requirements } from './generate';
+import { cachedModelCount, closingSymbol, couldBeDrawn, DEFAULT_REQUIREMENTS, MODEL_CACHE_LIMIT, NEAREST_WARNING, plan, RequirementsError, trimSeparators, applyUppercase, checkRequirements, countUpper, type Requirements } from './generate';
 import { generate as fitted, type DrawnSentenceOptions } from './engine';
+import { crackEstimates, formatDuration } from './readings';
 import { seeded } from './testRandom';
 import { BUILT_IN_MAPPINGS, type Mapping } from './twists';
 import { isMadeUpNoun, pools, twoLetter, type Slot } from './grammar';

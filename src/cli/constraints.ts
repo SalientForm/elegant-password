@@ -8,14 +8,13 @@
 // warning: tep draws the nearest sentence and fits it.
 // Pure: the wizard asks, this decides.
 
-import { SLOW_MS } from '../lib/budget';
+import { DEFAULT_SORT, SLOW_MS } from '../lib/pipeline';
 import { configProblems, drawProblems, reachableBits, type Problem } from '../lib/consistency';
 import { DEFAULT_TYPING_MODE, TYPING_MODES, type TypingMode } from '../lib/difficulty';
 import { separatorChoices } from '../lib/choices';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
 import { MINIMAL_BITS, modeLabel, profileValues, PROFILE_KEYS, unusedIn } from '../lib/modeProfiles';
 import { ALL_SYMBOLS, RULE_KEYS } from '../lib/sitePresets';
-import { DEFAULT_SORT } from '../lib/sort';
 import { capitalise } from '../lib/text';
 import { MAX_LENGTH, MAX_TARGET_BITS } from '../lib/validation';
 import { bound, explainProblem } from './messages';

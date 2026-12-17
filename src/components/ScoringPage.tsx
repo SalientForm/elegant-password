@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { DEFAULT_TYPING_MODE, LEVELS, levelRange, MAX_LEVEL, RUBRIC, RUBRICS, TYPING_MODES, typingModeLabel, type Criterion, type Level } from '../lib/difficulty';
-import { ATTACK_SCENARIOS, crackEstimates, formatDuration, STRENGTH_PRESETS } from '../lib/generate';
+import { STRENGTH_PRESETS } from '../lib/generate';
 import { LONG_REACH } from '../lib/ease';
 import { formatProfileValue, MODE_MEASURES, MODE_PROFILES, PROFILE_KEYS, PROFILE_LABELS, unusedIn } from '../lib/modeProfiles';
 import { MEMORABILITY, MEMORABILITY_BANDS, STRENGTH_BANDS } from '../lib/score';
-import { andList, largeNumber, numberWord, STRENGTH_WORDS } from '../lib/readings';
+import { andList, ATTACK_SCENARIOS, crackEstimates, formatDuration, largeNumber, numberWord, STRENGTH_WORDS } from '../lib/readings';
 import { BUILT_IN_MAPPINGS } from '../lib/twists';
 import { ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LABELS, ZXCVBN_LEVELS, ZXCVBN_URL, ZXCVBN_VERSION } from '../lib/zxcvbnReading';
 import { COMMON_PASSWORD_COUNT } from '../lib/common';

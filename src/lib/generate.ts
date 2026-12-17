@@ -17,34 +17,6 @@ import { allowedSymbolSet, countUpper, isSymbol, MAX_DIGITS, MAX_LENGTH, MUST_CO
 // The requirements, their rule checks and the checks every password must pass live in validation.ts; re-exported so callers keep one import for requirements.
 export * from './validation';
 
-export const ATTACK_SCENARIOS: readonly { scenario: string; guessesPerSecond: number }[] = [
-  { scenario: 'Online attack, rate limited', guessesPerSecond: 10 },
-  { scenario: 'Stolen database, slow hash (bcrypt)', guessesPerSecond: 1e5 },
-  { scenario: 'Stolen database, fast hash, GPU farm', guessesPerSecond: 1e11 },
-];
-
-/** Average time to guess, i.e. half the space, at a few attacker speeds. */
-export function crackEstimates(bits: number): { scenario: string; guessesPerSecond: number; seconds: number }[] {
-  const guesses = 2 ** (bits - 1);
-  return ATTACK_SCENARIOS.map((s) => ({ ...s, seconds: guesses / s.guessesPerSecond }));
-}
-
-const UNITS = Object.entries({ year: 365.25 * 24 * 3600, day: 24 * 3600, hour: 3600, minute: 60, second: 1 });
-const YEAR_SCALES = Object.entries({ trillion: 1e12, billion: 1e9, million: 1e6 });
-
-export function formatDuration(seconds: number): string {
-  if (seconds < 1) return 'instantly';
-  const [unit, size] = UNITS.find(([, s]) => seconds >= s)!;
-  const n = seconds / size;
-  if (unit === 'year' && n >= 1e6) {
-    const [word, scale] = YEAR_SCALES.find(([, s]) => n >= s)!;
-    const v = n / scale;
-    return `${v >= 1000 ? v.toExponential(1) : Math.round(v)} ${word} years`;
-  }
-  const rounded = n < 10 ? Math.round(n * 10) / 10 : Math.round(n);
-  return `${rounded.toLocaleString('en')} ${unit}${rounded === 1 ? '' : 's'}`;
-}
-
 export const STRENGTH_PRESETS: readonly { label: string; bits: number; hint: string }[] = [
   { label: 'Minimal', bits: 4, hint: "Just the site's rules: for Minimal-quick typing or a throwaway account" },
   { label: 'Everyday', bits: 40, hint: 'Accounts with login rate limits' },

@@ -8,8 +8,7 @@
 // preset added to the app is a name tep knows; with "did you mean" for a
 // name that is not one.
 
-import { APP_MODES, type AppMode } from '../appModes';
-import { COMFORT_CHOICES, LENGTH_TAG_CHOICES, SEPARATOR_KINDS, SHRINK_CHOICES, type Choice } from '../choices';
+import { APP_MODES, COMFORT_CHOICES, LENGTH_TAG_CHOICES, SEPARATOR_KINDS, SHRINK_CHOICES, type AppMode, type Choice } from '../choices';
 import { TYPING_MODES, type TypingMode } from '../difficulty';
 import { SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE, type SentenceOptions } from '../fromSentence';
 import { SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../generate';

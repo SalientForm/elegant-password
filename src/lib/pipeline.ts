@@ -2,15 +2,46 @@
 // every front end. The web app and the CLI both build the engine's inputs
 // with inputsFor, run them with runInputs (engine.ts), and order what
 // comes back with presentSuggestions, so a change to any step reaches both
-// or neither. src/boundaries.test.ts holds both front ends to it.
+// or neither. src/boundaries.test.ts holds both front ends to it. The order
+// the suggestions are shown in is here too (most memorable first, easiest to
+// type first, or strongest first, by the Strength score and not the
+// session's bits), and how long one piece of that work may take: a plain
+// number, since src/lib has no clock and each front end times its own work.
 
 import { difficultyIn, type TypingMode } from './difficulty';
 import type { GenerateInputs } from './engine';
 import type { SentenceOptions } from './fromSentence';
 import type { GeneratedSentence, Requirements, Suggestion } from './generate';
 import { activeMappings, type MappingSettings } from './mappingSettings';
-import { sortSuggestions, type SortOrder } from './sort';
 import type { Mapping } from './twists';
+
+/**
+ * Longer than this, one piece of work is a failure (the user's line,
+ * 2026-10-21): the web app shows its slow-work notice, and
+ * `pnpm measure:wizard` fails a tep config question.
+ */
+export const SLOW_MS = 2000;
+
+export type SortOrder = 'memorability' | 'difficulty' | 'strength';
+export const SORT_ORDERS: readonly SortOrder[] = ['memorability', 'difficulty', 'strength'];
+export const DEFAULT_SORT: SortOrder = 'difficulty';
+
+type Sortable = Pick<Suggestion, 'strength' | 'difficulty' | 'memorability'>;
+
+/** Each key's comparison: the most memorable, the easiest to type, the strongest first. */
+const BY: Record<SortOrder, (a: Sortable, b: Sortable) => number> = {
+  memorability: (a, b) => b.memorability - a.memorability,
+  difficulty: (a, b) => a.difficulty.score - b.difficulty.score,
+  strength: (a, b) => b.strength - a.strength,
+};
+/** The keys that break an order's ties, in turn. */
+const THEN: Record<SortOrder, readonly SortOrder[]> = { memorability: ['difficulty', 'strength'], difficulty: ['strength', 'memorability'], strength: ['difficulty', 'memorability'] };
+
+/** Sorted by the order's key, then its tie-breakers; what is still tied stays in the order it came (the sort is stable). */
+export function sortSuggestions<T extends Sortable>(suggestions: readonly T[], order: SortOrder): T[] {
+  const keys = [order, ...THEN[order]].map((key) => BY[key]);
+  return [...suggestions].sort((a, b) => keys.map((by) => by(a, b)).find((d) => d !== 0) ?? 0);
+}
 
 /** Everything that decides which passwords are made. */
 export interface GenerationSettings {

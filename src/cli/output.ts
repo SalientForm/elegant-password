@@ -10,7 +10,7 @@ import type { Outcome } from '../lib/engine';
 import { easedIn, easedLine, twistLine, twistOptionsLine, typingLines } from '../lib/explain';
 import { roleLabel, type Plan, type Suggestion } from '../lib/generate';
 import { READING_ORDER, scoreReadings, type Band, type ScoreReadings } from '../lib/readings';
-import type { SortOrder } from '../lib/sort';
+import type { SortOrder } from '../lib/pipeline';
 import type { CliError } from './errors';
 
 export type Format = 'table' | 'plain' | 'json';
