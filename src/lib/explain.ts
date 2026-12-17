@@ -80,11 +80,7 @@ export function typingLines(s: Pick<Suggestion, 'password' | 'words' | 'separato
 export const changedWordsOf = (words: readonly ScoredWord[]) => words.filter((w) => w.form === 'dropped' || [...w.text].length < [...(w.form === 'eased' ? w.base : w.word)].length);
 
 /** The deliberate swaps in a password, read from its cold score. */
-export const easedOf = (words: readonly ScoredWord[]): Ease[] =>
-  words.flatMap((w) => {
-    const e = w.form === 'eased' ? easeOf(w.word) : undefined;
-    return e ? [e] : [];
-  });
+export const easedOf = (words: readonly ScoredWord[]): Ease[] => words.flatMap((w) => (w.form === 'eased' ? (easeOf(w.word) ?? []) : []));
 
 /** The deliberate swaps in a password, read from the password and its hint. */
 export const easedIn = (password: string, hint: string): Ease[] => easedOf(scoreCold(password, hint).words);

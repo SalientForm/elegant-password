@@ -46,18 +46,11 @@ export interface ZxcvbnReading {
 
 /**
  * The word and the place on the scale for zxcvbn's crack-time words. Days
- * of two weeks or more read as weeks, which only matters for the scale. A
- * password of 16 characters or more (UTF-16 code units) at "centuries" is at
- * the top of it.
+ * and weeks are at the same place on it. A password of 16 characters or
+ * more (UTF-16 code units) at "centuries" is at the top of it.
  */
 export function zxcvbnBand(crackTime: string, password: string): { label: ZxcvbnLabel; fill: number } {
-  let a = crackTime.toLowerCase();
-  const days = /^(\d+) days?$/.exec(a);
-  if (days) {
-    const n = Number(days[1]);
-    if (n >= 14) a = `${Math.floor(n / 7)} weeks`;
-    else if (n >= 8) a = '1 week';
-  }
+  const a = crackTime.toLowerCase();
   if (a.includes('second')) return { label: 'very weak', fill: 10 };
   if (a.includes('minute')) return { label: 'very weak', fill: 23 };
   if (a.includes('hour')) return { label: 'weak', fill: 36 };

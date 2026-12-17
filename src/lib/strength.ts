@@ -84,18 +84,13 @@ export interface StrengthPart {
   bits: number;
 }
 
-const LETTER_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-const ROW_OF = new Map(LETTER_ROWS.flatMap((row, y) => [...row].map((c, x) => [c, { x, y }] as const)));
+/** The lines a walk can run along: the keyboard's three rows of letters, and the alphabet. */
+const WALK_LINES = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', 'abcdefghijklmnopqrstuvwxyz'];
 
-/** The step from one letter to the next along a keyboard row (+1 or -1), or 0 when they are not neighbours on one. */
-const rowStep = (a: string, b: string) => {
-  const p = ROW_OF.get(a);
-  const q = ROW_OF.get(b);
-  return p && q && p.y === q.y && Math.abs(p.x - q.x) === 1 ? q.x - p.x : 0;
-};
-const alphabetStep = (a: string, b: string) => {
-  const d = b.charCodeAt(0) - a.charCodeAt(0);
-  return /[a-z]/.test(a) && /[a-z]/.test(b) && Math.abs(d) === 1 ? d : 0;
+/** The step from one letter to the next along a line (+1 or -1), or 0 when they are not neighbours on it. */
+const stepAlong = (line: string, a: string, b: string) => {
+  const d = line.indexOf(b) - line.indexOf(a);
+  return line.includes(a) && line.includes(b) && Math.abs(d) === 1 ? d : 0;
 };
 
 /** How many letters of a run lie in keyboard or alphabet walks of `min` letters or more (MIN_KEY_WALK unless given), and how many such walks there are. */
@@ -106,11 +101,11 @@ export function keyWalks(run: string, min = MIN_KEY_WALK): { letters: number; wa
   let i = 0;
   while (i < chars.length - 1) {
     let best = 1;
-    for (const step of [rowStep, alphabetStep]) {
-      const dir = step(chars[i]!, chars[i + 1]!);
+    for (const line of WALK_LINES) {
+      const dir = stepAlong(line, chars[i]!, chars[i + 1]!);
       if (!dir) continue;
       let j = i + 1;
-      while (j < chars.length - 1 && step(chars[j]!, chars[j + 1]!) === dir) j++;
+      while (j < chars.length - 1 && stepAlong(line, chars[j]!, chars[j + 1]!) === dir) j++;
       best = Math.max(best, j - i + 1);
     }
     if (best >= min) {
@@ -262,9 +257,8 @@ export function strengthParts(password: string): StrengthPart[] {
   const seenSymbols = new Set<string>();
   const read: StrengthPart[] = parts.map(({ text, kind }, i) => {
     if (kind === 'letters') return { text, kind, bits: letterBits(text, swappedIn(i - 1, i - 2) || swappedIn(i + 1, i + 2)) };
-    if (kind === 'digits') {
-      return { text, kind, bits: text.length === 1 ? Math.log2(CLASS_SIZES.digit) : isMemorableDigits(text) ? Math.log2(MEMORABLE_DIGITS_CHOICES) : text.length * Math.log2(CLASS_SIZES.digit) };
-    }
+    // A memorable run of two digits or more is one pick; any other run its digits, a single digit its own.
+    if (kind === 'digits') return { text, kind, bits: text.length > 1 && isMemorableDigits(text) ? Math.log2(MEMORABLE_DIGITS_CHOICES) : text.length * Math.log2(CLASS_SIZES.digit) };
     const first = !seenSymbols.has(text);
     seenSymbols.add(text);
     return { text, kind, bits: first ? Math.log2(SYMBOL_CHOICES) : 0 };
