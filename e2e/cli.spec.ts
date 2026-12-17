@@ -2956,13 +2956,20 @@ test.describe('the library', () => {
     expect(zxcvbn).toContain("from '@salientform/elegant-passwords/zxcvbn'");
 
     // "In brief", then a line that prints what it made. Its own console.log prints a line first: the password, the
-    // hint, the bits and the Strength figure (run together where the password has a % that console.log reads as a format).
-    const printed = inApp('readme-brief.mjs', `${brief}\nconsole.log(JSON.stringify({ outcome: outcome.ok, password: outcome.suggestions[0].password, own: typeof own.ok }));\n`);
+    // hint, the bits and the Strength figure, each as it is.
+    const printed = inApp('readme-brief.mjs', `${brief}\nconst [first] = outcome.suggestions;\nconsole.log(JSON.stringify({ outcome: outcome.ok, password: first.password, hint: first.hint, bits: first.bits, strength: first.readings.strength.value, own: typeof own.ok }));\n`);
     expect(printed).toHaveLength(2);
-    expect(printed[0]!.length).toBeGreaterThan(8);
-    const made = JSON.parse(printed[1]!) as { outcome: boolean; password: string; own: string };
-    expect({ ...made, password: '' }).toEqual({ outcome: true, password: '', own: 'boolean' });
+    const made = JSON.parse(printed[1]!) as { outcome: boolean; password: string; hint: string; bits: number; strength: string; own: string };
+    expect({ outcome: made.outcome, own: made.own }).toEqual({ outcome: true, own: 'boolean' });
     expect(broken(made.password, SITES['short-max-16']!)).toEqual([]);
+    expect(printed[0]).toBe(`${made.password} ${made.hint} ${made.bits} ${made.strength}`);
+
+    // The same line with a password whose separator is "%", a symbol Auto draws: console.log would read a password
+    // handed to it first as a format ("%d" a number, "%s" the next value), so the example must not print it that way.
+    const [printing] = brief!.split('\n').filter((line) => line.includes('console.log('));
+    expect(printing).toBeDefined();
+    const percent = { password: 'E3lz%draw%7%tubs%sew%jam', hint: '3 lazy draws 7 tubs sew jam', bits: 41.5, readings: { strength: { value: '52' } } };
+    expect(inApp('readme-percent.mjs', `const s = ${JSON.stringify(percent)};\n${printing}\n`)).toEqual(['E3lz%draw%7%tubs%sew%jam 3 lazy draws 7 tubs sew jam 41.5 52']);
 
     // The zxcvbn entry, with the password its comment is about.
     const [reading] = inApp('readme-zxcvbn.mjs', `const password = '5;W@vy;ztwrds;dr@w;rndr';\n${zxcvbn}\nconsole.log(JSON.stringify({ label, crackTime }));\n`);

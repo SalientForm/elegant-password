@@ -29,7 +29,7 @@ if (!resolved.ok) throw new Error(resolved.problems.map((p) => `${p.keys.join(',
 const outcome = generate(resolved.settings);           // draws a made-up sentence, one password
 if (outcome.ok) {
   const [s] = outcome.suggestions;
-  console.log(s.password, s.hint, s.bits, s.readings.strength.value);
+  console.log(`${s.password} ${s.hint} ${s.bits} ${s.readings.strength.value}`); // one string: a % in it is no format
   const again = generate(resolved.settings, { sentence: outcome.sentence, count: 3 }); // Refresh: keep the sentence
 }
 const own = generate(resolved.settings, { sentence: 'Sally eats sweets on Sundays' }); // the user's own sentence
