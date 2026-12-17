@@ -100,7 +100,7 @@ export interface ResolveEnv {
 
 export function resolve(file: Layer | undefined, flags: Layer, env: ResolveEnv): Resolved {
   const layered = layerSettings<Given>(file, flags);
-  if (!layered.ok) throw refused(layered.refused);
+  if (!layered.ok) throw rulesTextRefused(layered.refused);
   const { req, typingMode } = layered;
   // Output: what the flags state, else what the file does, else the default.
   const stated = (name: 'count' | 'sort') => flags.values[name] ?? file?.values[name];
@@ -129,7 +129,7 @@ export function resolve(file: Layer | undefined, flags: Layer, env: ResolveEnv):
 }
 
 /** A rules text the core refused whole, as tep says it. */
-function refused(r: RulesTextRefusal<Source>) {
+export function rulesTextRefused(r: RulesTextRefusal<Source>) {
   const where = describeSource(r.source);
   switch (r.kind) {
     case 'too-long':

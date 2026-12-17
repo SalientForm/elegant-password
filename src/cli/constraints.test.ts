@@ -7,7 +7,7 @@ import { DRAWING_WARNING, drawingWith, fieldShape, LOOSEST, modeShape, noAnswers
 import { fieldNamed } from './fields';
 
 const F = (name: string) => fieldNamed(name)!;
-const none = { lineOf: () => undefined };
+const none = () => undefined;
 const answers = (over: Partial<Answers>): Answers => ({ ...noAnswers(), ...over });
 
 describe('reqOf', () => {
@@ -99,7 +99,7 @@ describe('the questions', () => {
     const a = answers({ site: 'no-spaces', optionsHow: 'each', options: {} });
     const problems = problemsWith(withField(a, F('separator'), ' '));
     expect(reasonFor(problems, withField(a, F('separator'), ' '), ['separator'], none)).toBe('The separator is a space, but spaces are not allowed (from your answer for spaces)');
-    expect(reasonFor(problems, withField(a, F('separator'), ' '), ['separator'], { lineOf: (f) => (f.name === 'spaces' ? 2 : undefined) })).toBe('The separator is a space, but spaces are not allowed (see line 2)');
+    expect(reasonFor(problems, withField(a, F('separator'), ' '), ['separator'], (f) => (f.name === 'spaces' ? 2 : undefined))).toBe('The separator is a space, but spaces are not allowed (see line 2)');
   });
 });
 

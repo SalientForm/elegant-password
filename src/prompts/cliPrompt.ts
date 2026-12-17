@@ -9,7 +9,7 @@
 // Only the CLI's pure modules are imported: the Fun page runs in a browser.
 
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
-import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
+import { MAX_RULES_TEXT_LENGTH, rulesTextLengthProblem } from '../lib/ruleText';
 import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
 import { capitalise } from '../lib/text';
 import { MAX_LENGTH, MAX_TARGET_BITS } from '../lib/validation';
@@ -18,13 +18,13 @@ import { code, table, testList } from './markdown';
 import { clipboardTools } from '../cli/clipboardTools';
 import { CONFIG_VERSION, MAX_CONFIG_BYTES } from '../lib/config/json';
 import { fieldShape, LOOSEST, noAnswers, QUESTION_BUDGET_MS, type SelectShape } from '../cli/constraints';
-import { CliError, EXIT, EXIT_MEANINGS } from '../cli/errors';
+import { EXIT, EXIT_MEANINGS } from '../cli/errors';
 import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, emptyModel, FIELDS, fieldNamed, keyPath, SEPARATOR_NAMES, serializeConfig, STRENGTH_INPUTS, type CliField } from '../cli/fields';
-import { CONFIG_HELP, generateHelp, OVERVIEW } from '../cli/help';
+import { CONFIG_HELP, generateHelp, OVERVIEW, valueHint } from '../cli/help';
 import { contradictionError, drawingWarning, explainWarning, renderExplained } from '../cli/messages';
 import { MODE_NAMES, SITE_NAMES, siteName } from '../lib/config/names';
 import { FORMATS, PLAIN, renderError, renderNotice } from '../cli/output';
-import { emptyLayer, resolve, type Layer, type Source } from '../cli/resolve';
+import { emptyLayer, resolve, rulesTextRefused, type Layer, type Source } from '../cli/resolve';
 import { answersOf, formatReview, reviewLines } from '../cli/wizard';
 
 const block = (s: string, lang = '') => `\`\`\`${lang}\n${s.trimEnd()}\n\`\`\``;
@@ -82,28 +82,15 @@ export const CLI_FILES: readonly [string, string][] = [
 ];
 
 function flagRow(f: CliField): string[] {
-  const k = f.kind;
-  const takes =
-    k.type === 'bool'
-      ? `${code(`--${f.name}`)} / ${code(`--no-${f.name}`)}`
-      : `${code(`--${f.name} <${k.type === 'int' ? `${k.min}-${k.max}` : k.type === 'choice' ? k.choices.map((c) => c.value).join('|') : k.type === 'symbols' ? 'symbols' : k.type === 'separator' ? [...SEPARATOR_NAMES.map((n) => n.name), 'symbol'].join('|') : k.type === 'strength' ? 'preset|bits' : 'n|none'}>`)}`;
+  const takes = f.kind.type === 'bool' ? `${code(`--${f.name}`)} / ${code(`--no-${f.name}`)}` : code(`--${f.name} ${valueHint(f.kind)}`);
   const target = f.target.kind === 'req' ? `${code(`req.${f.target.key}`)}` : f.target.kind === 'sentence' ? `${code(`sentenceOptions.${f.target.key}`)}` : code(f.target.key);
   return [`${takes}${f.name === 'count' ? ` (${code('-n')})` : ''}`, code(keyPath(f)), target, f.label, f.description];
 }
 
-/** Flags with a source each, as tep g's parser would give them. */
 /** tep's refusal of a rules text past the core's cap, as `resolve` throws it. */
-const RULES_TOO_LONG = (() => {
-  const layer = emptyLayer();
-  layer.rulesText = { value: 'x'.repeat(MAX_RULES_TEXT_LENGTH + 1), source: { kind: 'flag', flag: '--rules' } };
-  try {
-    resolve(undefined, layer, { tty: true });
-  } catch (e) {
-    return e as CliError;
-  }
-  throw new Error('a rules text past the cap was read');
-})();
+const RULES_TOO_LONG = rulesTextRefused({ kind: 'too-long', source: { kind: 'flag', flag: '--rules' }, text: '', message: rulesTextLengthProblem('x'.repeat(MAX_RULES_TEXT_LENGTH + 1))! });
 
+/** Flags with a source each, as tep g's parser would give them. */
 function flagged(values: Record<string, unknown>, extra: { site?: string; mode?: (typeof MODE_NAMES)[number]['value'] } = {}): Layer {
   const layer = emptyLayer();
   const flag = (name: string): Source => ({ kind: 'flag', flag: `--${name}` });
@@ -149,7 +136,7 @@ function examples(): string {
 function wizardExamples(): string {
   const answers = answersOf({ ...emptyModel(), typingMode: 'two-finger', site: siteName(DEFAULT_SITE_PRESET) });
   const review = formatReview(reviewLines(answers)).join('\n');
-  const separator = fieldShape(fieldNamed('separator')!, { ...noAnswers(), mode: 'ten-finger', site: 'no-spaces', rulesAnswered: true, optionsHow: 'each' }, { lineOf: () => undefined }) as SelectShape<unknown>;
+  const separator = fieldShape(fieldNamed('separator')!, { ...noAnswers(), mode: 'ten-finger', site: 'no-spaces', optionsHow: 'each' }, () => undefined) as SelectShape<unknown>;
   const choices = separator.choices.map((c) => `- ${c.label}${c.blocked ? `: not allowed: ${c.blocked}` : ''}`).join('\n');
   return [
     `The review for Two-finger with the ${DEFAULT_SITE_PRESET.label} preset and the typing mode's options (the sample password under it is random):`,

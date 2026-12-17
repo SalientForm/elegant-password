@@ -38,8 +38,6 @@ export interface Answers {
   site?: string;
   /** Rule values by field name: over the site preset, or every rule when set one by one. */
   rules: Record<string, unknown>;
-  /** Whether the rules question has been answered at all. */
-  rulesAnswered: boolean;
   optionsHow?: 'preset' | 'each';
   /** Option values by field name, when set one by one. */
   options: Record<string, unknown>;
@@ -54,7 +52,7 @@ export interface Answers {
   swaps?: MappingSettings;
 }
 
-export const noAnswers = (): Answers => ({ rules: {}, rulesAnswered: false, options: {}, output: {}, sentence: {} });
+export const noAnswers = (): Answers => ({ rules: {}, options: {}, output: {}, sentence: {} });
 
 /**
  * The value a question not yet answered is checked with, the one that rules out least: for a count the least it
@@ -120,9 +118,7 @@ function unanswered(a: Answers): Set<string> {
  * The problems with these answers: none when some completion of what is
  * unanswered passes configProblems, else the problems of the loosest one.
  */
-export function problemsWith(a: Answers): Problem[] {
-  return loosest(a, problemsFor);
-}
+export const problemsWith = (a: Answers) => loosest(a, problemsFor);
 
 /**
  * What stops a sentence being drawn for these answers: none when some
@@ -130,9 +126,7 @@ export function problemsWith(a: Answers): Problem[] {
  * tep draws the nearest sentence and fits it, so a choice with these is
  * allowed, with a warning.
  */
-export function drawingWith(a: Answers): Problem[] {
-  return loosest(a, drawingFor);
-}
+export const drawingWith = (a: Answers) => loosest(a, drawingFor);
 
 function loosest(a: Answers, problemsFor: (req: Requirements) => Problem[]): Problem[] {
   const open = unanswered(a);
@@ -188,18 +182,15 @@ export const valueIn = (a: Answers, f: CliField) => {
   return a.sentence[f.name];
 };
 
-/** How a reason refers to the answers that rule a choice out: their review line, or their question. */
-export interface Where {
-  /** The review line a field is on, or undefined before the review. */
-  lineOf(field: CliField): number | undefined;
-}
+/** How a reason refers to the answers that rule a choice out: the review line a field is on, or undefined before the review, when it is their question. */
+export type Where = (field: CliField) => number | undefined;
 
 /** Why a choice is not allowed, naming the answers that rule it out. */
 export function reasonFor(problems: Problem[], a: Answers, own: readonly string[], where: Where): string {
   const p = problems[0]!;
   const req = reqOf(a);
   const title = explainProblem(p, req, (f) => {
-    const line = where.lineOf(f);
+    const line = where(f);
     return line ? { kind: 'wizard', line, label: f.label } : { kind: 'default' };
   }).title;
   // A separator the rules forbid comes down to the rule as well: spaces, or the allowed symbols.
@@ -207,7 +198,7 @@ export function reasonFor(problems: Problem[], a: Answers, own: readonly string[
   const blocking = fields
     .map((k) => reqField(k))
     .filter((f): f is ConfigField => !!f && !own.includes(f.name) && isAnswered(a, f));
-  const lines = [...new Set(blocking.map((f) => where.lineOf(f)).filter((n): n is number => n !== undefined))];
+  const lines = [...new Set(blocking.map(where).filter((n) => n !== undefined))];
   const labels = [...new Set(blocking.map((f) => f.label))];
   if (lines.length) return `${title.replace(/\.$/, '')} (see line ${lines.join(', ')})`;
   if (labels.length) return `${title.replace(/\.$/, '')} (from your answer for ${labels.join(', ')})`;
@@ -307,7 +298,7 @@ export type RulesHow = { kind: 'site'; site: string } | { kind: 'paste' } | { ki
 /** Where the site's rules come from: a preset, pasted text, or each rule. */
 export function rulesHowShape(a: Answers, where: Where): SelectShape<RulesHow> {
   const apply = (x: Answers, how: RulesHow): Answers =>
-    how.kind === 'site' ? { ...x, site: how.site, rules: {}, rulesAnswered: true } : how.kind === 'each' && x.site ? { ...x, site: undefined, rules: { ...rulesOf(x) }, rulesAnswered: true } : { ...x, rulesAnswered: true };
+    how.kind === 'site' ? { ...x, site: how.site, rules: {} } : how.kind === 'each' && x.site ? { ...x, site: undefined, rules: { ...rulesOf(x) } } : x;
   const presets = SITE_NAMES.map((s) => ({ value: { kind: 'site' as const, site: s.name }, label: s.label, hint: s.value.note }));
   const own = fieldsIn('rules').map((f) => f.name);
   return {

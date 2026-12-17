@@ -138,8 +138,10 @@ export function reviewPrompt(count: number, noteWidth: number): string {
 const hang = (lead: string, text: string, width: number) => wrapHanging(lead + text, width, lead.length);
 
 /** Where each field is on the review screen. */
-const whereIn = (lines: ReviewLine[]): Where => ({ lineOf: (f) => lines.find((l) => l.fields.includes(f.name))?.n });
-const BEFORE_REVIEW: Where = { lineOf: () => undefined };
+const whereIn = (lines: ReviewLine[]): Where => (f) => lines.find((l) => l.fields.includes(f.name))?.n;
+const BEFORE_REVIEW: Where = () => undefined;
+/** How a review message refers to a setting: by its line. */
+const referIn = (lines: ReviewLine[]): Refer => (f) => ({ kind: 'wizard', line: whereIn(lines)(f) ?? 0, label: f.label });
 
 /** Preserve explicit options from the loaded file, including overrides hidden by this mode. */
 export function modelOf(a: Answers): ConfigModel {
@@ -163,7 +165,6 @@ export function answersOf(model: ConfigModel): Answers {
     ...(model.appMode ? { appMode: model.appMode } : {}),
     ...(model.site ? { site: model.site } : {}),
     rules: { ...(model.site ? {} : rulesOf({ ...noAnswers(), site: DEFAULT_SITE })), ...model.rules },
-    rulesAnswered: true,
     optionsHow: model.options === 'preset' ? 'preset' : 'each',
     options: {},
     output: { ...model.output },
@@ -346,7 +347,7 @@ export class Wizard {
   }
 
   private async askEachRule(a: Answers, where: Where, defaults: Record<string, unknown>, from = 'the file'): Promise<Answers> {
-    let x: Answers = { ...a, rulesAnswered: true };
+    let x = a;
     for (const name of RULE_ORDER) x = await this.field(x, fieldNamed(name)!, where, defaults, false, from);
     return x;
   }
@@ -373,7 +374,7 @@ export class Wizard {
     this.p.info(`Read as: ${parsed.understood.join('; ')}.`);
     // What the text says that the tool cannot keep is dropped, and said, never applied cut down.
     if (parsed.unsupported.length) this.p.warn(`Dropped, as this tool cannot keep ${parsed.unsupported.length === 1 ? 'it' : 'them'}: ${parsed.unsupported.join('; ')}.`);
-    const next: Answers = { ...a, site: undefined, rules: values, rulesAnswered: true };
+    const next: Answers = { ...a, site: undefined, rules: values };
     const why = whyNot(next, [], where);
     if (why === undefined) return next;
     this.p.warn(`Those rules do not fit together: ${why}. Asking each rule, starting from what the text said where that fits; a rule that cannot be kept is named as it is dropped.`);
@@ -397,25 +398,19 @@ export class Wizard {
     if (!problems.length) return a;
     const rulesAlone: Answers = { ...a, optionsHow: undefined, options: {} };
     const stage = problemsWith(rulesAlone).length ? 'rules' : 'options';
-    const e = explainProblem(problems[0]!, reqOf(a), this.refer(reviewLines(a)));
+    const e = explainProblem(problems[0]!, reqOf(a), referIn(reviewLines(a)));
     this.p.warn(`${this.opts.file} contradicts itself: ${e.title} Asking the ${stage === 'rules' ? 'site\'s rules' : 'options'} again, starting from the file's values where they fit.`);
     const defaults = stage === 'rules' ? { ...rulesOf(a), ...a.options } : { ...a.options };
-    return this.firstPass(stage === 'rules' ? { ...rulesAlone, site: undefined, rules: {}, rulesAnswered: false } : rulesAlone, stage, defaults);
+    return this.firstPass(stage === 'rules' ? { ...rulesAlone, site: undefined, rules: {} } : rulesAlone, stage, defaults);
   }
 
   // ------------------------------------------------------------ review
-
-  /** How a review message refers to a setting: by its line. */
-  private refer(lines: ReviewLine[]): Refer {
-    const where = whereIn(lines);
-    return (f) => ({ kind: 'wizard', line: where.lineOf(f) ?? 0, label: f.label });
-  }
 
   private show(a: Answers, lines: ReviewLine[]) {
     const width = this.p.noteWidth;
     const body = formatReview(lines, width);
     const req = reqOf(a);
-    const refer = this.refer(lines);
+    const refer = referIn(lines);
     const sample = this.sample(a, refer);
     const warn = (title: string, fix: string) => body.push('', ...hang('Warning: ', title, width), ...hang('  ', fix, width));
     // No sentence can be drawn for these answers: not a contradiction, since tep draws the nearest and fits it.
@@ -499,7 +494,7 @@ export class Wizard {
           continue;
         }
         // A file tep g makes no passwords from is not worth writing: the review has said why, and which lines to change.
-        const sample = this.sample(a, this.refer(lines));
+        const sample = this.sample(a, referIn(lines));
         if (!sample.ok) {
           this.p.error(`Not saved: tep g could make no passwords from these answers. ${sample.fixes.length ? 'Change one of the lines named under Problem' : 'Change the rules or the options'}, then save.`);
           continue;
