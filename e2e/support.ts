@@ -37,6 +37,10 @@ export async function settledPasswords(page: Page): Promise<string[]> {
 
 /** Submits the draft from the bar at the foot of the page, and waits for the batch it makes. */
 export async function submit(page: Page): Promise<string[]> {
+  // The pointer rests where it last clicked: on this button, and once the bar has gone, on whatever is drawn under
+  // it. A badge there shows its tip for as long as the pointer stays, and the tip can lie over the button when the
+  // bar comes back. A person's pointer would be on its way here, so this one leaves the page's content first.
+  await page.mouse.move(0, 0);
   await applyBar(page).getByRole('button', { name: 'Submit changes', exact: true }).click();
   await expect(applyBar(page)).toHaveCount(0);
   return settledPasswords(page);

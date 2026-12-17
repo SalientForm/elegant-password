@@ -1613,10 +1613,12 @@ test.describe('My list', () => {
     // An entry added under other settings carries those; the first keeps its own.
     await page.getByRole('button', { name: 'Strict', exact: true }).click();
     const strict = await submit(page);
-    await add(cards(page).nth(0)).click();
+    // The new batch is made from the same sentence and can hold the password already listed, whose card reads "Added".
+    const fresh = strict.findIndex((password) => password !== shown[0]);
+    await add(cards(page).nth(fresh)).click();
     await expect.poll(async () => (await storedList(page))?.[1]?.zxcvbn?.label).toBeDefined();
     const list = (await storedList(page))!;
-    expect(list.map((e) => e.password)).toEqual([shown[0], strict[0]]);
+    expect(list.map((e) => e.password)).toEqual([shown[0], strict[fresh]]);
     expect(list.map((e) => e.config!.options.comfort)).toEqual(['balanced', 'strict']);
     expect(list[0]).toEqual(first);
     expect(list[1]!.config).toEqual(await savedConfig(page));

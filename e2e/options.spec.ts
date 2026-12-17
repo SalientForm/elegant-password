@@ -376,7 +376,14 @@ test.describe('typing modes', () => {
     expect(await savedConfig(page)).toEqual(config);
     await expect(source(page)).toHaveText('Generated');
     await expect(sentenceBox(page)).not.toHaveValue(drawn);
-    expect(made).toHaveLength(5);
+    if (c.id === 'quick') {
+      // Five are asked for, and that is the most a batch holds: so short a sentence can have fewer versions that
+      // differ, and then the batch holds those and says how many there were.
+      expect(made.length).toBeGreaterThan(0);
+      expect(made.length).toBeLessThanOrEqual(5);
+      const fewer = made.length === 1 ? ONE_VERSION_WARNING : `Only ${made.length} different versions fit; add twists or initials for more variety.`;
+      await expect(warnings(page).filter({ hasText: 'different version' })).toHaveText(made.length < 5 ? [fewer] : []);
+    } else expect(made).toHaveLength(5);
     for (const password of made) expect(password, password).toMatch(/^\S+( \S+)+$/);
     expectObeys(made, DEFAULT_RULES);
     // At the Minimal target with "Shortest", a password is about as short as the site allows.
