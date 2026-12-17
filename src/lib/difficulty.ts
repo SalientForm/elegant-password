@@ -20,20 +20,6 @@ export type Level = 0 | 1 | 2 | 3 | 4;
 /** The top level, Hard: a criterion's points are weight x level / MAX_LEVEL. */
 export const MAX_LEVEL = (LEVELS.length - 1) as Level;
 
-export interface Measurements {
-  characters: number;
-  seconds: number;
-  averageReach: number;
-  rowJumpShare: number;
-  sameFingerPer10: number;
-  rollShare: number;
-  shiftAndCase: number;
-  farShifts: number;
-  offLetterKeys: number;
-  pinkyStretches: number;
-  chunks: number;
-}
-
 export interface Criterion {
   id: keyof Measurements;
   name: string;
@@ -47,11 +33,6 @@ export interface Criterion {
   higherIsEasier?: boolean;
   format: (value: number) => string;
 }
-
-const TWO_FINGER_SECONDS_CUTS = [8, 11, 14, 18] as const;
-const ONE_HAND_SECONDS_CUTS = [7, 10, 13, 17] as const;
-const QUICK_ROW_CUTS = [0.45, 0.55, 0.65, 0.75] as const;
-const QUICK_ROLL_CUTS = [0.3, 0.2, 0.12, 0.05] as const;
 
 const fixed = (digits: number, unit = '') => (v: number) => `${v.toFixed(digits)}${unit}`;
 const percent = (v: number) => `${Math.round(v * 100)}%`;
@@ -81,93 +62,74 @@ export const typingModeLabel = (mode: TypingMode = DEFAULT_TYPING_MODE) => TYPIN
 export const TYPING_MODE_IDS: readonly TypingMode[] = TYPING_MODES.map((m) => m.id);
 export const DEFAULT_TYPING_MODE: TypingMode = 'ten-finger';
 
-/** What each criterion measures and how it reads; the weight and cut-points come from the mode. */
-const CRITERIA: Record<keyof Measurements, Omit<Criterion, 'weight' | 'cutPoints'>> = {
-  characters: { id: 'characters', name: 'Size', measures: 'Total characters to type', format: fixed(0) },
-  seconds: { id: 'seconds', name: 'Speed', measures: 'Estimated seconds for an average typist, from key travel and Shift', format: fixed(1, ' s') },
-  averageReach: { id: 'averageReach', name: 'Reach', measures: 'Average distance between consecutive keys, in key widths', format: fixed(1) },
-  rowJumpShare: { id: 'rowJumpShare', name: 'Row jumps', measures: 'Share of key-to-key moves that change keyboard row', format: percent },
+/** What each criterion measures, how it reads, and its standard cut-points (ten-finger's). A mode's weights, and what it reads its own way, are in RUBRICS. */
+const CRITERIA = {
+  characters: { name: 'Size', measures: 'Total characters to type', format: fixed(0), cutPoints: [20, 32, 44, 56] },
+  seconds: { name: 'Speed', measures: 'Estimated seconds for an average typist, from key travel and Shift', format: fixed(1, ' s'), cutPoints: [5, 8, 11, 15] },
+  averageReach: { name: 'Reach', measures: 'Average distance between consecutive keys, in key widths', format: fixed(1), cutPoints: [2.6, 3.1, 3.6, 4.2] },
+  rowJumpShare: { name: 'Row jumps', measures: 'Share of key-to-key moves that change keyboard row', format: percent, cutPoints: [0.5, 0.6, 0.7, 0.8] },
   rollShare: {
-    id: 'rollShare',
     name: 'Finger rolls',
     measures: 'Share of moves that roll to the neighbouring key on the same row, like a-s-d-f (more is easier)',
     higherIsEasier: true,
     format: percent,
+    cutPoints: [0.3, 0.2, 0.12, 0.05],
   },
-  sameFingerPer10: { id: 'sameFingerPer10', name: 'Same finger', measures: 'One finger moving between rows (like e-d), per 10 keystrokes', format: fixed(1) },
-  shiftAndCase: { id: 'shiftAndCase', name: 'Shift & case', measures: 'Shift presses plus twice the number of case flips', format: fixed(0) },
+  sameFingerPer10: { name: 'Same finger', measures: 'One finger moving between rows (like e-d), per 10 keystrokes', format: fixed(1), cutPoints: [0.4, 0.8, 1.2, 1.8] },
+  shiftAndCase: { name: 'Shift & case', measures: 'Shift presses plus twice the number of case flips', format: fixed(0), cutPoints: [2, 4, 6, 9] },
   farShifts: {
-    id: 'farShifts',
     name: 'One-hand Shift',
     measures: `Capitals and symbols more than ${ONE_HAND_SHIFT_REACH} keys from both Shift keys, out of reach of the hand holding Shift`,
     format: fixed(0),
+    cutPoints: [1, 2, 3, 4],
   },
-  offLetterKeys: { id: 'offLetterKeys', name: 'Off-letter keys', measures: 'Digits and symbols, which pull the hands off the letters', format: fixed(0) },
-  pinkyStretches: { id: 'pinkyStretches', name: 'Pinky stretches', measures: 'Keys more than one key from where a pinky rests', format: fixed(0) },
+  offLetterKeys: { name: 'Off-letter keys', measures: 'Digits and symbols, which pull the hands off the letters', format: fixed(0), cutPoints: [3, 6, 9, 12] },
+  pinkyStretches: { name: 'Pinky stretches', measures: 'Keys more than one key from where a pinky rests', format: fixed(0), cutPoints: [1, 3, 6, 9] },
   chunks: {
-    id: 'chunks',
     name: 'Memory load',
     measures: 'Things to remember: words, the number and each random swap (a deliberate swap comes with its word)',
     format: fixed(0),
+    cutPoints: [6, 8, 10, 13],
   },
+} satisfies Record<string, { name: string; measures: string; format: (value: number) => string; cutPoints: Criterion['cutPoints']; higherIsEasier?: boolean }>;
+
+/** What `measure` reads off a password, one figure a criterion. */
+export type Measurements = Record<keyof typeof CRITERIA, number>;
+
+type Own = Partial<Pick<Criterion, 'cutPoints' | 'measures'>>;
+
+const criterion = (id: keyof Measurements, weight: number, own: Own = {}): Criterion => {
+  const { cutPoints, ...text } = CRITERIA[id];
+  return { id, ...text, weight, cutPoints, ...own };
 };
 
-type Weighting = Pick<Criterion, 'weight' | 'cutPoints'> & { measures?: string };
-
-/** Each mode's criteria, in display order, with their weights (adding up to 100) and cut-points. */
-const WEIGHTINGS: Record<TypingMode, Partial<Record<keyof Measurements, Weighting>>> = {
-  'ten-finger': {
-    characters: { weight: 15, cutPoints: [20, 32, 44, 56] },
-    seconds: { weight: 15, cutPoints: [5, 8, 11, 15] },
-    averageReach: { weight: 10, cutPoints: [2.6, 3.1, 3.6, 4.2] },
-    rowJumpShare: { weight: 10, cutPoints: [0.5, 0.6, 0.7, 0.8] },
-    rollShare: { weight: 10, cutPoints: [0.3, 0.2, 0.12, 0.05] },
-    sameFingerPer10: { weight: 10, cutPoints: [0.4, 0.8, 1.2, 1.8] },
-    shiftAndCase: { weight: 10, cutPoints: [2, 4, 6, 9] },
-    offLetterKeys: { weight: 10, cutPoints: [3, 6, 9, 12] },
-    pinkyStretches: { weight: 5, cutPoints: [1, 3, 6, 9] },
-    chunks: { weight: 5, cutPoints: [6, 8, 10, 13] },
-  },
-  'two-finger': {
-    characters: { weight: 25, cutPoints: [20, 28, 36, 48] },
-    seconds: { weight: 25, cutPoints: TWO_FINGER_SECONDS_CUTS, measures: 'Estimated seconds hunting for each key with one finger of each hand, from finger travel and Shift' },
-    averageReach: { weight: 15, cutPoints: [2.6, 3.1, 3.6, 4.2] },
-    rowJumpShare: { weight: 5, cutPoints: [0.5, 0.6, 0.7, 0.8] },
-    shiftAndCase: { weight: 10, cutPoints: [2, 4, 6, 9] },
-    offLetterKeys: { weight: 15, cutPoints: [2, 4, 7, 10] },
-    chunks: { weight: 5, cutPoints: [6, 8, 10, 13] },
-  },
-  'one-handed': {
-    characters: { weight: 15, cutPoints: [16, 24, 32, 44] },
-    seconds: { weight: 10, cutPoints: ONE_HAND_SECONDS_CUTS, measures: 'Estimated seconds typing with one hand, from hand travel and Shift' },
-    averageReach: { weight: 15, cutPoints: [2.6, 3.1, 3.6, 4.2] },
-    rollShare: { weight: 5, cutPoints: [0.3, 0.2, 0.12, 0.05] },
-    shiftAndCase: { weight: 15, cutPoints: [1, 2, 4, 6] },
-    farShifts: { weight: 20, cutPoints: [1, 2, 3, 4] },
-    offLetterKeys: { weight: 15, cutPoints: [2, 4, 7, 10] },
-    chunks: { weight: 5, cutPoints: [6, 8, 10, 13] },
-  },
-  quick: {
-    characters: { weight: 10, cutPoints: [20, 32, 44, 56] },
-    seconds: { weight: 10, cutPoints: [5, 8, 11, 15] },
-    averageReach: { weight: 5, cutPoints: [2.6, 3.1, 3.6, 4.2] },
-    rowJumpShare: { weight: 25, cutPoints: QUICK_ROW_CUTS },
-    rollShare: { weight: 25, cutPoints: QUICK_ROLL_CUTS },
-    sameFingerPer10: { weight: 10, cutPoints: [0.4, 0.8, 1.2, 1.8] },
-    shiftAndCase: { weight: 5, cutPoints: [2, 4, 6, 9] },
-    offLetterKeys: { weight: 5, cutPoints: [3, 6, 9, 12] },
-    pinkyStretches: { weight: 5, cutPoints: [1, 3, 6, 9] },
-  },
-};
-
-const rubricFor = (mode: TypingMode): Criterion[] =>
-  Object.entries(WEIGHTINGS[mode]).map(([id, w]) => ({ ...CRITERIA[id as keyof Measurements], ...w }));
+/** A mode's criteria in display order with their weights, which add up to 100, and where it reads one its own way (its own cut-points or words). */
+const rubric = (weights: Partial<Measurements>, own: Partial<Record<keyof Measurements, Own>> = {}): Criterion[] =>
+  (Object.keys(weights) as (keyof Measurements)[]).map((id) => criterion(id, weights[id]!, own[id]));
 
 export const RUBRICS: Record<TypingMode, readonly Criterion[]> = {
-  'two-finger': rubricFor('two-finger'),
-  'ten-finger': rubricFor('ten-finger'),
-  'one-handed': rubricFor('one-handed'),
-  quick: rubricFor('quick'),
+  'two-finger': rubric(
+    { characters: 25, seconds: 25, averageReach: 15, rowJumpShare: 5, shiftAndCase: 10, offLetterKeys: 15, chunks: 5 },
+    {
+      characters: { cutPoints: [20, 28, 36, 48] },
+      seconds: { cutPoints: [8, 11, 14, 18], measures: 'Estimated seconds hunting for each key with one finger of each hand, from finger travel and Shift' },
+      offLetterKeys: { cutPoints: [2, 4, 7, 10] },
+    },
+  ),
+  'ten-finger': rubric({ characters: 15, seconds: 15, averageReach: 10, rowJumpShare: 10, rollShare: 10, sameFingerPer10: 10, shiftAndCase: 10, offLetterKeys: 10, pinkyStretches: 5, chunks: 5 }),
+  'one-handed': rubric(
+    { characters: 15, seconds: 10, averageReach: 15, rollShare: 5, shiftAndCase: 15, farShifts: 20, offLetterKeys: 15, chunks: 5 },
+    {
+      characters: { cutPoints: [16, 24, 32, 44] },
+      seconds: { cutPoints: [7, 10, 13, 17], measures: 'Estimated seconds typing with one hand, from hand travel and Shift' },
+      shiftAndCase: { cutPoints: [1, 2, 4, 6] },
+      offLetterKeys: { cutPoints: [2, 4, 7, 10] },
+    },
+  ),
+  quick: rubric(
+    { characters: 10, seconds: 10, averageReach: 5, rowJumpShare: 25, rollShare: 25, sameFingerPer10: 10, shiftAndCase: 5, offLetterKeys: 5, pinkyStretches: 5 },
+    { rowJumpShare: { cutPoints: [0.45, 0.55, 0.65, 0.75] } },
+  ),
 };
 
 /** The standard rubric: ten-finger touch typing. */
@@ -185,7 +147,7 @@ export const isCriterionId = (id: string): id is keyof Measurements => Object.ha
 
 /** The rubric entry a score refers to, in a mode. */
 export function criterionOf(id: keyof Measurements, mode: TypingMode = DEFAULT_TYPING_MODE): Criterion {
-  return RUBRICS[mode].find((c) => c.id === id) ?? { ...CRITERIA[id], weight: 0, cutPoints: [0, 0, 0, 0] };
+  return RUBRICS[mode].find((c) => c.id === id) ?? criterion(id, 0, { cutPoints: [0, 0, 0, 0] });
 }
 
 export interface Difficulty {
@@ -218,26 +180,18 @@ const hypot = (a: { x: number; y: number }, b: { x: number; y: number }) => Math
 
 /** Seconds to type the presses in a mode, on that mode's time model. */
 function secondsFor(presses: readonly { key: Key; shifted: boolean; char: string }[], mode: TypingMode): number {
-  if (mode === 'two-finger') {
+  if (mode === 'two-finger' || mode === 'one-handed') {
+    // Each hand travels from the last key it pressed (from F and J at the start); one hand alone takes every key.
+    const one = mode === 'one-handed';
+    const model = one ? ONE_HAND_SECONDS : TWO_FINGER_SECONDS;
     const at = { L: pressFor('f').key, R: pressFor('j').key };
-    let seconds = presses.length * TWO_FINGER_SECONDS.keystroke;
-    for (const { key, shifted } of presses) {
-      if (shifted) seconds += TWO_FINGER_SECONDS.shift;
-      if (key.finger === 8) continue; // a thumb, or either finger, takes the space bar without moving off its keys
-      const hand = key.finger <= 3 ? 'L' : 'R';
-      seconds += hypot(at[hand], key) * TWO_FINGER_SECONDS.perKey;
-      at[hand] = key;
-    }
-    return seconds;
-  }
-  if (mode === 'one-handed') {
-    let at = pressFor('f').key;
-    let seconds = presses.length * ONE_HAND_SECONDS.keystroke;
+    let seconds = presses.length * model.keystroke;
     for (const { key, shifted, char } of presses) {
-      if (shifted) seconds += isFarShift(char) ? ONE_HAND_SECONDS.farShift : ONE_HAND_SECONDS.shift;
-      if (key.finger === 8) continue;
-      seconds += (isRoll(at, key) ? 0.5 : hypot(at, key)) * ONE_HAND_SECONDS.perKey;
-      at = key;
+      if (shifted) seconds += one && isFarShift(char) ? ONE_HAND_SECONDS.farShift : model.shift;
+      if (key.finger === 8) continue; // a thumb, or either finger, takes the space bar without moving off its keys
+      const hand = one || key.finger <= 3 ? 'L' : 'R';
+      seconds += (one && isRoll(at[hand], key) ? 0.5 : hypot(at[hand], key)) * model.perKey;
+      at[hand] = key;
     }
     return seconds;
   }
@@ -247,10 +201,7 @@ function secondsFor(presses: readonly { key: Key; shifted: boolean; char: string
 }
 
 export function measure(password: string, chunks: number, mode: TypingMode = DEFAULT_TYPING_MODE): Measurements {
-  const presses = [...password].map((c) => {
-    return { ...pressFor(c), char: c };
-  });
-
+  const presses = [...password].map((char) => ({ ...pressFor(char), char }));
   let reach = 0;
   let moves = 0;
   let rowJumps = 0;
@@ -266,17 +217,8 @@ export function measure(password: string, chunks: number, mode: TypingMode = DEF
     if (isRoll(a, b)) rolls++;
     else if (a !== b && a.finger === b.finger) sameFinger++;
   }
-  const shifts = presses.filter((p) => p.shifted).length;
-
-  let caseFlips = 0;
-  let last: boolean | undefined;
-  for (const { char } of presses) {
-    if (!/[a-z]/i.test(char)) continue;
-    const upper = char !== char.toLowerCase();
-    if (last !== undefined && upper !== last) caseFlips++;
-    last = upper;
-  }
-
+  // A case flip: a letter whose case differs from the letter before it, whatever lies between them.
+  const caseFlips = password.replace(/[^a-z]/gi, '').match(/[a-z](?=[A-Z])|[A-Z](?=[a-z])/g)?.length ?? 0;
   return {
     characters: presses.length,
     seconds: secondsFor(presses, mode),
@@ -284,7 +226,7 @@ export function measure(password: string, chunks: number, mode: TypingMode = DEF
     rowJumpShare: moves ? rowJumps / moves : 0,
     sameFingerPer10: presses.length ? (sameFinger * 10) / presses.length : 0,
     rollShare: moves ? rolls / moves : 0,
-    shiftAndCase: shifts + 2 * caseFlips,
+    shiftAndCase: presses.filter((p) => p.shifted).length + 2 * caseFlips,
     farShifts: presses.filter((p) => isFarShift(p.char)).length,
     offLetterKeys: presses.filter((p) => /[^a-z ]/i.test(p.char)).length,
     pinkyStretches: presses.filter((p) => isPinkyStretch(p.char)).length,
