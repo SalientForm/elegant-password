@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { EXIT_MEANINGS } from '../cli/errors';
 import { FIELDS, keyPath, META_FLAGS } from '../cli/fields';
+import { main } from '../cli/main';
+import { fakeIo } from '../cli/testing';
 import { buildCliPrompt, CLI_FILES, SHARED_CORE } from './cliPrompt';
 import { buildSpecPrompt } from './specPrompt';
 
@@ -37,6 +39,17 @@ describe('the CLI prompt', () => {
     }
     for (const m of META_FLAGS) expect(prompt, m.name).toContain(`--${m.name}`);
     for (const e of EXIT_MEANINGS) expect(prompt).toContain(`| ${e.code} | ${e.meaning} |`);
+  });
+
+  it('gives the JSON output the keys tep g writes: the top level\'s and each suggestion\'s, in their order', async () => {
+    const io = fakeIo();
+    expect(await main(['g', '--format', 'json', '-n', '1', '--quiet'], io)).toBe(0);
+    /** An object's keys as the prompt writes them: a map's and a list of maps' own keys after the key, nothing after any other. */
+    const shapeOf = (value: object): string => {
+      const within = (v: unknown) => (Array.isArray(v) ? (typeof v[0] === 'object' && v[0] !== null ? `: [${shapeOf(v[0] as object)}]` : '') : typeof v === 'object' && v !== null ? `: ${shapeOf(v)}` : '');
+      return `{ ${Object.entries(value).map(([k, v]) => `${k}${within(v)}`).join(', ')} }`;
+    };
+    expect(prompt).toContain(`- **json**: \`${shapeOf(JSON.parse(io.out()) as object)}\`;`);
   });
 
   it('shows real messages, a real config file and a real review, generated from the code', () => {
