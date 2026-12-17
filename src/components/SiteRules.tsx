@@ -8,6 +8,7 @@ import { usePasswords } from '../state/PasswordsProvider';
 import { timed } from '../state/slow';
 import { Segmented, titled } from './controls';
 import { derived, limits } from '../lib/catalog';
+import { commas, plain } from '../lib/messages';
 
 /** The site presets as the buttons show them, for the installed catalogue. */
 const presetOptions = () => derived('siteRules.presets', () => sitePresets().map((p) => ({ value: p, hint: p.hint, label: titled(p.label, p.note) })));
@@ -19,7 +20,7 @@ const presetOptions = () => derived('siteRules.presets', () => sitePresets().map
  */
 let lastRead: { text: string; parsed: ParsedRules } | undefined;
 function read(text: string): ParsedRules {
-  if (lastRead?.text !== text) lastRead = { text, parsed: timed('Reading the pasted rules', () => parseRuleText(text)) };
+  if (lastRead?.text !== text) lastRead = { text, parsed: timed(plain('web.slow.rules'), () => parseRuleText(text)) };
   return lastRead.parsed;
 }
 
@@ -70,19 +71,19 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
     const parsed = read(source);
     const notKept = parsed.unsupported;
     if (!parsed.understood.length) {
-      setFilled({ text: source, found: false, notKept, message: notKept.length ? 'Nothing this tool can keep; nothing changed.' : 'No password rules found in that text; nothing changed.' });
+      setFilled({ text: source, found: false, notKept, message: plain(notKept.length ? 'web.rules.nothingKept' : 'web.rules.noneFound') });
       return;
     }
     const { req, notes } = applyParsedRules(value, parsed);
     setPresetNote(null);
     onChange(req);
-    setFilled({ text: source, found: true, notKept, message: `Filled in: ${[...parsed.understood, ...notes].join(', ')}.` });
+    setFilled({ text: source, found: true, notKept, message: plain('web.rules.filled', { items: commas([...parsed.understood, ...notes]) }) });
   };
 
   /** Refuses a change that would take the text past the cap: the text stays as it was, and the status says why. */
   const tooLong = (next: string) => {
     const problem = rulesTextLengthProblem(next);
-    if (problem) setRefused({ text, message: `Not pasted. ${problem}` });
+    if (problem) setRefused({ text, message: plain('web.rules.notPasted', { problem }) });
     return problem !== undefined;
   };
 
@@ -97,16 +98,14 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
     : shown
       ? shown.message
       : preview === null
-        ? 'Paste the rules from the sign-up page; whatever they do not mention stays as it is.'
+        ? plain('web.rules.prompt')
         : preview.length
-          ? `Understood: ${preview.join(', ')}.`
-          : notKept.length
-            ? 'Nothing this tool can keep yet.'
-            : 'No password rules recognised yet.';
+          ? plain('web.rules.understood', { items: commas(preview) })
+          : plain(notKept.length ? 'web.rules.nothingKeptYet' : 'web.rules.noneYet');
 
   return (
     <section className="site-rules" aria-labelledby="site-rules-heading">
-      <h3 id="site-rules-heading">Site rules</h3>
+      <h3 id="site-rules-heading">{plain('web.rules.heading')}</h3>
       <Segmented
         className="presets"
         buttonClass="preset"
@@ -115,7 +114,7 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
         titles
         onPick={(p) => {
           const { req, notes } = applyPreset(value, p.rules);
-          setPresetNote(notes.length ? { made: req, message: `${p.label}: ${notes.join(', ')}.` } : null);
+          setPresetNote(notes.length ? { made: req, message: plain('web.rules.presetNote', { preset: p.label, notes: commas(notes) }) } : null);
           onChange(req);
         }}
       />
@@ -125,12 +124,12 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
         </p>
       )}
       <div className="paste-rules" id="paste-rules">
-        <h3>Paste the site's rules</h3>
+        <h3>{plain('web.rules.paste')}</h3>
         <textarea
-          aria-label="The site's password rules"
+          aria-label={plain('web.rules.box')}
           rows={3}
           spellCheck={false}
-          placeholder="Must be 8-20 characters and include at least one number and one of !@#$%"
+          placeholder={plain('web.rules.placeholder')}
           value={text}
           maxLength={limits().maxRulesTextLength}
           onPaste={(e) => {
@@ -155,15 +154,15 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
             <p className={(shown && !shown.found) || refusal ? 'field-error' : 'hint'} role="status">
               {status}
             </p>
-            {text.length >= limits().maxRulesTextLength && !refusal && <p className="hint">The box is full: it holds at most {limits().maxRulesTextLength} characters.</p>}
+            {text.length >= limits().maxRulesTextLength && !refusal && <p className="hint">{plain('web.rules.full', { most: limits().maxRulesTextLength })}</p>}
             {notKept.length > 0 && (
               <p className="field-error" role="alert" data-testid="rules-not-kept">
-                Not kept: {notKept.join('; ')}.
+                {plain('web.rules.notKept', { items: notKept.join('; ') })}
               </p>
             )}
           </div>
           <button type="button" disabled={!text.trim()} onClick={() => fill(text)}>
-            Fill in
+            {plain('web.rules.fill')}
           </button>
         </div>
       </div>
@@ -187,13 +186,9 @@ export function TypingMode() {
   const changed = changedFromProfile(draft.req, typingMode).length > 0;
   return (
     <section className="typing-mode" aria-labelledby="typing-mode-heading">
-      <h3 id="typing-mode-heading">Typing mode</h3>
-      <Segmented className="segmented two" labelledBy="typing-mode-heading" options={typingModes().map((m) => ({ value: m.id, label: typingMode === m.id && changed ? `${m.label} (changed)` : m.label }))} value={typingMode} onPick={setTypingMode} />
-      <p className="hint">
-        {typingModes().find((m) => m.id === typingMode)!.hint} Difficulty scores are for this mode. Picking a mode fills in its options under Requirement
-        options; Submit applies them and generates a new sentence (a custom one stays).
-        {changed && ' Some options differ from this mode\'s: each says so beside it.'}
-      </p>
+      <h3 id="typing-mode-heading">{plain('web.mode.heading')}</h3>
+      <Segmented className="segmented two" labelledBy="typing-mode-heading" options={typingModes().map((m) => ({ value: m.id, label: typingMode === m.id && changed ? plain('web.mode.changed', { mode: m.label }) : m.label }))} value={typingMode} onPick={setTypingMode} />
+      <p className="hint">{plain(changed ? 'web.mode.hintChanged' : 'web.mode.hint', { hint: typingModes().find((m) => m.id === typingMode)!.hint })}</p>
     </section>
   );
 }

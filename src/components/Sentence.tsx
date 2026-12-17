@@ -8,6 +8,7 @@ import { tagSymbols } from '../lib/swaps';
 import { Check, NumberField, Segmented } from './controls';
 import { observeResize, onEnter, PLAIN_TEXT } from './hooks';
 import { limits } from '../lib/catalog';
+import { plain } from '../lib/messages';
 
 interface FittingProps {
   options: SentenceOptions;
@@ -25,17 +26,14 @@ export function FittingOptions({ options, onOptionsChange, req }: FittingProps) 
   // The tag needs one of its symbols; without one the padding still reaches the minimum, just untagged, and this says so.
   const tag = options.lengthTag;
   const noTag = req && options.padding && tag !== 'none' && !lengthTagSymbol(tag, comfortableSymbols(req));
-  const comfortably = req ? [req.avoidPinkyStretch ? 'without a pinky stretch' : '', req.shiftReach ? 'with Shift within reach' : ''].filter(Boolean) : [];
+  const comfortably = req ? [req.avoidPinkyStretch ? plain('web.fitting.withoutPinkyStretch') : '', req.shiftReach ? plain('web.fitting.shiftWithinReach') : ''].filter(Boolean) : [];
   return (
     <section className="panel fitting" aria-labelledby="fitting-heading">
-      <h2 id="fitting-heading">Fitting the sentence</h2>
-      <p className="hint">
-        How the sentence in the box, generated or your own, is typed to fit the rules. Every suggestion is fitted the same
-        way.
-      </p>
+      <h2 id="fitting-heading">{plain('web.fitting.heading')}</h2>
+      <p className="hint">{plain('web.fitting.intro')}</p>
       <div className="shrink">
         <label className="field-label" htmlFor="shrink-from">
-          Shrink words of
+          {plain('web.fitting.shrinkFrom')}
         </label>
         <NumberField
           id="shrink-from"
@@ -44,15 +42,15 @@ export function FittingOptions({ options, onOptionsChange, req }: FittingProps) 
           max={limits().shrinkFrom.max}
           onCommit={(n) => n !== null && onOptionsChange({ ...options, shrinkFrom: n })}
         />
-        <span className="field-label">+ letters</span>
+        <span className="field-label">{plain('web.fitting.letters')}</span>
         <Segmented options={shrinkChoices()} value={options.shrink} onPick={(shrink) => onOptionsChange({ ...options, shrink })} titles />
       </div>
       <p className="hint">{shrinkChoices().find((s) => s.value === options.shrink)?.hint}</p>
-      <Check label="Small words become a capital letter (for → F, the → T)" checked={options.smallWordInitials} onChange={(smallWordInitials) => onOptionsChange({ ...options, smallWordInitials })} />
-      <Check label="Short targets may drop words entirely (small words first)" checked={options.allowDropping} onChange={(allowDropping) => onOptionsChange({ ...options, allowDropping })} />
-      <Check label="Pad a sentence that is under the minimum length" checked={options.padding} onChange={(padding) => onOptionsChange({ ...options, padding })} />
+      <Check label={plain('web.fitting.smallWordInitials')} checked={options.smallWordInitials} onChange={(smallWordInitials) => onOptionsChange({ ...options, smallWordInitials })} />
+      <Check label={plain('web.fitting.allowDropping')} checked={options.allowDropping} onChange={(allowDropping) => onOptionsChange({ ...options, allowDropping })} />
+      <Check label={plain('web.fitting.padding')} checked={options.padding} onChange={(padding) => onOptionsChange({ ...options, padding })} />
       <label className="field">
-        <span>Length tag at the end of the padding</span>
+        <span>{plain('web.fitting.lengthTag')}</span>
         <select value={options.lengthTag} disabled={!options.padding} onChange={(e) => onOptionsChange({ ...options, lengthTag: e.target.value as LengthTag })}>
           {lengthTagChoices().map((t) => (
             <option key={t.value} value={t.value}>
@@ -63,32 +61,25 @@ export function FittingOptions({ options, onOptionsChange, req }: FittingProps) 
       </label>
       {noTag && (
         <p className="hint">
-          The site allows none of {tagSymbols()[tag].map((c) => `“${c}”`).join(' ')}
-          {comfortably.length ? ` (${comfortably.join(' and ')})` : ''}, so padding goes without a tag here.
+          {plain(comfortably.length ? 'web.fitting.noTagComfortably' : 'web.fitting.noTag', {
+            symbols: tagSymbols()[tag].map((symbol) => plain('web.fitting.symbol', { symbol })).join(' '),
+            comfortably,
+          })}
         </p>
       )}
-      <p className="hint">
-        Padding only adds what is missing, after every word has been kept whole: a word when more than {MIN_WORD} short, a digit
-        or symbol repeated (“$t33l” → “$t33333l”), a run of digits (123), closing marks (!!), and the tag last. The tag
-        states the finished length, so it is worked out once, never by trial: 47 characters get “{tagSymbols().total[0]}{totalTagNumber(47)}”.
-      </p>
+      <p className="hint">{plain('web.fitting.paddingHint', { minWord: MIN_WORD, length: 47, tag: `${tagSymbols().total[0]}${totalTagNumber(47)}` })}</p>
       <label className="field inline">
-        <span>Compress toward (characters)</span>
+        <span>{plain('web.fitting.targetLength')}</span>
         <NumberField
           value={options.targetLength}
           min={limits().targetLength.min}
           max={limits().targetLength.max}
           allowEmpty
-          placeholder="max"
+          placeholder={plain('web.fitting.noTarget')}
           onCommit={(n) => onOptionsChange({ ...options, targetLength: n })}
         />
       </label>
-      <p className="hint">
-        The sentence is changed to fit the requirements above. Digits and symbols come from swaps where possible.
-        To reach the length, the longest words lose vowels, then inner consonants (jupiter → jptr → jpr → jr), then small
-        words drop, then words become initials, and finally words drop. A symbol between words is optional: pick “None”
-        under Style. Random initials and swaps add strength. Nothing happens until you submit the change.
-      </p>
+      <p className="hint">{plain('web.fitting.howHint')}</p>
     </section>
   );
 }
@@ -140,7 +131,7 @@ export function SentenceField({ value, onChange, onSubmit, describedBy, ref }: S
       data-testid="sentence"
       rows={1}
       {...PLAIN_TEXT}
-      placeholder="Type a sentence of your own, or generate one"
+      placeholder={plain('web.sentence.placeholder')}
       aria-describedby={describedBy}
       value={value}
       onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, ' '))}
