@@ -17,6 +17,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { commonPasswordProblem, commonRank } from '../lib/common';
 import type { TypingMode } from '../lib/difficulty';
 import { inputsKey, runInputs, type GenerateInputs, type Outcome, type SentenceKind } from '../lib/engine';
+import { plain } from '../lib/messages';
 import { clearScoreCaches } from '../lib/score';
 import { timed } from './slow';
 import type { SentenceOptions } from '../lib/fromSentence';
@@ -101,10 +102,6 @@ interface Result {
 }
 
 const NO_FIXES: FitFix[] = [];
-
-/** Said in place of a batch this tab stopped in the middle of, which is not made again until the user asks. */
-export const UNFINISHED =
-  'This tab stopped while these passwords were being made, so they have not been made again: making them may be what stopped it. Change the sentence or the options, or press Refresh to try again.';
 
 const sameSettings = (a: Settings, b: Settings) => a === b || JSON.stringify(a) === JSON.stringify(b);
 /** The settings with the box holding the generated sentence again: a new draw replaces the sentence, edits and all. */
@@ -353,15 +350,15 @@ function usePasswordsState({ engine = runInputs, local, session, debounceMs = 12
       const stopped = unfinished.current === key;
       unfinished.current = undefined; // only the first batch after a load can be the one it stopped on
       if (stopped) {
-        setResult({ key, round, outcome: { ok: false, error: UNFINISHED } });
+        setResult({ key, round, outcome: { ok: false, error: plain('web.batch.unfinished') } });
         return;
       }
       // The inputs and the applied settings are from the same render: this is the configuration that makes the batch.
       const config = configOf(applied);
       markRunning(sessionStore, key);
-      const outcome = timed('Making passwords', () => engine(request));
+      const outcome = timed(plain('web.slow.making'), () => engine(request));
       // No passwords: try the ways out now, while "Working…" still shows, rather than when the error is drawn.
-      const fixes = !outcome.ok && !outcome.unexpected ? timed('Finding fixes', () => fitFixes(request, { engine })) : undefined;
+      const fixes = !outcome.ok && !outcome.unexpected ? timed(plain('web.slow.fixes'), () => fitFixes(request, { engine })) : undefined;
       clearRunning(sessionStore);
       // A new draw becomes the kept sentence, and the batch is filed under the inputs with it, so it is not made again.
       const drawn = request.sentence === null && outcome.ok ? outcome.generated : undefined;

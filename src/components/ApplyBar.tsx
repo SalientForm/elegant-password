@@ -4,6 +4,7 @@ import { currentSlow, dismissSlow, subscribeSlow } from '../state/slow';
 import { listen } from './hooks';
 import { useShownProblems } from './RequirementsForm';
 import { limits } from '../lib/catalog';
+import { plain } from '../lib/messages';
 
 /** Controls where Enter already means something else; the global shortcut leaves them alone. */
 const OWN_ENTER = new Set(['BUTTON', 'A', 'SELECT', 'TEXTAREA', 'SUMMARY']);
@@ -59,23 +60,23 @@ export function ApplyBar({ onShowProblems, active = true }: Props) {
   if (!dirty) return null;
   const blocked = problems.length > 0;
   return (
-    <div className="apply-bar" role="region" aria-label="Unapplied changes">
+    <div className="apply-bar" role="region" aria-label={plain('web.apply.unapplied')}>
       <div className={blocked ? 'snackbar blocked' : 'snackbar'}>
         {blocked ? (
           <p className="snackbar-text" id="apply-problems" role="alert">
-            <strong>{problems.length === 1 ? 'Fix this to submit:' : `Fix ${problems.length} problems to submit:`}</strong> {problems[0]!.message}
+            <strong>{plain('web.apply.fix', { n: problems.length })}</strong> {problems[0]!.message}
           </p>
         ) : (
-          <p className="snackbar-text">Unapplied changes</p>
+          <p className="snackbar-text">{plain('web.apply.unapplied')}</p>
         )}
         <div className="snackbar-actions">
           {blocked && onShowProblems && (
             <button type="button" className="ghost" onClick={onShowProblems}>
-              Show
+              {plain('web.apply.show')}
             </button>
           )}
-          <button type="button" className="ghost" onClick={discard} title="Escape (outside a text field; in one, Escape leaves the field first)">
-            Discard
+          <button type="button" className="ghost" onClick={discard} title={plain('web.apply.discardTitle')}>
+            {plain('web.apply.discard')}
           </button>
           <button
             type="button"
@@ -83,9 +84,9 @@ export function ApplyBar({ onShowProblems, active = true }: Props) {
             onClick={apply}
             disabled={blocked}
             aria-describedby={blocked ? 'apply-problems' : undefined}
-            title={blocked ? 'Fix the problems in the options first' : 'Enter'}
+            title={plain(blocked ? 'web.submit.blocked' : 'web.apply.submitTitle')}
           >
-            Submit changes
+            {plain('web.apply.submit')}
           </button>
         </div>
       </div>
@@ -93,7 +94,7 @@ export function ApplyBar({ onShowProblems, active = true }: Props) {
   );
 }
 
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const seconds = (ms: number) => plain('web.slow.seconds', { seconds: (ms / 1000).toFixed(1) });
 
 /**
  * A floating error while some work took longer than limits.json's slowMs: a snackbar in
@@ -108,7 +109,7 @@ export function SlowNotice() {
     <div
       className="slow-notice"
       role="region"
-      aria-label="Slow work"
+      aria-label={plain('web.slow.region')}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();
@@ -118,11 +119,11 @@ export function SlowNotice() {
     >
       <div className="snackbar failed">
         <p className="snackbar-text" role="alert">
-          {slow.what} took {seconds(slow.ms)}, over the {seconds(limits().slowMs)} this app allows. Looser settings, shorter text or a faster device make it quicker.
+          {plain('web.slow.text', { what: slow.what, took: seconds(slow.ms), most: seconds(limits().slowMs) })}
         </p>
         <div className="snackbar-actions">
           <button type="button" className="ghost" onClick={dismissSlow}>
-            Dismiss
+            {plain('web.slow.dismiss')}
           </button>
         </div>
       </div>

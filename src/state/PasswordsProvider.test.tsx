@@ -11,7 +11,11 @@ import { SELECTED_KEY } from './selectedStore';
 import { loadSession, RUNNING_KEY, SESSION_KEY } from './sessionStore';
 import type { ZxcvbnCheck } from './zxcvbnCheck';
 import { memoryStore, type KeyValueStore } from './storage';
-import { PasswordsProvider, UNFINISHED, usePasswords } from './PasswordsProvider';
+import { PasswordsProvider, usePasswords } from './PasswordsProvider';
+
+/** Said in place of a batch the tab stopped in the middle of (web.batch.unfinished). */
+const UNFINISHED =
+  'This tab stopped while these passwords were being made, so they have not been made again: making them may be what stopped it. Change the sentence or the options, or press Refresh to try again.';
 import { currentSlow, dismissSlow } from './slow';
 
 /** The user's own sentence a run was given, or null. */

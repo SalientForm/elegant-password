@@ -29,6 +29,7 @@ import { defaultSort, sortOrders, type SortOrder } from '../lib/pipeline';
 import { allowedSymbolSet, fieldLabels, REQUIREMENT_KEYS, ruleProblems } from '../lib/validation';
 import { attempt, isBoolean, isFiniteNumber, isRecord, isString, readJson, removeKey, writeJson, type KeyValueStore } from './storage';
 import { limits } from '../lib/catalog';
+import { commas, plain } from '../lib/messages';
 
 export const REQUIREMENTS_KEY = 'elegant-passwords:requirements:v1';
 export const SENTENCE_OPTIONS_KEY = 'elegant-passwords:sentence-options:v1';
@@ -106,7 +107,7 @@ function repair(req: Requirements): Requirements {
 /** One line for the options column when saved settings had to be repaired on load, else null. */
 export function resetNotice(reset: readonly (keyof Requirements)[]): string | null {
   if (!reset.length) return null;
-  return `Some saved settings could not be used, so they are back to their defaults: ${reset.map((k) => fieldLabels()[k]).join(', ')}.`;
+  return plain('web.settings.reset', { fields: commas(reset.map((k) => fieldLabels()[k])) });
 }
 
 const own = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key); // never a prototype key such as "toString"

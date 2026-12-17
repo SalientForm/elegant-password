@@ -12,7 +12,11 @@
 // only in the production build, as the CSP is: preview panes frame the dev
 // server. The notice is plain DOM, so it needs no React and nothing the CSP
 // forbids (no innerHTML, no inline style; the look is .framed-notice in
-// styles.css).
+// styles.css). Its words are the catalogue's (web.frame.*): it runs before
+// the app mounts, after main.tsx installs the catalogue, and plain() reads
+// the bundled one when none is installed.
+
+import { msgNodes, plain, type MessageNode } from './lib/messages';
 
 /** Whether this page is inside a frame; a browser that refuses to say counts as framed. */
 export function isFramed(win: Window = window): boolean {
@@ -26,10 +30,8 @@ export function isFramed(win: Window = window): boolean {
 /** Whether the app should refuse to start here: the production build, framed. */
 export const refusesFrame = (prod: boolean, win: Window = window) => prod && isFramed(win);
 
-export const FRAMED_HEADING = 'Elegant Passwords opens in its own tab';
-export const FRAMED_TEXT =
-  "This page has put it inside another site's page, where what you type and copy could be watched or covered. It runs only on its own.";
-export const FRAMED_LINK = 'Open Elegant Passwords in a new tab';
+/** The notice's message: its heading, why, the link's text (web.frame.*). */
+const said = (key: 'heading' | 'text' | 'link') => plain(`web.frame.${key}`);
 
 /** Replaces `root`'s content with the notice: a heading, why, a link that opens `href` in a new tab, and the address to type. */
 export function showFramedNotice(root: HTMLElement, href: string): void {
@@ -39,16 +41,24 @@ export function showFramedNotice(root: HTMLElement, href: string): void {
     if (text) node.textContent = text;
     return node;
   };
-  const link = el('a', FRAMED_LINK);
+  /** A message's runs and tags as DOM nodes (no innerHTML: the address is a value, always text). */
+  const nodes = (parts: readonly MessageNode[]): Node[] =>
+    parts.map((part) => {
+      if (typeof part === 'string') return doc.createTextNode(part);
+      const node = el(part.tag);
+      node.append(...nodes(part.children));
+      return node;
+    });
+  const link = el('a', said('link'));
   link.href = href;
   link.target = '_blank'; // not _top: a sandboxed frame may not navigate the page above it, and a new tab shows the real address
   link.rel = 'noopener noreferrer';
   const open = el('p');
   open.append(link);
-  const address = el('p', 'Or go to ');
-  address.append(el('code', href));
+  const address = el('p');
+  address.append(...nodes(msgNodes('web.frame.address', { address: href })));
   const notice = el('div');
   notice.className = 'framed-notice';
-  notice.append(el('h1', FRAMED_HEADING), el('p', FRAMED_TEXT), open, address);
+  notice.append(el('h1', said('heading')), el('p', said('text')), open, address);
   root.replaceChildren(notice);
 }

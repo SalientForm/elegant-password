@@ -100,13 +100,6 @@ export function trimInterior(word: string): string {
 /** Count of letters a-z or A-Z. */
 export const letterCount = (text: string) => text.replace(/[^a-zA-Z]/g, '').length;
 
-/**
- * A count and the noun that agrees with it: "1 digit", "3 digits", "2 fixes" (with `many`).
- * English only: a message says it with {n, plural, one {# digit} other {# digits}}. Left for
- * the web's typing test until its text moves into the catalogue (EP-M2.1 phase 8).
- */
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 /** The text with its first character in upper case, in the language's locale: the start of a sentence. */
 export const capitalise = (text: string) => text.charAt(0).toLocaleUpperCase(catalog().language.language.locale) + text.slice(1);
 

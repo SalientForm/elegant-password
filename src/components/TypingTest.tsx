@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { commonPasswordProblem, commonRank } from '../lib/common';
 import { criterionOf, defaultTypingMode } from '../lib/difficulty';
 import { passwordScores } from '../lib/readings';
-import { plural } from '../lib/text';
+import { plain } from '../lib/messages';
+import { asSentence } from '../lib/text';
 
 import { finishAttempt, nextTarget, pastedTarget, recordChange, recordKey, startRecording, UNNAMED_KEYS, type Attempt, type Recording } from '../lib/typingTest';
 import { usePasswordsOptional } from '../state/PasswordsProvider';
@@ -13,9 +14,6 @@ import { onEnter, PLAIN_TEXT } from './hooks';
 import { CancelIcon } from './icons';
 import { PasswordText, ScoreBadges } from './SuggestionCard';
 import { limits } from '../lib/catalog';
-
-/** What the slow-work notice names when scoring the password under test takes too long. */
-const SCORING = 'Scoring the password under test';
 
 interface Props {
   /** Clock in milliseconds; injectable for tests. */
@@ -124,7 +122,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
   /** The password as displayed: masked unless shown. Too long for the column, it ends in an ellipsis and a click shows the whole of it, like My list. */
   const shownTarget = target === undefined ? undefined : shown ? target : '•'.repeat([...target].length);
   const typingMode = passwords?.typingMode ?? defaultTypingMode();
-  const scores = useMemo(() => target === undefined ? undefined : timed(SCORING, () => passwordScores(target, hintText, typingMode)), [target, hintText, typingMode]);
+  const scores = useMemo(() => target === undefined ? undefined : timed(plain('web.slow.scoring'), () => passwordScores(target, hintText, typingMode)), [target, hintText, typingMode]);
   const rank = useMemo(() => target === undefined ? undefined : commonRank(target), [target]);
   const last = attempts[0];
   const zxcvbn = useZxcvbn(target, passwords?.selected.find((e) => e.password === target)?.zxcvbn);
@@ -183,22 +181,18 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
 
   return (
     <section className="panel typing-test" aria-labelledby="typing-test-heading">
-      <h2 id="typing-test-heading">Test a password</h2>
-      <p className="hint">
-        Type it and press Enter. Speed and corrections are measured as you type; the first run, the password you last
-        added to your list, one you pick with Practise, or one you paste here (exactly as pasted) sets the one under test
-        until you clear it. Nothing is saved.
-      </p>
+      <h2 id="typing-test-heading">{plain('web.typing.heading')}</h2>
+      <p className="hint">{plain('web.typing.intro')}</p>
       <input
         ref={input}
         type="text"
         className={shown ? 'mono' : 'mono masked'}
-        aria-label="Typing test"
+        aria-label={plain('web.typing.field')}
         name="practice-text"
         id="practice-text"
         {...PLAIN_TEXT}
         {...MANAGER_OPT_OUT}
-        placeholder="type it here, then Enter"
+        placeholder={plain('web.typing.placeholder')}
         value={value}
         maxLength={limits().maxLength}
         onChange={onChange}
@@ -211,24 +205,24 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
         </p>
       )}
       <div className="typing-test-controls">
-        <Check label="Show as typed" checked={shown} onChange={setShown} />
+        <Check label={plain('web.typing.show')} checked={shown} onChange={setShown} />
       </div>
       {shownTarget !== undefined && scores && (
         <div className="typing-result" role="status">
           <div className="testing-row">
             <p>
-              <span className="field-label">Testing:</span>{' '}
+              <span className="field-label">{plain('web.typing.testing')}</span>{' '}
               <PasswordText password={shownTarget} />
             </p>
-            <IconButton icon={<CancelIcon />} look="" label="Clear" title="Clear the password under test" onClick={clear} />
+            <IconButton icon={<CancelIcon />} look="" label={plain('web.typing.clear')} title={plain('web.typing.clearTitle')} onClick={clear} />
           </div>
           {hintEditable ? (
             <label className="field inline hint-field">
-              <span>Hint</span>
+              <span>{plain('web.typing.hint')}</span>
               <input
                 type="text"
-                aria-label="Hint for the password under test"
-                placeholder="none yet: type one to score memorability"
+                aria-label={plain('web.typing.hintField')}
+                placeholder={plain('web.typing.hintPlaceholder')}
                 {...PLAIN_TEXT}
                 value={hint ?? ''}
                 maxLength={limits().maxHintLength}
@@ -238,12 +232,12 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
             </label>
           ) : (
             <p className="hint entry-hint">
-              <span className="field-label">Hint:</span> {hintText ?? <em>none</em>}
+              <span className="field-label">{plain('web.hint.label')}</span> {hintText ?? <em>{plain('web.hint.none')}</em>}
             </p>
           )}
           {rank !== undefined && (
             <p className="error" role="alert">
-              {commonPasswordProblem(rank)}.
+              {asSentence(commonPasswordProblem(rank))}
             </p>
           )}
           <div className="actions">
@@ -252,27 +246,27 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
           {last && (
             <ul className="typing-stats">
               <li className={last.matched ? 'met' : 'unmet'}>
-                {last.matched ? 'Typed correctly' : 'Did not match the password under test'}
+                {plain(last.matched ? 'web.typing.matched' : 'web.typing.mismatched')}
               </li>
               <li>
-                {last.seconds.toFixed(1)} s for {[...last.typed].length} characters ({last.wpm.toFixed(0)} wpm); the model expected
-                about {criterionOf('seconds', typingMode).format(scores.difficulty.measurements.seconds)}
+                {plain('web.typing.speed', {
+                  seconds: last.seconds.toFixed(1),
+                  length: [...last.typed].length,
+                  wpm: last.wpm.toFixed(0),
+                  expected: criterionOf('seconds', typingMode).format(scores.difficulty.measurements.seconds),
+                })}
               </li>
-              <li>
-                {last.corrections === 0
-                  ? 'No corrections'
-                  : `${plural(last.corrections, 'correction')} (Backspace or Delete)`}
-                , {Math.round(last.accuracy * 100)}% accuracy over {last.keystrokes} keystrokes
-              </li>
+              <li>{plain('web.typing.corrections', { n: last.corrections, accuracy: Math.round(last.accuracy * 100), keystrokes: last.keystrokes })}</li>
             </ul>
           )}
           {attempts.length > 1 && (
             <p className="hint">
-              Previous runs:{' '}
-              {attempts
-                .slice(1)
-                .map((a) => `${a.seconds.toFixed(1)} s, ${plural(a.corrections, 'fix', 'fixes')}${a.matched ? '' : ', mismatch'}`)
-                .join(' · ')}
+              {plain('web.typing.previous', {
+                runs: attempts
+                  .slice(1)
+                  .map((a) => plain(a.matched ? 'web.typing.run' : 'web.typing.runMismatch', { seconds: a.seconds.toFixed(1), n: a.corrections }))
+                  .join(' · '),
+              })}
             </p>
           )}
         </div>
