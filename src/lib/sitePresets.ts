@@ -4,7 +4,8 @@
 // The patterns are generic and labelled as such; no preset claims to be a
 // particular company's current rules.
 
-import { allowedSymbolSet, DEFAULT_REQUIREMENTS, MAX_DIGITS, MAX_LOWERCASE, MAX_SYMBOLS, MAX_UPPERCASE, separatorProblem, separatorsFor, type Requirements } from './generate';
+import { allowedSymbolSet, DEFAULT_REQUIREMENTS, separatorProblem, separatorsFor, type Requirements } from './generate';
+import { FIELD_LABELS, MUST_CONTAIN } from './validation';
 
 /** The fields that describe what a site accepts, as opposed to how the user likes passwords made. */
 export const RULE_KEYS = ['minLength', 'maxLength', 'minUppercase', 'minLowercase', 'minDigits', 'minSymbols', 'allowedSymbols', 'allowSpaces'] as const;
@@ -23,16 +24,7 @@ export interface SitePreset {
 /** Every printable ASCII symbol: what a site accepts when it accepts anything. */
 export const ALL_SYMBOLS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
 
-export const rulesOf = (req: RuleFields): RuleFields => ({
-  minLength: req.minLength,
-  maxLength: req.maxLength,
-  minUppercase: req.minUppercase,
-  minLowercase: req.minLowercase,
-  minDigits: req.minDigits,
-  minSymbols: req.minSymbols,
-  allowedSymbols: req.allowedSymbols,
-  allowSpaces: req.allowSpaces,
-});
+export const rulesOf = (req: RuleFields): RuleFields => Object.fromEntries(RULE_KEYS.map((key) => [key, req[key]])) as RuleFields;
 
 const typical = rulesOf(DEFAULT_REQUIREMENTS);
 const lengths = (r: RuleFields) => `${r.minLength}-${r.maxLength}`;
@@ -83,13 +75,6 @@ export interface Settled {
   notes: string[];
 }
 
-const COUNTS: ['minUppercase' | 'minLowercase' | 'minDigits' | 'minSymbols', number, string][] = [
-  ['minUppercase', MAX_UPPERCASE, 'uppercase letters'],
-  ['minLowercase', MAX_LOWERCASE, 'lowercase letters'],
-  ['minDigits', MAX_DIGITS, 'digits'],
-  ['minSymbols', MAX_SYMBOLS, 'symbols'],
-];
-
 const shown = (separator: string) => (separator === ' ' ? 'a space' : separator === '' ? 'none' : `"${separator}"`);
 
 /** What Auto uses under these rules: one separator, or a symbol drawn at random from several. */
@@ -106,10 +91,10 @@ const shownAuto = (choices: readonly string[]) => (choices.length > 1 ? `a symbo
 export function settleRules(req: Requirements, stated: ReadonlySet<keyof Requirements>): Settled {
   const next = { ...req };
   const notes: string[] = [];
-  for (const [key, cap, label] of COUNTS) {
-    if (next[key] > cap) {
-      next[key] = cap;
-      notes.push(`${label} capped at ${cap}`);
+  for (const { key, max } of MUST_CONTAIN) {
+    if (next[key] > max) {
+      next[key] = max;
+      notes.push(`${FIELD_LABELS[key]} capped at ${max}`);
     }
   }
   if (next.minLength > next.maxLength) {
@@ -131,14 +116,14 @@ export function settleRules(req: Requirements, stated: ReadonlySet<keyof Require
     }
   }
   // Required characters beyond the maximum: lower the counts the rules did not set, the largest first, then raise an unstated maximum.
-  const total = () => COUNTS.reduce((n, [key]) => n + next[key], 0);
-  for (const [key, , label] of [...COUNTS].filter(([key]) => !stated.has(key)).sort(([a], [b]) => next[b] - next[a])) {
+  const total = () => MUST_CONTAIN.reduce((n, { key }) => n + next[key], 0);
+  for (const { key } of MUST_CONTAIN.filter(({ key }) => !stated.has(key)).sort((a, b) => next[b.key] - next[a.key])) {
     const over = total() - next.maxLength;
     if (over <= 0) break;
     const lowered = Math.max(0, next[key] - over);
     if (lowered === next[key]) continue;
     next[key] = lowered;
-    notes.push(lowered ? `${label} lowered to ${lowered} to fit` : `${label} no longer required, to fit`);
+    notes.push(lowered ? `${FIELD_LABELS[key]} lowered to ${lowered} to fit` : `${FIELD_LABELS[key]} no longer required, to fit`);
   }
   if (total() > next.maxLength && !stated.has('maxLength')) {
     next.maxLength = total();
