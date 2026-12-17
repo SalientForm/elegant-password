@@ -19,6 +19,9 @@ function Probe() {
       <button onClick={() => p.setReq({ ...p.draft.req, minSymbols: 0, minLength: 12 })}>fix</button>
       <output data-testid="applied">{p.applied.req.twists}</output>
       <output data-testid="applied-symbols">{p.applied.req.allowedSymbols}</output>
+      <details>
+        <summary>more</summary>
+      </details>
     </>
   );
 }
@@ -79,6 +82,18 @@ describe('ApplyBar', () => {
     fireEvent.click(screen.getByText('edit'));
     fireEvent.keyDown(window, { key: 'Enter', metaKey: true });
     expect(bar()).toBeNull();
+  });
+
+  it('leaves Enter on a summary to open what it folds: the key is not taken and the draft stays, while Ctrl+Enter there still submits', () => {
+    mount();
+    fireEvent.click(screen.getByText('edit'));
+    const summary = screen.getByText('more');
+    expect(fireEvent.keyDown(summary, { key: 'Enter' }), 'the key is left for the browser, which opens the details').toBe(true);
+    expect(bar()).toBeTruthy();
+    expect(screen.getByTestId('applied').textContent).not.toBe('3');
+    expect(fireEvent.keyDown(summary, { key: 'Enter', ctrlKey: true })).toBe(false);
+    expect(bar()).toBeNull();
+    expect(screen.getByTestId('applied').textContent).toBe('3');
   });
 
   it('in a text field, Escape leaves the field and keeps the draft; the next Escape discards; a composing key is left alone', () => {

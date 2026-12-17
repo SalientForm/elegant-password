@@ -1303,9 +1303,8 @@ test.describe('Accessibility and keyboard', () => {
     await expect(summary).toBeFocused();
   });
 
-  test('with unapplied changes, Enter on About this sentence submits them and leaves it closed, while Space opens it and keeps them', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
-    // As built today, and reported as a suspected bug: the bar's "Enter anywhere submits" leaves buttons, links and
-    // selects their own Enter, but not a <summary>, so with a draft Enter there submits instead of opening.
+  test('with unapplied changes, Enter and Space on About this sentence open and close it and keep them, while Ctrl+Enter there submits', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
+    // The bar's "Enter anywhere submits" leaves a <summary> its own Enter, as it does buttons, links and selects.
     await start(page);
     const summary = page.getByText('About this sentence', { exact: true });
     const about = page.locator('details').filter({ has: summary });
@@ -1313,18 +1312,21 @@ test.describe('Accessibility and keyboard', () => {
     await expect(applyBar(page)).toBeVisible();
     await summary.focus();
     await page.keyboard.press('Enter');
-    await expect(applyBar(page)).toHaveCount(0);
-    await settledPasswords(page);
-    expect((await savedConfig(page)).options.comfort).toBe('strict');
-    await expect(about).toHaveJSProperty('open', false);
-
-    await button(page, 'Relaxed').click();
+    await expect(about).toHaveJSProperty('open', true);
     await expect(applyBar(page)).toBeVisible();
-    await summary.focus();
+    expect((await savedConfig(page)).options.comfort).toBe('balanced');
+    await page.keyboard.press('Enter');
+    await expect(about).toHaveJSProperty('open', false);
     await page.keyboard.press('Space');
     await expect(about).toHaveJSProperty('open', true);
     await expect(applyBar(page)).toBeVisible();
+    expect((await savedConfig(page)).options.comfort).toBe('balanced');
+
+    await page.keyboard.press('Control+Enter');
+    await expect(applyBar(page)).toHaveCount(0);
+    await settledPasswords(page);
     expect((await savedConfig(page)).options.comfort).toBe('strict');
+    await expect(about).toHaveJSProperty('open', true);
   });
 });
 
