@@ -7,10 +7,9 @@
 // few flags (tep config, tep uninstall).
 
 import { parseArgs } from 'node:util';
-import { lookup, meant, MODE_NAMES, SITE_NAMES, siteName, type Named } from '../lib/config/names';
 import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
 import { punctuated, usageError } from './errors';
-import { FIELDS, fieldNamed, META_FLAGS, parseValue, SHORT_SETTINGS as SHORT } from './fields';
+import { FIELDS, fieldNamed, lookup, meant, META_FLAGS, MODE_NAMES, parseValue, SHORT_SETTINGS as SHORT, SITE_NAMES, siteName, type Named } from './fields';
 import { FORMATS, type Format } from './output';
 import { emptyLayer, type Layer, type Source } from './resolve';
 

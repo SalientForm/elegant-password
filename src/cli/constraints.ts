@@ -19,8 +19,7 @@ import { DEFAULT_SORT } from '../lib/sort';
 import { capitalise } from '../lib/text';
 import { MAX_LENGTH, MAX_TARGET_BITS } from '../lib/validation';
 import { bound, explainProblem } from './messages';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, fieldNamed, fieldsIn, parseValue, reqField, STRENGTH_NAMES, type CliField, type ConfigField, type ConfigModel } from './fields';
-import { MODE_NAMES, SITE_NAMES } from '../lib/config/names';
+import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, fieldNamed, fieldsIn, MODE_NAMES, parseValue, reqField, SITE_NAMES, STRENGTH_NAMES, type CliField, type ConfigField, type ConfigModel } from './fields';
 
 /** How long working out one question's choices may take, in milliseconds on a typical laptop (user decision, 2026-10-20). src/cli/walk.test.ts asserts it as work; pnpm measure:wizard times it, naming the questions over it. */
 export const QUESTION_BUDGET_MS = 750;
@@ -179,9 +178,10 @@ export const valueIn = (a: Answers, f: CliField) => {
 /** How a reason refers to the answers that rule a choice out: the review line a field is on, or undefined before the review, when it is their question. */
 export type Where = (field: CliField) => number | undefined;
 
-/** Why a choice is not allowed, naming the answers that rule it out. */
-export function reasonFor(problems: Problem[], a: Answers, own: readonly string[], where: Where): string {
-  const p = problems[0]!;
+/** Why these answers cannot stand, naming the answers that rule them out; undefined when they can. */
+export function whyNot(a: Answers, own: readonly string[], where: Where): string | undefined {
+  const [p] = problemsWith(a);
+  if (!p) return undefined;
   const req = reqOf(a);
   const title = explainProblem(p, req, (f) => {
     const line = where(f);
@@ -197,12 +197,6 @@ export function reasonFor(problems: Problem[], a: Answers, own: readonly string[
   if (lines.length) return `${title.replace(/\.$/, '')} (see line ${lines.join(', ')})`;
   if (labels.length) return `${title.replace(/\.$/, '')} (from your answer for ${labels.join(', ')})`;
   return title;
-}
-
-/** Why these answers cannot stand, naming the answers that rule them out; undefined when they can. */
-export function whyNot(a: Answers, own: readonly string[], where: Where): string | undefined {
-  const problems = problemsWith(a);
-  return problems.length ? reasonFor(problems, a, own, where) : undefined;
 }
 
 // ---------------------------------------------------------------- shapes
@@ -266,7 +260,6 @@ function check<T>(a: Answers, choices: Omit<Choice<T>, 'blocked'>[], apply: (a: 
     return !c.warning && drawingWith(next).length ? { ...c, warning: DRAWING_WARNING } : c;
   });
 }
-
 
 /** The typing mode question. With options following the preset, a mode whose preset contradicts the rules is not allowed. */
 export function modeShape(a: Answers, where: Where): SelectShape<TypingMode> {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SITE_PRESETS } from '../sitePresets';
-import { closest, distance, lookup, MODE_NAMES, modeName, SITE_NAMES, siteName, slugOf } from './names';
+import { closest, distance, lookup, MODE_NAMES, modeName, SITE_NAMES, siteName, slugOf } from './fields';
 
 describe('names', () => {
   it('derives the site preset names from their labels, as the spec lists them', () => {

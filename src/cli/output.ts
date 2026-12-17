@@ -105,8 +105,6 @@ export function renderTable(shown: Shown, p: Paint, explain: boolean): string {
   return `${lines.join('\n')}\n`;
 }
 
-export const renderPlain = (shown: Shown) => `${shown.suggestions.map((s) => s.password).join('\n')}\n`;
-
 export function renderJson(shown: Shown, explain: boolean): string {
   const { outcome } = shown;
   return `${JSON.stringify(
@@ -143,7 +141,7 @@ export function renderJson(shown: Shown, explain: boolean): string {
 
 export function render(format: Format, shown: Shown, p: Paint, explain: boolean): string {
   if (format === 'json') return renderJson(shown, explain);
-  if (format === 'plain') return renderPlain(shown);
+  if (format === 'plain') return `${shown.suggestions.map((s) => s.password).join('\n')}\n`;
   return renderTable(shown, p, explain);
 }
 

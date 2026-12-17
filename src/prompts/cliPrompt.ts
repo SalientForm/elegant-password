@@ -19,10 +19,9 @@ import { clipboardTools } from '../cli/clipboardTools';
 import { CONFIG_VERSION, MAX_CONFIG_BYTES } from '../lib/config/json';
 import { fieldShape, LOOSEST, noAnswers, QUESTION_BUDGET_MS, type SelectShape } from '../cli/constraints';
 import { EXIT, EXIT_MEANINGS } from '../cli/errors';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, emptyModel, FIELDS, fieldNamed, keyPath, SEPARATOR_NAMES, serializeConfig, STRENGTH_INPUTS, type CliField } from '../cli/fields';
+import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, emptyModel, FIELDS, fieldNamed, keyPath, MODE_NAMES, SEPARATOR_NAMES, serializeConfig, SITE_NAMES, siteName, STRENGTH_INPUTS, type CliField } from '../cli/fields';
 import { CONFIG_HELP, generateHelp, OVERVIEW, valueHint } from '../cli/help';
 import { contradictionError, drawingWarning, explainWarning, renderExplained } from '../cli/messages';
-import { MODE_NAMES, SITE_NAMES, siteName } from '../lib/config/names';
 import { FORMATS, PLAIN, renderError, renderNotice } from '../cli/output';
 import { emptyLayer, resolve, rulesTextRefused, type Layer, type Source } from '../cli/resolve';
 import { answersOf, formatReview, reviewLines } from '../cli/wizard';
@@ -46,10 +45,8 @@ export const SHARED_CORE: readonly { module: string; names: string[]; for: strin
   { module: 'sitePresets', names: ['SITE_PRESETS', 'DEFAULT_SITE_PRESET', 'RULE_KEYS', 'ALL_SYMBOLS'], for: 'the site presets, named by slugs of their labels, and the one that is the defaults' },
   { module: 'modeProfiles', names: ['profileValues', 'unusedIn', 'PROFILE_KEYS', 'PROFILE_LABELS', 'MINIMAL_BITS', 'modeLabel'], for: 'the options each typing mode fills in, and which it has no use for' },
   { module: 'ruleText', names: ['parseRuleText', 'mergeParsedRules'], for: 'rules pasted from a sign-up form, merged in as the web form merges them (never settled: tep reports a contradiction instead)' },
-  { module: 'config/names', names: ['APP_MODE_NAMES', 'MODE_NAMES', 'SITE_NAMES', 'lookup', 'closest', 'slugOf'], for: 'app mode, typing mode, site preset and strength names derived from the core\'s labels; "did you mean"' },
-  { module: 'config/fields', names: ['FIELDS', 'parseValue', 'formatValue', 'describeValue', 'keyPath'], for: 'every configuration setting\'s key, label, accepted values, parsing and wording' },
-  { module: 'config/json', names: ['emptyModel', 'CONFIG_VERSION', 'MAX_CONFIG_BYTES'], for: 'a configuration\'s contents in the engine\'s terms, the format\'s version and the size past which text is not read' },
-  { module: 'config/text', names: ['configToText', 'sectionLines'], for: 'writing a configuration as YAML text, the comments in the front end\'s words' },
+  { module: 'config/fields', names: ['APP_MODE_NAMES', 'MODE_NAMES', 'SITE_NAMES', 'lookup', 'closest', 'slugOf', 'FIELDS', 'parseValue', 'formatValue', 'describeValue', 'keyPath'], for: 'app mode, typing mode, site preset and strength names derived from the core\'s labels; "did you mean"; every configuration setting\'s key, label, accepted values, parsing and wording' },
+  { module: 'config/json', names: ['emptyModel', 'CONFIG_VERSION', 'MAX_CONFIG_BYTES', 'configToText', 'sectionLines'], for: 'a configuration\'s contents in the engine\'s terms, the format\'s version and the size past which text is not read; writing a configuration as YAML text, the comments in the front end\'s words' },
   { module: 'config/check', names: ['checkConfig'], for: 'a configuration as plain data checked with a strict zod schema and the field table: its model, or every problem at its key path; tep passes its output fields to be checked the same way' },
   { module: 'config/yaml', names: ['configFromYaml'], for: 'reading YAML text: anchors, aliases and tags refused, then checkConfig, each problem given its line; a problem whose wording would name tep (an empty file, a newer version, an anchor, an alias) comes with a code for tep to word' },
   { module: 'mappingSettings', names: ['activeMappings', 'mappingSettingsProblems', 'DEFAULT_MAPPING_SETTINGS'], for: 'which swaps are on, and what is wrong with a list of them' },

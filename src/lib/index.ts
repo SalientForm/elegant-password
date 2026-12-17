@@ -19,11 +19,9 @@
 import { APP_MODES as APP_MODE_LIST } from './appModes';
 import { SEPARATOR_KINDS } from './choices';
 import { checkConfig } from './config/check';
-import { fieldsIn, FIELDS as CONFIG_FIELDS, formatValue, keyPath, reqField, SEPARATOR_NAMES, STRENGTH_NAMES, type ConfigField } from './config/fields';
-import { CONFIG_VERSION, configToJson, type Config, type ConfigValue } from './config/json';
-import { APP_MODE_NAMES, lookup, MODE_NAMES, SITE_NAMES, slugOf } from './config/names';
+import { APP_MODE_NAMES, fieldsIn, FIELDS as CONFIG_FIELDS, formatValue, keyPath, lookup, MODE_NAMES, reqField, SEPARATOR_NAMES, SITE_NAMES, slugOf, STRENGTH_NAMES, type ConfigField } from './config/fields';
+import { CONFIG_VERSION, configToJson, configToText, type Config, type ConfigValue } from './config/json';
 import { changedOptions, configLayer, emptyLayer, layerSettings, unusedNote } from './config/resolve';
-import { configToText } from './config/text';
 import { configFromYaml as readYaml } from './config/yaml';
 import { configProblems, drawProblems, warningsOf } from './consistency';
 import { DEFAULT_TYPING_MODE, TYPING_MODES as TYPING_MODE_LIST, type TypingMode } from './difficulty';
@@ -241,11 +239,7 @@ export function readRulesText(text: string): { rules: Record<string, ConfigValue
   if (tooLong) return { rules: {}, understood: [], unsupported: [tooLong] };
   const parsed = parseRuleText(text);
   const merged = mergeParsedRules(rulesOf(DEFAULT_REQUIREMENTS), parsed);
-  const rules: Record<string, ConfigValue> = {};
-  for (const key of merged.fields) {
-    const f = reqField(key)!;
-    rules[f.name] = formatValue(f, merged.rules[key]);
-  }
+  const rules = Object.fromEntries(merged.fields.map((key) => [reqField(key)!.name, formatValue(reqField(key)!, merged.rules[key])]));
   return { rules, understood: parsed.understood, unsupported: parsed.unsupported };
 }
 
@@ -379,11 +373,7 @@ export function generate(settings: Settings, request: GenerateRequest = {}): Out
  * a typing mode that does not exist.
  */
 export function scorePassword(password: string, hint: string, typingMode?: string): Readings {
-  let mode = DEFAULT_TYPING_MODE;
-  if (typingMode !== undefined) {
-    const found = lookup('typing mode', MODE_NAMES, typingMode);
-    if (!found.ok) throw new RangeError(found.error);
-    mode = found.value;
-  }
-  return scoreReadings(passwordScores(password, hint, mode));
+  const found = typingMode === undefined ? undefined : lookup('typing mode', MODE_NAMES, typingMode);
+  if (found && !found.ok) throw new RangeError(found.error);
+  return scoreReadings(passwordScores(password, hint, found?.value ?? DEFAULT_TYPING_MODE));
 }

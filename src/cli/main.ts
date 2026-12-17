@@ -2,9 +2,9 @@
 // into a message on stderr and an exit code.
 
 import pkg from '../../package.json';
-import { closest, meant } from '../lib/config/names';
 import { configCommand } from './config';
 import { CliError, EXIT, ISSUES, usageError } from './errors';
+import { closest, meant } from './fields';
 import { ALL_FLAGS } from './flags';
 import { generateCommand } from './generate';
 import { CONFIG_HELP, generateHelp, OVERVIEW, UNINSTALL_HELP } from './help';

@@ -45,10 +45,9 @@ import {
   type Where,
 } from './constraints';
 import { CliError, EXIT, ISSUES } from './errors';
-import { COUNT_PIPED, describeValue, fieldNamed, fieldsIn, type CliField, type ConfigModel } from './fields';
+import { COUNT_PIPED, describeValue, fieldNamed, fieldsIn, SITE_NAMES, siteName, type CliField, type ConfigModel } from './fields';
 import { Cancelled, wrapHanging, type Prompter } from './io';
 import { explainProblem, explainWarning, FIT_FIXES_INTRO, fitFixLines, type Refer } from './messages';
-import { SITE_NAMES, siteName } from '../lib/config/names';
 import { badges, PLAIN } from './output';
 
 /** The site preset pasted rules and a file without one start from, by name. */
@@ -88,8 +87,7 @@ export interface ReviewLine {
 /** The review screen's lines for these answers. */
 export function reviewLines(a: Answers): ReviewLine[] {
   const lines: Omit<ReviewLine, 'n'>[] = [];
-  const req = reqOf(a);
-  const value = (f: CliField) => describeValue(f, f.target.kind === 'req' ? req[f.target.key] : f.target.key === 'count' ? req.count : (a.output.sort ?? DEFAULT_SORT));
+  const value = (f: CliField) => describeValue(f, valueIn(a, f));
   const names = (fields: readonly CliField[]) => fields.map((f) => f.name);
   const fieldLine = (f: CliField, label = `  ${capitalise(f.label)}`, shown = value(f)) => ({ label, value: shown, edit: f, fields: [f.name] });
   const mode = modeLabel(a.typingMode ?? DEFAULT_TYPING_MODE);
@@ -327,9 +325,8 @@ export class Wizard {
   }
 
   private async askEachRule(a: Answers, where: Where, defaults: Record<string, unknown>, from = 'the file'): Promise<Answers> {
-    let x = a;
-    for (const name of RULE_ORDER) x = await this.field(x, fieldNamed(name)!, where, defaults, false, from);
-    return x;
+    for (const name of RULE_ORDER) a = await this.field(a, fieldNamed(name)!, where, defaults, false, from);
+    return a;
   }
 
   /** The site's rules from its sign-up form's wording. */
@@ -408,16 +405,12 @@ export class Wizard {
       if (valueIn(a, f) !== d.value) body.push('', ...hang('Dropped: ', `${f.label} ${describeValue(f, d.value)} (${d.from} asked for it): ${lowerFirst(d.reason)}.`, width));
     }
     if (sample.ok) body.push('', ...hang('Sample: ', `${sample.password}   ${sample.badges}`, width), ...hang('        hint: ', sample.hint, width));
-    else body.push('', ...this.failureLines(sample, width));
+    else {
+      // Why no password can be made, and the lines to change.
+      body.push('', ...hang('Problem: ', `tep g can make no passwords from these answers. ${sample.error}`, width));
+      if (sample.fixes.length) body.push(...hang('  ', FIT_FIXES_INTRO, width), ...sample.fixes.flatMap((l) => hang('    ', l, width)));
+    }
     this.p.note(body.join('\n'), `Your answers, for ${this.opts.file}`);
-  }
-
-  /** Why no password can be made, and the lines to change: the review's problem, and the refusal to save. */
-  private failureLines(f: Failed, width: number): string[] {
-    return [
-      ...hang('Problem: ', `tep g can make no passwords from these answers. ${f.error}`, width),
-      ...(f.fixes.length ? [...hang('  ', FIT_FIXES_INTRO, width), ...f.fixes.flatMap((l) => hang('    ', l, width))] : []),
-    ];
   }
 
   /** The last failure worked out, so the review redrawn, and saving, do not try every fix again. */

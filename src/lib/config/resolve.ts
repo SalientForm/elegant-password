@@ -16,9 +16,8 @@ import { changedFromProfile, modeLabel, profileValues, PROFILE_KEYS, unusedIn } 
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../ruleText';
 import { RULE_KEYS, type SitePreset } from '../sitePresets';
 import { lowerFirst } from '../text';
-import { describeValue, fieldsIn, reqField, type ConfigField, type FieldGroup } from './fields';
+import { describeValue, fieldsIn, reqField, SITE_NAMES, siteName, type ConfigField, type FieldGroup } from './fields';
 import type { ConfigModel } from './json';
-import { SITE_NAMES, siteName } from './names';
 
 /**
  * Where a value came from: the default, a preset or the rules text chosen

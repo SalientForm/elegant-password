@@ -11,19 +11,19 @@ import { SORT_CHOICES } from '../lib/choices';
 import {
   FIELDS as CONFIG_FIELDS,
   int,
+  MODE_NAMES,
+  SITE_NAMES,
   type ConfigField,
   type FieldGroup as ConfigGroup,
   type FieldTarget as ConfigTarget,
 } from '../lib/config/fields';
-import { emptyModel as emptyConfigModel, type ConfigModel as CoreConfigModel } from '../lib/config/json';
-import { MODE_NAMES, SITE_NAMES } from '../lib/config/names';
-import { configToText, sectionLines } from '../lib/config/text';
+import { configToText, emptyModel as emptyConfigModel, sectionLines, type ConfigModel as CoreConfigModel } from '../lib/config/json';
 import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
 import { DEFAULT_SORT } from '../lib/sort';
 import { lowerFirst, wordList } from '../lib/text';
 import { FIELD_LABELS, MAX_COUNT, MIN_COUNT } from '../lib/validation';
 
-// Parsing, formatting and describing a value, the key path and the names are the core's, for tep's settings too.
+// Parsing, formatting and describing a value, the key path, the names and "did you mean" are the core's, for tep's settings too.
 export * from '../lib/config/fields';
 
 /** Where a setting lives in a config file: the core's sections and tep's output. */
@@ -79,7 +79,7 @@ export interface ConfigModel extends CoreConfigModel {
 
 export const emptyModel = (): ConfigModel => ({ ...emptyConfigModel(), output: {} });
 
-/** A config file's text, the core's writer (src/lib/config/text.ts) in tep's words: header, then each section with a comment saying what it is, tep's output section after the options. Sections the model does not state are left out. */
+/** A config file's text, the core's writer (src/lib/config/json.ts) in tep's words: header, then each section with a comment saying what it is, tep's output section after the options. Sections the model does not state are left out. */
 export function serializeConfig(model: ConfigModel, today: string): string {
   const output = sectionLines('output', fieldsIn('output'), model.output);
   return configToText(model, {

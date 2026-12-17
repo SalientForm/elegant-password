@@ -7,7 +7,7 @@ import type { GenerationSettings } from '../lib/pipeline';
 import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
 import { applyPreset, SITE_PRESETS } from '../lib/sitePresets';
 import { CliError, EXIT } from './errors';
-import { MODE_NAMES, SITE_NAMES } from '../lib/config/names';
+import { MODE_NAMES, SITE_NAMES } from '../lib/config/fields';
 import { configFromYaml, resolveConfig } from '../lib/index';
 import { layerOf, parseConfig } from './config';
 import { emptyLayer, resolve } from './resolve';

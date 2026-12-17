@@ -2,9 +2,8 @@
 // lists exactly the flags tep takes.
 
 import { CONFIG_VERSION } from '../lib/config/json';
-import { APP_MODE_NAMES, MODE_NAMES } from '../lib/config/names';
 import { EXIT_MEANINGS } from './errors';
-import { FIELDS, fieldsIn, META_FLAGS, SEPARATOR_NAMES, SHORT_SETTINGS, type CliField, type FieldGroup, type FieldKind } from './fields';
+import { APP_MODE_NAMES, FIELDS, fieldsIn, META_FLAGS, MODE_NAMES, SEPARATOR_NAMES, SHORT_SETTINGS, type CliField, type FieldGroup, type FieldKind } from './fields';
 
 /** "a, b or c"; one name alone, as it is. */
 const orList = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' or $1');

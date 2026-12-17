@@ -3,7 +3,7 @@ import { drawProblems } from '../lib/consistency';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
 import { profileValues } from '../lib/modeProfiles';
 import { ALL_SYMBOLS } from '../lib/sitePresets';
-import { DRAWING_WARNING, drawingWith, fieldShape, LOOSEST, modeShape, noAnswers, optionsHowShape, problemsWith, reasonFor, reqOf, rulesHowShape, withField, type Answers, type NumberShape, type SelectShape } from './constraints';
+import { DRAWING_WARNING, drawingWith, fieldShape, LOOSEST, modeShape, noAnswers, optionsHowShape, problemsWith, whyNot, reqOf, rulesHowShape, withField, type Answers, type NumberShape, type SelectShape } from './constraints';
 import { fieldNamed } from './fields';
 
 const F = (name: string) => fieldNamed(name)!;
@@ -97,9 +97,8 @@ describe('the questions', () => {
 
   it('reasons name the review line on the review, and the question before it', () => {
     const a = answers({ site: 'no-spaces', options: {} });
-    const problems = problemsWith(withField(a, F('separator'), ' '));
-    expect(reasonFor(problems, withField(a, F('separator'), ' '), ['separator'], none)).toBe('The separator is a space, but spaces are not allowed (from your answer for spaces)');
-    expect(reasonFor(problems, withField(a, F('separator'), ' '), ['separator'], (f) => (f.name === 'spaces' ? 2 : undefined))).toBe('The separator is a space, but spaces are not allowed (see line 2)');
+    expect(whyNot(withField(a, F('separator'), ' '), ['separator'], none)).toBe('The separator is a space, but spaces are not allowed (from your answer for spaces)');
+    expect(whyNot(withField(a, F('separator'), ' '), ['separator'], (f) => (f.name === 'spaces' ? 2 : undefined))).toBe('The separator is a space, but spaces are not allowed (see line 2)');
   });
 });
 
