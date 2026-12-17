@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SHARED_CORE } from './prompts/cliPrompt';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 
@@ -183,6 +184,10 @@ describe('the front ends', () => {
         .flatMap((i) => i.names.filter((n) => INNER.includes(n)).map((n) => `${f} imports ${n} from ${i.from}`)),
     );
     expect(inner).toEqual([]);
+  });
+
+  it('the CLI prompt lists none of those inner steps as the shared core the CLI uses', () => {
+    expect(SHARED_CORE.flatMap((m) => m.names.filter((n) => INNER.includes(n)).map((n) => `${m.module}: ${n}`))).toEqual([]);
   });
 
   it('the web builds its inputs, orders its suggestions and reads its badges through the same shared calls', () => {

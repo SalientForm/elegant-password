@@ -2013,6 +2013,10 @@
       },
       {
         "kind": "test",
+        "title": "the CLI prompt lists none of those inner steps as the shared core the CLI uses"
+      },
+      {
+        "kind": "test",
         "title": "the web builds its inputs, orders its suggestions and reads its badges through the same shared calls"
       },
       {

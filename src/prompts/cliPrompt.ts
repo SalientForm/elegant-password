@@ -54,7 +54,7 @@ export const SHARED_CORE: readonly { module: string; names: readonly string[] }[
   { module: 'config/json', names: ['emptyModel', 'CONFIG_VERSION', 'configToText', 'sectionLines'] },
   { module: 'config/check', names: ['checkConfig'] },
   { module: 'config/yaml', names: ['configFromYaml'] },
-  { module: 'swaps', names: ['activeMappings', 'mappingSettingsProblems', 'DEFAULT_MAPPING_SETTINGS'] },
+  { module: 'swaps', names: ['mappingSettingsProblems', 'DEFAULT_MAPPING_SETTINGS'] },
   { module: 'choices', names: ['comfortChoices', 'sortChoices', 'shrinkChoices', 'lengthTagChoices', 'separatorKinds', 'separatorChoices'] },
   { module: 'fromSentence', names: ['defaultSentenceOptions'] },
   { module: 'difficulty', names: ['typingModes', 'defaultTypingMode'] },
