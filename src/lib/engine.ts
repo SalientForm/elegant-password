@@ -29,6 +29,12 @@ export interface DrawnSentenceOptions extends GenerateOptions {
   sentenceOptions?: SentenceOptions;
 }
 
+/** The target warning for fitted passwords: when no card reaches the target (each card below it is marked). */
+function fittedShortfall(suggestions: readonly Suggestion[], req: Requirements, cause: Parameters<typeof fittedShortfallWarning>[2]): string[] {
+  const best = Math.max(...suggestions.map((s) => s.bits));
+  return best < req.targetBits ? [fittedShortfallWarning(best, req, cause)] : [];
+}
+
 /**
  * Passwords from a drawn sentence: the one passed in (kept from batch to
  * batch until the user draws another), or a new draw. Every sentence is
@@ -44,14 +50,9 @@ export function generate(req: Requirements, options: DrawnSentenceOptions = {}):
     const draw = kept ? keptDraw(kept, req) : drawSentence(req, rng);
     try {
       const fitted = fitDrawn(draw.sentence, req, sentenceOptions, options);
-      const best = Math.max(...fitted.suggestions.map((s) => s.bits));
       const warnings = [
         ...(draw.nearest ? [NEAREST_WARNING] : []),
-        ...(draw.plan && !draw.plan.meetsTarget && !draw.nearest
-          ? [shortfallWarning(draw.plan.bits, req)]
-          : best < req.targetBits
-            ? [fittedShortfallWarning(best, req, draw.nearest ? 'nearest' : 'fitting')]
-            : []),
+        ...(draw.plan && !draw.plan.meetsTarget && !draw.nearest ? [shortfallWarning(draw.plan.bits, req)] : fittedShortfall(fitted.suggestions, req, draw.nearest ? 'nearest' : 'fitting')),
         ...fitted.warnings,
       ];
       return { ...(draw.plan ? { plan: draw.plan } : {}), separators: fitted.separators, suggestions: fitted.suggestions, warnings, sentence: draw.sentence, words: fitted.words };
@@ -107,10 +108,8 @@ export function runInputs(inputs: GenerateInputs): Outcome {
     const { req, sentenceOptions, mappings, sentence } = inputs;
     if (typeof sentence === 'string') {
       const r = fromSentence(sentence, req, sentenceOptions, { mappings });
-      // The same target warning as a drawn sentence's: when no card reaches it (each card below it is marked).
-      const best = Math.max(...r.suggestions.map((s) => s.bits));
-      const warnings = best < req.targetBits ? [fittedShortfallWarning(best, req, 'own'), ...r.warnings] : r.warnings;
-      return { ok: true, source: 'own', separators: r.separators, suggestions: r.suggestions, warnings, typedWords: r.words };
+      // The same target warning as a drawn sentence's.
+      return { ok: true, source: 'own', separators: r.separators, suggestions: r.suggestions, warnings: [...fittedShortfall(r.suggestions, req, 'own'), ...r.warnings], typedWords: r.words };
     }
     const r = generate(req, { mappings, sentence: sentence ?? undefined, sentenceOptions });
     return { ok: true, source: 'drawn', separators: r.separators, suggestions: r.suggestions, warnings: r.warnings, ...(r.plan ? { plan: r.plan } : {}), generated: r.sentence, typedWords: r.words };

@@ -151,37 +151,46 @@ interface Token {
   role: WordRole;
 }
 
-/** Everything one call to fromSentence shares between its attempts. */
-interface Context {
-  /** The sentence's words, after step 1a. */
-  base: readonly string[];
-  /** Each word's part of speech (a drawn sentence) or 'yours'. */
-  roles: readonly WordRole[];
-  /** The sentence to remember: as typed or drawn, with step 1a's number and made-up nouns. */
-  hint: string;
-  /** What step 1a did, said on every card. */
-  sentenceSteps: readonly string[];
-  /** The user's own sentence (typed or edited), rather than one the tool drew: the messages say "your sentence". */
-  own: boolean;
-  req: Requirements;
-  opts: SentenceOptions;
-  /** This attempt's separator, drawn from `separators`. */
-  separator: string;
-  /** The separators every password's is drawn from. */
-  separators: readonly string[];
-  /** What the draw adds to every password's bits: log2 of the number of separators. */
-  drawBits: number;
-  /** The symbols a password's closing mark is drawn from. */
-  closingChoices: string[];
-  /** The message when closing marks are needed but none can be used. */
-  closingProblem: string;
-  /** The usable mappings, and the subsets that supply a digit or a symbol. Built once per call. */
-  mappings: Record<'all' | 'digit' | 'symbol', readonly Mapping[]>;
-  /** The whole list in force in this session, for counting where swaps could have landed. */
-  active: readonly Mapping[];
-  rng: RandomSource;
-  /** Compression ladders by starting state, shared across attempts. */
-  ladderCache: Map<string, Token[][]>;
+/** Everything one call to fromSentence shares between its attempts, as the attempts that draw one separator see it. */
+type Context = ReturnType<typeof contextsFor>[number];
+
+/** A context per separator an attempt may draw: the closing marks and the swaps never produce the separator. */
+function contextsFor(sentence: ReturnType<typeof sentenceLevel>, own: boolean, req: Requirements, opts: SentenceOptions, active: readonly Mapping[], rng: RandomSource) {
+  const allowed = allowedSymbolSet(req);
+  const separators = separatorsFor(req);
+  // Every separator Auto draws from is one symbol and takes the same room, so the attempts share one compression cache.
+  const ladderCache = new Map<string, Token[][]>();
+  return separators.map((separator) => {
+    const all = usableMappings(active, req, separator);
+    return {
+      /** The sentence's words, after step 1a, and each word's part of speech (a drawn sentence) or 'yours'. */
+      base: sentence.words,
+      roles: sentence.roles,
+      /** The sentence to remember: as typed or drawn, with step 1a's number and made-up nouns. */
+      hint: sentence.hint,
+      /** What step 1a did, said on every card. */
+      sentenceSteps: sentence.steps,
+      /** The user's own sentence (typed or edited), rather than one the tool drew: the messages say "your sentence". */
+      own,
+      req,
+      opts,
+      /** This attempt's separator, and the separators every password's is drawn from. */
+      separator,
+      separators,
+      /** What the draw adds to every password's bits: log2 of the number of separators. */
+      drawBits: separatorBits(separators),
+      /** The symbols a password's closing mark is drawn from, and the message when closing marks are needed but none can be used. */
+      closingChoices: closingChoices(req, allowed, separator),
+      closingProblem: noClosingProblem(allowed, separator),
+      /** The usable mappings, and the subsets that supply a digit or a symbol. */
+      mappings: { all, digit: all.filter((m) => /[0-9]/.test(m.to)), symbol: all.filter((m) => [...m.to].some(isSymbol)) },
+      /** The whole list in force in this session, for counting where swaps could have landed. */
+      active,
+      rng,
+      /** Compression ladders by starting state, shared across attempts. */
+      ladderCache,
+    };
+  });
 }
 
 /** The symbols each length tag may start with, in order of preference. */
@@ -767,21 +776,12 @@ function fit(
   warnings: string[],
 ): SentenceResult {
   const { rng = cryptoRandom, mappings = BUILT_IN_MAPPINGS } = options;
-  const { words, roles, hint, steps: sentenceSteps } = sentenceLevel(sentenceWords, sentenceRoles, sentenceHint, req, rng, warnings);
-  const allowed = allowedSymbolSet(req);
-  const separators = separatorsFor(req);
-  // Every separator Auto draws from is one symbol and takes the same room, so the attempts share one compression cache.
-  const shared = { base: words, roles, hint, sentenceSteps, own, req, opts, separators, drawBits: separatorBits(separators), active: mappings, rng, ladderCache: new Map<string, Token[][]>() };
-  // What an attempt needs for each separator it may draw: the closing marks and the swaps never produce it.
-  const contexts = new Map(
-    separators.map((separator): [string, Context] => {
-      const all = usableMappings(mappings, req, separator);
-      const supplying = { all, digit: all.filter((m) => /[0-9]/.test(m.to)), symbol: all.filter((m) => [...m.to].some(isSymbol)) };
-      return [separator, { ...shared, separator, closingChoices: closingChoices(req, allowed, separator), closingProblem: noClosingProblem(allowed, separator), mappings: supplying }];
-    }),
-  );
+  const sentence = sentenceLevel(sentenceWords, sentenceRoles, sentenceHint, req, rng, warnings);
+  const { words, roles } = sentence;
+  const contexts = contextsFor(sentence, own, req, opts, mappings, rng);
+  const separators = contexts.map((c) => c.separator);
 
-  if (req.twists > 0 && [...contexts.values()].every((c) => c.mappings.all.length === 0)) {
+  if (req.twists > 0 && contexts.every((c) => c.mappings.all.length === 0)) {
     const because = COMFORT_RULES.filter((rule) => req[rule.on]).map((rule) => rule.why);
     warnings.push(`Twists are on, but every enabled mapping uses a symbol this site does not allow${because.length ? ` or that ${because.join(' or ')}` : ''}.`);
   }
@@ -799,7 +799,7 @@ function fit(
   const endings = new Set<string>();
   for (let attempts = 0; suggestions.length < req.count && attempts < req.count * MAX_ATTEMPTS_PER_SUGGESTION; attempts++) {
     // One separator for the whole password, drawn before anything else about it.
-    const ctx = contexts.get(drawSeparator(separators, rng))!;
+    const ctx = contexts[separators.indexOf(drawSeparator(separators, rng))]!;
     const a = attempt(ctx);
     if (a.problem) problem = a.problem;
     if (!a.draft || seen.has(a.draft.password)) continue;
