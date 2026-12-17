@@ -23,7 +23,7 @@ import {
 } from '../lib/generate';
 import { catalog, limits } from '../lib/catalog';
 import { commonPasswordCount } from '../lib/common';
-import { comfortShares, keyRolls, madeUpNouns } from '../lib/grammar';
+import { comfortShares, keyRolls, madeUpNouns, slotLabels } from '../lib/grammar';
 import { formatProfileValue, modeMeasures, modeProfiles, PROFILE_KEYS, profileLabels, unusedIn } from '../lib/modeProfiles';
 import { memorabilityWeights, bands, twistsToTry } from '../lib/score';
 import { andList, attackScenarios, strengthWords } from '../lib/readings';
@@ -228,7 +228,7 @@ ${list(pools.map(([name, n]) => `${n} ${name}`))}
 
 ### Sentence templates
 Clauses, shortest first:
-${list(grammar.clauses.map((c) => c.map((s) => grammar.slotLabels[s]).join(' ')))}
+${list(grammar.clauses.map((c) => c.map((s) => slotLabels()[s]).join(' ')))}
 
 Plus every "clause + ${code('and')} + clause" whose first clause has at least 4 words.
 
@@ -249,9 +249,9 @@ Plus every "clause + ${code('and')} + clause" whose first clause has at least 4 
 - **Symbols**: symbol separators count toward minSymbols; the shortfall is a closing symbol drawn at random for each password from the comfortable allowed symbols other than the separator (all allowed ones if every one is a stretch or out of reach), so a batch does not all end in the same mark, repeated as many times as needed; it adds no counted bits. The plan's own closing mark, used for overhead and warnings, prefers ${endPreference().map(code).join(' ')}. Shapes whose separators fall short with no other symbol for closing marks are skipped, so a longer sentence can meet the rule with separators alone; only when no shape can does the error name the separator.
 - **Edges**: the last step of making any password strips leading and trailing spaces and separator characters: ${code(';test;')} with ${code(';')} becomes ${code('test')}.
 - **Uppercase**: capital initials and ALL-CAPS made-up nouns count first; then for 1, capitalise the first letter of the first ordinary word, like a sentence (the start types fastest), for every sentence, chosen before the swaps, which keep its first character a letter, so the capital is always a word's first character; for more, whole ordinary words in capitals from the start until met. With Keep Shift within reach on, words whose first lowercase letter capitalises within reach (not ${farShiftLetters().join(' ')}) come first, so the capital lands on one of them whenever the sentence has one, and a warning says when it has none. The choice of word is not counted as bits. Made-up nouns are never recased.
-- **Capital initials**: fitting turns N random words into one capital letter (§8 step 2). The plan counts them by fixed priority ${grammar.slotPriorities.initial.map((s) => grammar.slotLabels[s]).join(' > ')}, skipping made-up nouns, each slot's pool becoming its distinct initials, so the sentence is drawn long enough for them.
-- **Two-letter words**: fitting types N random words of four or more letters, never small words or initials, as first letter + last consonant (${code('gently → gy')}; §8 step 2), the hint keeping the word. The plan counts them by priority ${grammar.slotPriorities.shorthand.map((s) => grammar.slotLabels[s]).join(' > ')}, each slot's pool becoming its distinct pairs.
-- **Glue**: the number and small-word initials (${grammar.slotPriorities.small.map((s) => grammar.slotLabels[s]).join(', ')}) attach to the next word without a separator.
+- **Capital initials**: fitting turns N random words into one capital letter (§8 step 2). The plan counts them by fixed priority ${grammar.slotPriorities.initial.map((s) => slotLabels()[s]).join(' > ')}, skipping made-up nouns, each slot's pool becoming its distinct initials, so the sentence is drawn long enough for them.
+- **Two-letter words**: fitting types N random words of four or more letters, never small words or initials, as first letter + last consonant (${code('gently → gy')}; §8 step 2), the hint keeping the word. The plan counts them by priority ${grammar.slotPriorities.shorthand.map((s) => slotLabels()[s]).join(' > ')}, each slot's pool becoming its distinct pairs.
+- **Glue**: the number and small-word initials (${grammar.slotPriorities.small.map((s) => slotLabels()[s]).join(', ')}) attach to the next word without a separator.
 - **Warnings** (above the cards): the target is out of reach within the length limits (what to relax); swaps are on but every enabled mapping is unusable (naming the pinky rule or Shift reach when they are why); every allowed symbol is a pinky stretch, or out of one hand's reach, (the closing mark used); Automatic found no separator and there is no glue, so words run together (never when the user chose None); no drawn sentence fits the rules, so the nearest was drawn and fitted (said again while that sentence is kept, with the same plan, which never claims a target it misses); no password in the batch reaches the target though the plan does (after ${limits().maxTargetDraws} sentences drawn in all, the first included, for a new draw), or from the user's own sentence (the figure to one decimal, or more where one would round up to the target: "39.97"; what to change: the fitting options, the rules when the nearest was drawn, a longer sentence for the user's own; a card below the target is marked on its own bits figure); no word starts with a letter one hand can capitalise while holding Shift; some passwords got fewer swaps than the minimum.
 
 ## 7. Swaps (twists)

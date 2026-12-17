@@ -8,5 +8,5 @@
   "classSizes": { "lower": 26, "upper": 26, "digit": 10, "symbol": 33, "other": 50 },
   "allSymbols": "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
   "defaultAllowedSymbols": "!@#$%^&*-_.,?;",
-  "rowNames": ["number row", "top row", "home row", "bottom row", "space bar"]
+  "rowNames": ["core.keyboard.row.number", "core.keyboard.row.top", "core.keyboard.row.home", "core.keyboard.row.bottom", "core.keyboard.row.space"]
 }

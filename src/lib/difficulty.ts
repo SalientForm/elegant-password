@@ -16,10 +16,10 @@
 import { CRITERION_IDS, TYPING_MODE_IDS as MODE_IDS } from '../catalog/schema';
 import { catalog, derived, type Catalog } from './catalog';
 import { distance, isRoll, movesOf, pressesOf, pressFor, transitionCost, transitionCosts, type CharPress, type Key } from './keyboard';
-import { fill } from './text';
+import { plain } from './messages';
 
 /** The difficulty levels' names, easiest first (scoring.json): Effortless, Easy, Moderate, Demanding, Hard. */
-export const levels = (): readonly string[] => catalog().shared.scoring.levels;
+export const levels = (): readonly string[] => derived('difficulty.levels', (c) => c.shared.scoring.levels.map((l) => plain(l)));
 export type Level = 0 | 1 | 2 | 3 | 4;
 /** The top level, Hard: a criterion's points are weight x level / MAX_LEVEL. The schema holds the levels to five. */
 export const MAX_LEVEL: Level = 4;
@@ -59,7 +59,7 @@ export interface TypingModeChoice {
 
 /** The typing modes, in the order they are shown (presets.json), each hint with the layout's figures in. */
 export const typingModes = (): readonly TypingModeChoice[] =>
-  derived('difficulty.typingModes', (c) => c.shared.presets.typingModes.map((m) => ({ ...m, hint: fill(m.hint, { oneHandShiftReach: c.layout.layout.oneHandShiftReach }) })));
+  derived('difficulty.typingModes', (c) => c.shared.presets.typingModes.map((m) => ({ ...m, label: plain(m.label), hint: plain(m.hint, { oneHandShiftReach: c.layout.layout.oneHandShiftReach }) })));
 /** A mode's label; a score stored before modes existed was ten-finger. */
 export const typingModeLabel = (mode: TypingMode = defaultTypingMode()) => typingModes().find((m) => m.id === mode)!.label;
 /** The typing modes' ids, in the order they are shown. */
@@ -76,8 +76,8 @@ function criterion(c: Catalog, id: CriterionId, weight: number, own: Catalog['sh
   const reach = { oneHandShiftReach: c.layout.layout.oneHandShiftReach };
   return {
     id,
-    name,
-    measures: fill(own.measures ?? measures, reach),
+    name: plain(name),
+    measures: plain(own.measures ?? measures, reach),
     ...(higherIsEasier === undefined ? {} : { higherIsEasier }),
     format: formatOf(format),
     weight,

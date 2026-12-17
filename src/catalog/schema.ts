@@ -130,8 +130,15 @@ export const BANDS = ['high', 'mid', 'low'] as const;
 /** zxcvbn's four words, weakest first, as src/lib/zxcvbnReading.ts reads its crack time. */
 export const ZXCVBN_LABELS = ['very weak', 'weak', 'good', 'strong'] as const;
 
-/** A short text (a label, a hint) shown as it is until messages move into the catalogue (EP-M2.1 phase 7). `{name}` is filled in by the code. */
-const text = z.string().min(1);
+/**
+ * A message's id: its file and its key, "core.field.minLength.label" (a
+ * message of languages/<code>/messages/core.json). Data names its labels,
+ * hints and notes by id; load.ts checks that each id is a message.
+ */
+export const MESSAGE_ID = /^[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9-]+)+$/;
+const messageId = z.string().regex(MESSAGE_ID, 'a message id: its file and key, such as core.field.minLength.label');
+/** A label, hint or note: a message, by id. The code fills in its values (`{lengths}`, `{oneHandShiftReach}`). */
+const text = messageId;
 /** A list of other names something is also taken by. */
 const aliases = z.array(id);
 /** Symbols as one string, or the layout's: every symbol on it, or the ones a site is taken to accept when it says nothing. */
@@ -295,7 +302,7 @@ const rubric = z.strictObject({
 
 /** shared/scoring.json: the difficulty rubric, the memorability weights, the bands and the strength model's figures. */
 export const scoringSchema = z.strictObject({
-  /** The difficulty levels' names, easiest first: a criterion's level is how many cut-points it reached. */
+  /** The difficulty levels' names (message ids), easiest first: a criterion's level is how many cut-points it reached. */
   levels: z.array(text).length(5, 'five levels, Effortless to Hard'),
   /** The points each level spans: 0-20, 21-40 and so on. */
   levelWidth: positive,
@@ -340,7 +347,8 @@ const byMode = <T extends z.ZodType>(value: T) => z.strictObject({ 'two-finger':
 export const measuresSchema = z.strictObject({
   asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date: YYYY-MM-DD'),
   n: positive,
-  rules: text,
+  /** The site rules measured at, as the measuring wrote them: a note in the record, never shown. */
+  rules: z.string().min(1),
   /** The ten-finger options scored in each mode: the yardstick a profile has to beat. */
   defaults: byMode(z.number()),
   byMode: byMode(modeMeasure),
@@ -446,8 +454,8 @@ export const typingFileSchema = z.strictObject({
   allSymbols: z.string().min(1),
   /** The symbols a site is taken to accept when it says nothing. Separators and closing marks are drawn from them. */
   defaultAllowedSymbols: z.string(),
-  /** Each row's name, from the top, then the space bar's: "home row". */
-  rowNames: z.array(z.string().min(1)).min(2),
+  /** Each row's name, from the top, then the space bar's ("home row"), as message ids. */
+  rowNames: z.array(text).min(2),
 });
 
 /** A keyboard layout. */
@@ -506,6 +514,18 @@ export const languageFileSchema = z.strictObject({
   paddingSequences: z.array(z.array(z.string().regex(/^[0-9]+$/, 'a padding sequence is digits')).min(1)).min(1),
   /** Runs of digits anyone would remember besides repeats and steps of one (2468, 13579), for Strength. */
   memorableDigitSets: z.array(z.string().regex(/^[0-9]{2,}$/, 'a memorable digit set is two digits or more')),
+  /**
+   * How a list is joined ({name, list} in a message): what goes between
+   * its items, and before the last one in a list of "and" or of "or"
+   * ("a, b and c": no comma before the last). Plural cases are the
+   * locale's (Intl.PluralRules), and numbers are written in its way.
+   */
+  list: z.strictObject({ separator: z.string().min(1), and: z.string().min(1), or: z.string().min(1) }),
+  /**
+   * The indefinite article a word or phrase takes: `beforeVowel` ("an")
+   * when it starts with one of `vowels`, else `other` ("a").
+   */
+  indefiniteArticle: z.strictObject({ other: word, beforeVowel: word, vowels: letters }),
 });
 
 /** The word lists of words.json, by their key. */
@@ -541,8 +561,8 @@ export const WORD_SLOTS = ['adj', 'noun', 'verb', 'adv', 'end', 'prep'] as const
 
 const slot = z.enum(SLOTS);
 const wordSlot = z.enum(WORD_SLOTS);
-/** One label for each slot. */
-const slotLabel = z.string().min(1);
+/** One label for each slot: a message id. */
+const slotLabel = text;
 /** A word list of words.json, by its key. */
 const wordList = z.enum(WORD_LISTS);
 
@@ -573,7 +593,7 @@ export const grammarFileSchema = z.strictObject({
   pools: z.strictObject({ adj: wordList, noun: wordList, verb: wordList, adv: wordList, end: wordList, prep: wordList }),
   /** The orders slots are taken in: which glue onto the next word as initials, which become initials first, which two letters first. */
   slotPriorities: z.strictObject({ small: z.array(slot), initial: z.array(slot), shorthand: z.array(slot) }),
-  /** Each slot's name, as the plan's breakdown and the word chips show it (a message id from phase 7). */
+  /** Each slot's name, as the plan's breakdown and the word chips show it (a message id). */
   slotLabels: z.strictObject({ num: slotLabel, adj: slotLabel, noun: slotLabel, verb: slotLabel, adv: slotLabel, end: slotLabel, prep: slotLabel, and: slotLabel }),
 });
 
@@ -603,8 +623,8 @@ export const swapsFileSchema = z.strictObject({
       z.strictObject({
         id,
         kind: z.enum(SWAP_KINDS),
-        /** The set's heading in the swaps panel and the prompt documents ("Symbol swaps"). */
-        label: z.string().min(1),
+        /** The set's heading in the swaps panel and the prompt documents ("Symbol swaps"): a message id. */
+        label: text,
         /** Its rules in the swap notation (swapRules.ts): "a>@ at>@", "s^>z", "c!eiyhk>k". */
         rules: z.string(),
       }),
@@ -730,6 +750,21 @@ export const ruleTextFileSchema = z.strictObject({
   cheapest: choiceKinds,
 });
 
+/** A message's key within its file: words joined by dots, "validation.tooLong". */
+const messageKey = z.string().regex(/^[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9-]+)*$/, 'a message key: words joined by dots, such as validation.tooLong');
+
+/**
+ * languages/<code>/messages/<file>.json: messages by key, each written in
+ * the message format (messageFormat.ts). A message's id is its file's name
+ * and its key: core.json's `validation.tooLong` is `core.validation.tooLong`.
+ * load.ts reads each one, so a message that is not written right stops
+ * loading.
+ */
+export const messagesFileSchema = z.record(messageKey, z.string());
+
+/** The message files of a language: core.json, the core's (src/lib). */
+export const MESSAGE_FILES = ['core'] as const;
+
 /** A language. */
 export const languageSchema = z.strictObject({
   language: languageFileSchema,
@@ -738,6 +773,8 @@ export const languageSchema = z.strictObject({
   swaps: swapsFileSchema,
   commonPasswords: commonPasswordsFileSchema,
   ruleText: ruleTextFileSchema,
+  /** The messages, one file for each part of the app (languages/<code>/messages/<file>.json). */
+  messages: z.strictObject(Object.fromEntries(MESSAGE_FILES.map((f) => [f, messagesFileSchema])) as Record<(typeof MESSAGE_FILES)[number], typeof messagesFileSchema>),
 });
 
 // ---------------------------------------------------------------- the catalogue

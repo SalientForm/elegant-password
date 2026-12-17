@@ -5,9 +5,10 @@
 // few speeds.
 
 import { ZXCVBN_LABELS } from '../catalog/schema';
-import { catalog } from './catalog';
+import { catalog, derived } from './catalog';
 import { difficultyIn, typingModeLabel, type Difficulty, type TypingMode } from './difficulty';
 import { bands, difficultyAlone, scoreCold } from './score';
+import { plain } from './messages';
 import { rawBits, strengthBits } from './strength';
 import { wordList } from './text';
 import type { ZxcvbnLabel } from './zxcvbnReading';
@@ -20,7 +21,8 @@ export const isZxcvbnLabel = (x: unknown): x is ZxcvbnLabel => (ZXCVBN_LABELS as
 export const zxcvbnBands = (): Readonly<Record<ZxcvbnLabel, Band>> => catalog().shared.scoring.zxcvbn.bands;
 
 /** The crack times each word covers (scoring.json), weakest first. */
-export const zxcvbnLevels = (): Readonly<Record<ZxcvbnLabel, string>> => catalog().shared.scoring.zxcvbn.levels;
+export const zxcvbnLevels = (): Readonly<Record<ZxcvbnLabel, string>> =>
+  derived('readings.zxcvbnLevels', (c) => Object.fromEntries(Object.entries(c.shared.scoring.zxcvbn.levels).map(([label, id]) => [label, plain(id)])) as Record<ZxcvbnLabel, string>);
 
 /** The readings shared by saved entries, the typing test and the public API. */
 export function passwordScores(password: string, hint: string | undefined, mode: TypingMode) {
@@ -48,7 +50,8 @@ export const strengthLevel = (bits: number): Band => {
 export const difficultyBand = (level: Difficulty['level']): Band => (level <= 1 ? 'high' : level === 2 ? 'mid' : 'low');
 
 /** The word for each strength band, the colour said in words (scoring.json). */
-export const strengthWords = (): Readonly<Record<Band, string>> => catalog().shared.scoring.strengthWords;
+export const strengthWords = (): Readonly<Record<Band, string>> =>
+  derived('readings.strengthWords', (c) => Object.fromEntries(Object.entries(c.shared.scoring.strengthWords).map(([band, id]) => [band, plain(id)])) as Record<Band, string>);
 
 /**
  * The word a strength reads: its band's, never a preset's. The presets are
@@ -146,7 +149,8 @@ export function scoreReadings({
 }
 
 /** The attackers a time to crack is worked out for (scoring.json). */
-export const attackScenarios = (): readonly { scenario: string; guessesPerSecond: number }[] => catalog().shared.scoring.attackScenarios;
+export const attackScenarios = (): readonly { scenario: string; guessesPerSecond: number }[] =>
+  derived('readings.attackScenarios', (c) => c.shared.scoring.attackScenarios.map((a) => ({ scenario: plain(a.scenario), guessesPerSecond: a.guessesPerSecond })));
 
 /** Average time to guess, i.e. half the space, at a few attacker speeds. */
 export function crackEstimates(bits: number): { scenario: string; guessesPerSecond: number; seconds: number }[] {

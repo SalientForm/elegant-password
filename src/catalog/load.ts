@@ -7,13 +7,15 @@
 import commonPasswords from './languages/en/common-passwords.json';
 import grammar from './languages/en/grammar.json';
 import language from './languages/en/language.json';
+import coreMessages from './languages/en/messages/core.json';
 import ruleText from './languages/en/rule-text.json';
 import words from './languages/en/words.json';
 import layout from './layouts/us-qwerty/layout.json';
 import typing from './layouts/us-qwerty/typing.json';
 import swaps from './languages/en/swaps.json';
+import { messageArgs, parseMessage } from './messageFormat';
 import { expandPattern, type Alternatives } from './patterns';
-import { APP_MODE_IDS, CHOICE_KINDS, COMFORTS, LENGTH_TAGS, PART_SCHEMAS, SHRINK_STYLES, SORT_ORDERS, TYPING_MODE_IDS, WORD_LISTS, type Catalog, type PartName } from './schema';
+import { APP_MODE_IDS, CHOICE_KINDS, COMFORTS, LENGTH_TAGS, MESSAGE_ID, PART_SCHEMAS, SHRINK_STYLES, SORT_ORDERS, TYPING_MODE_IDS, WORD_LISTS, type Catalog, type PartName } from './schema';
 import limits from './shared/limits.json';
 import measures from './shared/measures.json';
 import presets from './shared/presets.json';
@@ -52,6 +54,8 @@ export class CatalogError extends Error {
 
 /** The file a part's key names: `commonPasswords` is common-passwords.json. */
 const fileOf = (folder: string, key: string) => `${folder}/${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}.json`;
+/** A message file: `core` is messages/core.json. */
+const messagesFileOf = (folder: string, name: string) => `${folder}/messages/${name}.json`;
 
 /** A key path as written in a message: "rows[2].keys". */
 const pathText = (path: readonly PropertyKey[]) => path.map((k, i) => (typeof k === 'number' ? `[${k}]` : `${i ? '.' : ''}${String(k)}`)).join('');
@@ -65,12 +69,20 @@ function checkPart(name: PartName, part: PartFiles | undefined): { data?: unknow
   if (checked.success) return { data: checked.data, problems: [] };
   const problems = checked.error.issues.flatMap((issue): CatalogProblem[] => {
     const [file, ...rest] = issue.path;
+    // A record's key that is not one (a message key) says why in the issue beneath it.
+    const said = issue.code === 'invalid_key' ? (issue.issues[0]?.message ?? issue.message) : issue.message;
     // A file the part does not know comes as an unknown key of the part itself.
     if (file === undefined && issue.code === 'unrecognized_keys') {
       return issue.keys.map((key) => ({ file: fileOf(part.folder, key), path: '', message: 'a file the catalogue does not know' }));
     }
     if (file === undefined) return [{ file: part.folder, path: '', message: issue.message }];
-    return [{ file: fileOf(part.folder, String(file)), path: pathText(rest), message: rest.length === 0 && issue.code === 'invalid_type' && issue.input === undefined ? 'the file is missing' : issue.message }];
+    // The messages are a folder of files: messages/core.json, not a file of their own.
+    if (file === 'messages' && name === 'language') {
+      const [messageFile, ...within] = rest;
+      if (messageFile === undefined && issue.code === 'unrecognized_keys') return issue.keys.map((key) => ({ file: messagesFileOf(part.folder, key), path: '', message: 'a message file the catalogue does not know' }));
+      if (messageFile !== undefined) return [{ file: messagesFileOf(part.folder, String(messageFile)), path: pathText(within), message: within.length === 0 && issue.code === 'invalid_type' && issue.input === undefined ? 'the file is missing' : said }];
+    }
+    return [{ file: fileOf(part.folder, String(file)), path: pathText(rest), message: rest.length === 0 && issue.code === 'invalid_type' && issue.input === undefined ? 'the file is missing' : said }];
   });
   return { problems };
 }
@@ -256,6 +268,81 @@ function ruleTextProblems({ ruleText }: Catalog['language'], folder: string): Ca
       if (missing.length) at(key, `${missing.map((k) => `"${k}"`).join(' and ')} ${missing.length === 1 ? 'is' : 'are'} missing: the order has every kind a choice can be among`);
     }
   }
+  return problems;
+}
+
+/**
+ * A language's messages checked: each one written in the message format
+ * (messageFormat.ts), so none fails when it is first shown.
+ */
+function messageProblems({ messages }: Catalog['language'], folder: string): CatalogProblem[] {
+  const problems: CatalogProblem[] = [];
+  for (const [file, texts] of Object.entries(messages)) {
+    for (const [key, text] of Object.entries(texts)) {
+      try {
+        parseMessage(text);
+      } catch (e) {
+        problems.push({ file: messagesFileOf(folder, file), path: key, message: (e as Error).message });
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * Every message id the data names (labels, hints, notes, names) a message of
+ * the language, taking no more values than the code gives it: a label left
+ * out of the messages would fail when it is first shown. `params` are the
+ * values the code fills each kind of text with.
+ */
+function messageIdProblems(catalog: Catalog, parts: CatalogParts): CatalogProblem[] {
+  const problems: CatalogProblem[] = [];
+  const { messages } = catalog.language;
+  const check = (file: string, path: string, id: string, params: readonly string[] = []) => {
+    const dot = id.indexOf('.');
+    const texts: Readonly<Record<string, string>> | undefined = MESSAGE_ID.test(id) ? (messages as Record<string, Readonly<Record<string, string>>>)[id.slice(0, dot)] : undefined;
+    const text = texts && Object.hasOwn(texts, id.slice(dot + 1)) ? texts[id.slice(dot + 1)] : undefined;
+    if (text === undefined) {
+      problems.push({ file, path, message: `"${id}" is not a message of ${parts.language.folder}` });
+      return;
+    }
+    let args: string[];
+    try {
+      args = messageArgs(parseMessage(text));
+    } catch {
+      return; // messageProblems names it
+    }
+    const unknown = args.filter((a) => !params.includes(a));
+    if (unknown.length) problems.push({ file, path, message: `"${id}" takes ${unknown.map((a) => `{${a}}`).join(' ')}, which the code does not fill in here${params.length ? `: it fills in ${params.map((a) => `{${a}}`).join(' ')}` : ''}` });
+  };
+  const shared = (key: string) => fileOf(parts.shared.folder, key);
+  const { presets, scoring } = catalog.shared;
+  for (const [key, f] of Object.entries(presets.requirementFields)) {
+    check(shared('presets'), `requirementFields.${key}.label`, f.label);
+    if (f.heading) check(shared('presets'), `requirementFields.${key}.heading`, f.heading);
+  }
+  presets.strengthPresets.forEach((p, i) => ['label', 'hint'].forEach((k) => check(shared('presets'), `strengthPresets[${i}].${k}`, p[k as 'label' | 'hint'])));
+  presets.sitePresets.forEach((p, i) => ['label', 'note', 'hint'].forEach((k) => check(shared('presets'), `sitePresets[${i}].${k}`, p[k as 'label' | 'note' | 'hint'], ['lengths'])));
+  presets.typingModes.forEach((m, i) => ['label', 'hint'].forEach((k) => check(shared('presets'), `typingModes[${i}].${k}`, m[k as 'label' | 'hint'], ['oneHandShiftReach'])));
+  for (const [mode, profile] of Object.entries(presets.modeProfiles)) profile.unused.forEach((u, i) => check(shared('presets'), `modeProfiles.${mode}.unused[${i}].reason`, u.reason));
+  for (const [key, list] of Object.entries(presets.choices)) {
+    if (!Array.isArray(list)) continue;
+    (list as readonly { label: string; hint: string }[]).forEach((c, i) => ['label', 'hint'].forEach((k) => check(shared('presets'), `choices.${key}[${i}].${k}`, c[k as 'label' | 'hint'], key === 'comforts' ? ['share', 'dropped'] : [])));
+  }
+  scoring.levels.forEach((l, i) => check(shared('scoring'), `levels[${i}]`, l));
+  for (const [id, c] of Object.entries(scoring.criteria)) {
+    check(shared('scoring'), `criteria.${id}.name`, c.name);
+    check(shared('scoring'), `criteria.${id}.measures`, c.measures, ['oneHandShiftReach']);
+  }
+  for (const [mode, rubric] of Object.entries(scoring.rubrics)) {
+    for (const [id, own] of Object.entries(rubric.own)) if (own?.measures) check(shared('scoring'), `rubrics.${mode}.own.${id}.measures`, own.measures, ['oneHandShiftReach']);
+  }
+  for (const [band, word] of Object.entries(scoring.strengthWords)) check(shared('scoring'), `strengthWords.${band}`, word);
+  scoring.attackScenarios.forEach((a, i) => check(shared('scoring'), `attackScenarios[${i}].scenario`, a.scenario));
+  for (const [label, words] of Object.entries(scoring.zxcvbn.levels)) check(shared('scoring'), `zxcvbn.levels.${label}`, words);
+  catalog.layout.typing.rowNames.forEach((n, i) => check(fileOf(parts.layout.folder, 'typing'), `rowNames[${i}]`, n));
+  for (const [slot, label] of Object.entries(catalog.language.grammar.slotLabels)) check(fileOf(parts.language.folder, 'grammar'), `slotLabels.${slot}`, label);
+  catalog.language.swaps.sets.forEach((s, i) => check(fileOf(parts.language.folder, 'swaps'), `sets[${i}].label`, s.label));
   return problems;
 }
 
@@ -497,8 +584,7 @@ function swapsOnLayout(catalog: Catalog, parts: CatalogParts): CatalogProblem[] 
 
 /**
  * The parts checked against each other, and the files of a part against
- * each other. As more data moves in, the checks of spec §5.1 join them:
- * every message id the data names exists. The presets' symbols are checked
+ * each other: every message id the data names a message. The presets' symbols are checked
  * against a layout only once the layout passes its own check.
  */
 function crossProblems(catalog: Catalog, parts: CatalogParts): CatalogProblem[] {
@@ -514,6 +600,8 @@ function crossProblems(catalog: Catalog, parts: CatalogParts): CatalogProblem[] 
     ...swapProblems(catalog.language, parts.language.folder),
     ...swapsOnLayout(catalog, parts),
     ...ruleTextProblems(catalog.language, parts.language.folder),
+    ...messageProblems(catalog.language, parts.language.folder),
+    ...messageIdProblems(catalog, parts),
   ];
 }
 
@@ -546,7 +634,7 @@ export function loadCatalog(parts: CatalogParts): Catalog {
 export const BUNDLED_PARTS: CatalogParts = {
   shared: { folder: 'shared', files: { limits, presets, scoring, measures } },
   layout: { folder: 'layouts/us-qwerty', files: { layout, typing } },
-  language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords, ruleText } },
+  language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords, ruleText, messages: { core: coreMessages } } },
 };
 
 let built: Catalog | undefined;

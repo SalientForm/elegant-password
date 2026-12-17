@@ -58,5 +58,7 @@
     ["1234", "4321", "2468", "7890"],
     ["12345", "54321", "13579"]
   ],
-  "memorableDigitSets": ["2468", "8642", "13579", "97531", "1357", "7531"]
+  "memorableDigitSets": ["2468", "8642", "13579", "97531", "1357", "7531"],
+  "list": { "separator": ", ", "and": " and ", "or": " or " },
+  "indefiniteArticle": { "other": "a", "beforeVowel": "an", "vowels": "aeiou" }
 }

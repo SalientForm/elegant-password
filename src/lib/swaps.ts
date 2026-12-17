@@ -16,6 +16,7 @@ import type { SWAP_KINDS } from '../catalog/schema';
 import { parseRules, type SwapRule } from '../catalog/swapRules';
 import { catalog, derived, limits } from './catalog';
 import { lookupKey } from './keyboard';
+import { plain } from './messages';
 
 export type { SwapRule } from '../catalog/swapRules';
 
@@ -45,7 +46,7 @@ export interface SwapSet {
 
 /** Every swap set of the installed catalogue, in its order. */
 export const swapSets = (): readonly SwapSet[] =>
-  derived('swaps.sets', (c) => c.language.swaps.sets.map((s): SwapSet => ({ id: s.id, kind: s.kind, label: s.label, rules: parseRules(s.rules) })));
+  derived('swaps.sets', (c) => c.language.swaps.sets.map((s): SwapSet => ({ id: s.id, kind: s.kind, label: plain(s.label), rules: parseRules(s.rules) })));
 
 /** A set by its id; throws for one the catalogue does not have. */
 export function swapSet(id: string): SwapSet {

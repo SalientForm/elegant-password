@@ -184,7 +184,7 @@ describe('a catalogue that fails its check', () => {
   });
 
   it('names typing.json\'s symbols that are not the layout\'s, and row names that do not match the rows', () => {
-    const e = failure(withFile('layout', 'typing', { ...typing, allSymbols: '!!a€', defaultAllowedSymbols: '!#', rowNames: ['top row', 'space bar'] }));
+    const e = failure(withFile('layout', 'typing', { ...typing, allSymbols: '!!a€', defaultAllowedSymbols: '!#', rowNames: ['core.keyboard.row.top', 'core.keyboard.row.space'] }));
     expect(e.problems.map((p) => `${p.path}: ${p.message}`)).toEqual([
       'allSymbols: "!" is listed twice',
       'allSymbols: "a" is not a symbol',
@@ -285,7 +285,7 @@ describe('a catalogue that fails its check', () => {
       withFile('shared', 'scoring', {
         ...scoring,
         criteria: { ...scoring.criteria, rollShare: { ...scoring.criteria.rollShare, cutPoints: [0.05, 0.12, 0.2, 0.3] } },
-        rubrics: { ...scoring.rubrics, 'ten-finger': { weights: { ...tenFinger.weights, characters: tenFinger.weights.characters + 1 }, own: { chunks: { measures: 'chunks' } } } },
+        rubrics: { ...scoring.rubrics, 'ten-finger': { weights: { ...tenFinger.weights, characters: tenFinger.weights.characters + 1 }, own: { chunks: { measures: 'core.criterion.chunks.measures' } } } },
         bands: { ...scoring.bands, strength: { green: 40, yellow: 40 } },
         memorability: { ...scoring.memorability, brevityWeight: 0.5 },
       }),
@@ -353,6 +353,44 @@ describe('a catalogue that fails its check', () => {
       ['languages/en/rule-text.json', ''],
     ]);
     expect(failure(withFile('language', 'ruleText', { ...ruleText, listJoiners: ['Or '] })).problems[0]).toMatchObject({ path: 'listJoiners[0]' });
+  });
+
+  it('names a message that is not written in the message format, a message file it does not know, and a missing one', () => {
+    const messages = BUNDLED_PARTS.language.files.messages as { core: Record<string, string> };
+    const e = failure(withFile('language', 'messages', { ...messages, core: { ...messages.core, 'test.open': 'Hello {name', 'test.tag': '<em>x' }, cli: {} }));
+    expect(e.problems).toEqual([
+      { file: 'languages/en/messages/cli.json', path: '', message: 'a message file the catalogue does not know' },
+    ]);
+    expect(failure(withFile('language', 'messages', { ...messages, core: { ...messages.core, 'test.open': 'Hello {name', 'test.tag': '<em>x', 'Bad key': 'x' } })).problems).toEqual([
+      { file: 'languages/en/messages/core.json', path: 'Bad key', message: 'a message key: words joined by dots, such as validation.tooLong' },
+    ]);
+    expect(failure(withFile('language', 'messages', { ...messages, core: { ...messages.core, 'test.open': 'Hello {name', 'test.tag': '<em>x' } })).problems).toEqual([
+      { file: 'languages/en/messages/core.json', path: 'test.open', message: 'expected , or } after {name (at character 12)' },
+      { file: 'languages/en/messages/core.json', path: 'test.tag', message: '<em> is not closed (at character 1)' },
+    ]);
+    expect(failure(withFile('language', 'messages', {})).problems).toEqual([{ file: 'languages/en/messages/core.json', path: '', message: 'the file is missing' }]);
+  });
+
+  it('names a message id the data names that is not a message, or a message that takes values the code does not fill in', () => {
+    const messages = BUNDLED_PARTS.language.files.messages as { core: Record<string, string> };
+    const { 'slot.and': _, ...core } = messages.core;
+    const parts = withFile('language', 'messages', { ...messages, core: { ...core, 'level.easy': 'Easy for {who}' } });
+    const e = failure({
+      ...parts,
+      shared: { ...parts.shared, files: { ...parts.shared.files, presets: { ...presets, typingModes: presets.typingModes.map((m, i) => (i ? m : { ...m, label: 'Two-finger' })) } } },
+    });
+    expect(e.problems).toEqual([
+      { file: 'shared/presets.json', path: 'typingModes[0].label', message: 'a message id: its file and key, such as core.field.minLength.label' },
+    ]);
+    const e2 = failure({
+      ...parts,
+      shared: { ...parts.shared, files: { ...parts.shared.files, presets: { ...presets, typingModes: presets.typingModes.map((m, i) => (i ? m : { ...m, label: 'core.typingMode.missing' })) } } },
+    });
+    expect(e2.problems).toEqual([
+      { file: 'shared/presets.json', path: 'typingModes[0].label', message: '"core.typingMode.missing" is not a message of languages/en' },
+      { file: 'shared/scoring.json', path: 'levels[1]', message: '"core.level.easy" takes {who}, which the code does not fill in here' },
+      { file: 'languages/en/grammar.json', path: 'slotLabels.and', message: '"core.slot.and" is not a message of languages/en' },
+    ]);
   });
 
   it('names a part that is missing', () => {

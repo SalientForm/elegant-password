@@ -1,20 +1,13 @@
 // Word-level text helpers shared by fitting and the cold scorer, and
 // the small wording helpers every module that writes a sentence uses (a
-// count and its noun, a first letter up or down). They import nothing but
-// the catalogue's accessor (the small words, the alphabet and the vowels
-// are the language's), so the scorer never depends on the generator, and any
-// module, either front end's included, can take a helper without drawing in
-// more.
+// list, a first letter up or down, an article). They import nothing but
+// the catalogue's accessor and the messages (the small words, the alphabet,
+// the vowels and the list words are the language's), so the scorer never
+// depends on the generator, and any module, either front end's included,
+// can take a helper without drawing in more.
 
-import { derived, limits } from './catalog';
-
-/**
- * A text from the catalogue with its `{name}` placeholders filled in: a
- * figure the text names ("{oneHandShiftReach}") comes from elsewhere in the
- * catalogue. Until messages move into the catalogue with their formatter
- * (EP-M2.1 phase 7), the one place a label or hint takes a value.
- */
-export const fill = (text: string, params: Readonly<Record<string, string | number>>) => text.replace(/\{(\w+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all));
+import { catalog, derived, limits } from './catalog';
+import { joinList, plain } from './messages';
 
 /**
  * Why a sentence is too long, or undefined when it is not: the one check
@@ -24,15 +17,15 @@ export const fill = (text: string, params: Readonly<Record<string, string | numb
  */
 export function sentenceLengthProblem(sentence: string): string | undefined {
   const most = limits().maxHintLength;
-  return sentence.length > most ? `The sentence is ${sentence.length} characters; ${most} is the most this tool takes. Use a shorter sentence.` : undefined;
+  return sentence.length > most ? plain('core.sentence.tooLong', { length: sentence.length, most }) : undefined;
 }
 
 /** Why a sentence of the user's own cannot be used, or undefined when it can: the one wording for `tep g` and the package. */
 export function sentenceProblem(sentence: string): string | undefined {
-  if (!sentence.trim()) return 'Type a sentence, such as "Sally eats sweets on Sundays".';
+  if (!sentence.trim()) return plain('core.sentence.empty');
   const tooLong = sentenceLengthProblem(sentence);
   if (tooLong) return tooLong;
-  if (!normalizeSentence(sentence).length) return 'It has no words made of the letters a-z or digits, which are what the keyboard model types (accents are fine), such as "Sally eats sweets on Sundays".';
+  if (!normalizeSentence(sentence).length) return plain('core.sentence.noWords');
   return undefined;
 }
 
@@ -107,17 +100,24 @@ export function trimInterior(word: string): string {
 /** Count of letters a-z or A-Z. */
 export const letterCount = (text: string) => text.replace(/[^a-zA-Z]/g, '').length;
 
-/** A count and the noun that agrees with it: "1 digit", "3 digits", "2 fixes" (with `many`). */
+/**
+ * A count and the noun that agrees with it: "1 digit", "3 digits", "2 fixes" (with `many`).
+ * English only: a message says it with {n, plural, one {# digit} other {# digits}}. Left for
+ * tep's messages until they move into the catalogue (EP-M2.1 phase 7, part 2).
+ */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** The text with its first character in upper case: the start of a sentence. */
-export const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** The text with its first character in upper case, in the language's locale: the start of a sentence. */
+export const capitalise = (text: string) => text.charAt(0).toLocaleUpperCase(catalog().language.language.locale) + text.slice(1);
 
-/** The text with its first character in lower case: a sentence carried into another. */
-export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+/** The text with its first character in lower case, in the language's locale: a sentence carried into another. */
+export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase(catalog().language.language.locale) + text.slice(1);
 
-/** Join choices in a sentence, preserving the product's conjunction and punctuation. */
-export function wordList(items: readonly string[], conjunction: 'and' | 'or' = 'or'): string {
-  if (items.length < 2) return items[0] ?? '';
-  return `${items.slice(0, -1).join(', ')} ${conjunction} ${items.at(-1)}`;
+/** Join choices in a sentence with the language's list words ({name, list} in a message): "a, b or c", no Oxford comma. */
+export const wordList = (items: readonly string[], conjunction: 'and' | 'or' = 'or'): string => joinList(items, conjunction);
+
+/** A word or phrase with the indefinite article it takes (language.json): "a digit", "an uppercase letter". */
+export function withArticle(text: string): string {
+  const { other, beforeVowel, vowels } = catalog().language.language.indefiniteArticle;
+  return `${vowels.includes(text.charAt(0).toLocaleLowerCase(catalog().language.language.locale)) && text ? beforeVowel : other} ${text}`;
 }

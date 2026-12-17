@@ -30,13 +30,13 @@
     "shorthand": ["adv", "adj", "noun", "verb", "end"]
   },
   "slotLabels": {
-    "num": "number",
-    "adj": "adjective",
-    "noun": "noun",
-    "verb": "verb",
-    "adv": "adverb",
-    "end": "ending",
-    "prep": "preposition",
-    "and": "joiner"
+    "num": "core.slot.num",
+    "adj": "core.slot.adj",
+    "noun": "core.slot.noun",
+    "verb": "core.slot.verb",
+    "adv": "core.slot.adv",
+    "end": "core.slot.end",
+    "prep": "core.slot.prep",
+    "and": "core.slot.and"
   }
 }

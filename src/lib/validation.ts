@@ -16,6 +16,7 @@ import { REQUIREMENT_KEYS } from '../catalog/schema';
 import { commonPasswordCount, commonPasswordProblem, commonRank } from './common';
 import { comforts, type Comfort } from './grammar';
 import { lookupKey } from './keyboard';
+import { plain } from './messages';
 import { capitalise, plural, wordList } from './text';
 
 /** The requirement fields, in the form's order: the code reads each one. */
@@ -135,7 +136,7 @@ export const defaultRequirements = (): Readonly<Requirements> =>
 
 /** How each field is named in messages. */
 export const fieldLabels = (): Readonly<Record<keyof Requirements, string>> =>
-  derived('validation.fieldLabels', (c) => Object.fromEntries(Object.entries(c.shared.presets.requirementFields).map(([key, f]) => [key, f.label])) as Record<keyof Requirements, string>);
+  derived('validation.fieldLabels', (c) => Object.fromEntries(Object.entries(c.shared.presets.requirementFields).map(([key, f]) => [key, plain(f.label)])) as Record<keyof Requirements, string>);
 
 export class RequirementsError extends Error {}
 

@@ -10,12 +10,15 @@ import { catalog, derived } from './catalog';
 import { easedText } from './ease';
 import { rollRows, wordCost } from './keyboard';
 import { twoLetter } from './language';
+import { plain } from './messages';
 
 /** A sentence's slots: a number, a part of speech a word list fills, or the joiner of two clauses. */
 export type Slot = (typeof SLOTS)[number];
 
 /** The installed language's grammar (grammar.json): its clauses, phrase starts, number range and placements, pools, priorities and labels. */
 export const grammar = () => catalog().language.grammar;
+/** Each slot's name (grammar.json's slotLabels), as the plan's breakdown and the word chips show it. */
+export const slotLabels = (): Readonly<Record<Slot, string>> => derived('grammar.slotLabels', (c) => Object.fromEntries(Object.entries(c.language.grammar.slotLabels).map(([slot, id]) => [slot, plain(id)])) as Record<Slot, string>);
 
 export interface Template {
   slots: readonly Slot[];

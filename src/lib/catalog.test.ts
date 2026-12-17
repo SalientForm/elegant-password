@@ -188,9 +188,12 @@ describe('the core\'s tables from the catalogue', () => {
     const limits = BUNDLED_PARTS.shared.files.limits as Catalog['shared']['limits'];
     const fields = presets.requirementFields;
     const before = { defaults: defaultRequirements(), labels: fieldLabels(), maxLength: fieldNamed('max-length')!.kind, modes: typingModes().map((m) => m.label) };
+    const language = BUNDLED_PARTS.language;
+    const messages = language.files.messages as Catalog['language']['messages'];
     useCatalog(
       loadCatalog({
         ...BUNDLED_PARTS,
+        language: { ...language, files: { ...language.files, messages: { ...messages, core: { ...messages.core, 'test.glue': 'joined words', 'test.fast': 'Fast' } } } },
         shared: {
           ...BUNDLED_PARTS.shared,
           files: {
@@ -198,8 +201,8 @@ describe('the core\'s tables from the catalogue', () => {
             limits: { ...limits, maxLength: 64, targetLength: { min: 1, max: 64 } },
             presets: {
               ...presets,
-              requirementFields: { ...fields, maxLength: { ...fields.maxLength, default: 40 }, glue: { ...fields.glue, label: 'joined words' } },
-              typingModes: presets.typingModes.map((m) => (m.id === 'quick' ? { ...m, label: 'Fast' } : m)),
+              requirementFields: { ...fields, maxLength: { ...fields.maxLength, default: 40 }, glue: { ...fields.glue, label: 'core.test.glue' } },
+              typingModes: presets.typingModes.map((m) => (m.id === 'quick' ? { ...m, label: 'core.test.fast' } : m)),
             },
           },
         },

@@ -7,7 +7,7 @@
 import { RULE_KEYS } from '../catalog/schema';
 import { derived } from './catalog';
 import { allowedSymbolSet, defaultRequirements, separatorProblem, separatorsFor, type Requirements } from './generate';
-import { fill } from './text';
+import { plain } from './messages';
 import { fieldLabels, mustContain, symbolsIn } from './validation';
 
 /** The fields that describe what a site accepts, as opposed to how the user likes passwords made (the code's: a preset sets them). */
@@ -43,7 +43,7 @@ export const sitePresets = (): readonly SitePreset[] =>
     return c.shared.presets.sitePresets.map((p) => {
       const { allowedSymbols, ...stated } = p.rules;
       const rules: RuleFields = { ...typical, ...stated, ...(allowedSymbols === undefined ? {} : { allowedSymbols: symbolsIn(c, allowedSymbols) }) };
-      return { id: p.id, aliases: p.aliases, label: p.label, note: fill(p.note, { lengths: lengths(rules) }), hint: fill(p.hint, { lengths: lengths(rules) }), rules };
+      return { id: p.id, aliases: p.aliases, label: plain(p.label), note: plain(p.note, { lengths: lengths(rules) }), hint: plain(p.hint, { lengths: lengths(rules) }), rules };
     });
   });
 

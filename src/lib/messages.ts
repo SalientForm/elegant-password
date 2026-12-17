@@ -1,0 +1,101 @@
+// The core's messages: every user-facing text, by id, from the installed
+// catalogue's messages (languages/<code>/messages/*.json), filled in by a
+// small subset of ICU MessageFormat (src/catalog/messageFormat.ts says how a
+// message is written). An id is the file's name and the message's key:
+// `core.validation.tooLong` is the key `validation.tooLong` of core.json.
+//
+// msg() keeps a message's tags (<code>, <strong>, <em>, <a href>) for the
+// web's <Message>; plain() takes them out, for tep and every other plain
+// text. Each message is read once for each catalogue, on first use, so a
+// call only fills it in. A message that does not exist, or a value it needs
+// and was not given, throws: both are mistakes in the code, never in what a
+// user typed.
+
+import { parseMessage, type MessagePart } from '../catalog/messageFormat';
+import { derived } from './catalog';
+
+/** The values a message is filled in with: text and numbers, and lists for {name, list}. */
+export type MessageParams = Readonly<Record<string, string | number | readonly string[]>>;
+
+/** Every message's text by its full id, for the installed catalogue. */
+const texts = () =>
+  derived('messages.texts', (c) => {
+    const all = new Map<string, string>();
+    for (const [file, messages] of Object.entries(c.language.messages)) for (const [key, text] of Object.entries(messages)) all.set(`${file}.${key}`, text);
+    return all;
+  });
+
+/** Messages read so far, by id: each is read once for each catalogue. */
+const readMessages = () => derived('messages.read', () => new Map<string, readonly MessagePart[]>());
+
+/** The language's way of writing numbers, lists and plurals. */
+const formats = () =>
+  derived('messages.formats', (c) => {
+    const { locale, list } = c.language.language;
+    return { number: new Intl.NumberFormat(locale), plural: new Intl.PluralRules(locale), list };
+  });
+
+/** A message read into its parts, or a thrown error naming the id when there is none. */
+function partsOf(id: string): readonly MessagePart[] {
+  const read = readMessages();
+  let parts = read.get(id);
+  if (!parts) {
+    const text = texts().get(id);
+    if (text === undefined) throw new Error(`No message ${id} in the catalogue.`);
+    read.set(id, (parts = parseMessage(text)));
+  }
+  return parts;
+}
+
+/** Whether the installed catalogue has a message by this id. */
+export const has = (id: string): boolean => texts().has(id);
+
+/** Items joined with the language's list words, without the Oxford comma: "a, b and c". */
+export function joinList(items: readonly string[], style: 'and' | 'or' = 'and'): string {
+  if (items.length < 2) return items[0] ?? '';
+  const { list } = formats();
+  return `${items.slice(0, -1).join(list.separator)}${list[style]}${items.at(-1)}`;
+}
+
+/** A number in the language's locale: 10001 -> "10,001". */
+export const formatNumber = (n: number): string => formats().number.format(n);
+
+function render(id: string, parts: readonly MessagePart[], params: MessageParams | undefined, tags: boolean, n?: number): string {
+  const value = (name: string) => {
+    if (!params || !Object.hasOwn(params, name)) throw new Error(`The message ${id} needs {${name}}.`);
+    return params[name]!;
+  };
+  const numberValue = (name: string) => {
+    const v = value(name);
+    if (typeof v !== 'number') throw new Error(`The message ${id} needs {${name}} as a number.`);
+    return v;
+  };
+  let out = '';
+  for (const p of parts) {
+    if (typeof p === 'string') out += p;
+    else if ('pound' in p) out += String(n);
+    else if ('tag' in p) {
+      if (tags) out += p.close ? `</${p.tag}>` : p.href ? `<${p.tag} href="${render(id, p.href, params, tags, n)}">` : `<${p.tag}>`;
+    } else if (p.type === 'plural') {
+      const count = numberValue(p.arg);
+      const chosen = p.cases[`=${count}`] ?? p.cases[formats().plural.select(count)] ?? p.cases.other!;
+      out += render(id, chosen, params, tags, count);
+    } else if (p.type === 'number') out += formatNumber(numberValue(p.arg));
+    else if (p.type === 'list') {
+      const v = value(p.arg);
+      if (!Array.isArray(v)) throw new Error(`The message ${id} needs {${p.arg}} as a list.`);
+      out += joinList(v as readonly string[], p.style);
+    } else {
+      const v = value(p.arg);
+      if (Array.isArray(v)) throw new Error(`The message ${id} needs {${p.arg}} as text or a number, not a list.`);
+      out += String(v);
+    }
+  }
+  return out;
+}
+
+/** A message filled in, its tags kept (for the web's <Message>). */
+export const msg = (id: string, params?: MessageParams): string => render(id, partsOf(id), params, true);
+
+/** A message filled in as plain text: its tags taken out (for tep and every other plain text). */
+export const plain = (id: string, params?: MessageParams): string => render(id, partsOf(id), params, false);

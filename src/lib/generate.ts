@@ -7,7 +7,8 @@ import { memo } from './cache';
 import { catalog, derived, limits } from './catalog';
 import type { Difficulty } from './difficulty';
 import { easedText, plainOf } from './ease';
-import { formsOf, grammar, initialsOf, isListWord, isMadeUpNoun, madeUpNouns, numberPlacements, pools, shapes as allShapes, templates, twoLettersOf, type Form, type Slot, type Template } from './grammar';
+import { formsOf, grammar, initialsOf, isListWord, isMadeUpNoun, madeUpNouns, numberPlacements, pools, shapes as allShapes, slotLabels, templates, twoLettersOf, type Form, type Slot, type Template } from './grammar';
+import { plain } from './messages';
 import { twoLetter } from './language';
 import { isFarShift, isPinkyStretch, type TypingProfile } from './keyboard';
 import { LengthModel } from './lengthModel';
@@ -30,7 +31,8 @@ export interface StrengthPreset {
 }
 
 /** The strength presets, weakest first (presets.json). */
-export const strengthPresets = (): readonly StrengthPreset[] => catalog().shared.presets.strengthPresets;
+export const strengthPresets = (): readonly StrengthPreset[] =>
+  derived('generate.strengthPresets', (c) => c.shared.presets.strengthPresets.map((p) => ({ id: p.id, aliases: p.aliases, label: plain(p.label), bits: p.bits, hint: plain(p.hint) })));
 
 export interface Plan {
   /** The sentence shape, without the number. */
@@ -54,7 +56,7 @@ export interface Plan {
 export type WordRole = Slot | 'yours' | 'fluff';
 
 /** Each role's name: the slots' (grammar.json), your own words' and padding's. */
-export const roleLabels = (): Readonly<Record<WordRole, string>> => derived('generate.roleLabels', (c) => ({ ...c.language.grammar.slotLabels, yours: 'your word', fluff: 'padding' }));
+export const roleLabels = (): Readonly<Record<WordRole, string>> => derived('generate.roleLabels', () => ({ ...slotLabels(), yours: 'your word', fluff: 'padding' }));
 
 /** Label for a word chip: a made-up noun in a noun slot gets its own label; your own words and padding never do. */
 export function roleLabel(word: { original: string; slot: WordRole }): string {
@@ -377,7 +379,7 @@ function candidateFor(template: Template, req: Requirements, ctx: PlanContext): 
   const row = (slot: Plan['breakdown'][number]['slot'], label: string, poolSize: number) => ({ slot, label, poolSize, bits: Math.log2(poolSize) });
   const breakdown = slotPools(first, req).map((pool, i) => {
     const form = first.forms[i]!;
-    return row(form === 'word' ? first.slots[i]! : form, FORMS[form].label(grammar().slotLabels[first.slots[i]!]), pool.length);
+    return row(form === 'word' ? first.slots[i]! : form, FORMS[form].label(slotLabels()[first.slots[i]!]), pool.length);
   });
   if (shapes.length > 1) breakdown.push(row('position', 'number position', shapes.length));
   if (drawBits > 0) breakdown.push(row('separator', 'separator', ctx.separators.length));

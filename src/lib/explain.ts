@@ -8,6 +8,7 @@ import { catalog } from './catalog';
 import { describeRemoved, easeOf, type Ease } from './ease';
 import type { Suggestion } from './generate';
 import { isPinkyStretch, lookupKey, type TypingProfile } from './keyboard';
+import { plain } from './messages';
 import { scoreCold, type ScoredWord } from './score';
 import { kindLabel } from './swaps';
 import type { AppliedTwist } from './twists';
@@ -74,7 +75,7 @@ export function typingLines(s: Pick<Suggestion, 'password' | 'words' | 'separato
       : `${typing.shiftPresses} Shift press${typing.shiftPresses > 1 ? 'es' : ''}${why ? ` (${why})` : ''}.${typing.caseChanges <= 1 ? ' Case never alternates.' : ` Capital initials flip the case ${typing.caseChanges} times.`}`,
     `${Math.round(typing.sameRowShare * 100)}% of letter-to-letter moves stay on the same keyboard row.`,
     `Average reach is ${typing.averageDistance.toFixed(1)} key widths, with ${typing.sameFingerPairs} same-finger${typing.sameFingerPairs === 1 ? ' pair' : ' pairs'}.`,
-    `Letters come from the ${letterRows.map((r) => rowNames[r]).join(', ')}${typing.rowsUsed.includes(0) ? ', plus short trips to the number row' : ''}.`,
+    `Letters come from the ${letterRows.map((r) => plain(rowNames[r]!)).join(', ')}${typing.rowsUsed.includes(0) ? ', plus short trips to the number row' : ''}.`,
     separatorPhrase(s.separator, s.separatorOptions),
   ];
 }

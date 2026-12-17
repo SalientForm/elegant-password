@@ -11,6 +11,7 @@ import { comfortLabel, separatorKinds } from './choices';
 import { typingModeLabel, type TypingMode } from './difficulty';
 import { defaultRequirements, fieldLabels, strengthPresets, type Requirements } from './generate';
 import { settleRules, type Settled } from './sitePresets';
+import { plain } from './messages';
 import { capitalise } from './text';
 import type { Comfort } from './grammar';
 
@@ -19,7 +20,7 @@ export { PROFILE_KEYS };
 export type ProfileKey = (typeof PROFILE_KEYS)[number];
 /** Each option's label: its field's (presets.json) as a heading, or the heading its field gives (for the deliberate swaps, what they are for). */
 export const profileLabels = (): Readonly<Record<ProfileKey, string>> =>
-  derived('modeProfiles.labels', (c) => Object.fromEntries(PROFILE_KEYS.map((key) => [key, c.shared.presets.requirementFields[key].heading ?? capitalise(fieldLabels()[key])])) as Record<ProfileKey, string>);
+  derived('modeProfiles.labels', (c) => Object.fromEntries(PROFILE_KEYS.map((key) => [key, c.shared.presets.requirementFields[key].heading !== undefined ? plain(c.shared.presets.requirementFields[key].heading!) : capitalise(fieldLabels()[key])])) as Record<ProfileKey, string>);
 export type ProfileFields = Pick<Requirements, ProfileKey>;
 
 /** A profile's separator: Automatic, or a space where the site allows one (else Automatic). */
@@ -65,9 +66,9 @@ export const modeProfiles = (): Readonly<Record<TypingMode, ModeProfile>> =>
       Object.entries(c.shared.presets.modeProfiles).map(([mode, { values, unused }]) => {
         const { targetBits, ...rest } = values;
         const bits = typeof targetBits === 'string' ? strengthPresets().find((p) => p.id === targetBits)!.bits : targetBits;
-        return [mode, { values: { ...base, ...rest, ...(bits === undefined ? {} : { targetBits: bits }) }, unused }];
+        return [mode, { values: { ...base, ...rest, ...(bits === undefined ? {} : { targetBits: bits }) }, unused: unused.map((u) => ({ key: u.key, reason: plain(u.reason) })) }];
       }),
-    ) as Record<TypingMode, ModeProfile>;
+    ) as unknown as Record<TypingMode, ModeProfile>;
   });
 
 /** A mode's option values under these rules: the separator resolved by whether the site allows spaces. */

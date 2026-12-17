@@ -195,12 +195,17 @@ describe('customMappingProblem', () => {
 describe('a catalogue with a swap set of its own', () => {
   const { files } = BUNDLED_PARTS.language;
   const swaps = files.swaps as { sets: object[] };
+  const messages = files.messages as { core: Record<string, string> };
   const withLeet = () =>
     loadCatalog({
       ...BUNDLED_PARTS,
       language: {
         ...BUNDLED_PARTS.language,
-        files: { ...files, swaps: { ...swaps, sets: [...swaps.sets.slice(0, 1), { id: 'leet', kind: 'symbol', label: 'Leet swaps', rules: 'o>() u>|_|' }, ...swaps.sets.slice(1)] } },
+        files: {
+          ...files,
+          swaps: { ...swaps, sets: [...swaps.sets.slice(0, 1), { id: 'leet', kind: 'symbol', label: 'core.swaps.set.leet', rules: 'o>() u>|_|' }, ...swaps.sets.slice(1)] },
+          messages: { ...messages, core: { ...messages.core, 'swaps.set.leet': 'Leet swaps' } },
+        },
       },
     });
 

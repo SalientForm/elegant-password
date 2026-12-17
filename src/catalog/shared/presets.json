@@ -1,84 +1,96 @@
 {
   "requirementFields": {
-    "minLength": { "default": 12, "label": "minimum length" },
-    "maxLength": { "default": 32, "label": "maximum length" },
-    "minUppercase": { "default": 1, "label": "uppercase letters" },
-    "minLowercase": { "default": 0, "label": "lowercase letters" },
-    "minDigits": { "default": 1, "label": "digits" },
-    "minSymbols": { "default": 1, "label": "symbols" },
-    "allowedSymbols": { "default": { "layout": "defaultAllowedSymbols" }, "label": "allowed symbols" },
-    "allowSpaces": { "default": true, "label": "spaces" },
-    "separator": { "default": "auto", "label": "separator" },
-    "includeNumber": { "default": true, "label": "include a number" },
-    "targetBits": { "default": 40, "label": "strength target" },
-    "shortest": { "default": false, "label": "shortest that meets the target" },
-    "comfort": { "default": "balanced", "label": "typing comfort" },
-    "twists": { "default": 2, "label": "minimum swaps" },
-    "initials": { "default": 0, "label": "capital initials" },
-    "shorthand": { "default": 0, "label": "two-letter words" },
-    "madeUp": { "default": 0, "label": "made-up nouns" },
-    "glue": { "default": false, "label": "glue" },
-    "avoidPinkyStretch": { "default": true, "label": "avoid pinky stretches" },
-    "shiftReach": { "default": false, "label": "keep Shift within reach" },
-    "easeSwaps": { "default": true, "label": "deliberate swaps", "heading": "Ease awkward words with deliberate swaps" },
-    "count": { "default": 5, "label": "number of suggestions" }
+    "minLength": { "default": 12, "label": "core.field.minLength.label" },
+    "maxLength": { "default": 32, "label": "core.field.maxLength.label" },
+    "minUppercase": { "default": 1, "label": "core.field.minUppercase.label" },
+    "minLowercase": { "default": 0, "label": "core.field.minLowercase.label" },
+    "minDigits": { "default": 1, "label": "core.field.minDigits.label" },
+    "minSymbols": { "default": 1, "label": "core.field.minSymbols.label" },
+    "allowedSymbols": { "default": { "layout": "defaultAllowedSymbols" }, "label": "core.field.allowedSymbols.label" },
+    "allowSpaces": { "default": true, "label": "core.field.allowSpaces.label" },
+    "separator": { "default": "auto", "label": "core.field.separator.label" },
+    "includeNumber": { "default": true, "label": "core.field.includeNumber.label" },
+    "targetBits": { "default": 40, "label": "core.field.targetBits.label" },
+    "shortest": { "default": false, "label": "core.field.shortest.label" },
+    "comfort": { "default": "balanced", "label": "core.field.comfort.label" },
+    "twists": { "default": 2, "label": "core.field.twists.label" },
+    "initials": { "default": 0, "label": "core.field.initials.label" },
+    "shorthand": { "default": 0, "label": "core.field.shorthand.label" },
+    "madeUp": { "default": 0, "label": "core.field.madeUp.label" },
+    "glue": { "default": false, "label": "core.field.glue.label" },
+    "avoidPinkyStretch": { "default": true, "label": "core.field.avoidPinkyStretch.label" },
+    "shiftReach": { "default": false, "label": "core.field.shiftReach.label" },
+    "easeSwaps": { "default": true, "label": "core.field.easeSwaps.label", "heading": "core.field.easeSwaps.heading" },
+    "count": { "default": 5, "label": "core.field.count.label" }
   },
   "strengthPresets": [
     {
       "id": "minimal",
       "aliases": [],
-      "label": "Minimal",
+      "label": "core.strength.minimal.label",
       "bits": 4,
-      "hint": "Just the site's rules: for Minimal-quick typing or a throwaway account"
+      "hint": "core.strength.minimal.hint"
     },
-    { "id": "everyday", "aliases": [], "label": "Everyday", "bits": 40, "hint": "Accounts with login rate limits" },
-    { "id": "strong", "aliases": [], "label": "Strong", "bits": 50, "hint": "Email, banking, most important accounts" },
+    {
+      "id": "everyday",
+      "aliases": [],
+      "label": "core.strength.everyday.label",
+      "bits": 40,
+      "hint": "core.strength.everyday.hint"
+    },
+    {
+      "id": "strong",
+      "aliases": [],
+      "label": "core.strength.strong.label",
+      "bits": 50,
+      "hint": "core.strength.strong.hint"
+    },
     {
       "id": "very-strong",
       "aliases": [],
-      "label": "Very strong",
+      "label": "core.strength.very-strong.label",
       "bits": 60,
-      "hint": "Accounts worth a dedicated offline attack"
+      "hint": "core.strength.very-strong.hint"
     },
     {
       "id": "master-password",
       "aliases": ["master"],
-      "label": "Master password",
+      "label": "core.strength.master-password.label",
       "bits": 72,
-      "hint": "Password manager or disk encryption"
+      "hint": "core.strength.master-password.hint"
     }
   ],
   "sitePresets": [
     {
       "id": "typical-site",
       "aliases": [],
-      "label": "Typical site",
-      "note": "{lengths}, A + 1 + #",
-      "hint": "The defaults: {lengths} characters, an uppercase letter, a digit and a symbol, spaces allowed.",
+      "label": "core.site.typical-site.label",
+      "note": "core.site.typical-site.note",
+      "hint": "core.site.typical-site.hint",
       "rules": {}
     },
     {
       "id": "no-spaces",
       "aliases": [],
-      "label": "No spaces",
-      "note": "as typical, no spaces",
-      "hint": "The defaults, but the site rejects spaces, as many do.",
+      "label": "core.site.no-spaces.label",
+      "note": "core.site.no-spaces.note",
+      "hint": "core.site.no-spaces.hint",
       "rules": { "allowSpaces": false }
     },
     {
       "id": "no-symbols",
       "aliases": [],
-      "label": "No symbols",
-      "note": "letters and digits",
-      "hint": "Letters and digits only (\"alphanumeric\"): no symbols, no spaces.",
+      "label": "core.site.no-symbols.label",
+      "note": "core.site.no-symbols.note",
+      "hint": "core.site.no-symbols.hint",
       "rules": { "minSymbols": 0, "allowedSymbols": "", "allowSpaces": false }
     },
     {
       "id": "short-max-16",
       "aliases": [],
-      "label": "Short max (16)",
-      "note": "8-16, !@#$%&*",
-      "hint": "Common on banking and older sites: 8-16 characters, an uppercase letter, a digit and one of a narrow set of symbols, no spaces.",
+      "label": "core.site.short-max-16.label",
+      "note": "core.site.short-max-16.note",
+      "hint": "core.site.short-max-16.hint",
       "rules": {
         "minLength": 8,
         "maxLength": 16,
@@ -93,9 +105,9 @@
     {
       "id": "8-20-few-symbols",
       "aliases": [],
-      "label": "8-20, few symbols",
-      "note": "one of !@#$%^&*",
-      "hint": "A very common sign-up rule: 8-20 characters, an uppercase letter, a digit and one of the shifted number-row symbols, no spaces.",
+      "label": "core.site.8-20-few-symbols.label",
+      "note": "core.site.8-20-few-symbols.note",
+      "hint": "core.site.8-20-few-symbols.hint",
       "rules": {
         "minLength": 8,
         "maxLength": 20,
@@ -110,9 +122,9 @@
     {
       "id": "nist-passphrase",
       "aliases": [],
-      "label": "NIST passphrase",
-      "note": "15-64, no must-haves",
-      "hint": "NIST SP 800-63B guidance: at least 15 characters when the password is the only factor, up to at least 64, every printable symbol and the space accepted, no \"must contain\" rules.",
+      "label": "core.site.nist-passphrase.label",
+      "note": "core.site.nist-passphrase.note",
+      "hint": "core.site.nist-passphrase.hint",
       "rules": {
         "minLength": 15,
         "maxLength": 64,
@@ -129,26 +141,26 @@
     {
       "id": "two-finger",
       "aliases": [],
-      "label": "Two-finger",
-      "hint": "One finger of each hand looks for every key: length, travel and symbols count most; rolls and same-finger moves no longer matter."
+      "label": "core.typingMode.two-finger.label",
+      "hint": "core.typingMode.two-finger.hint"
     },
     {
       "id": "ten-finger",
       "aliases": [],
-      "label": "Ten-finger",
-      "hint": "Touch typing, both hands on the home row: the standard rubric."
+      "label": "core.typingMode.ten-finger.label",
+      "hint": "core.typingMode.ten-finger.hint"
     },
     {
       "id": "one-handed",
       "aliases": [],
-      "label": "One-handed",
-      "hint": "One hand on the keyboard. That hand holds Shift too, so each capital or symbol counts, and one more than {oneHandShiftReach} keys from either Shift key counts most."
+      "label": "core.typingMode.one-handed.label",
+      "hint": "core.typingMode.one-handed.hint"
     },
     {
       "id": "quick",
       "aliases": ["minimal-quick"],
-      "label": "Minimal-quick",
-      "hint": "As fast as possible: rolls along a row and staying on it (“dadsad”, “you;poop”) count most, and every row jump costs."
+      "label": "core.typingMode.quick.label",
+      "hint": "core.typingMode.quick.hint"
     }
   ],
   "defaultTypingMode": "ten-finger",
@@ -164,11 +176,8 @@
         "glue": true
       },
       "unused": [
-        { "key": "avoidPinkyStretch", "reason": "Two index fingers have no pinky to stretch." },
-        {
-          "key": "easeSwaps",
-          "reason": "The awkward moves these swaps remove, same-finger jumps and long reaches, are for ten fingers on the home row."
-        }
+        { "key": "avoidPinkyStretch", "reason": "core.modeProfile.two-finger.unused.avoidPinkyStretch" },
+        { "key": "easeSwaps", "reason": "core.modeProfile.two-finger.unused.easeSwaps" }
       ]
     },
     "one-handed": {
@@ -199,8 +208,8 @@
       {
         "id": "sentences",
         "aliases": [],
-        "label": "Sentences",
-        "hint": "A password made from a sentence: one drawn for you, or your own."
+        "label": "core.choice.appMode.sentences.label",
+        "hint": "core.choice.appMode.sentences.hint"
       }
     ],
     "defaultAppMode": "sentences",
@@ -208,63 +217,100 @@
       {
         "id": "strict",
         "aliases": [],
-        "label": "Strict",
-        "hint": "Only the easiest {share} of words. Smoothest to type, a little longer."
+        "label": "core.choice.comfort.strict.label",
+        "hint": "core.choice.comfort.strict.hint"
       },
       {
         "id": "balanced",
         "aliases": [],
-        "label": "Balanced",
-        "hint": "Drops the {dropped} of words with the most awkward reaches."
+        "label": "core.choice.comfort.balanced.label",
+        "hint": "core.choice.comfort.balanced.hint"
       },
-      { "id": "relaxed", "aliases": [], "label": "Relaxed", "hint": "Every word. Shortest for a given strength." }
+      {
+        "id": "relaxed",
+        "aliases": [],
+        "label": "core.choice.comfort.relaxed.label",
+        "hint": "core.choice.comfort.relaxed.hint"
+      }
     ],
     "separators": [
       {
         "id": "auto",
         "aliases": [],
         "value": "auto",
-        "label": "Auto",
-        "hint": "A symbol drawn at random for each password from those the site allows that are comfortable to type (never @ ! |, which read as letters), else a space, else none"
+        "label": "core.choice.separator.auto.label",
+        "hint": "core.choice.separator.auto.hint"
       },
-      { "id": "space", "aliases": [], "value": " ", "label": "Space", "hint": "A space, typed with the thumb" },
-      { "id": "none", "aliases": [], "value": "", "label": "None", "hint": "The words run together" }
+      {
+        "id": "space",
+        "aliases": [],
+        "value": " ",
+        "label": "core.choice.separator.space.label",
+        "hint": "core.choice.separator.space.hint"
+      },
+      {
+        "id": "none",
+        "aliases": [],
+        "value": "",
+        "label": "core.choice.separator.none.label",
+        "hint": "core.choice.separator.none.hint"
+      }
     ],
     "separatorExample": ";",
     "sorts": [
-      { "id": "memorability", "aliases": [], "label": "Memorability", "hint": "Most memorable first" },
-      { "id": "difficulty", "aliases": [], "label": "Difficulty", "hint": "Easiest to type first" },
-      { "id": "strength", "aliases": [], "label": "Strength", "hint": "Strongest first" }
+      {
+        "id": "memorability",
+        "aliases": [],
+        "label": "core.choice.sort.memorability.label",
+        "hint": "core.choice.sort.memorability.hint"
+      },
+      {
+        "id": "difficulty",
+        "aliases": [],
+        "label": "core.choice.sort.difficulty.label",
+        "hint": "core.choice.sort.difficulty.hint"
+      },
+      {
+        "id": "strength",
+        "aliases": [],
+        "label": "core.choice.sort.strength.label",
+        "hint": "core.choice.sort.strength.hint"
+      }
     ],
     "shrinks": [
       {
         "id": "none",
         "aliases": ["keep"],
-        "label": "Keep",
-        "hint": "Words stay whole unless the target length needs them shorter."
+        "label": "core.choice.shrink.none.label",
+        "hint": "core.choice.shrink.none.hint"
       },
-      { "id": "vowels", "aliases": [], "label": "Drop vowels", "hint": "sweets → swts, jupiter → jptr" },
       {
-        "id": "ends",
+        "id": "vowels",
         "aliases": [],
-        "label": "First + last",
-        "hint": "Two letters, first and last consonant: jupiter → jr, piece → pc"
-      }
+        "label": "core.choice.shrink.vowels.label",
+        "hint": "core.choice.shrink.vowels.hint"
+      },
+      { "id": "ends", "aliases": [], "label": "core.choice.shrink.ends.label", "hint": "core.choice.shrink.ends.hint" }
     ],
     "lengthTags": [
       {
         "id": "total",
         "aliases": [],
-        "label": "%total: the whole length (%50 = 50 characters in all)",
-        "hint": "The tag says the whole length."
+        "label": "core.choice.lengthTag.total.label",
+        "hint": "core.choice.lengthTag.total.hint"
       },
       {
         "id": "factor",
         "aliases": [],
-        "label": "@factor: a number that divides the length before it (@3)",
-        "hint": "The tag gives a number that divides the length before it."
+        "label": "core.choice.lengthTag.factor.label",
+        "hint": "core.choice.lengthTag.factor.hint"
       },
-      { "id": "none", "aliases": [], "label": "None", "hint": "Padding goes untagged." }
+      {
+        "id": "none",
+        "aliases": [],
+        "label": "core.choice.lengthTag.none.label",
+        "hint": "core.choice.lengthTag.none.hint"
+      }
     ]
   },
   "defaultSentenceOptions": {
