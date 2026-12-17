@@ -934,8 +934,9 @@ function fit(
   }
   if (options.work) options.work.left -= budget - work.left;
   if (suggestions.length === 0) throw new RequirementsError(problem ?? 'Could not fit this sentence to the requirements.');
-  // A closing mark is drawn among the comfortable symbols; when none is comfortable, the one used says so.
-  for (const end of endings) {
+  // A closing mark is drawn among the comfortable symbols; when none is comfortable, the one used says so. In the
+  // order the site's symbols are listed, not the order the draws happened to use them (item 22).
+  for (const end of [...endings].sort((a, b) => req.allowedSymbols.indexOf(a) - req.allowedSymbols.indexOf(b))) {
     const why = uncomfortable(end, req);
     if (why) warnings.push(`Every allowed symbol ${why}, so the sentence ends with "${end}".`);
   }

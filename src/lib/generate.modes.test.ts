@@ -121,4 +121,13 @@ describe('keep Shift within reach', () => {
     expect(r.warnings).toContainEqual(expect.stringMatching(/Every allowed symbol needs a Shift key out of one hand's reach, so the sentence ends with "\$"/));
     for (const s of r.suggestions) expect(s.password.endsWith('$')).toBe(true);
   });
+
+  it('says which closing marks out of reach were used in the order the site lists them, whatever order the draws used them in (item 22)', () => {
+    const allowed = '$%^&*';
+    const ends = (seed: number) =>
+      generate(req({ shiftReach: true, allowedSymbols: allowed, allowSpaces: true, count: 10 }), { rng: seeded(seed) }).warnings.flatMap((w) => /^Every allowed symbol .* ends with "(.)"\.$/.exec(w)?.[1] ?? []);
+    const seen = [1, 2, 3, 4, 5, 6].map(ends);
+    expect(Math.max(...seen.map((e) => e.length))).toBeGreaterThan(1);
+    for (const e of seen) expect(e).toEqual([...e].sort((a, b) => allowed.indexOf(a) - allowed.indexOf(b)));
+  });
 });
