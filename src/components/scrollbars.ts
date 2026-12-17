@@ -20,11 +20,7 @@ export const SHOWN = 'scrollbar-shown';
 /** True when the browser's scroll bars take up room beside the content, rather than floating over it. */
 export function hasClassicScrollbars(doc: Document = document): boolean {
   const probe = doc.createElement('div');
-  probe.style.position = 'absolute';
-  probe.style.top = '-200px';
-  probe.style.width = '100px';
-  probe.style.height = '100px';
-  probe.style.overflow = 'scroll';
+  probe.style.cssText = 'position: absolute; top: -200px; width: 100px; height: 100px; overflow: scroll';
   doc.body.append(probe);
   const width = probe.offsetWidth - probe.clientWidth;
   probe.remove();

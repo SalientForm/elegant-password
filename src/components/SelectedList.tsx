@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ZXCVBN_URL, zxcvbnLine } from '../lib/zxcvbnReading';
 import { usePasswords } from '../state/PasswordsProvider';
 import { ListEntry } from './ListEntry';
+import { useConfirm } from './useConfirm';
 
 /** Where My list is, in words, for each way it can be kept. */
 const WHERE = {
@@ -15,7 +16,7 @@ const WHERE = {
 /** The user's own short list of chosen passwords with their hints, kept in this browser. */
 export function SelectedList() {
   const { selected, removeSelected, clearSelected, persistence, retrySaving, typingMode, practise, zxcvbnFailed } = usePasswords();
-  const [confirm, setConfirm] = useState(false);
+  const { armed, ...confirm } = useConfirm(clearSelected);
   // Said once the reading of a password just added is in: what zxcvbn says about it.
   const [announced, setAnnounced] = useState('');
   const added = useRef<string | undefined>(undefined);
@@ -35,17 +36,8 @@ export function SelectedList() {
       <div className="results-head">
         <h2 id="selected-heading">My list</h2>
         {selected.length > 0 && (
-          <button
-            type="button"
-            className="ghost"
-            onClick={() => {
-              if (!confirm) return setConfirm(true);
-              clearSelected();
-              setConfirm(false);
-            }}
-            onBlur={() => setConfirm(false)}
-          >
-            {confirm ? 'Really remove all?' : 'Remove all'}
+          <button type="button" className="ghost" {...confirm}>
+            {armed ? 'Really remove all?' : 'Remove all'}
           </button>
         )}
       </div>

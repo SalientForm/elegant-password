@@ -73,6 +73,16 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
   const lastLatest = useRef(latest?.password);
   const lastSize = useRef(listSize);
 
+  /** Start afresh on a password, or on none, with the hint that came with it. */
+  const retarget = (password?: string, known?: string, editable = false) => {
+    setTarget(password);
+    setHint(known);
+    setHintEditable(editable);
+    setAttempts([]);
+    recording.current = startRecording();
+    setValue('');
+  };
+
   // A password just added to the list is the one to practise, hint and all. Only an addition: removing the
   // last entry must not swap the password under test (and the runs made on it) for an older entry.
   useEffect(() => {
@@ -80,23 +90,13 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
     lastSize.current = listSize;
     if (!latest || latest.password === lastLatest.current || !grew) return;
     lastLatest.current = latest.password;
-    setTarget(latest.password);
-    setHint(latest.hint);
-    setHintEditable(false);
-    setAttempts([]);
-    recording.current = startRecording();
-    setValue('');
+    retarget(latest.password, latest.hint);
   }, [latest, listSize]);
 
   /** Make a password the one under test, with the hint that came with it (none: one may be typed in). */
   const testThis = (password: string, known: string | undefined) => {
-    setTarget(password);
-    setHint(known);
-    setHintEditable(known === undefined);
-    setAttempts([]);
     setPasteProblem(undefined);
-    recording.current = startRecording();
-    setValue('');
+    retarget(password, known, known === undefined);
   };
 
   // "Practise" on a card or an entry picks the password to test.
@@ -129,13 +129,8 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
 
   /** Drop the password under test; the next run starts afresh. */
   function clear() {
-    setTarget(undefined);
-    setHint(undefined);
-    setHintEditable(false);
-    setAttempts([]);
     setPasteProblem(undefined);
-    recording.current = startRecording();
-    setValue('');
+    retarget();
   }
 
   /** Pasting selects a password to test, as adding one from the list does; it is not typed into the field. Exactly as pasted, or refused with the reason. */

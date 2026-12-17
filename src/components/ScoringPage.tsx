@@ -20,7 +20,7 @@ import {
   VOWEL_STAND_INS,
   VOWELS,
 } from '../lib/strength';
-import { RubricTable } from './Difficulty';
+import { RubricTable, StackTable, titled } from './Difficulty';
 import { ModeMeasuresTable, ModeOptionsTable } from './ModeOptionsTable';
 
 /** How many criteria the modes use between them. */
@@ -148,33 +148,10 @@ export function ScoringPage() {
         <h3>Time to guess</h3>
         <p className="hint">Average time to find the password at the bits of each target, half the space, at {numberWord(ATTACK_SCENARIOS.length)} attacker speeds; for an attacker who knows the tool.</p>
         <div className="table-scroll">
-          <table className="rubric stack">
-            <thead>
-              <tr>
-                <th>Target</th>
-                {ATTACK_SCENARIOS.map((a) => (
-                  <th key={a.scenario}>{a.scenario}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {STRENGTH_PRESETS.map((p) => (
-                <tr key={p.bits}>
-                  <td data-label="Target">
-                    <strong>
-                      {p.label}, {p.bits} bits
-                    </strong>
-                    <small>{p.hint}</small>
-                  </td>
-                  {crackEstimates(p.bits).map((e) => (
-                    <td key={e.scenario} data-label={e.scenario}>
-                      {formatDuration(e.seconds)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <StackTable
+            head={['Target', ...ATTACK_SCENARIOS.map((a) => a.scenario)]}
+            rows={STRENGTH_PRESETS.map((p) => ({ cells: [titled(<>{p.label}, {p.bits} bits</>, p.hint), ...crackEstimates(p.bits).map((e) => formatDuration(e.seconds))] }))}
+          />
         </div>
       </section>
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { usePasswords } from '../state/PasswordsProvider';
+import { useConfirm } from './useConfirm';
 
 /** Where the session is kept, in words. */
 const WHERE = {
@@ -16,8 +17,11 @@ const WHERE = {
  */
 export function SessionControls() {
   const { persistence, forgetSession, retrySaving } = usePasswords();
-  const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState(false);
+  const { armed, ...confirm } = useConfirm(() => {
+    forgetSession();
+    setDone(true);
+  });
   return (
     <section className="panel session" aria-labelledby="session-heading">
       <h2 id="session-heading">This session</h2>
@@ -26,18 +30,8 @@ export function SessionControls() {
         sentence; My list and your settings stay.
       </p>
       <div className="actions">
-        <button
-          type="button"
-          className={confirm ? 'danger' : ''}
-          onClick={() => {
-            if (!confirm) return setConfirm(true);
-            forgetSession();
-            setConfirm(false);
-            setDone(true);
-          }}
-          onBlur={() => setConfirm(false)}
-        >
-          {confirm ? 'Really forget?' : 'Forget this session'}
+        <button type="button" className={armed ? 'danger' : ''} {...confirm}>
+          {armed ? 'Really forget?' : 'Forget this session'}
         </button>
         {persistence.session === 'failed' && (
           <button type="button" className="ghost" onClick={retrySaving}>

@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { ATTACK_SCENARIOS, crackEstimates, formatDuration, type Plan } from '../lib/generate';
 import { andList, largeNumber } from '../lib/readings';
+import { StackTable } from './Difficulty';
 
 /** The attackers' speeds as they read: "10, 100,000 and 100 billion". */
 const SPEEDS = andList(ATTACK_SCENARIOS.map((a) => largeNumber(a.guessesPerSecond)));
@@ -18,6 +19,8 @@ export const StrengthPanel = memo(function StrengthPanel({ plan, target }: { pla
   const drawn = plan.breakdown.some((b) => b.slot === 'separator');
   const rules = ['Capitalisation', ...(drawn ? [] : ['the separator']), ...(plan.easeSwaps ? ['the deliberate swaps that ease awkward words'] : [])];
   const fixed = `${rules.join(' and ')} ${rules.length > 1 ? 'follow fixed rules' : 'follows a fixed rule'}`;
+  // What the length limits cost, when they cost anything: the table's last row.
+  const lost = plan.shortest ? ['Shortest sentence', `keeps only the sentences of up to ${plan.maxLength} characters`] : ['Length limits', 'rule out some combinations'];
 
   return (
     <section className="panel strength">
@@ -38,31 +41,14 @@ export const StrengthPanel = memo(function StrengthPanel({ plan, target }: { pla
         </div>
       </div>
 
-      <table className="stack">
-        <thead>
-          <tr>
-            <th>Word</th>
-            <th>Chosen from</th>
-            <th>Adds</th>
-          </tr>
-        </thead>
-        <tbody>
-          {counted.map((b, i) => (
-            <tr key={i}>
-              <td data-label="Word">{b.label}</td>
-              <td data-label="Chosen from">{b.poolSize.toLocaleString('en')} options</td>
-              <td data-label="Adds">{b.bits.toFixed(1)} bits</td>
-            </tr>
-          ))}
-          {plan.lengthPenaltyBits > 0.05 && (
-            <tr className="minus">
-              <td data-label="Word">{plan.shortest ? 'Shortest sentence' : 'Length limits'}</td>
-              <td data-label="Chosen from">{plan.shortest ? `keeps only the sentences of up to ${plan.maxLength} characters` : 'rule out some combinations'}</td>
-              <td data-label="Adds">−{plan.lengthPenaltyBits.toFixed(1)} bits</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      <StackTable
+        className="stack"
+        head={['Word', 'Chosen from', 'Adds']}
+        rows={[
+          ...counted.map((b) => ({ cells: [b.label, <>{b.poolSize.toLocaleString('en')} options</>, <>{b.bits.toFixed(1)} bits</>] })),
+          ...(plan.lengthPenaltyBits > 0.05 ? [{ className: 'minus', cells: [...lost, <>−{plan.lengthPenaltyBits.toFixed(1)} bits</>] }] : []),
+        ]}
+      />
 
       <p className="hint">
         {fixed}, and the closing symbol, though drawn at random for variety, is not counted, so they add nothing
