@@ -1,11 +1,21 @@
-// How a password's four scores read wherever they are shown: the badge
-// label, the figure, its colour band and the full sentence. The web app's
-// badges and the CLI's table both print these, so they cannot disagree.
+// A password's four scores and how they read wherever they are shown: the
+// badge label, the figure, its colour band and the full sentence. The web
+// app's badges and the CLI's table both print these, so they cannot
+// disagree. With them, how the bits read: the time an attacker needs at a
+// few speeds.
 
-import { typingModeLabel, type Difficulty } from './difficulty';
-import { MEMORABILITY_BANDS, STRENGTH_BANDS } from './score';
-
+import { difficultyIn, typingModeLabel, type Difficulty, type TypingMode } from './difficulty';
+import { difficultyAlone, MEMORABILITY_BANDS, scoreCold, STRENGTH_BANDS } from './score';
+import { rawBits, strengthBits } from './strength';
 import { wordList } from './text';
+
+/** The readings shared by saved entries, the typing test and the public API. */
+export function passwordScores(password: string, hint: string | undefined, mode: TypingMode) {
+  const own = hint?.trim();
+  const cold = own ? scoreCold(password, own) : undefined;
+  const difficulty = difficultyIn(password, cold?.difficulty ?? difficultyAlone(password), mode);
+  return { strength: strengthBits(password), raw: rawBits(password), difficulty, ...(cold ? { memorability: cold.memorability.score } : {}) };
+}
 
 export type Band = 'high' | 'mid' | 'low';
 
@@ -119,4 +129,31 @@ export function scoreReadings({
           : `Memorability ${memorability} of 100: how closely it still looks like its hint`,
     },
   };
+}
+
+export const ATTACK_SCENARIOS: readonly { scenario: string; guessesPerSecond: number }[] = [
+  { scenario: 'Online attack, rate limited', guessesPerSecond: 10 },
+  { scenario: 'Stolen database, slow hash (bcrypt)', guessesPerSecond: 1e5 },
+  { scenario: 'Stolen database, fast hash, GPU farm', guessesPerSecond: 1e11 },
+];
+
+/** Average time to guess, i.e. half the space, at a few attacker speeds. */
+export function crackEstimates(bits: number): { scenario: string; guessesPerSecond: number; seconds: number }[] {
+  const guesses = 2 ** (bits - 1);
+  return ATTACK_SCENARIOS.map((s) => ({ ...s, seconds: guesses / s.guessesPerSecond }));
+}
+
+const UNITS = Object.entries({ year: 365.25 * 24 * 3600, day: 24 * 3600, hour: 3600, minute: 60, second: 1 });
+
+export function formatDuration(seconds: number): string {
+  if (seconds < 1) return 'instantly';
+  const [unit, size] = UNITS.find(([, s]) => seconds >= s)!;
+  const n = seconds / size;
+  if (unit === 'year' && n >= 1e6) {
+    const [word, scale] = SCALES.find(([, s]) => n >= s)!;
+    const v = n / scale;
+    return `${v >= 1000 ? v.toExponential(1) : Math.round(v)} ${word} years`;
+  }
+  const rounded = n < 10 ? Math.round(n * 10) / 10 : Math.round(n);
+  return `${rounded.toLocaleString('en')} ${unit}${rounded === 1 ? '' : 's'}`;
 }

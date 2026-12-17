@@ -1,14 +1,17 @@
 // The choices a user picks from, with the words each front end shows for
 // them: the web form's buttons and hints, the CLI's flags and the wizard's
 // menus all read these lists, so a label or a hint changes everywhere at
-// once.
+// once. First among them the app modes: what kind of password the app makes.
+// Sentences is the only one until Keyboard patterns is built (docs/TODO.md,
+// EP-2); building it adds a value here and to a configuration's app-mode, not
+// a key. The typing modes (difficulty.ts) serve every app mode.
 
 import type { LengthTag } from './fluff';
 import type { ShrinkStyle } from './fromSentence';
 import { COMFORT_SHARE, type Comfort } from './grammar';
 import { autoSymbols, separatorBits, separatorsFor, type Requirements } from './generate';
 import { isFarShift, isPinkyStretch } from './keyboard';
-import type { SortOrder } from './sort';
+import type { SortOrder } from './pipeline';
 import { allowedSymbolSet, separatorProblem } from './validation';
 
 export interface Choice<T> {
@@ -17,6 +20,14 @@ export interface Choice<T> {
   /** A sentence about the choice, for a tooltip or a menu hint. */
   hint: string;
 }
+
+export type AppMode = 'sentences';
+
+export const APP_MODES: readonly { id: AppMode; label: string; hint: string }[] = [
+  { id: 'sentences', label: 'Sentences', hint: 'A password made from a sentence: one drawn for you, or your own.' },
+];
+
+export const DEFAULT_APP_MODE: AppMode = 'sentences';
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
@@ -81,9 +92,6 @@ export function separatorNote(req: Requirements): SeparatorNote {
   if (req.shiftReach && isFarShift(req.separator)) return { text: `"${req.separator}" needs a Shift key out of one hand's reach; kept because you chose it.`, kind: 'far' };
   return { text: `Words are joined with "${req.separator}".`, kind: 'symbol' };
 }
-
-/** The "must contain" counts, in form order: kept with the rules that check them. */
-export { MUST_CONTAIN } from './validation';
 
 /** The orders suggestions can be shown in, with the toggle's words. */
 export const SORT_CHOICES: readonly Choice<SortOrder>[] = [

@@ -25,8 +25,9 @@
 // of the word, adds no strength (it is counted as zero bits), and the cold
 // scorer can recognise it from the hint alone.
 
-import { SECONDS } from './difficulty';
-import { isRoll, lookupKey, pressFor, transitionCost } from './keyboard';
+import { Capped } from './cache';
+import { keySeconds } from './difficulty';
+import { distance, isRoll, lookupKey, pressFor } from './keyboard';
 import { pairsOf } from './text';
 import { ADJECTIVES, ADVERBS, ENDINGS, NOUNS, PREPOSITIONS, VERBS } from './words';
 
@@ -77,17 +78,13 @@ export function awkwardMoves(text: string): AwkwardMove[] {
     if (!a || !b || a === b || a.finger === 8 || b.finger === 8) continue;
     const keys = text[i - 1]! + text[i]!;
     if (a.finger === b.finger && !isRoll(a, b)) out.push({ at: i, keys, kind: 'same finger' });
-    else if (Math.hypot(a.x - b.x, a.y - b.y) >= LONG_REACH) out.push({ at: i, keys, kind: 'long reach' });
+    else if (distance(a, b) >= LONG_REACH) out.push({ at: i, keys, kind: 'long reach' });
   }
   return out;
 }
 
 /** Seconds to type a run of lowercase text on the difficulty rubric's time model (no Shift). */
-export function typingSeconds(text: string): number {
-  let seconds = text.length * SECONDS.keystroke;
-  for (let i = 1; i < text.length; i++) seconds += transitionCost(pressFor(text[i - 1]!).key, pressFor(text[i]!).key) * SECONDS.perCost;
-  return seconds;
-}
+export const typingSeconds = (text: string): number => keySeconds(text.split('').map((c) => pressFor(c).key));
 
 export interface Ease {
   /** The word as written in the hint. */
@@ -146,22 +143,18 @@ function listEases() {
 }
 let tables: ReturnType<typeof listEases> | undefined;
 
-const cache = new Map<string, Ease | null>();
-const CACHE_LIMIT = 5000;
+const cache = new Capped<Ease | null>(5000);
 
 /** The deliberate swap for a word, or undefined when the word is fine as it is (or no swap fits the rule). */
 export function easeOf(word: string): Ease | undefined {
   const { eases, claims } = (tables ??= listEases());
   if (ALL_WORDS.has(word)) return eases.get(word);
-  let hit = cache.get(word);
-  if (hit === undefined) {
+  const own = cache.take(word, () => {
     const e = bestEase(word);
     // A word of your own never takes a spelling a list word already has.
-    hit = e && !claims.has(e.text) ? e : null;
-    if (cache.size >= CACHE_LIMIT) cache.clear();
-    cache.set(word, hit);
-  }
-  return hit ?? undefined;
+    return e && !claims.has(e.text) ? e : null;
+  });
+  return own ?? undefined;
 }
 
 /** A word as typed with its deliberate swap; the word itself when it has none. */

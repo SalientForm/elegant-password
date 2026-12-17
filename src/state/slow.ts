@@ -5,7 +5,7 @@
 // The clock lives in the web app; the line itself is the core's
 // (src/lib/budget.ts), shared with the CLI.
 
-import { SLOW_MS } from '../lib/budget';
+import { SLOW_MS } from '../lib/pipeline';
 
 export { SLOW_MS };
 

@@ -255,8 +255,8 @@ describe('this test', () => {
     const graph: Record<string, string[]> = { 'a.ts': ['b.ts'], 'b.ts': ['c.ts', 'd.ts'], 'c.ts': ['a.ts'], 'd.ts': [] };
     expect(cyclesAmong(Object.keys(graph), (f) => graph[f]!)).toEqual(['a.ts -> b.ts -> c.ts -> a.ts']);
     expect(cyclesAmong(['a.ts', 'b.ts', 'd.ts'], (f) => graph[f]!)).toEqual([]); // only among the files given
-    // A type-only import is an edge: validation.ts takes only types from requirements.ts, as it once did from generate.ts (audit L12).
-    expect(importsOf('src/lib/validation.ts').find((i) => i.from === './requirements')?.typeOnly).toBe(true);
-    expect(importedBy('src/lib/validation.ts')).toContain('src/lib/requirements.ts');
+    // A type-only import is an edge: pipeline.ts takes only types from engine.ts, as validation.ts once did from generate.ts (audit L12).
+    expect(importsOf('src/lib/pipeline.ts').find((i) => i.from === './engine')?.typeOnly).toBe(true);
+    expect(importedBy('src/lib/pipeline.ts')).toContain('src/lib/engine.ts');
   });
 });

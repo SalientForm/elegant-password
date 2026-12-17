@@ -4,7 +4,7 @@
 // answer can contradict another; if one ever gets through, that is a bug,
 // said at once, and the question is asked again without it.
 
-import { DEFAULT_APP_MODE } from '../lib/appModes';
+import { DEFAULT_APP_MODE } from '../lib/choices';
 import { drawProblems, warningsOf } from '../lib/consistency';
 import { DEFAULT_TYPING_MODE } from '../lib/difficulty';
 import { runInputs } from '../lib/engine';
@@ -12,11 +12,10 @@ import { fitFixes } from '../lib/fitFixes';
 import { DEFAULT_SENTENCE_OPTIONS, type SentenceOptions } from '../lib/fromSentence';
 import { DEFAULT_MAPPING_SETTINGS } from '../lib/mappingSettings';
 import { modeLabel } from '../lib/modeProfiles';
-import { inputsFor, presentSuggestions } from '../lib/pipeline';
+import { DEFAULT_SORT, inputsFor, presentSuggestions, type SortOrder } from '../lib/pipeline';
 import { scoreReadings } from '../lib/readings';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../lib/ruleText';
 import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
-import { DEFAULT_SORT, type SortOrder } from '../lib/sort';
 import { capitalise, lowerFirst } from '../lib/text';
 import {
   bitsShape,

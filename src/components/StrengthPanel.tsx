@@ -1,6 +1,6 @@
 import { memo } from 'react';
-import { ATTACK_SCENARIOS, crackEstimates, formatDuration, type Plan, type Suggestion } from '../lib/generate';
-import { andList, largeNumber } from '../lib/readings';
+import type { Plan, Suggestion } from '../lib/generate';
+import { andList, ATTACK_SCENARIOS, crackEstimates, formatDuration, largeNumber } from '../lib/readings';
 import { StackTable } from './controls';
 
 /** The attackers' speeds as they read: "10, 100,000 and 100 billion". */

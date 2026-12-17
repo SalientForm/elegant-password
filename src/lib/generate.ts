@@ -3,11 +3,12 @@
 // exactly, and draws the words. fromSentence.ts makes every password from
 // the sentence; generate() puts the two together.
 
+import { memo } from './cache';
 import type { Difficulty } from './difficulty';
 import { easedText, plainOf } from './ease';
-import { formsOf, initialsOf, isListWord, isMadeUpNoun, MADE_UP_NOUNS, numberPlacements, pools, SLOT_LABELS, SMALL_SLOTS, templates, twoLetter, twoLettersOf, type Form, type Slot, type Template } from './grammar';
+import { formsOf, initialsOf, isListWord, isMadeUpNoun, MADE_UP_NOUNS, numberPlacements, pools, SHAPES, SLOT_LABELS, SMALL_SLOTS, templates, twoLetter, twoLettersOf, type Form, type Slot, type Template } from './grammar';
 import { isFarShift, isPinkyStretch, type TypingProfile } from './keyboard';
-import { LengthModel, memo } from './lengthModel';
+import { LengthModel } from './lengthModel';
 import { cryptoRandom, randomInt, weightedIndex, type RandomSource } from './random';
 import { VOWEL_STAND_INS } from './strength';
 import { letterCount, plural, wordList } from './text';
@@ -16,34 +17,6 @@ import { allowedSymbolSet, countUpper, isSymbol, MAX_DIGITS, MAX_LENGTH, MUST_CO
 
 // The requirements, their rule checks and the checks every password must pass live in validation.ts; re-exported so callers keep one import for requirements.
 export * from './validation';
-
-export const ATTACK_SCENARIOS: readonly { scenario: string; guessesPerSecond: number }[] = [
-  { scenario: 'Online attack, rate limited', guessesPerSecond: 10 },
-  { scenario: 'Stolen database, slow hash (bcrypt)', guessesPerSecond: 1e5 },
-  { scenario: 'Stolen database, fast hash, GPU farm', guessesPerSecond: 1e11 },
-];
-
-/** Average time to guess, i.e. half the space, at a few attacker speeds. */
-export function crackEstimates(bits: number): { scenario: string; guessesPerSecond: number; seconds: number }[] {
-  const guesses = 2 ** (bits - 1);
-  return ATTACK_SCENARIOS.map((s) => ({ ...s, seconds: guesses / s.guessesPerSecond }));
-}
-
-const UNITS = Object.entries({ year: 365.25 * 24 * 3600, day: 24 * 3600, hour: 3600, minute: 60, second: 1 });
-const YEAR_SCALES = Object.entries({ trillion: 1e12, billion: 1e9, million: 1e6 });
-
-export function formatDuration(seconds: number): string {
-  if (seconds < 1) return 'instantly';
-  const [unit, size] = UNITS.find(([, s]) => seconds >= s)!;
-  const n = seconds / size;
-  if (unit === 'year' && n >= 1e6) {
-    const [word, scale] = YEAR_SCALES.find(([, s]) => n >= s)!;
-    const v = n / scale;
-    return `${v >= 1000 ? v.toExponential(1) : Math.round(v)} ${word} years`;
-  }
-  const rounded = n < 10 ? Math.round(n * 10) / 10 : Math.round(n);
-  return `${rounded.toLocaleString('en')} ${unit}${rounded === 1 ? '' : 's'}`;
-}
 
 export const STRENGTH_PRESETS: readonly { label: string; bits: number; hint: string }[] = [
   { label: 'Minimal', bits: 4, hint: "Just the site's rules: for Minimal-quick typing or a throwaway account" },
@@ -571,8 +544,6 @@ export function mappingBlock(m: Pick<Mapping, 'to'>, req: Requirements, separato
   return undefined;
 }
 
-let drawnShapes: ReadonlySet<string> | undefined;
-
 /**
  * Whether some settings draw this sentence: a template's shape, bare or with
  * its number placed; each word as written on its slot's full list, whatever
@@ -583,8 +554,7 @@ let drawnShapes: ReadonlySet<string> | undefined;
  * GeneratedSentence, so grammar.ts never imports validation.ts.
  */
 export function couldBeDrawn(slots: readonly Slot[], words: readonly string[]): boolean {
-  drawnShapes ??= new Set(templates().flatMap((t) => [t, ...numberPlacements(t)].map((shape) => shape.slots.join(' '))));
-  if (words.length !== slots.length || !drawnShapes.has(slots.join(' '))) return false;
+  if (words.length !== slots.length || !SHAPES.some((shape) => String(shape.slots) === String(slots))) return false;
   let realNoun = false;
   return slots.every((slot, i) => {
     const word = words[i]!;

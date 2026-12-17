@@ -19,7 +19,7 @@ import {
 } from '../lib/config/fields';
 import { configToText, emptyModel as emptyConfigModel, sectionLines, type ConfigModel as CoreConfigModel } from '../lib/config/json';
 import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
-import { DEFAULT_SORT } from '../lib/sort';
+import { DEFAULT_SORT } from '../lib/pipeline';
 import { lowerFirst, wordList } from '../lib/text';
 import { FIELD_LABELS, MAX_COUNT, MIN_COUNT } from '../lib/validation';
 

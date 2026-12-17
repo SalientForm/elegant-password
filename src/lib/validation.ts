@@ -13,10 +13,19 @@
 import { COMMON_PASSWORD_COUNT, commonPasswordProblem, commonRank } from './common';
 import { COMFORTS, type Comfort } from './grammar';
 import { lookupKey } from './keyboard';
-import type { RequirementCheck, Separator } from './requirements';
 import { capitalise, plural, wordList } from './text';
 
-export type { RequirementCheck, Separator } from './requirements';
+/**
+ * What goes between words: 'auto' (Automatic: see resolveSeparator), ''
+ * (nothing), or one character: a space, or any symbol the site allows.
+ */
+export type Separator = string;
+
+export interface RequirementCheck {
+  rule: string;
+  met: boolean;
+  how: string;
+}
 
 /** The shortest a length rule may be, and the fewest suggestions a batch may ask for. */
 export const MIN_LENGTH = 1;

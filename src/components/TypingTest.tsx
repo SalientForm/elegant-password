@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { commonPasswordProblem, commonRank } from '../lib/common';
 import { criterionOf, DEFAULT_TYPING_MODE } from '../lib/difficulty';
-import { passwordScores } from '../lib/passwordScores';
+import { passwordScores } from '../lib/readings';
 import { MAX_HINT_LENGTH, plural } from '../lib/text';
 import { MAX_LENGTH } from '../lib/validation';
 import { finishAttempt, nextTarget, pastedTarget, recordChange, recordKey, startRecording, UNNAMED_KEYS, type Attempt, type Recording } from '../lib/typingTest';

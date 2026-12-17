@@ -5,16 +5,14 @@
 import { ONE_HAND_SECONDS, RUBRICS, SECONDS, LEVELS, LEVEL_WIDTH, TWO_FINGER_SECONDS, TYPING_MODES, type TypingMode } from '../lib/difficulty';
 import { COST, FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, isPinkyStretch, ONE_HAND_SHIFT_REACH, PINKY_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
 import { EASE_EXCLUDED, EASE_RULES, LONG_REACH } from '../lib/ease';
-import { DEFAULT_SENTENCE_OPTIONS, MAX_ATTEMPTS_PER_SUGGESTION, MAX_RULE_TWISTS, SHRINK_FROM_RANGE, SMALL_WORDS, TAG_SYMBOLS, TARGET_LENGTH_RANGE } from '../lib/fromSentence';
+import { DEFAULT_SENTENCE_OPTIONS, MAX_ATTEMPTS_PER_SUGGESTION, MAX_RULE_TWISTS, SHRINK_FROM_RANGE, TAG_SYMBOLS, TARGET_LENGTH_RANGE } from '../lib/fromSentence';
 import { MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT, MIN_LENGTH, MUST_CONTAIN } from '../lib/validation';
-import { lowerFirst, MAX_HINT_LENGTH, wordList } from '../lib/text';
-import { SLOW_MS } from '../lib/budget';
+import { lowerFirst, MAX_HINT_LENGTH, SMALL_WORDS, wordList } from '../lib/text';
+import { DEFAULT_SORT, SLOW_MS } from '../lib/pipeline';
 import { SORT_CHOICES } from '../lib/choices';
 import { MAX_REPEATS, MIN_WORD } from '../lib/fluff';
-import { DEFAULT_SORT } from '../lib/sort';
 import { ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_VERSION } from '../lib/zxcvbnReading';
 import {
-  ATTACK_SCENARIOS,
   DEFAULT_REQUIREMENTS,
   END_PREFERENCE,
   MAX_DIGITS,
@@ -46,7 +44,7 @@ import {
 } from '../lib/grammar';
 import { formatProfileValue, MODE_MEASURES, MODE_PROFILES, PROFILE_KEYS, PROFILE_LABELS, unusedIn } from '../lib/modeProfiles';
 import { MEMORABILITY, MEMORABILITY_BANDS, STRENGTH_BANDS, twistsToTry } from '../lib/score';
-import { andList, STRENGTH_WORDS } from '../lib/readings';
+import { andList, ATTACK_SCENARIOS, STRENGTH_WORDS } from '../lib/readings';
 import {
   BITS_PER_ENGLISH_LETTER,
   CLASS_SIZES,
@@ -197,7 +195,7 @@ Build a client-only web app, **Elegant Passwords**, that makes passwords that ar
 
 ## 2. Stack
 
-TypeScript, React + Vite, Vitest, Playwright; Node 24, pnpm. Dev server 127.0.0.1:4270 (a worktree is tried on the same port, no preview server); Playwright serves the build on 14272 and the dev server on 14273. **One shared core**: every algorithm, rule, preset, choice list, label and reading lives once in ${code('src/lib/')}, plain TypeScript with no browser, Node or React, so a second front end (the command line of the next prompt) uses it unchanged and the two cannot drift apart. Core modules: ${['random', 'keyboard', 'words', 'ease', 'grammar', 'lengthModel', 'twists', 'mappingSettings', 'generate', 'fromSentence', 'fluff', 'text', 'score', 'difficulty', 'sort', 'typingTest', 'engine', 'validation', 'consistency', 'pipeline', 'readings', 'choices', 'explain', 'sitePresets', 'ruleText', 'modeProfiles', 'budget', 'devStats'].map(code).join(', ')}. The UI reaches the engine only through the core's calls: ${code('inputsFor')} (settings to engine inputs, ${code('pipeline.ts')}), ${code('runInputs')}, ${code('presentSuggestions')} (difficulty rescored for the typing mode, then ordered), ${code('scoreReadings')} (each badge's label, figure, band and sentence), the lists and words of ${code('choices.ts')} (comfort, separators and the separator note, sort orders, shrink styles, length tags) and the card's sentences in ${code('explain.ts')}. ${code('validation.ts')} gives each contradiction a code; ${code('consistency.ts')} keeps the contradictions, which refuse a configuration whatever the sentence (${code('configProblems')}: the rules alone), apart from what only planning finds (${code('drawProblems')}, through ${code('planProblem')}, an early-exit ${code('plan')} with the same messages), which stops only a drawn sentence, and adds the unreachable-target warning. The web app: one provider and the browser's persistence in ${code('src/state/')} (${['PasswordsProvider', 'storage', 'settingsStore', 'sessionStore', 'selectedStore', 'mappingStore'].map(code).join(', ')}), UI in ${code('src/components/')}, the Fun page's prompts in ${code('src/prompts/')}, build-time CSP plugin ${code('build/csp.ts')}. ${code('src/boundaries.test.ts')} holds the line: the core imports only the core and names no browser or Node global, and the UI goes through the shared calls.
+TypeScript, React + Vite, Vitest, Playwright; Node 24, pnpm. Dev server 127.0.0.1:4270 (a worktree is tried on the same port, no preview server); Playwright serves the build on 14272 and the dev server on 14273. **One shared core**: every algorithm, rule, preset, choice list, label and reading lives once in ${code('src/lib/')}, plain TypeScript with no browser, Node or React, so a second front end (the command line of the next prompt) uses it unchanged and the two cannot drift apart. Core modules: ${['random', 'keyboard', 'words', 'ease', 'grammar', 'lengthModel', 'twists', 'mappingSettings', 'generate', 'fromSentence', 'fluff', 'text', 'cache', 'score', 'difficulty', 'typingTest', 'engine', 'validation', 'consistency', 'pipeline', 'readings', 'choices', 'explain', 'sitePresets', 'ruleText', 'modeProfiles', 'devStats'].map(code).join(', ')}. The UI reaches the engine only through the core's calls: ${code('inputsFor')} (settings to engine inputs, ${code('pipeline.ts')}), ${code('runInputs')}, ${code('presentSuggestions')} (difficulty rescored for the typing mode, then ordered), ${code('scoreReadings')} (each badge's label, figure, band and sentence), the lists and words of ${code('choices.ts')} (comfort, separators and the separator note, sort orders, shrink styles, length tags) and the card's sentences in ${code('explain.ts')}. ${code('validation.ts')} gives each contradiction a code; ${code('consistency.ts')} keeps the contradictions, which refuse a configuration whatever the sentence (${code('configProblems')}: the rules alone), apart from what only planning finds (${code('drawProblems')}, through ${code('planProblem')}, an early-exit ${code('plan')} with the same messages), which stops only a drawn sentence, and adds the unreachable-target warning. The web app: one provider and the browser's persistence in ${code('src/state/')} (${['PasswordsProvider', 'storage', 'settingsStore', 'sessionStore', 'selectedStore', 'mappingStore'].map(code).join(', ')}), UI in ${code('src/components/')}, the Fun page's prompts in ${code('src/prompts/')}, build-time CSP plugin ${code('build/csp.ts')}. ${code('src/boundaries.test.ts')} holds the line: the core imports only the core and names no browser or Node global, and the UI goes through the shared calls.
 
 ## 3. Pages and layout
 

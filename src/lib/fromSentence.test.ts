@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { compressions, DEFAULT_SENTENCE_OPTIONS, dropVowels, fitDrawn, fromSentence, MAX_ATTEMPTS_PER_SUGGESTION, normalizeSentence, trimInterior, type SentenceOptions, type ShrinkStyle } from './fromSentence';
+import { compressions, DEFAULT_SENTENCE_OPTIONS, fitDrawn, fromSentence, MAX_ATTEMPTS_PER_SUGGESTION, type SentenceOptions, type ShrinkStyle } from './fromSentence';
 import { DEFAULT_REQUIREMENTS, RequirementsError, type Requirements } from './generate';
 import { easedText } from './ease';
 import { scoreCold } from './score';
@@ -7,7 +7,7 @@ import { rawBits, strengthBits } from './strength';
 import { randomInt, type RandomSource } from './random';
 import { seeded } from './testRandom';
 import { applyTwists, BUILT_IN_MAPPINGS, type Mapping } from './twists';
-import { MAX_HINT_LENGTH } from './text';
+import { dropVowels, MAX_HINT_LENGTH, normalizeSentence, trimInterior } from './text';
 import { ADJECTIVES, NOUNS, VERBS } from './words';
 import { isMadeUpNoun, MADE_UP_NOUNS, twoLetter, type Slot } from './grammar';
 

@@ -12,8 +12,7 @@
 
 import { emptyLayer as coreEmptyLayer, layerSettings, unusedNote, type Layer as CoreLayer, type Origin, type RulesTextRefusal } from '../lib/config/resolve';
 import type { TypingMode } from '../lib/difficulty';
-import type { GenerationSettings } from '../lib/pipeline';
-import { DEFAULT_SORT, type SortOrder } from '../lib/sort';
+import { DEFAULT_SORT, type GenerationSettings, type SortOrder } from '../lib/pipeline';
 import { usageError } from './errors';
 import { COUNT_AT_TERMINAL, COUNT_PIPED, keyPath, modeName, type CliField } from './fields';
 

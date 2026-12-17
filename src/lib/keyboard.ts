@@ -49,7 +49,7 @@ export const lookupKey = (char: string): Press | undefined => KEYS.get(char);
 export const OFF_MODEL_PRESS: Press = { key: KEYS.get('`')!.key, shifted: true };
 export const pressFor = (char: string): Press => KEYS.get(char) ?? OFF_MODEL_PRESS;
 
-const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+export const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // Where each pinky rests on the home row.
 const PINKY_HOME = { 0: lookupKey('a')!.key, 7: lookupKey(';')!.key } as const;
@@ -115,6 +115,30 @@ export function transitionCost(a: Key, b: Key): number {
   return distance(a, b) * COST.distance + Math.abs(a.y - b.y) * COST.rowChange + (a.finger === b.finger ? COST.sameFinger : 0);
 }
 
+/**
+ * The finger-to-finger moves in a run of keys (the thumb's are apart): how
+ * many, how far between them, and how many stay on one row, roll to the
+ * neighbouring key, or take one finger to another key.
+ */
+export function movesOf(keys: readonly Key[]) {
+  let travel = 0;
+  let moves = 0;
+  let sameRow = 0;
+  let sameFinger = 0;
+  let rolls = 0;
+  for (let i = 1; i < keys.length; i++) {
+    const a = keys[i - 1]!;
+    const b = keys[i]!;
+    if (a.finger === 8 || b.finger === 8) continue;
+    travel += distance(a, b);
+    moves++;
+    if (a.y === b.y) sameRow++;
+    if (isRoll(a, b)) rolls++;
+    else if (a !== b && a.finger === b.finger) sameFinger++;
+  }
+  return { travel, moves, sameRow, sameFinger, rolls };
+}
+
 export interface TypingProfile {
   /** Mean cost per keystroke transition. Lower is faster. */
   averageCost: number;
@@ -133,24 +157,11 @@ export interface TypingProfile {
 
 export function typingProfile(text: string): TypingProfile {
   const presses = [...text].map(pressFor);
+  const keys = presses.map((p) => p.key);
   const shiftPresses = presses.filter((p) => p.shifted).length;
   let cost = 0;
-  let travel = 0;
-  let moves = 0; // finger to finger: the thumb's are apart
-  let sameRow = 0;
-  let sameFinger = 0;
-  let rolls = 0;
-  for (let i = 1; i < presses.length; i++) {
-    const a = presses[i - 1]!.key;
-    const b = presses[i]!.key;
-    cost += transitionCost(a, b);
-    if (a.finger === 8 || b.finger === 8) continue;
-    travel += distance(a, b);
-    moves++;
-    if (a.y === b.y) sameRow++;
-    if (isRoll(a, b)) rolls++;
-    else if (a !== b && a.finger === b.finger) sameFinger++;
-  }
+  for (let i = 1; i < keys.length; i++) cost += transitionCost(keys[i - 1]!, keys[i]!);
+  const { travel, moves, sameRow, sameFinger, rolls } = movesOf(keys);
   const upper = [...text.replace(/[^a-zA-Z]/g, '')].map((c) => c < 'a');
   return {
     averageCost: (cost + shiftPresses * COST.shift) / Math.max(1, presses.length - 1),

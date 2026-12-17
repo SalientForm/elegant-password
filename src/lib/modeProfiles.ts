@@ -7,28 +7,19 @@
 
 import { comfortLabel, SEPARATOR_KINDS } from './choices';
 import { typingModeLabel, type TypingMode } from './difficulty';
-import { DEFAULT_REQUIREMENTS, STRENGTH_PRESETS, type Requirements } from './generate';
+import { DEFAULT_REQUIREMENTS, FIELD_LABELS, STRENGTH_PRESETS, type Requirements } from './generate';
 import type { Comfort } from './grammar';
 import { settleRules, type Settled } from './sitePresets';
+import { capitalise } from './text';
 
-/** The options a mode sets, each with its label, in the order the Scoring page lists them. */
+/** The options a mode sets, in the order the Scoring page lists them. */
+export const PROFILE_KEYS = ['targetBits', 'shortest', 'comfort', 'avoidPinkyStretch', 'shiftReach', 'easeSwaps', 'separator', 'includeNumber', 'twists', 'initials', 'shorthand', 'madeUp', 'glue'] as const satisfies readonly (keyof Requirements)[];
+export type ProfileKey = (typeof PROFILE_KEYS)[number];
+/** Each option's label: its field's (validation.ts) as a heading, and for the deliberate swaps what they are for. */
 export const PROFILE_LABELS = {
-  targetBits: 'Strength target',
-  shortest: 'Shortest that meets the target',
-  comfort: 'Typing comfort',
-  avoidPinkyStretch: 'Avoid pinky stretches',
-  shiftReach: 'Keep Shift within reach',
+  ...Object.fromEntries(PROFILE_KEYS.map((key) => [key, capitalise(FIELD_LABELS[key])])),
   easeSwaps: 'Ease awkward words with deliberate swaps',
-  separator: 'Separator',
-  includeNumber: 'Include a number',
-  twists: 'Minimum swaps',
-  initials: 'Capital initials',
-  shorthand: 'Two-letter words',
-  madeUp: 'Made-up nouns',
-  glue: 'Glue',
-} satisfies Partial<Record<keyof Requirements, string>>;
-export type ProfileKey = keyof typeof PROFILE_LABELS;
-export const PROFILE_KEYS = Object.keys(PROFILE_LABELS) as readonly ProfileKey[];
+} as Record<ProfileKey, string>;
 export type ProfileFields = Pick<Requirements, ProfileKey>;
 
 /** A profile's separator: Automatic, or a space where the site allows one (else Automatic). */

@@ -16,8 +16,7 @@
 // generate, scoreCold and the strength figures to score, scoreReadings to
 // read the scores).
 
-import { APP_MODES as APP_MODE_LIST } from './appModes';
-import { SEPARATOR_KINDS } from './choices';
+import { APP_MODES as APP_MODE_LIST, SEPARATOR_KINDS } from './choices';
 import { checkConfig } from './config/check';
 import { APP_MODE_NAMES, fieldsIn, FIELDS as CONFIG_FIELDS, formatValue, keyPath, lookup, MODE_NAMES, reqField, SEPARATOR_NAMES, SITE_NAMES, slugOf, STRENGTH_NAMES, type ConfigField } from './config/fields';
 import { CONFIG_VERSION, configToJson, configToText, type Config, type ConfigValue } from './config/json';
@@ -28,12 +27,10 @@ import { DEFAULT_TYPING_MODE, TYPING_MODES as TYPING_MODE_LIST, type TypingMode 
 import { runInputs } from './engine';
 import { TARGET_LENGTH_RANGE } from './fromSentence';
 import { DEFAULT_REQUIREMENTS, STRENGTH_PRESETS as STRENGTH_PRESET_LIST, type GeneratedSentence, type RequirementCheck, type Requirements } from './generate';
-import { passwordScores } from './passwordScores';
-import { inputsFor, presentSuggestions, type GenerationSettings } from './pipeline';
-import { scoreReadings, type Band, type Reading, type ScoreReadings } from './readings';
+import { DEFAULT_SORT, inputsFor, presentSuggestions, type GenerationSettings } from './pipeline';
+import { passwordScores, scoreReadings, type Band, type Reading, type ScoreReadings } from './readings';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from './ruleText';
 import { rulesOf } from './sitePresets';
-import { DEFAULT_SORT } from './sort';
 import { capitalise, sentenceProblem } from './text';
 import { MAX_COUNT, MAX_TARGET_BITS, MIN_COUNT } from './validation';
 
