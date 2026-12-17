@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { wrapHanging } from './wrap';
+import { wrapHanging } from './io';
 
 const words = (lines: string[]) => lines.join(' ').split(/ +/).filter(Boolean);
 

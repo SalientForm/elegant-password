@@ -2,15 +2,14 @@
 // into a message on stderr and an exit code.
 
 import pkg from '../../package.json';
-import { configCommand } from './configCommand';
-import { CliError, EXIT, usageError } from './errors';
+import { closest, meant } from '../lib/config/names';
+import { configCommand } from './config';
+import { CliError, EXIT, ISSUES, usageError } from './errors';
 import { ALL_FLAGS } from './flags';
 import { generateCommand } from './generate';
 import { CONFIG_HELP, generateHelp, OVERVIEW, UNINSTALL_HELP } from './help';
 import { Cancelled, type Io } from './io';
-import { closest, meant } from '../lib/config/names';
-import { COLOR, PLAIN, useColor } from './output';
-import { renderError } from './report';
+import { COLOR, PLAIN, renderError, useColor } from './output';
 import { uninstallCommand } from './uninstall';
 
 export const VERSION: string = pkg.version;
@@ -74,7 +73,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
       return e.exitCode;
     }
     const message = e instanceof Error ? (e.stack ?? e.message) : String(e);
-    io.stderr.write(`${p.red(`${name}: error:`)} something went wrong inside tep: this is a bug.\n  ${message.split('\n').join('\n  ')}\n  Please report it at https://github.com/SalientForm/elegant-password/issues with the command you ran.\n`);
+    io.stderr.write(`${p.red(`${name}: error:`)} something went wrong inside tep: this is a bug.\n  ${message.split('\n').join('\n  ')}\n  Please report it at ${ISSUES} with the command you ran.\n`);
     return EXIT.unexpected;
   }
 }

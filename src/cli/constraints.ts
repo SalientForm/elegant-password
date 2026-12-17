@@ -21,10 +21,8 @@ import { DEFAULT_SORT } from '../lib/sort';
 import { capitalise } from '../lib/text';
 import { MAX_LENGTH, MAX_TARGET_BITS } from '../lib/validation';
 import { bound, explainProblem } from './messages';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, fieldNamed, fieldsIn, parseValue, reqField, STRENGTH_NAMES, type CliField } from './fields';
+import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, fieldNamed, fieldsIn, parseValue, reqField, STRENGTH_NAMES, type CliField, type ConfigField } from './fields';
 import { MODE_NAMES, SITE_NAMES } from '../lib/config/names';
-import type { Source } from './sources';
-
 
 /** How long working out one question's choices may take, in milliseconds on a typical laptop (user decision, 2026-10-20). src/cli/walk.test.ts asserts it as work; pnpm measure:wizard times it, naming the questions over it. */
 export const QUESTION_BUDGET_MS = 750;
@@ -200,18 +198,15 @@ export interface Where {
 export function reasonFor(problems: Problem[], a: Answers, own: readonly string[], where: Where): string {
   const p = problems[0]!;
   const req = reqOf(a);
-  const refer = {
-    source: (f: CliField): Source => {
-      const line = where.lineOf(f);
-      return line ? { kind: 'wizard', line, label: f.label } : { kind: 'default' };
-    },
-  };
-  const title = explainProblem(p, req, refer).title;
+  const title = explainProblem(p, req, (f) => {
+    const line = where.lineOf(f);
+    return line ? { kind: 'wizard', line, label: f.label } : { kind: 'default' };
+  }).title;
   // A separator the rules forbid comes down to the rule as well: spaces, or the allowed symbols.
   const fields = p.code === 'separator-not-allowed' ? [...p.fields, req.separator === ' ' ? ('allowSpaces' as const) : ('allowedSymbols' as const)] : p.fields;
   const blocking = fields
     .map((k) => reqField(k))
-    .filter((f): f is CliField => !!f && !own.includes(f.name) && isAnswered(a, f));
+    .filter((f): f is ConfigField => !!f && !own.includes(f.name) && isAnswered(a, f));
   const lines = [...new Set(blocking.map((f) => where.lineOf(f)).filter((n): n is number => n !== undefined))];
   const labels = [...new Set(blocking.map((f) => f.label))];
   if (lines.length) return `${title.replace(/\.$/, '')} (see line ${lines.join(', ')})`;

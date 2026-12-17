@@ -2,8 +2,9 @@ import {lstatSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, 
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
-import { emptyModel, layerOf, loadConfig, MAX_CONFIG_BYTES, parseConfig, readConfigFile, writeAtomic, type ConfigModel, type WriteFs } from './config';
-import { serializeConfig } from './configText';
+import { MAX_CONFIG_BYTES } from '../lib/config/json';
+import { layerOf, loadConfig, parseConfig, readConfigFile, writeAtomic, type WriteFs } from './config';
+import { emptyModel, serializeConfig, type ConfigModel } from './fields';
 import { CliError, EXIT } from './errors';
 import { resolve } from './resolve';
 import { flagsLayer, scratch } from './testing';

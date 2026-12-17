@@ -3,7 +3,9 @@
 // flag, its key in a config file, its label, what values it accepts, and how
 // a value reads back. Flags, the config schema, help, error messages, the
 // wizard and the Fun page's CLI prompt all read this table, so none of them
-// can disagree with another.
+// can disagree with another. With it, the rest of what tep adds to the
+// core's configuration: the flags that are not settings, and a config
+// file's contents and text with the output section. Pure.
 
 import { SORT_CHOICES } from '../lib/choices';
 import {
@@ -13,24 +15,16 @@ import {
   type FieldGroup as ConfigGroup,
   type FieldTarget as ConfigTarget,
 } from '../lib/config/fields';
-import type { Requirements } from '../lib/generate';
+import { emptyModel as emptyConfigModel, type ConfigModel as CoreConfigModel } from '../lib/config/json';
+import { MODE_NAMES, SITE_NAMES } from '../lib/config/names';
+import { configToText, sectionLines } from '../lib/config/text';
+import { MAX_RULES_TEXT_LENGTH } from '../lib/ruleText';
 import { DEFAULT_SORT } from '../lib/sort';
 import { lowerFirst, wordList } from '../lib/text';
 import { FIELD_LABELS, MAX_COUNT, MIN_COUNT } from '../lib/validation';
 
-export {
-  describeValue,
-  formatValue,
-  keyPath,
-  parseValue,
-  SEPARATOR_NAMES,
-  shownValue,
-  STRENGTH_INPUTS,
-  STRENGTH_NAMES,
-  symbolProblem,
-  type FieldKind,
-  type Parsed,
-} from '../lib/config/fields';
+// Parsing, formatting and describing a value, the key path and the names are the core's, for tep's settings too.
+export * from '../lib/config/fields';
 
 /** Where a setting lives in a config file: the core's sections and tep's output. */
 export type FieldGroup = ConfigGroup | 'output';
@@ -43,7 +37,6 @@ export type CliField = ConfigField<FieldGroup, FieldTarget>;
 /** How many passwords tep g makes when the count is not set: at a terminal, and when its output is piped. */
 export const COUNT_AT_TERMINAL = 5;
 export const COUNT_PIPED = 1;
-
 
 /** The orders, the default first, each with what it puts first: "difficulty (easiest to type first)". */
 const SORT_ORDERS = [...SORT_CHOICES].sort((a, b) => Number(b.value === DEFAULT_SORT) - Number(a.value === DEFAULT_SORT));
@@ -58,5 +51,40 @@ export const FIELDS: readonly CliField[] = [
 ];
 
 export const fieldNamed = (name: string) => FIELDS.find((f) => f.name === name);
-export const reqField = (key: keyof Requirements) => FIELDS.find((f) => f.target.kind === 'req' && f.target.key === key);
 export const fieldsIn = (group: FieldGroup) => FIELDS.filter((f) => f.group === group);
+
+/** Short forms of the settings' flags: -n for --count. */
+export const SHORT_SETTINGS: Record<string, string> = { count: 'n' };
+
+/** The flags of tep g that are not settings, with what each takes, for help and for messages. */
+export const META_FLAGS = [
+  { name: 'config', short: 'c', value: '<file>', description: 'Read settings from this config file instead of ./tep.yml' },
+  { name: 'no-config', value: '', description: 'Read no config file, not even ./tep.yml' },
+  { name: 'typing-mode', short: 'm', value: '<mode>', description: `Typing mode: ${MODE_NAMES.map((m) => m.name).join(', ')}; fills in the options that suit it` },
+  { name: 'site', short: 's', value: '<preset>', description: `Site rules preset: ${SITE_NAMES.map((s) => s.name).join(', ')}` },
+  { name: 'rules', value: '<text>', description: `The site's rules as written on its sign-up form ("8-20 characters, one number"), at most ${MAX_RULES_TEXT_LENGTH} characters` },
+  { name: 'sentence', value: '-', description: 'Use your own sentence, read from stdin (or typed, hidden, at a terminal)' },
+  { name: 'format', short: 'f', value: '<format>', description: 'table (at a terminal), plain (piped: passwords only) or json' },
+  { name: 'copy', value: '', description: 'Also copy the first password to the clipboard' },
+  { name: 'explain', value: '', description: 'Say why each password is what it is: words, swaps, rules met' },
+  { name: 'no-color', value: '', description: 'No colour (also when NO_COLOR is set or output is not a terminal)' },
+  { name: 'quiet', short: 'q', value: '', description: 'No warnings or notes on stderr' },
+  { name: 'help', short: 'h', value: '', description: 'This help' },
+] as const;
+
+/** A config file's contents in the engine's terms: the core's configuration and tep's own output section. Only what the file states. */
+export interface ConfigModel extends CoreConfigModel {
+  output: Record<string, unknown>;
+}
+
+export const emptyModel = (): ConfigModel => ({ ...emptyConfigModel(), output: {} });
+
+/** A config file's text, the core's writer (src/lib/config/text.ts) in tep's words: header, then each section with a comment saying what it is, tep's output section after the options. Sections the model does not state are left out. */
+export function serializeConfig(model: ConfigModel, today: string): string {
+  const output = sectionLines('output', fieldsIn('output'), model.output);
+  return configToText(model, {
+    header: [`tep config, written by \`tep config\` on ${today}.`, 'Run `tep g` in this directory, or `tep g -c <this file>`. Edit it by hand or run `tep config` again.'],
+    presetNote: (label) => `the ${label} options as tep sets them, now and as they change`,
+    afterOptions: output.length ? ['', ...output] : [],
+  });
+}

@@ -1,11 +1,10 @@
 // Help, generated from the field table and the flag list, so it always
 // lists exactly the flags tep takes.
 
-import { EXIT_MEANINGS } from './errors';
 import { CONFIG_VERSION } from '../lib/config/json';
-import { FIELDS, fieldsIn, SEPARATOR_NAMES, type CliField, type FieldGroup } from './fields';
-import { META_FLAGS, SHORT_SETTINGS } from './flagList';
 import { APP_MODE_NAMES, MODE_NAMES } from '../lib/config/names';
+import { EXIT_MEANINGS } from './errors';
+import { FIELDS, fieldsIn, META_FLAGS, SEPARATOR_NAMES, SHORT_SETTINGS, type CliField, type FieldGroup } from './fields';
 
 /** "a, b or c"; one name alone, as it is. */
 const orList = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' or $1');

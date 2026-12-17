@@ -16,20 +16,15 @@ import { MAX_LENGTH, MAX_TARGET_BITS } from '../lib/validation';
 import { configProblems, drawProblems, warningsOf } from '../lib/consistency';
 import { code, table, testList } from './markdown';
 import { clipboardTools } from '../cli/clipboardTools';
-import { emptyModel } from '../cli/configModel';
-import { serializeConfig } from '../cli/configText';
 import { CONFIG_VERSION, MAX_CONFIG_BYTES } from '../lib/config/json';
 import { fieldShape, LOOSEST, noAnswers, QUESTION_BUDGET_MS, type SelectShape } from '../cli/constraints';
 import { CliError, EXIT, EXIT_MEANINGS } from '../cli/errors';
-import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, FIELDS, fieldNamed, keyPath, SEPARATOR_NAMES, STRENGTH_INPUTS, type CliField } from '../cli/fields';
-import { FORMATS } from '../cli/flagList';
+import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, emptyModel, FIELDS, fieldNamed, keyPath, SEPARATOR_NAMES, serializeConfig, STRENGTH_INPUTS, type CliField } from '../cli/fields';
 import { CONFIG_HELP, generateHelp, OVERVIEW } from '../cli/help';
-import { explainWarning, renderExplained } from '../cli/messages';
+import { contradictionError, drawingWarning, explainWarning, renderExplained } from '../cli/messages';
 import { MODE_NAMES, SITE_NAMES, siteName } from '../lib/config/names';
-import { PLAIN } from '../cli/output';
-import { contradictionError, drawingWarning, renderError, renderNotice } from '../cli/report';
-import { emptyLayer, resolve, type Layer } from '../cli/resolve';
-import type { Source } from '../cli/sources';
+import { FORMATS, PLAIN, renderError, renderNotice } from '../cli/output';
+import { emptyLayer, resolve, type Layer, type Source } from '../cli/resolve';
 import { answersOf, formatReview, reviewLines } from '../cli/wizard';
 
 const block = (s: string, lang = '') => `\`\`\`${lang}\n${s.trimEnd()}\n\`\`\``;
@@ -68,25 +63,19 @@ export const SHARED_CORE: readonly { module: string; names: string[]; for: strin
 export const CLI_FILES: readonly [string, string][] = [
   ['bin.ts', 'the executable: the real terminal, environment and clipboard, handed to main'],
   ['main.ts', 'the command table: picks the command, prints any error under the command\'s name, returns the exit code'],
-  ['args.ts', 'one parser for the small commands\' flags, Node\'s errors reworded in tep\'s terms'],
   ['errors.ts', 'the exit codes, what each means, and the one error type every command throws'],
-  ['io.ts', 'everything outside: streams, stdin, environment, clock, prompts, clipboard (a fake in tests)'],
-  ['fields.ts', 'the field table: the core\'s configuration settings plus tep\'s output settings (count, sort)'],
-  ['flagList.ts', 'the flags that are not settings'],
-  ['flags.ts', 'tep g\'s parser (node:util parseArgs with tokens), every refusal in tep\'s words'],
-  ['sources.ts', 'where each value came from, and how to change it, in the terms the user used'],
-  ['resolve.ts', 'the layering: defaults, config file, flags; a source per field; nothing fixed'],
+  ['io.ts', 'everything outside: streams, stdin, environment, clock, prompts, clipboard (a fake in tests); and wrapping a line for a box at the terminal, its run-on text kept under its column'],
+  ['fields.ts', 'the field table: the core\'s configuration settings plus tep\'s output settings (count, sort); the flags that are not settings; and the config file\'s model and writer, the core\'s with tep\'s output section and wording'],
+  ['flags.ts', 'tep g\'s parser (node:util parseArgs with tokens), every refusal in tep\'s words; and one parser for the small commands\' flags, Node\'s errors reworded in tep\'s terms'],
+  ['resolve.ts', 'the layering: defaults, config file, flags; a source per field; nothing fixed; and where each value came from, and how to change it, in the terms the user used'],
   ['messages.ts', 'each contradiction and warning worded for the CLI, with fixes the engine finds'],
-  ['report.ts', 'how errors, warnings and notes read on stderr'],
-  ['configModel.ts, configText.ts, config.ts', 'the config file: the core\'s model, writer and reader with tep\'s output section and wording, each problem with its file, line and the line quoted, and atomic write'],
-  ['output.ts', 'table, plain and JSON output, --explain, colour'],
+  ['output.ts', 'table, plain and JSON output, --explain, colour; and how errors, warnings and notes read on stderr'],
+  ['config.ts', 'the config file: the core\'s reader with tep\'s output section and wording, each problem with its file, line and the line quoted, and atomic write; and tep config: load, ask, confirm, write'],
   ['clipboardTools.ts, clipboard.ts', '--copy: which tool, and running it'],
   ['generate.ts', 'tep g'],
   ['constraints.ts', 'each wizard question\'s allowed choices and ranges, and why each other one is not'],
-  ['wrap.ts', 'wraps a line for a box at the terminal, its run-on text kept under its column'],
   ['wizard.ts', 'the questions, the bug path, the review (wrapped to the box\'s width)'],
   ['prompter.ts', '@clack/prompts behind the Prompter interface, drawn on stderr'],
-  ['configCommand.ts', 'tep config: load, ask, confirm, write'],
   ['tepLink.ts', 'what a link to a built tep is, shared with pnpm link:cli'],
   ['uninstall.ts', 'tep uninstall: finds the links to a built tep, asks, removes them'],
   ['help.ts', 'help text, generated from the field table and the flag list'],
@@ -143,7 +132,7 @@ function examples(): string {
   const two = contradictionExample(undefined, flagged({ 'min-length': 40, symbols: '', 'min-symbols': 2 }));
   const plan = drawingExample(flagged({ 'min-length': 4, 'max-length': 6, 'min-uppercase': 0, 'min-digits': 0, 'min-symbols': 0 }));
   const short = resolve(undefined, flagged({ strength: 50 }, { site: 'short-max-16' }), { tty: true });
-  const refer = { source: (f: CliField) => short.sources[f.name]! };
+  const refer = (f: CliField) => short.sources[f.name]!;
   const warning = warningsOf(short.generation.req).map((w) => renderNotice('tep g', 'warning', renderExplained(explainWarning(w, short.generation.req, refer)), PLAIN)).join('');
   return [
     `A value from a file and one from a flag (\`tep g --max-length 16\` with ${code('min-length: 20')} on line 3 of tep.yml):`,

@@ -5,12 +5,11 @@
 import { lstatSync, readlinkSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
-import { parseCommandArgs } from './args';
 import { CliError, EXIT, usageError } from './errors';
+import { parseCommandArgs } from './flags';
 import { UNINSTALL_HELP } from './help';
-import type { Io } from './io';
+import { wrapHanging, type Io } from './io';
 import { isTepLink } from './tepLink';
-import { wrapHanging } from './wrap';
 
 export interface TepLink {
   /** The link: a directory's `tep`. */

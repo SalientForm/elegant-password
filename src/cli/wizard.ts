@@ -18,7 +18,6 @@ import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../lib/
 import { DEFAULT_SITE_PRESET } from '../lib/sitePresets';
 import { DEFAULT_SORT, type SortOrder } from '../lib/sort';
 import { capitalise, lowerFirst } from '../lib/text';
-import type { ConfigModel } from './configModel';
 import {
   bitsShape,
   fieldShape,
@@ -45,12 +44,11 @@ import {
   type Where,
 } from './constraints';
 import { CliError, EXIT, ISSUES } from './errors';
-import { COUNT_PIPED, describeValue, fieldNamed, fieldsIn, type CliField } from './fields';
-import { Cancelled, type Prompter } from './io';
+import { COUNT_PIPED, describeValue, fieldNamed, fieldsIn, type CliField, type ConfigModel } from './fields';
+import { Cancelled, wrapHanging, type Prompter } from './io';
 import { explainProblem, explainWarning, FIT_FIXES_INTRO, fitFixLines, type Refer } from './messages';
 import { SITE_NAMES, siteName } from '../lib/config/names';
 import { badges, PLAIN } from './output';
-import { wrapHanging } from './wrap';
 
 /** The site preset pasted rules and a file without one start from, by name. */
 const DEFAULT_SITE = siteName(DEFAULT_SITE_PRESET);
@@ -410,7 +408,7 @@ export class Wizard {
   /** How a review message refers to a setting: by its line. */
   private refer(lines: ReviewLine[]): Refer {
     const where = whereIn(lines);
-    return { source: (f: CliField) => ({ kind: 'wizard' as const, line: where.lineOf(f) ?? 0, label: f.label }) };
+    return (f) => ({ kind: 'wizard', line: where.lineOf(f) ?? 0, label: f.label });
   }
 
   private show(a: Answers, lines: ReviewLine[]) {
