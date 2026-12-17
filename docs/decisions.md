@@ -932,10 +932,14 @@ decisions taken on the recommendation alone, to revisit once it is in use.
 - **`--typing-mode` is the typing mode** (`TypingMode`); `--sentence -`
   gives the user's own sentence in place of a drawn one, and the sentence
   options (shrink, padding and the rest) fit either, so they are taken
-  with or without it (2026-12-02). Preset slugs
-  are derived from the labels in `src/lib`, never a second list, and a test
-  fails if two collide. `quick` is the typing mode's id; `minimal-quick`,
-  from its label, is accepted too.
+  with or without it (2026-12-02). Every preset, typing mode and choice
+  has a stable `id`, its name in a configuration and on the command line,
+  and `aliases`: each id is the slug its label gave before ids existed
+  (2026-12-17, EP-M2.1), so a translated label renames nothing and every
+  existing configuration still reads; a test fails if two collide.
+  `quick` is the typing mode's id; `minimal-quick`, from its label, is an
+  alias, as are `master` (master-password) and `keep` (the shrink style
+  `none`).
 - **`tep` never generates from, saves or carries forward settings that
   contradict each other, and never fixes them quietly** (2026-10-20). The
   web form's automatic fixes (`settleRules`: a maximum raised to fit, the

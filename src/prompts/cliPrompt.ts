@@ -37,7 +37,8 @@ const block = (s: string, lang = '') => `\`\`\`${lang}\n${s.trimEnd()}\n\`\`\``;
  * master), so `mappingSettings` stays named after it folded into the swap
  * manager, `swaps`. For the same reason `data` names the catalogue's value
  * that replaced a name the prompt still gives, by its path in the catalogue:
- * `ALL_SYMBOLS` is `layout.typing.allSymbols`.
+ * `ALL_SYMBOLS` is `layout.typing.allSymbols`, and `slugOf` is gone for the
+ * ids the presets and choices carry.
  */
 export const SHARED_CORE: readonly { module: string; in?: string; names: string[]; data?: Readonly<Record<string, string>>; for: string }[] = [
   { module: 'engine', names: ['runInputs'], for: 'generation: one pure call, the same the web app makes' },
@@ -51,7 +52,7 @@ export const SHARED_CORE: readonly { module: string; in?: string; names: string[
   { module: 'sitePresets', names: ['SITE_PRESETS', 'DEFAULT_SITE_PRESET', 'RULE_KEYS', 'ALL_SYMBOLS'], data: { ALL_SYMBOLS: 'layout.typing.allSymbols' }, for: 'the site presets, named by slugs of their labels, and the one that is the defaults' },
   { module: 'modeProfiles', names: ['profileValues', 'unusedIn', 'PROFILE_KEYS', 'PROFILE_LABELS', 'MINIMAL_BITS', 'modeLabel'], for: 'the options each typing mode fills in, and which it has no use for' },
   { module: 'ruleText', names: ['parseRuleText', 'mergeParsedRules'], for: 'rules pasted from a sign-up form, merged in as the web form merges them (never settled: tep reports a contradiction instead)' },
-  { module: 'config/fields', names: ['APP_MODE_NAMES', 'MODE_NAMES', 'SITE_NAMES', 'lookup', 'closest', 'slugOf', 'FIELDS', 'parseValue', 'formatValue', 'describeValue', 'keyPath', 'OUTPUT_KINDS'], for: 'app mode, typing mode, site preset and strength names derived from the core\'s labels; "did you mean"; every configuration setting\'s key, label, accepted values, parsing and wording; what the keys of tep\'s output section accept, which the package checks the same way when it reads a tep.yml and leaves the section out' },
+  { module: 'config/fields', names: ['APP_MODE_NAMES', 'MODE_NAMES', 'SITE_NAMES', 'lookup', 'closest', 'slugOf', 'FIELDS', 'parseValue', 'formatValue', 'describeValue', 'keyPath', 'OUTPUT_KINDS'], data: { slugOf: 'shared.presets' }, for: 'app mode, typing mode, site preset and strength names derived from the core\'s labels; "did you mean"; every configuration setting\'s key, label, accepted values, parsing and wording; what the keys of tep\'s output section accept, which the package checks the same way when it reads a tep.yml and leaves the section out' },
   { module: 'config/json', names: ['emptyModel', 'CONFIG_VERSION', 'MAX_CONFIG_BYTES', 'configToText', 'sectionLines'], for: 'a configuration\'s contents in the engine\'s terms, the format\'s version and the size past which text is not read; writing a configuration as YAML text, the comments in the front end\'s words' },
   { module: 'config/check', names: ['checkConfig'], for: 'a configuration as plain data checked with a strict zod schema and the field table: its model, or every problem at its key path; tep passes its output fields to be checked the same way' },
   { module: 'config/yaml', names: ['configFromYaml'], for: 'reading YAML text: anchors, aliases and tags refused, then checkConfig, each problem given its line; a problem whose wording would name tep (an empty file, a newer version, an anchor, an alias) comes with a code for tep to word' },

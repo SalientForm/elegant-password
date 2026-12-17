@@ -22,10 +22,20 @@ export interface Choice<T> {
   hint: string;
 }
 
+/**
+ * A choice with a stable name: `id` is how a configuration names it, never
+ * made from its label, so a label in another language renames nothing;
+ * `aliases` are other names it is also taken by.
+ */
+export interface NamedChoice<T> extends Choice<T> {
+  id: string;
+  aliases: readonly string[];
+}
+
 export type AppMode = 'sentences';
 
-export const APP_MODES: readonly { id: AppMode; label: string; hint: string }[] = [
-  { id: 'sentences', label: 'Sentences', hint: 'A password made from a sentence: one drawn for you, or your own.' },
+export const APP_MODES: readonly { id: AppMode; aliases: readonly string[]; label: string; hint: string }[] = [
+  { id: 'sentences', aliases: [], label: 'Sentences', hint: 'A password made from a sentence: one drawn for you, or your own.' },
 ];
 
 export const DEFAULT_APP_MODE: AppMode = 'sentences';
@@ -40,19 +50,19 @@ const percent = (share: number) => `${Math.round(share * 100)}%`;
  */
 const COMFORT_SHARE = bundled().shared.presets.comfortShares;
 
-export const COMFORT_CHOICES: readonly Choice<Comfort>[] = [
-  { value: 'strict', label: 'Strict', hint: `Only the easiest ${percent(COMFORT_SHARE.strict)} of words. Smoothest to type, a little longer.` },
-  { value: 'balanced', label: 'Balanced', hint: `Drops the ${percent(1 - COMFORT_SHARE.balanced)} of words with the most awkward reaches.` },
-  { value: 'relaxed', label: 'Relaxed', hint: 'Every word. Shortest for a given strength.' },
+export const COMFORT_CHOICES: readonly NamedChoice<Comfort>[] = [
+  { id: 'strict', aliases: [], value: 'strict', label: 'Strict', hint: `Only the easiest ${percent(COMFORT_SHARE.strict)} of words. Smoothest to type, a little longer.` },
+  { id: 'balanced', aliases: [], value: 'balanced', label: 'Balanced', hint: `Drops the ${percent(1 - COMFORT_SHARE.balanced)} of words with the most awkward reaches.` },
+  { id: 'relaxed', aliases: [], value: 'relaxed', label: 'Relaxed', hint: 'Every word. Shortest for a given strength.' },
 ];
 
 export const comfortLabel = (comfort: Comfort) => COMFORT_CHOICES.find((c) => c.value === comfort)!.label;
 
 /** The separators that are not a symbol: Auto, a space, or none. */
-export const SEPARATOR_KINDS: readonly Choice<string>[] = [
-  { value: 'auto', label: 'Auto', hint: 'A symbol drawn at random for each password from those the site allows that are comfortable to type (never @ ! |, which read as letters), else a space, else none' },
-  { value: ' ', label: 'Space', hint: 'A space, typed with the thumb' },
-  { value: '', label: 'None', hint: 'The words run together' },
+export const SEPARATOR_KINDS: readonly NamedChoice<string>[] = [
+  { id: 'auto', aliases: [], value: 'auto', label: 'Auto', hint: 'A symbol drawn at random for each password from those the site allows that are comfortable to type (never @ ! |, which read as letters), else a space, else none' },
+  { id: 'space', aliases: [], value: ' ', label: 'Space', hint: 'A space, typed with the thumb' },
+  { id: 'none', aliases: [], value: '', label: 'None', hint: 'The words run together' },
 ];
 
 /** True when the separator is one symbol rather than Auto, Space or None. */
@@ -65,7 +75,7 @@ export interface SeparatorChoice extends Choice<string> {
 
 /** Every separator these rules could take: Auto, Space, None, then each allowed keyboard symbol, each with why it cannot be used, if it cannot. */
 export function separatorChoices(req: Pick<Requirements, 'allowSpaces' | 'allowedSymbols'>): SeparatorChoice[] {
-  const kinds = SEPARATOR_KINDS.map((c) => ({ ...c, problem: separatorProblem(c.value, req) }));
+  const kinds = SEPARATOR_KINDS.map(({ value, label, hint }) => ({ value, label, hint, problem: separatorProblem(value, req) }));
   const symbols = allowedSymbolSet(req).map((c) => ({ value: c, label: `"${c}"`, hint: `Words are joined with "${c}"`, problem: separatorProblem(c, req) }));
   return [...kinds, ...symbols];
 }
@@ -103,22 +113,22 @@ export function separatorNote(req: Requirements): SeparatorNote {
 }
 
 /** The orders suggestions can be shown in, with the toggle's words. */
-export const SORT_CHOICES: readonly Choice<SortOrder>[] = [
-  { value: 'memorability', label: 'Memorability', hint: 'Most memorable first' },
-  { value: 'difficulty', label: 'Difficulty', hint: 'Easiest to type first' },
-  { value: 'strength', label: 'Strength', hint: 'Strongest first' },
+export const SORT_CHOICES: readonly NamedChoice<SortOrder>[] = [
+  { id: 'memorability', aliases: [], value: 'memorability', label: 'Memorability', hint: 'Most memorable first' },
+  { id: 'difficulty', aliases: [], value: 'difficulty', label: 'Difficulty', hint: 'Easiest to type first' },
+  { id: 'strength', aliases: [], value: 'strength', label: 'Strength', hint: 'Strongest first' },
 ];
 
 /** How fitting shrinks a sentence's long words. */
-export const SHRINK_CHOICES: readonly Choice<ShrinkStyle>[] = [
-  { value: 'none', label: 'Keep', hint: 'Words stay whole unless the target length needs them shorter.' },
-  { value: 'vowels', label: 'Drop vowels', hint: 'sweets → swts, jupiter → jptr' },
-  { value: 'ends', label: 'First + last', hint: 'Two letters, first and last consonant: jupiter → jr, piece → pc' },
+export const SHRINK_CHOICES: readonly NamedChoice<ShrinkStyle>[] = [
+  { id: 'none', aliases: ['keep'], value: 'none', label: 'Keep', hint: 'Words stay whole unless the target length needs them shorter.' },
+  { id: 'vowels', aliases: [], value: 'vowels', label: 'Drop vowels', hint: 'sweets → swts, jupiter → jptr' },
+  { id: 'ends', aliases: [], value: 'ends', label: 'First + last', hint: 'Two letters, first and last consonant: jupiter → jr, piece → pc' },
 ];
 
 /** The tag that ends a sentence's padding. */
-export const LENGTH_TAG_CHOICES: readonly Choice<LengthTag>[] = [
-  { value: 'total', label: '%total: the whole length (%50 = 50 characters in all)', hint: 'The tag says the whole length.' },
-  { value: 'factor', label: '@factor: a number that divides the length before it (@3)', hint: 'The tag gives a number that divides the length before it.' },
-  { value: 'none', label: 'None', hint: 'Padding goes untagged.' },
+export const LENGTH_TAG_CHOICES: readonly NamedChoice<LengthTag>[] = [
+  { id: 'total', aliases: [], value: 'total', label: '%total: the whole length (%50 = 50 characters in all)', hint: 'The tag says the whole length.' },
+  { id: 'factor', aliases: [], value: 'factor', label: '@factor: a number that divides the length before it (@3)', hint: 'The tag gives a number that divides the length before it.' },
+  { id: 'none', aliases: [], value: 'none', label: 'None', hint: 'Padding goes untagged.' },
 ];

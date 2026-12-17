@@ -1,9 +1,46 @@
 import { describe, expect, it } from 'vitest';
+import { APP_MODES, COMFORT_CHOICES, LENGTH_TAG_CHOICES, SEPARATOR_KINDS, SHRINK_CHOICES, SORT_CHOICES } from '../choices';
+import { TYPING_MODES } from '../difficulty';
+import { STRENGTH_PRESETS } from '../generate';
 import { SITE_PRESETS } from '../sitePresets';
-import { closest, distance, lookup, MODE_NAMES, modeName, SITE_NAMES, siteName, slugOf } from './fields';
+import { closest, distance, lookup, MODE_NAMES, modeName, SITE_NAMES, siteName, STRENGTH_INPUTS } from './fields';
+
+/** How names were made from labels before every preset and choice had an id (the old slugOf): "Short max (16)" -> "short-max-16". */
+const slugOf = (label: string) =>
+  label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+describe('stable ids', () => {
+  // Configurations written before the ids existed named these by their labels' slugs (or by the engine's values):
+  // each id is that name, so every one still reads, whatever a label becomes.
+  it('name every strength preset and site preset by the slug of its label, as before', () => {
+    expect(STRENGTH_PRESETS.map((p) => p.id)).toEqual(STRENGTH_PRESETS.map((p) => slugOf(p.label)));
+    expect(STRENGTH_PRESETS.map((p) => p.id)).toEqual(['minimal', 'everyday', 'strong', 'very-strong', 'master-password']);
+    expect(SITE_PRESETS.map((p) => p.id)).toEqual(SITE_PRESETS.map((p) => slugOf(p.label)));
+  });
+
+  it('keep "master" for the strongest preset, its name\'s first word, and take nothing else', () => {
+    expect(STRENGTH_PRESETS.flatMap((p) => p.aliases)).toEqual(['master']);
+    expect(STRENGTH_INPUTS).toEqual(['minimal', 'everyday', 'strong', 'very-strong', 'master-password', 'master']);
+  });
+
+  it('name the typing modes and app modes by their ids, with the label\'s slug where it differs (minimal-quick)', () => {
+    expect(TYPING_MODES.map((m) => [m.id, ...m.aliases])).toEqual(TYPING_MODES.map((m) => (slugOf(m.label) === m.id ? [m.id] : [m.id, slugOf(m.label)])));
+    expect(APP_MODES.map((m) => [m.id, ...m.aliases])).toEqual([['sentences']]);
+  });
+
+  it('name the separators by their labels\' slugs, and every other choice by its value, with keep for the shrink style that keeps words', () => {
+    expect(SEPARATOR_KINDS.map((c) => c.id)).toEqual(SEPARATOR_KINDS.map((c) => slugOf(c.label)));
+    for (const choices of [COMFORT_CHOICES, SORT_CHOICES, SHRINK_CHOICES, LENGTH_TAG_CHOICES]) expect(choices.map((c) => c.id)).toEqual(choices.map((c) => c.value));
+    expect([...COMFORT_CHOICES, ...SORT_CHOICES, ...SHRINK_CHOICES, ...LENGTH_TAG_CHOICES, ...SEPARATOR_KINDS].flatMap((c) => c.aliases)).toEqual(['keep']);
+    expect(SHRINK_CHOICES.find((c) => c.aliases.includes('keep'))!.aliases).toEqual([slugOf('Keep')]);
+  });
+});
 
 describe('names', () => {
-  it('derives the site preset names from their labels, as the spec lists them', () => {
+  it('names the site presets by their ids, as the spec lists them', () => {
     expect(SITE_NAMES.map((s) => s.name)).toEqual(['typical-site', 'no-spaces', 'no-symbols', 'short-max-16', '8-20-few-symbols', 'nist-passphrase']);
     expect(SITE_NAMES.map((s) => s.value)).toEqual(SITE_PRESETS);
     expect(siteName(SITE_PRESETS[3]!)).toBe('short-max-16');
@@ -19,11 +56,6 @@ describe('names', () => {
       const all = names.flatMap((n) => [n.name, ...n.aliases]);
       expect(new Set(all).size).toBe(all.length);
     }
-  });
-
-  it('slugs labels to lowercase words joined by hyphens', () => {
-    expect(slugOf('Short max (16)')).toBe('short-max-16');
-    expect(slugOf('  Very strong!! ')).toBe('very-strong');
   });
 
   it('looks up names and aliases, case and spaces aside', () => {

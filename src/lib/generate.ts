@@ -20,12 +20,13 @@ import { allowedSymbolSet, countUpper, isSymbol, MAX_LENGTH, MUST_CONTAIN, Requi
 // The requirements, their rule checks and the checks every password must pass live in validation.ts; re-exported so callers keep one import for requirements.
 export * from './validation';
 
-export const STRENGTH_PRESETS: readonly { label: string; bits: number; hint: string }[] = [
-  { label: 'Minimal', bits: 4, hint: "Just the site's rules: for Minimal-quick typing or a throwaway account" },
-  { label: 'Everyday', bits: 40, hint: 'Accounts with login rate limits' },
-  { label: 'Strong', bits: 50, hint: 'Email, banking, most important accounts' },
-  { label: 'Very strong', bits: 60, hint: 'Accounts worth a dedicated offline attack' },
-  { label: 'Master password', bits: 72, hint: 'Password manager or disk encryption' },
+/** A strength preset: `id` is its name in a configuration (`options.strength`), `aliases` its other names. */
+export const STRENGTH_PRESETS: readonly { id: string; aliases: readonly string[]; label: string; bits: number; hint: string }[] = [
+  { id: 'minimal', aliases: [], label: 'Minimal', bits: 4, hint: "Just the site's rules: for Minimal-quick typing or a throwaway account" },
+  { id: 'everyday', aliases: [], label: 'Everyday', bits: 40, hint: 'Accounts with login rate limits' },
+  { id: 'strong', aliases: [], label: 'Strong', bits: 50, hint: 'Email, banking, most important accounts' },
+  { id: 'very-strong', aliases: [], label: 'Very strong', bits: 60, hint: 'Accounts worth a dedicated offline attack' },
+  { id: 'master-password', aliases: ['master'], label: 'Master password', bits: 72, hint: 'Password manager or disk encryption' },
 ];
 
 export interface Plan {

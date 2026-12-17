@@ -18,7 +18,7 @@
 
 import { APP_MODES as APP_MODE_LIST, SEPARATOR_KINDS } from './choices';
 import { checkConfig } from './config/check';
-import { APP_MODE_NAMES, fieldsIn, FIELDS as CONFIG_FIELDS, formatValue, keyPath, lookup, MODE_NAMES, OUTPUT_KINDS, reqField, SEPARATOR_NAMES, SITE_NAMES, slugOf, STRENGTH_NAMES, type ConfigField } from './config/fields';
+import { APP_MODE_NAMES, fieldsIn, FIELDS as CONFIG_FIELDS, formatValue, keyPath, lookup, MODE_NAMES, OUTPUT_KINDS, reqField, SEPARATOR_NAMES, SITE_NAMES, STRENGTH_NAMES, type ConfigField } from './config/fields';
 import { CONFIG_VERSION, configToJson, configToText, type Config, type ConfigValue } from './config/json';
 import { changedOptions, configLayer, emptyLayer, layerSettings, unusedNote } from './config/resolve';
 import { configFromYaml as readYaml } from './config/yaml';
@@ -93,7 +93,7 @@ export interface StrengthPresetChoice {
 }
 
 export const STRENGTH_PRESETS: readonly StrengthPresetChoice[] = frozen(
-  STRENGTH_PRESET_LIST.map((p) => ({ name: slugOf(p.label), label: p.label, bits: p.bits, hint: p.hint })),
+  STRENGTH_PRESET_LIST.map((p) => ({ name: p.id, label: p.label, bits: p.bits, hint: p.hint })),
 );
 
 /** One value a setting may take from a list: its name in a configuration, its label, and a sentence about it. */
@@ -148,7 +148,7 @@ function fieldOf(f: ConfigField): Field {
         : k.type === 'separator'
           ? { kind: 'separator', choices: SEPARATOR_NAMES.map((s) => ({ value: s.name, label: SEPARATOR_KINDS.find((c) => c.value === s.value)!.label, hint: SEPARATOR_KINDS.find((c) => c.value === s.value)!.hint })) }
           : k.type === 'strength'
-            ? { kind: 'strength', ...range(0, MAX_TARGET_BITS), choices: STRENGTH_NAMES.map((s) => ({ value: s.name, label: s.label, hint: STRENGTH_PRESET_LIST.find((p) => p.label === s.label)!.hint })) }
+            ? { kind: 'strength', ...range(0, MAX_TARGET_BITS), choices: STRENGTH_NAMES.map((s) => ({ value: s.name, label: s.label, hint: STRENGTH_PRESET_LIST.find((p) => p.id === s.name)!.hint })) }
             : k.type === 'target-length'
               ? { kind: 'target-length', ...range(TARGET_LENGTH_RANGE.min, TARGET_LENGTH_RANGE.max), choices: [{ value: 'none', label: 'None', hint: 'Toward the maximum length' }] }
               : { kind: k.type };

@@ -4441,11 +4441,31 @@
     "titles": [
       {
         "kind": "group",
+        "title": "stable ids"
+      },
+      {
+        "kind": "test",
+        "title": "name every strength preset and site preset by the slug of its label, as before"
+      },
+      {
+        "kind": "test",
+        "title": "keep \"master\" for the strongest preset, its name's first word, and take nothing else"
+      },
+      {
+        "kind": "test",
+        "title": "name the typing modes and app modes by their ids, with the label's slug where it differs (minimal-quick)"
+      },
+      {
+        "kind": "test",
+        "title": "name the separators by their labels' slugs, and every other choice by its value, with keep for the shrink style that keeps words"
+      },
+      {
+        "kind": "group",
         "title": "names"
       },
       {
         "kind": "test",
-        "title": "derives the site preset names from their labels, as the spec lists them"
+        "title": "names the site presets by their ids, as the spec lists them"
       },
       {
         "kind": "test",
@@ -4454,10 +4474,6 @@
       {
         "kind": "test",
         "title": "never gives two things one name"
-      },
-      {
-        "kind": "test",
-        "title": "slugs labels to lowercase words joined by hyphens"
       },
       {
         "kind": "test",

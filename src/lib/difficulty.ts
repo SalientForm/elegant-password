@@ -45,20 +45,24 @@ const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 export type TypingMode = 'two-finger' | 'ten-finger' | 'one-handed' | 'quick';
 
-export const TYPING_MODES: readonly { id: TypingMode; label: string; hint: string }[] = [
+/** The typing modes: `id` is a mode's name in a configuration, `aliases` its other names ("minimal-quick", its label's). */
+export const TYPING_MODES: readonly { id: TypingMode; aliases: readonly string[]; label: string; hint: string }[] = [
   {
     id: 'two-finger',
+    aliases: [],
     label: 'Two-finger',
     hint: 'One finger of each hand looks for every key: length, travel and symbols count most; rolls and same-finger moves no longer matter.',
   },
-  { id: 'ten-finger', label: 'Ten-finger', hint: 'Touch typing, both hands on the home row: the standard rubric.' },
+  { id: 'ten-finger', aliases: [], label: 'Ten-finger', hint: 'Touch typing, both hands on the home row: the standard rubric.' },
   {
     id: 'one-handed',
+    aliases: [],
     label: 'One-handed',
     hint: `One hand on the keyboard. That hand holds Shift too, so each capital or symbol counts, and one more than ${BUNDLED_SHIFT_REACH} keys from either Shift key counts most.`,
   },
   {
     id: 'quick',
+    aliases: ['minimal-quick'],
     label: 'Minimal-quick',
     hint: 'As fast as possible: rolls along a row and staying on it (“dadsad”, “you;poop”) count most, and every row jump costs.',
   },
