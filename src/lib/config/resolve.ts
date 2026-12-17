@@ -15,7 +15,8 @@ import { DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../swaps';
 import { changedFromProfile, modeLabel, profileValues, PROFILE_KEYS, unusedIn } from '../modeProfiles';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../ruleText';
 import { RULE_KEYS, type SitePreset } from '../sitePresets';
-import { lowerFirst } from '../text';
+import { plain } from '../messages';
+import { asClause } from '../text';
 import { describeValue, fieldsIn, reqField, siteNames, siteName, type ConfigField, type FieldGroup } from './fields';
 import type { ConfigModel } from './json';
 
@@ -72,7 +73,7 @@ export interface UnusedOption<S> {
 
 /** What is worth saying of an unused option set by hand, after `where` it was set: a key, a flag, a file's line. */
 export const unusedNote = (where: string, u: UnusedOption<unknown>, typingMode: TypingMode) =>
-  `${where} sets ${u.field.label} to ${describeValue(u.field, u.value)}, which ${modeLabel(typingMode)} typing has no use for (${lowerFirst(u.reason.replace(/\.$/, ''))}). It still shapes the passwords as set.`;
+  plain('config.unusedNote', { where, label: u.field.label, value: describeValue(u.field, u.value), mode: modeLabel(typingMode), reason: asClause(u.reason) });
 
 export interface Layered<S> {
   ok: true;

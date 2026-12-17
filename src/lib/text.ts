@@ -113,6 +113,15 @@ export const capitalise = (text: string) => text.charAt(0).toLocaleUpperCase(cat
 /** The text with its first character in lower case, in the language's locale: a sentence carried into another. */
 export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase(catalog().language.language.locale) + text.slice(1);
 
+/** A sentence without the mark that ends it (language.json's fullStop), to be carried on: "Done." -> "Done". */
+export function withoutFullStop(sentence: string): string {
+  const { fullStop } = catalog().language.language;
+  return sentence.endsWith(fullStop) ? sentence.slice(0, -fullStop.length) : sentence;
+}
+
+/** A sentence carried into another as a clause: its first letter lowered and its full stop left out. */
+export const asClause = (sentence: string): string => lowerFirst(withoutFullStop(sentence));
+
 /** Items each joined to the next by "and": "a and b and c" (the language's core.text.and). */
 export const andEach = (items: readonly string[]): string => (items.length ? items.reduceRight((rest, first) => plain('core.text.and', { first, rest })) : '');
 

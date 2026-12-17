@@ -12,7 +12,7 @@ describe('help and examples', () => {
     expect(named.length).toBeGreaterThanOrEqual(5);
     for (const [, what, name] of named) {
       const names = what === 'app-mode' ? appModeNames() : what === 'typing-mode' ? modeNames() : siteNames();
-      const found = lookup(what!, names as ReturnType<typeof siteNames>, name!).ok;
+      const found = lookup(what === 'app-mode' ? 'appMode' : what === 'typing-mode' ? 'typingMode' : 'sitePreset', names as ReturnType<typeof siteNames>, name!).ok;
       expect(found, `${what} ${name}`).toBe(true);
     }
   });

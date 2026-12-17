@@ -9,7 +9,7 @@
 
 import * as nodeFs from 'node:fs';
 import { basename, dirname, join, resolve as resolvePath } from 'node:path';
-import { CONFIG_VERSION, VERSIONS_READ } from '../lib/config/json';
+import { CONFIG_VERSION, versionsRead } from '../lib/config/json';
 import { configLayer } from '../lib/config/resolve';
 import { configFromYaml, type YamlProblem } from '../lib/config/yaml';
 import { plural } from '../lib/text';
@@ -58,7 +58,7 @@ export function parseConfig(text: string, file: string): LoadedConfig {
 function worded(p: YamlProblem): string {
   switch (p.code) {
     case 'newer-version':
-      return `version ${p.version} was written by a newer tep; this one reads ${VERSIONS_READ}. Upgrade tep, or run tep config to write a version ${CONFIG_VERSION} file.`;
+      return `version ${p.version} was written by a newer tep; this one reads ${versionsRead()}. Upgrade tep, or run tep config to write a version ${CONFIG_VERSION} file.`;
     case 'anchor':
       return `"&${p.name}" is a YAML anchor, and anchors are not supported in a tep config. Take it out.${p.hint ? ` ${p.hint}` : ''}`;
     case 'alias':

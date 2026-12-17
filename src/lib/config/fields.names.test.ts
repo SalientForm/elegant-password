@@ -59,17 +59,17 @@ describe('names', () => {
   });
 
   it('looks up names and aliases, case and spaces aside', () => {
-    expect(lookup('typing mode', modeNames(), ' Minimal-Quick ')).toEqual({ ok: true, value: 'quick', name: 'quick' });
-    expect(lookup('site preset', siteNames(), 'no-spaces')).toMatchObject({ ok: true, name: 'no-spaces' });
+    expect(lookup('typingMode', modeNames(), ' Minimal-Quick ')).toEqual({ ok: true, value: 'quick', name: 'quick' });
+    expect(lookup('sitePreset', siteNames(), 'no-spaces')).toMatchObject({ ok: true, name: 'no-spaces' });
   });
 
   it('refuses an unknown name with every name there is and the likeliest one meant', () => {
-    const r = lookup('typing mode', modeNames(), 'two-fingers');
+    const r = lookup('typingMode', modeNames(), 'two-fingers');
     expect(r).toEqual({
       ok: false,
       error: '"two-fingers" is not a typing mode. The typing modes are: two-finger, ten-finger, one-handed, quick (or minimal-quick). Did you mean two-finger?',
     });
-    expect(lookup('site preset', siteNames(), 'zzz')).toMatchObject({ ok: false, error: expect.not.stringContaining('Did you mean') });
+    expect(lookup('sitePreset', siteNames(), 'zzz')).toMatchObject({ ok: false, error: expect.not.stringContaining('Did you mean') });
   });
 
   it('finds the closest candidate within a third of its length, or by a unique prefix', () => {
@@ -86,7 +86,7 @@ describe('names', () => {
     const long = 'x'.repeat(200_000);
     const started = performance.now();
     expect(closest(long, ['two-finger', 'ten-finger', 'one-handed', 'quick'])).toBeUndefined();
-    expect(lookup('typing mode', modeNames(), long)).toMatchObject({ ok: false, error: expect.not.stringContaining('Did you mean') });
+    expect(lookup('typingMode', modeNames(), long)).toMatchObject({ ok: false, error: expect.not.stringContaining('Did you mean') });
     expect(performance.now() - started).toBeLessThan(250);
     // Up to twice the longest candidate the edits are still counted: one letter too many is still a slip.
     expect(closest('minimal-quickk', ['quick', 'minimal-quick'])).toBe('minimal-quick');

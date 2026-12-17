@@ -357,9 +357,9 @@ describe('a catalogue that fails its check', () => {
 
   it('names a message that is not written in the message format, a message file it does not know, and a missing one', () => {
     const messages = BUNDLED_PARTS.language.files.messages as { core: Record<string, string> };
-    const e = failure(withFile('language', 'messages', { ...messages, core: { ...messages.core, 'test.open': 'Hello {name', 'test.tag': '<em>x' }, cli: {} }));
+    const e = failure(withFile('language', 'messages', { ...messages, core: { ...messages.core, 'test.open': 'Hello {name', 'test.tag': '<em>x' }, recipes: {} }));
     expect(e.problems).toEqual([
-      { file: 'languages/en/messages/cli.json', path: '', message: 'a message file the catalogue does not know' },
+      { file: 'languages/en/messages/recipes.json', path: '', message: 'a message file the catalogue does not know' },
     ]);
     expect(failure(withFile('language', 'messages', { ...messages, core: { ...messages.core, 'test.open': 'Hello {name', 'test.tag': '<em>x', 'Bad key': 'x' } })).problems).toEqual([
       { file: 'languages/en/messages/core.json', path: 'Bad key', message: 'a message key: words joined by dots, such as validation.tooLong' },
@@ -368,7 +368,8 @@ describe('a catalogue that fails its check', () => {
       { file: 'languages/en/messages/core.json', path: 'test.open', message: 'expected , or } after {name (at character 12)' },
       { file: 'languages/en/messages/core.json', path: 'test.tag', message: '<em> is not closed (at character 1)' },
     ]);
-    expect(failure(withFile('language', 'messages', {})).problems).toEqual([{ file: 'languages/en/messages/core.json', path: '', message: 'the file is missing' }]);
+    expect(failure(withFile('language', 'messages', { ...messages, cli: undefined })).problems).toEqual([{ file: 'languages/en/messages/cli.json', path: '', message: 'the file is missing' }]);
+    expect(failure(withFile('language', 'messages', {})).problems.map((p) => p.file)).toEqual(['core', 'config', 'cli'].map((f) => `languages/en/messages/${f}.json`));
   });
 
   it('names a message id the data names that is not a message, or a message that takes values the code does not fill in', () => {

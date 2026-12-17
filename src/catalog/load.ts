@@ -7,6 +7,8 @@
 import commonPasswords from './languages/en/common-passwords.json';
 import grammar from './languages/en/grammar.json';
 import language from './languages/en/language.json';
+import cliMessages from './languages/en/messages/cli.json';
+import configMessages from './languages/en/messages/config.json';
 import coreMessages from './languages/en/messages/core.json';
 import ruleText from './languages/en/rule-text.json';
 import words from './languages/en/words.json';
@@ -637,7 +639,7 @@ export function loadCatalog(parts: CatalogParts): Catalog {
 export const BUNDLED_PARTS: CatalogParts = {
   shared: { folder: 'shared', files: { limits, presets, scoring, measures } },
   layout: { folder: 'layouts/us-qwerty', files: { layout, typing } },
-  language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords, ruleText, messages: { core: coreMessages } } },
+  language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords, ruleText, messages: { core: coreMessages, config: configMessages, cli: cliMessages } } },
 };
 
 let built: Catalog | undefined;

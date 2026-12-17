@@ -60,5 +60,6 @@
   ],
   "memorableDigitSets": ["2468", "8642", "13579", "97531", "1357", "7531"],
   "list": { "separator": ", ", "and": " and ", "or": " or " },
-  "indefiniteArticle": { "other": "a", "beforeVowel": "an", "vowels": "aeiou" }
+  "indefiniteArticle": { "other": "a", "beforeVowel": "an", "vowels": "aeiou" },
+  "fullStop": "."
 }

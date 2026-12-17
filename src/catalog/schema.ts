@@ -526,6 +526,8 @@ export const languageFileSchema = z.strictObject({
    * when it starts with one of `vowels`, else `other` ("a").
    */
   indefiniteArticle: z.strictObject({ other: word, beforeVowel: word, vowels: letters }),
+  /** The mark that ends a sentence ("."): a sentence carried into another as a clause leaves it out. */
+  fullStop: z.string().min(1),
 });
 
 /** The word lists of words.json, by their key. */
@@ -764,8 +766,12 @@ const messageKey = z.string().regex(/^[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9-]+)*$/, '
  */
 export const messagesFileSchema = z.record(messageKey, z.string());
 
-/** The message files of a language: core.json, the core's (src/lib). */
-export const MESSAGE_FILES = ['core'] as const;
+/**
+ * The message files of a language: core.json, the core's (src/lib);
+ * config.json, a configuration's (src/lib/config); cli.json, tep's
+ * (src/cli).
+ */
+export const MESSAGE_FILES = ['core', 'config', 'cli'] as const;
 
 /** A language. */
 export const languageSchema = z.strictObject({

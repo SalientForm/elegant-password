@@ -46,6 +46,7 @@ export {
   type ConfigField,
   type FieldKind,
   type Named,
+  type NamedKind,
 } from '../lib/config/fields';
 
 /** Where a setting lives in a config file: the core's sections and tep's output. */

@@ -14,6 +14,7 @@
 import { defaultAppMode, type AppMode } from '../choices';
 import { defaultTypingMode, type TypingMode } from '../difficulty';
 import type { MappingSettings } from '../swaps';
+import { plain } from '../messages';
 import { modeLabel } from '../modeProfiles';
 import { appModeNames, appModeName, fieldsIn, formatValue, modeNames, modeName, siteNames, type FieldGroup, type FieldOf } from './fields';
 
@@ -24,7 +25,7 @@ export const CONFIG_VERSION = 2;
 /** The versions a configuration may state, oldest first. */
 export const READ_VERSIONS: readonly number[] = [1, 2];
 /** The versions read, as a message says them: "versions 1 and 2". */
-export const VERSIONS_READ = READ_VERSIONS.length === 1 ? `version ${READ_VERSIONS[0]}` : `versions ${READ_VERSIONS.slice(0, -1).join(', ')} and ${READ_VERSIONS.at(-1)}`;
+export const versionsRead = () => plain('config.versionsRead', { n: READ_VERSIONS.length, versions: READ_VERSIONS.map(String) });
 
 /** A configuration's contents in the engine's terms. Only what it states. */
 export interface ConfigModel {
@@ -101,12 +102,9 @@ export interface TextWording {
   afterOptions?: readonly string[];
 }
 
-/** The comment on the sentence section: its keys fit every sentence, drawn or the user's own. */
-const SENTENCE_NOTE = 'how every sentence is fitted to the rules';
-
 export const DEFAULT_WORDING: TextWording = {
   header: [],
-  presetNote: (label) => `the ${label} options as Elegant Passwords sets them, now and as they change`,
+  presetNote: (label) => plain('config.yaml.presetNote', { mode: label }),
 };
 
 /**
@@ -131,18 +129,19 @@ export function configToText(model: ConfigModel, wording: TextWording = DEFAULT_
 
   if (model.site) {
     const preset = siteNames().find((s) => s.name === model.site)!.value;
-    out.push(`${pad(`site: ${scalar(model.site)}`)}# ${preset.note}${Object.keys(model.rules).length ? '; rules below replace its values' : ''}`);
+    out.push(`${pad(`site: ${scalar(model.site)}`)}# ${Object.keys(model.rules).length ? plain('config.yaml.siteReplaced', { note: preset.note }) : preset.note}`);
   }
-  out.push(...sectionLines('rules', fieldsIn('rules'), model.rules, model.site ? undefined : 'the site\'s rules'));
+  out.push(...sectionLines('rules', fieldsIn('rules'), model.rules, model.site ? undefined : plain('config.yaml.rules')));
 
   if (model.options === 'preset') {
     out.push('', `${pad('options: preset')}# ${wording.presetNote(modeLabel(mode))}`);
   } else {
-    out.push('', ...sectionLines('options', fieldsIn('options'), model.options, `set one by one; the ${modeLabel(mode)} preset fills in any left out`));
+    out.push('', ...sectionLines('options', fieldsIn('options'), model.options, plain('config.yaml.options', { mode: modeLabel(mode) })));
   }
   out.push(...(wording.afterOptions ?? []));
   if (Object.keys(model.sentence).length) {
-    out.push('', ...sectionLines('sentence', fieldsIn('sentence'), model.sentence, SENTENCE_NOTE));
+    // Its keys fit every sentence, drawn or the user's own.
+    out.push('', ...sectionLines('sentence', fieldsIn('sentence'), model.sentence, plain('config.yaml.sentence')));
   }
   if (model.swaps && (model.swaps.disabled.length || model.swaps.custom.length)) {
     out.push('', 'swaps:');

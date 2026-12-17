@@ -391,7 +391,7 @@ export function scorePassword(password: string, hint: string, typingMode?: strin
   const { maxLength } = limits();
   if (password.length > maxLength) throw new RangeError(`The password is ${password.length} characters; ${maxLength} is the most this tool scores.`);
   if (hint?.length > maxMadeHintLength()) throw new RangeError(`The hint is ${hint.length} characters; ${maxMadeHintLength()} is the most this tool takes.`);
-  const found = typingMode === undefined ? undefined : lookup('typing mode', modeNames(), typingMode);
+  const found = typingMode === undefined ? undefined : lookup('typingMode', modeNames(), typingMode);
   if (found && !found.ok) throw new RangeError(found.error);
   return scoreReadings(passwordScores(password, hint, found?.value ?? defaultTypingMode()));
 }

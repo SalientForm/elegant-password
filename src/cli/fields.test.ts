@@ -57,7 +57,7 @@ describe('parseValue', () => {
 
   it('a choice, with the likeliest one meant', () => {
     expect(ok('comfort', 'strict')).toEqual({ ok: true, value: 'strict' });
-    expect(ok('comfort', 'balansed')).toEqual({ ok: false, error: 'must be one of strict, balanced, relaxed; found "balansed". Did you mean balanced?' });
+    expect(ok('comfort', 'balansed')).toEqual({ ok: false, error: 'must be one of strict, balanced, relaxed; found "balansed". Did you mean balanced?', asked: true });
     expect(ok('sort', 'random')).toEqual({ ok: false, error: 'must be one of memorability, difficulty, strength; found "random"' });
     expect(ok('length-tag', 'factor')).toEqual({ ok: true, value: 'factor' });
     expect(ok('shrink', 'ends')).toEqual({ ok: true, value: 'ends' });
@@ -79,7 +79,7 @@ describe('parseValue', () => {
     expect(ok('separator', 'space')).toEqual({ ok: true, value: ' ' });
     expect(ok('separator', 'none')).toEqual({ ok: true, value: '' });
     expect(ok('separator', ';')).toEqual({ ok: true, value: ';' });
-    expect(ok('separator', 'spcae')).toEqual({ ok: false, error: 'must be auto, space, none, or one symbol such as ";"; found "spcae". Did you mean space?' });
+    expect(ok('separator', 'spcae')).toEqual({ ok: false, error: 'must be auto, space, none, or one symbol such as ";"; found "spcae". Did you mean space?', asked: true });
     expect(ok('separator', ';;')).toEqual({ ok: false, error: 'must be auto, space, none, or one symbol such as ";"; found ";;"' });
     expect(ok('separator', 'x')).toEqual({ ok: false, error: 'must be auto, space, none, or one symbol; the letter "x" is not a symbol; letters and digits are always allowed, so list only symbols' });
     expect(ok('separator', ' ')).toEqual({ ok: false, error: 'must be auto, space, none, or one symbol; a space is not a symbol; spaces are allowed with --spaces (spaces: true)' });
@@ -92,7 +92,7 @@ describe('parseValue', () => {
     expect(ok('strength', '45')).toEqual({ ok: true, value: 45 });
     expect(ok('strength', 45.5)).toEqual({ ok: true, value: 45.5 });
     expect(ok('strength', '300')).toEqual({ ok: false, error: 'must be from 0 to 256 bits; found 300' });
-    expect(ok('strength', 'strng')).toEqual({ ok: false, error: 'must be minimal, everyday, strong, very-strong, master-password, or a number of bits from 0 to 256; found "strng". Did you mean strong?' });
+    expect(ok('strength', 'strng')).toEqual({ ok: false, error: 'must be minimal, everyday, strong, very-strong, master-password, or a number of bits from 0 to 256; found "strng". Did you mean strong?', asked: true });
     expect(ok('strength', true)).toMatchObject({ ok: false });
   });
 

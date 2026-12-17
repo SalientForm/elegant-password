@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util';
 import { catalog, derived } from '../lib/catalog';
 import { defaultSitePreset } from '../lib/sitePresets';
 import { punctuated, usageError } from './errors';
-import { cliFields, fieldNamed, lookup, meant, META_FLAGS, modeNames, parseValue, SHORT_SETTINGS as SHORT, siteNames, siteName, type Named } from './fields';
+import { cliFields, fieldNamed, lookup, meant, META_FLAGS, modeNames, parseValue, SHORT_SETTINGS as SHORT, siteNames, siteName, type Named, type NamedKind } from './fields';
 import { FORMATS, type Format } from './output';
 import { emptyLayer, type Layer, type Source } from './resolve';
 
@@ -175,16 +175,16 @@ export function parseGenerateArgs(argv: string[]): GenerateFlags {
   }
 
   /** What a flag that takes a name (a typing mode, a site preset) names, when it is given. */
-  const named = <T>(flag: string, what: string, names: readonly Named<T>[]) => {
+  const named = <T>(flag: string, what: NamedKind, names: readonly Named<T>[]) => {
     const typed = values[flag];
     if (typeof typed !== 'string') return undefined;
     const r = lookup(what, names, typed);
     if (!r.ok) throw usageError(`--${flag} ${r.error}`, `For example: ${example(flag)}`);
     return { value: r.value, source: flagSource(flag) };
   };
-  const mode = named('typing-mode', 'typing mode', modeNames());
+  const mode = named('typing-mode', 'typingMode', modeNames());
   if (mode) layer.mode = mode;
-  const site = named('site', 'site preset', siteNames());
+  const site = named('site', 'sitePreset', siteNames());
   if (site) layer.site = site;
   if (typeof values.rules === 'string') layer.rulesText = { value: values.rules, source: flagSource('rules') };
 
