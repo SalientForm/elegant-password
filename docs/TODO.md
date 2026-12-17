@@ -1,7 +1,7 @@
 # TODO
 
-Reviewed: 2026-12-10
-Next ID: 32
+Reviewed: 2026-12-17
+Next ID: 42
 
 Ideas, tasks and small items that are not yet planned. Each entry keeps its id (`EP-<n>`) for life; ids are
 never reused. Planning or finishing an entry deletes it from this file. Order is priority, highest first. Maintained by the
@@ -511,3 +511,83 @@ was split out first, then joined `validation.ts` on 2026-12-17 with the
 other small modules: see `docs/decisions.md`.) The one engine (2026-12-01) split `generate.ts` into
 drawing and `fromSentence.ts` into fitting, with `engine.ts` joining
 them.
+
+## EP-32 Say why the sentence box is empty when the die finds nothing
+
+- **Area:** app
+- **Source:** audit
+- **Added:** 2026-12-17
+
+When the die finds no sentence that fits, the sentence box is left empty with no label, yet the alert still says "the sentence makes N characters". Say plainly that nothing fitted, and drop the character count. (Review item 28, low.)
+
+## EP-33 Clear the paste-rules status after Discard
+
+- **Area:** app
+- **Source:** audit
+- **Added:** 2026-12-17
+
+After Discard, the paste-rules box still says "Filled in: …". After a refused paste followed by "Fill in", the status still says "Not pasted…". Both should reset. (Review item 29; the other half of the item is fixed.)
+
+## EP-34 Let a second symbol replace the first in the separator box
+
+- **Area:** app
+- **Source:** audit
+- **Added:** 2026-12-17
+
+The separator symbol box has `maxLength=1`, so its handler's "take the last character typed" path never runs: you cannot type a second symbol over the first. Drop the limit and keep the last character, or remove the dead path. (Review item 31, low.)
+
+## EP-35 Make the first Discard click work while a number field is focused
+
+- **Area:** app
+- **Source:** audit
+- **Added:** 2026-12-17
+
+When a number field holding a typed value has focus, the first synthetic click on Discard does nothing, because the field's blur commit runs first. (Review item 33, low.)
+
+## EP-36 Give a site preset the right length advice in the wizard
+
+- **Area:** cli
+- **Source:** audit
+- **Added:** 2026-12-17
+
+For a site preset, the wizard's strength warning offers "A maximum length of 22 would reach it", while `tep g` says the maximum is the site's own rule. The wizard should follow `tep g`. (Review item 16, low.)
+
+## EP-37 Bound what loads from storage
+
+- **Area:** app
+- **Source:** audit
+- **Added:** 2026-12-17
+
+Some stored data has no size limit when it loads. A list of 1,000 entries makes a reload take 3.5 s, and 5,000 take 21 s. A zxcvbn reading's `crackTime` string of 1 MB is kept as it is. A saved config with tens of thousands of custom swaps was slow before the check became linear; measure it again. Every case needs hand-edited storage, or another script on the same origin. Fix: cap the list length and the length of each reading string, and drop anything longer. (Fixes review F3, low.)
+
+## EP-38 Give deeply nested YAML a worded error
+
+- **Area:** cli
+- **Source:** audit
+- **Added:** 2026-12-17
+
+A deeply nested config exits with code 4 and points to the right line, but its message is the engine's own "Maximum call stack size exceeded". Catch it and say the file is nested too deeply.
+
+## EP-39 Match the order in help's `--sort` description to its value list
+
+- **Area:** cli
+- **Source:** audit
+- **Added:** 2026-12-17
+
+The description lists difficulty first, while the value list `<memorability|difficulty|strength>` puts memorability first. The docs now follow the value list. Several tests pin the help text, so update them in the same change.
+
+## EP-40 Treat a separator symbol as a separator in the hint's text reading
+
+- **Area:** core
+- **Source:** audit
+- **Added:** 2026-12-17
+
+`inferredHint` still reads `E$S$S` as "esssss", so its bits come out lower (16.3, against 19.4 with `;`). Strength already treats a symbol typed twice as a separator. Using that rule here changed 4,045 of 15,956 golden-master pairs, in both directions, so decide this as a scoring change and record it in `docs/decisions.md`.
+
+## EP-41 Name the re-exports of `generate.ts`
+
+- **Area:** core
+- **Source:** audit
+- **Added:** 2026-12-17
+
+`src/lib/generate.ts` still has `export * from './validation'`. Name the exports, as `src/cli/fields.ts` now does, so the public surface stays deliberate.
