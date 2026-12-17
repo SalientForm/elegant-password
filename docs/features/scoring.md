@@ -3,7 +3,7 @@ title: Scoring
 status: live
 summary: Every password reads Strength, Raw, Difficulty, Memorability and the zxcvbn library's reading; the Scoring page explains each figure and its rubric.
 routes: [/scoring]
-sources: [src/components/ScoringPage.tsx, src/components/StrengthPanel.tsx, 'src/state/zxcvbnCheck.*', 'src/lib/{strength,score,readings,explain,common,zxcvbnReading}.*', 'src/catalog/languages/*/common-passwords.json', src/catalog/shared/scoring.json, scripts/commonPasswords.mjs]
+sources: [src/components/ScoringPage.tsx, 'src/catalog/languages/*/messages/scoring-page.json', src/components/StrengthPanel.tsx, 'src/state/zxcvbnCheck.*', 'src/lib/{strength,score,readings,explain,common,zxcvbnReading}.*', 'src/catalog/languages/*/common-passwords.json', src/catalog/shared/scoring.json, scripts/commonPasswords.mjs]
 tests: [src/lib/strengthFloor.test.ts]
 ---
 
