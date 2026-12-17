@@ -266,6 +266,7 @@
   "config.missing": "{file} does not exist.",
   "config.missingHow": "Check the path, or run \"tep config {file}\" to write it.",
   "config.unreadable": "{file} cannot be read: {why}",
+  "config.permissionDenied": "{file} cannot be read: permission denied.",
   "config.permissionHow": "Check its permissions (ls -l {file}).",
   "config.why.permission": "permission denied",
   "config.why.diskFull": "the disk is full",

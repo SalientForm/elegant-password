@@ -99,7 +99,7 @@ export function readConfigFile(path: string, display = path): string {
 function fsError(e: unknown, display: string) {
   const code = (e as NodeJS.ErrnoException).code;
   if (code === 'ENOENT') return configError(plain('cli.config.missing', { file: display }), plain('cli.config.missingHow', { file: display }));
-  if (code === 'EACCES' || code === 'EPERM') return configError(plain('cli.config.unreadable', { file: display, why: plain('cli.config.why.permission') }), plain('cli.config.permissionHow', { file: display }));
+  if (code === 'EACCES' || code === 'EPERM') return configError(plain('cli.config.permissionDenied', { file: display }), plain('cli.config.permissionHow', { file: display }));
   // The system's own words for any other failure.
   return configError(plain('cli.config.unreadable', { file: display, why: (e as Error).message }));
 }
