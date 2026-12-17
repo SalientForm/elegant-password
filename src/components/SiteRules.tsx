@@ -3,6 +3,9 @@ import type { Requirements } from '../lib/generate';
 import { applyParsedRules, MAX_RULES_TEXT_LENGTH, parseRuleText, rulesTextLengthProblem, type ParsedRules } from '../lib/ruleText';
 import { applyPreset, matchingPreset, SITE_PRESETS } from '../lib/sitePresets';
 import { timed } from '../state/slow';
+import { presetLabel, Segmented } from './NumberField';
+
+const PRESETS = SITE_PRESETS.map((p) => ({ value: p, hint: p.hint, label: presetLabel(p.label, p.note) }));
 
 /**
  * The last text read and what it said. A paste fills in and then previews
@@ -98,25 +101,18 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
   return (
     <section className="site-rules" aria-labelledby="site-rules-heading">
       <h3 id="site-rules-heading">Site rules</h3>
-      <div className="presets">
-        {SITE_PRESETS.map((p) => (
-          <button
-            type="button"
-            key={p.label}
-            className={p === active ? 'preset active' : 'preset'}
-            aria-pressed={p === active}
-            onClick={() => {
-              const { req, notes } = applyPreset(value, p.rules);
-              setPresetNote(notes.length ? { made: req, message: `${p.label}: ${notes.join(', ')}.` } : null);
-              onChange(req);
-            }}
-            title={p.hint}
-          >
-            <strong>{p.label}</strong>
-            <small>{p.note}</small>
-          </button>
-        ))}
-      </div>
+      <Segmented
+        className="presets"
+        buttonClass="preset"
+        options={PRESETS}
+        value={active}
+        titles
+        onPick={(p) => {
+          const { req, notes } = applyPreset(value, p.rules);
+          setPresetNote(notes.length ? { made: req, message: `${p.label}: ${notes.join(', ')}.` } : null);
+          onChange(req);
+        }}
+      />
       {note && (
         <p className="hint preset-note" role="status">
           {note}

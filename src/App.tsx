@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { usePageFirstWheel } from './components/columnScroll';
 import { MEDIUM, NARROW, PHONE, useMediaQuery } from './components/useMediaQuery';
 import { ApplyBar } from './components/ApplyBar';
+import { Segmented } from './components/NumberField';
 import { SlowNotice } from './components/SlowNotice';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { RequirementsForm } from './components/RequirementsForm';
@@ -368,13 +369,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
           <span className="field-label" id="order-by">
             Order by
           </span>
-          <div className="segmented sort" role="group" aria-labelledby="order-by">
-            {SORT_CHOICES.map((s) => (
-              <button type="button" key={s.value} className={p.sort === s.value ? 'active' : ''} aria-pressed={p.sort === s.value} title={s.hint} onClick={() => p.setSort(s.value)}>
-                {s.label}
-              </button>
-            ))}
-          </div>
+          <Segmented className="segmented sort" labelledBy="order-by" options={SORT_CHOICES} value={p.sort} onPick={p.setSort} titles />
           <div className="actions">
             {p.busy && (
               <span className="working" role="status">

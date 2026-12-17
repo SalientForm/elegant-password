@@ -8,6 +8,7 @@ import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } 
 import { BUILT_IN_KINDS, BUILT_IN_MAPPINGS, MAPPING_KIND_LABELS, mappingKey, type Mapping } from '../lib/twists';
 import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
 import { ModeChanged } from './ModeChanged';
+import { countOptions, Segmented } from './NumberField';
 
 interface Props {
   req: Requirements;
@@ -129,19 +130,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
 
       <fieldset>
         <legend>{PROFILE_LABELS.twists}</legend>
-        <div className="segmented four">
-          {Array.from({ length: MAX_TWISTS + 1 }, (_, n) => (
-            <button
-              type="button"
-              key={n}
-              className={req.twists === n ? 'active' : ''}
-              aria-pressed={req.twists === n}
-              onClick={() => onReqChange({ ...req, twists: n })}
-            >
-              {n === 0 ? 'None' : n}
-            </button>
-          ))}
-        </div>
+        <Segmented className="segmented four" options={countOptions(MAX_TWISTS)} value={req.twists} onPick={(twists) => onReqChange({ ...req, twists })} />
         <ModeChanged option="twists" req={req} typingMode={typingMode} onChange={onReqChange} />
       </fieldset>
 

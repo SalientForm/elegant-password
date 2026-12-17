@@ -1,6 +1,7 @@
 import { TYPING_MODES } from '../lib/difficulty';
 import { changedFromProfile } from '../lib/modeProfiles';
 import { usePasswords } from '../state/PasswordsProvider';
+import { Segmented } from './NumberField';
 
 /**
  * How the passwords will be typed: the first part of the Presets card. Picking a mode fills in the options that
@@ -19,13 +20,7 @@ export function TypingMode() {
   return (
     <section className="typing-mode" aria-labelledby="typing-mode-heading">
       <h3 id="typing-mode-heading">Typing mode</h3>
-      <div className="segmented two" role="group" aria-labelledby="typing-mode-heading">
-        {TYPING_MODES.map((m) => (
-          <button type="button" key={m.id} className={typingMode === m.id ? 'active' : ''} aria-pressed={typingMode === m.id} onClick={() => setTypingMode(m.id)}>
-            {typingMode === m.id && changed ? `${m.label} (changed)` : m.label}
-          </button>
-        ))}
-      </div>
+      <Segmented className="segmented two" labelledBy="typing-mode-heading" options={TYPING_MODES.map((m) => ({ value: m.id, label: typingMode === m.id && changed ? `${m.label} (changed)` : m.label }))} value={typingMode} onPick={setTypingMode} />
       <p className="hint">
         {TYPING_MODES.find((m) => m.id === typingMode)!.hint} Difficulty scores are for this mode. Picking a mode fills in its options under Requirement
         options; Submit applies them and generates a new sentence (a custom one stays).
