@@ -6537,6 +6537,14 @@
       {
         "kind": "test",
         "title": "puts strong and good in green, weak in yellow and very weak in red"
+      },
+      {
+        "kind": "group",
+        "title": "the package's zxcvbn entry"
+      },
+      {
+        "kind": "test",
+        "title": "reads a password of up to 128 characters and refuses a longer one at once, in the words scorePassword uses"
       }
     ]
   },
