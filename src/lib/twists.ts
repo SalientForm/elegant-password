@@ -9,7 +9,7 @@
 
 import { lookupKey } from './keyboard';
 import { weightedIndex, type RandomSource } from './random';
-import { letterCount } from './text';
+import { letterCount, pairsOf } from './text';
 
 export type MappingKind = 'symbol' | 'digit' | 'spelling' | 'custom';
 
@@ -29,14 +29,7 @@ export const MAPPING_KIND_LABELS: Record<MappingKind, string> = {
 /** The built-in kinds in the order they are listed: symbol swaps, number swaps, misspellings. */
 export const BUILT_IN_KINDS = ['symbol', 'digit', 'spelling'] as const satisfies readonly MappingKind[];
 
-const pairs = (kind: MappingKind, spec: string): Mapping[] =>
-  spec
-    .trim()
-    .split(/\s+/)
-    .map((p) => {
-      const [from, to] = p.split('>') as [string, string];
-      return { from, to, kind };
-    });
+const pairs = (kind: MappingKind, spec: string): Mapping[] => pairsOf(spec).map(([from, to]) => ({ from, to, kind }));
 
 // 64 built-in mappings: 12 symbol swaps, 18 number swaps, 34 misspellings.
 export const BUILT_IN_MAPPINGS: readonly Mapping[] = [
@@ -187,12 +180,9 @@ let variantCache = new WeakMap<readonly Mapping[], Map<string, Variant[]>>();
 /** The most spellings kept for one mapping list. */
 export const VARIANT_CACHE_LIMIT = 5000;
 
-function cachedVariants(word: string, mappings: readonly Mapping[], max: number, protectStart: boolean): Variant[] {
-  let byKey = variantCache.get(mappings);
-  if (!byKey) {
-    byKey = new Map();
-    variantCache.set(mappings, byKey);
-  }
+function cachedVariants(word: string, mappings: readonly Mapping[], max: number, protectStart = false): Variant[] {
+  if (!variantCache.has(mappings)) variantCache.set(mappings, new Map());
+  const byKey = variantCache.get(mappings)!;
   const key = `${max}:${protectStart ? 1 : 0}:${word}`;
   let v = byKey.get(key);
   if (!v) {
@@ -207,9 +197,7 @@ function cachedVariants(word: string, mappings: readonly Mapping[], max: number,
 export const cachedSpellingCount = (mappings: readonly Mapping[]) => variantCache.get(mappings)?.size ?? 0;
 
 /** Every distinct spelling of a word reachable with up to `max` twists, including the plain word at 0. */
-export function spellingsOf(word: string, mappings: readonly Mapping[], max: number, protectStart = false): readonly Spelling[] {
-  return cachedVariants(word, mappings, max, protectStart);
-}
+export const spellingsOf: (word: string, mappings: readonly Mapping[], max: number, protectStart?: boolean) => readonly Spelling[] = cachedVariants;
 
 const stateKey = (twists: number, delta: number, letters: number) => `${twists}:${delta}:${letters}`;
 const parseKey = (key: string) => key.split(':').map(Number) as [number, number, number];
@@ -229,30 +217,29 @@ function buildTable(words: readonly string[], opts: TwistOptions): Table {
   );
   const baseLetters = words.reduce((n, w, i) => (opts.skip(i) ? n : n + letterCount(w)), 0);
 
-  const suffix: Map<string, number>[] = new Array(words.length + 1);
-  suffix[words.length] = new Map([[stateKey(0, 0, 0), 1]]);
-  for (let i = words.length - 1; i >= 0; i--) {
+  const suffix = [new Map([[stateKey(0, 0, 0), 1]])];
+  for (const vs of [...variants].reverse()) {
     const row = new Map<string, number>();
-    for (const [key, ways] of suffix[i + 1]!) {
+    for (const [key, ways] of suffix[0]!) {
       const [t, d, l] = parseKey(key);
-      for (const v of variants[i]!) {
+      for (const v of vs) {
         if (t + v.twists > opts.count) continue;
         const k = stateKey(t + v.twists, d + v.delta, l + v.letters);
         row.set(k, (row.get(k) ?? 0) + ways);
       }
     }
-    suffix[i] = row;
+    suffix.unshift(row);
   }
   return { variants, suffix, baseLetters };
 }
 
-/** The end states that use exactly `k` twists and respect the length and letter limits. */
-function endStates(table: Table, opts: TwistOptions, k: number): [string, number][] {
-  const minLetters = opts.minLetters ?? 0;
-  return [...table.suffix[0]!].filter(([key]) => {
+/** The end states that use exactly `k` twists and respect the length and letter limits, and how many results they make between them. */
+function endStates(table: Table, opts: TwistOptions, k: number): { ends: [string, number][]; options: number } {
+  const ends = [...table.suffix[0]!].filter(([key]) => {
     const [t, d, l] = parseKey(key);
-    return t === k && d >= opts.minDelta && d <= opts.maxDelta && table.baseLetters + l >= minLetters;
+    return t === k && d >= opts.minDelta && d <= opts.maxDelta && table.baseLetters + l >= (opts.minLetters ?? 0);
   });
+  return { ends, options: ends.reduce((sum, [, n]) => sum + n, 0) };
 }
 
 /**
@@ -261,9 +248,7 @@ function endStates(table: Table, opts: TwistOptions, k: number): [string, number
  * from, whether at generation time or when scoring it cold from its hint.
  */
 export function twistOutcomes(words: readonly string[], opts: TwistOptions, k: number): number {
-  if (k === 0) return 1;
-  const table = buildTable(words, { ...opts, count: k });
-  return endStates(table, opts, k).reduce((sum, [, n]) => sum + n, 0);
+  return k === 0 ? 1 : endStates(buildTable(words, { ...opts, count: k }), opts, k).options;
 }
 
 /**
@@ -278,27 +263,21 @@ export function applyTwists(words: readonly string[], opts: TwistOptions, rng: R
   const { variants, suffix } = table;
 
   for (let k = opts.count; k > 0; k--) {
-    const ends = endStates(table, opts, k);
-    const options = ends.reduce((sum, [, n]) => sum + n, 0);
+    const { ends, options } = endStates(table, opts, k);
     if (options === 0) continue;
 
     let [twistsLeft, deltaLeft, lettersLeft] = parseKey(ends[weightedIndex(ends.map(([, n]) => n), rng)]![0]);
-    const out: string[] = [];
-    const applied: AppliedTwist[] = [];
-    words.forEach((word, i) => {
-      const next = suffix[i + 1]!;
+    const chosen = words.map((_, i) => {
       const vs = variants[i]!;
-      const weights = vs.map((v) => next.get(stateKey(twistsLeft - v.twists, deltaLeft - v.delta, lettersLeft - v.letters)) ?? 0);
+      const weights = vs.map((v) => suffix[i + 1]!.get(stateKey(twistsLeft - v.twists, deltaLeft - v.delta, lettersLeft - v.letters)) ?? 0);
       const v = vs[weightedIndex(weights, rng)]!;
       twistsLeft -= v.twists;
       deltaLeft -= v.delta;
       lettersLeft -= v.letters;
-      out.push(v.text);
-      for (const c of [...v.used].sort((a, b) => a.start - b.start)) {
-        applied.push({ wordIndex: i, mapping: c.mapping, before: word, after: v.text });
-      }
+      return v;
     });
-    return { words: out, applied, bits: Math.log2(options), options };
+    const applied = chosen.flatMap((v, i) => [...v.used].sort((a, b) => a.start - b.start).map((c): AppliedTwist => ({ wordIndex: i, mapping: c.mapping, before: words[i]!, after: v.text })));
+    return { words: chosen.map((v) => v.text), applied, bits: Math.log2(options), options };
   }
   return { words: [...words], applied: [], bits: 0, options: 1 };
 }
