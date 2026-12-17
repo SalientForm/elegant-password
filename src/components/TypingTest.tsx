@@ -83,13 +83,13 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
   };
 
   // A password just added to the list is the one to practise, hint and all. Only an addition: removing the
-  // last entry must not swap the password under test (and the runs made on it) for an older entry.
+  // last entry must not swap the password under test (and the runs made on it) for an older entry. The last
+  // entry is noted after a removal too, so the password removed is an addition like any other when it comes back.
   useEffect(() => {
-    const grew = listSize > lastSize.current;
+    const added = listSize > lastSize.current && latest !== undefined && latest.password !== lastLatest.current;
     lastSize.current = listSize;
-    if (!latest || latest.password === lastLatest.current || !grew) return;
-    lastLatest.current = latest.password;
-    retarget(latest.password, latest.hint);
+    lastLatest.current = latest?.password;
+    if (added) retarget(latest.password, latest.hint);
   }, [latest, listSize]);
 
   /** Make a password the one under test, with the hint that came with it (none: one may be typed in). */

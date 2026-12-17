@@ -781,6 +781,20 @@ test.describe('a suggestion card', () => {
     await expect(page.getByRole('button', { name: 'Added', exact: true })).toHaveCount(0);
   });
 
+  test('a password removed from the list and added again becomes the one under test, like any other addition', { tag: '@feature:my-list' }, async ({ page }) => {
+    const shown = await settledPasswords(page);
+    await add(cards(page).nth(0)).click();
+    await expect(underTest(page).locator('.password')).toHaveText(shown[0]!);
+    await cards(page).nth(1).getByRole('button', { name: 'Practise', exact: true }).click();
+    await expect(underTest(page).locator('.password')).toHaveText(shown[1]!);
+    await page.getByRole('button', { name: `Remove ${shown[0]} from my list`, exact: true }).click();
+    await expect(entries(page)).toHaveCount(0);
+    await expect(underTest(page).locator('.password')).toHaveText(shown[1]!); // a removal changes nothing here
+    await add(cards(page).nth(0)).click();
+    await expect(entries(page)).toHaveCount(1);
+    await expect(underTest(page).locator('.password')).toHaveText(shown[0]!);
+  });
+
   test('Practise carries the card\'s hint to the typing test, which reads the same badges and the same estimate as the card', { tag: '@feature:my-list' }, async ({ page }) => {
     const shown = await settledPasswords(page);
     const card = cards(page).nth(2);
