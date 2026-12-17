@@ -2046,6 +2046,27 @@
     ]
   },
   {
+    "file": "src/catalog/coverage.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the prose scan"
+      },
+      {
+        "kind": "test",
+        "title": "finds no English prose in the code outside the catalogue"
+      },
+      {
+        "kind": "test",
+        "title": "allows nothing that is not there"
+      },
+      {
+        "kind": "test",
+        "title": "catches a sentence in a string, a template, JSX text and an attribute, and passes the places that stay English"
+      }
+    ]
+  },
+  {
     "file": "src/catalog/load.test.ts",
     "titles": [
       {
