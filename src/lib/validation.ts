@@ -11,7 +11,7 @@
 // for requirements.
 
 import { COMMON_PASSWORD_COUNT, commonPasswordProblem, commonRank } from './common';
-import { COMFORTS, type Comfort } from './grammar';
+import { COMFORTS, MAX_DIGITS, type Comfort } from './grammar';
 import { lookupKey } from './keyboard';
 import { capitalise, plural, wordList } from './text';
 
@@ -39,7 +39,7 @@ export const MAX_SHORTHAND = 3;
 export const MAX_MADE_UP = 3;
 export const MAX_UPPERCASE = 8;
 export const MAX_LOWERCASE = 8;
-export const MAX_DIGITS = 4;
+export { MAX_DIGITS };
 export const MAX_SYMBOLS = 8;
 
 /** Every requirement: its default, and how it is named in messages. */

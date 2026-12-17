@@ -224,7 +224,7 @@ flowchart TD
   A[password + hint] --> B[normalise the hint into words]
   B --> C[align each word in the password:\nwhole, deliberately swapped, shortened, initial, number,\nor randomly swapped spelling from the built-in table, deliberate winning a tie;\nfailing those, any spelling within a few single-character edits, each edit one step;\nelse further along the run of symbols that follows]
   C --> C2[a match with a symbol at its edge is also read without it\n(the separator, not a swap) when that reads more of the password;\nrepeated digits or symbols count as the\nsame word; a length tag's digits are a number word]
-  C2 --> D{hint matches a\nsentence template?}
+  C2 --> D{hint matches a\nsentence template?\na number of five digits or more\nis never the tool's}
   D -- yes --> E[most restrictive comfort level whose pools\ncontain every word, pools ranked as written or as typed,\nfewer bits kept → pool sizes →\nsentence bits = Σ log2 sizes + number position]
   D -- no --> F[each word from its text: a list pick,\n2.3 bits a letter, or its digits]
   E --> I[+ log2 C(eligible words, initials):\nfitting draws which words become initials]

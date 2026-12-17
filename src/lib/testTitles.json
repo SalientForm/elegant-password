@@ -4054,6 +4054,10 @@
       {
         "kind": "test",
         "title": "fits sentences of long words of swap letters at the most swaps"
+      },
+      {
+        "kind": "test",
+        "title": "reads and fits a number of any length without building every number that long (item 2)"
       }
     ]
   },
@@ -5946,6 +5950,18 @@
       {
         "kind": "test",
         "title": "charges such a character as a shifted press of the key furthest from home"
+      },
+      {
+        "kind": "group",
+        "title": "a number in the hint that the tool never draws (item 2)"
+      },
+      {
+        "kind": "test",
+        "title": "reads a hint with a number of up to four digits as one of the tool's sentences, and one with a longer number as the user's own"
+      },
+      {
+        "kind": "test",
+        "title": "never builds the numbers of more digits than the tool draws"
       },
       {
         "kind": "group",

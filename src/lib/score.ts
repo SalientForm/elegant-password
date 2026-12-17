@@ -54,6 +54,7 @@ import {
   isListWord,
   isMadeUpNoun,
   MADE_UP_NOUNS,
+  MAX_DIGITS,
   pools,
   SHAPES,
   twoLetter,
@@ -462,7 +463,9 @@ const listSlots = (word: string) => POOL_SLOTS.filter((slot) => isListWord(slot,
 
 /** Parts of speech a hint word could fill, from the full word lists. */
 function slotsFor(word: string): Slot[] {
-  if (/^[0-9]+$/.test(word)) return ['num'];
+  // A number of more digits than the tool ever draws is not the tool's: it fills no slot, so the hint is none of the
+  // tool's sentences, and no pool of every number that long is built to look for it.
+  if (/^[0-9]+$/.test(word)) return word.length <= MAX_DIGITS ? ['num'] : [];
   if (word === 'and') return ['and'];
   if (isMadeUpNoun(word)) return ['noun'];
   return listSlots(word);

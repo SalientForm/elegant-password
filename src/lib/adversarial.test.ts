@@ -11,7 +11,7 @@ import { MAX_LENGTH } from './validation';
 
 // The adversarial sweep. Every input here is within what the fields hold (a password of MAX_LENGTH characters, a
 // sentence of MAX_HINT_LENGTH) and once ran for seconds, for ever, or out of memory: the work grew with the length of
-// one word to the power of the swaps found (items 1, N2, N3).
+// one word to the power of the swaps found (items 1, N2, N3), or with ten to the power of a number's digits (item 2).
 // Each case is one piece of work for the page, so each must end inside SLOW_MS, the line past which the app reports
 // slow work. That line is far above what they take (the slowest some 300 ms where this was written, most under 50),
 // so the clock fails only when the work is unbounded again; the bound itself is counted in twists.test.ts.
@@ -102,6 +102,16 @@ describe('bounded work on any input: the adversarial sweep', () => {
       'twelve ten-letter words': fitting(Array.from({ length: 12 }, (_, i) => heavy(10, i)).join(' '), { maxLength: 128, twists: 3 }, { shrink: 'none' }),
       'two long real words': fitting('supercalifragilisticexpialidocious antidisestablishmentarianism', { maxLength: 128, twists: 3 }, { shrink: 'none' }),
     };
+    for (const [name, work] of Object.entries(cases)) expect(timed(work), name).toBeLessThan(SLOW_MS);
+  });
+
+  it('reads and fits a number of any length without building every number that long (item 2)', () => {
+    const cases: Record<string, () => void> = {};
+    for (const number of ['12345', '123456', '1234567', '12345678', '00123', '20261217', '9'.repeat(60)]) {
+      cases[`${number} in front`] = scoring(`${number};Fresh;raccoons;spill;paddles`, `${number} fresh raccoons spill paddles`);
+      cases[`${number} in the middle`] = scoring(`Fresh;raccoons;${number};spill;paddles`, `fresh raccoons ${number} spill paddles`);
+      cases[`${number} in the user's sentence`] = fitting(`${number} fresh raccoons spill paddles`, { maxLength: 128 });
+    }
     for (const [name, work] of Object.entries(cases)) expect(timed(work), name).toBeLessThan(SLOW_MS);
   });
 });
