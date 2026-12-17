@@ -707,7 +707,7 @@ export function shortfallWarning(bits: number, req: Requirements): string {
 
 export function fewerSwapsWarning(count: number, minimum: number): string {
   return (
-    `${count === 1 ? 'One password has' : `${count} passwords have`} fewer than ${minimum} swaps: not enough swappable ` +
+    `${count === 1 ? 'One password has' : `${count} passwords have`} ${minimum === 1 ? 'no swaps' : `fewer than ${minimum} swaps`}: not enough swappable ` +
     'letters left. Raise the maximum length, use fewer initials or two-letter words, or enable more mappings.'
   );
 }
