@@ -24,7 +24,29 @@ import { lowerFirst, wordList } from '../lib/text';
 import { FIELD_LABELS, MAX_COUNT, MIN_COUNT } from '../lib/validation';
 
 // Parsing, formatting and describing a value, the key path, the names and "did you mean" are the core's, for tep's settings too.
-export * from '../lib/config/fields';
+export {
+  APP_MODE_NAMES,
+  closest,
+  describeValue,
+  formatValue,
+  keyPath,
+  lookup,
+  meant,
+  MODE_NAMES,
+  modeName,
+  parseValue,
+  reqField,
+  SEPARATOR_NAMES,
+  shownValue,
+  SITE_NAMES,
+  siteName,
+  STRENGTH_INPUTS,
+  STRENGTH_NAMES,
+  symbolProblem,
+  type ConfigField,
+  type FieldKind,
+  type Named,
+} from '../lib/config/fields';
 
 /** Where a setting lives in a config file: the core's sections and tep's output. */
 export type FieldGroup = ConfigGroup | 'output';

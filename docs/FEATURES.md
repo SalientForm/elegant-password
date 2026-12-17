@@ -30,7 +30,7 @@ Rules that cannot all hold are caught and explained, never generated from.
 Ten-finger, One-handed, Two-finger and Quick say how the password will be typed; each fills in the options that suit
 it, and Difficulty is scored for it. Words are ranked on a QWERTY model that rewards nearby keys and one-row runs.
 
-- **Where:** `src/lib/modeProfiles.ts`, `src/lib/keyboard.ts`, `src/lib/difficulty.ts`, `src/components/TypingMode.tsx`
+- **Where:** `src/lib/modeProfiles.ts`, `src/lib/keyboard.ts`, `src/lib/difficulty.ts`, `src/components/SiteRules.tsx`
 - **Status:** shipped
 
 ## Swaps
@@ -80,5 +80,5 @@ A full rebuild-the-app prompt, the app's and then the command line's, generated 
 `@salientform/elegant-passwords`: the core for other products, configured by typing mode, site preset and overrides,
 in the same config format as `tep`. Built and packed from a checkout (`pnpm pack:package`); not on npm yet.
 
-- **Where:** `src/lib/index.ts`, `src/lib/api/`, `src/lib/config/`, `packages/core/`
+- **Where:** `src/lib/index.ts`, `src/lib/config/`, `packages/core/`
 - **Status:** shipped (EP-M1.1, 2026-12-08)

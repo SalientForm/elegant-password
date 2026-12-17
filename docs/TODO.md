@@ -394,7 +394,7 @@ reliable; test on real Android and iOS keyboards before building a model
 Not planned yet; kept here so it is not lost.
 
 My list keeps passwords in localStorage in plain text, and since
-2026-10-20 only on the app's own origin (`src/state/origin.ts`; on the
+2026-10-20 only on the app's own origin (`src/state/storage.ts`; on the
 shared GitHub Pages origin it lives in memory for the visit). The user
 decided the app will move to a domain of its own; the deploy is ready for
 it (`PAGES_DOMAIN`, see `docs/SETUP.md`). Beyond that: offer to encrypt the list
@@ -506,7 +506,8 @@ Still open from the 2026-10-20 follow-up audit, whose decisions are in
 `docs/decisions.md`.
 
 Keep splitting the large modules (`generate.ts`, `score.ts`,
-`fromSentence.ts`, `ruleText.ts`) a responsibility at a time; `checks.ts`
-was the first. The one engine (2026-12-01) split `generate.ts` into
+`fromSentence.ts`, `ruleText.ts`) a responsibility at a time. (`checks.ts`
+was split out first, then joined `validation.ts` on 2026-12-17 with the
+other small modules: see `docs/decisions.md`.) The one engine (2026-12-01) split `generate.ts` into
 drawing and `fromSentence.ts` into fitting, with `engine.ts` joining
 them.

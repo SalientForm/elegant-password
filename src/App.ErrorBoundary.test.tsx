@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ErrorBoundary } from '../App';
+import { ErrorBoundary } from './App';
 
 afterEach(cleanup);
 
@@ -20,6 +20,7 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     );
     expect(screen.getByRole('alert').textContent).toContain('kaboom');
+    expect(screen.getByRole('main').contains(screen.getByRole('alert'))).toBe(true); // the page's one landmark holds it
     fireEvent.click(screen.getByRole('button', { name: /reload/i }));
     expect(reset).toHaveBeenCalled();
     quiet.mockRestore();

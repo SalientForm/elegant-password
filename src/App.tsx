@@ -91,7 +91,7 @@ export function App() {
             <ElegantPasswords column={column} onColumn={setColumn} active={page === 'main'} />
           </div>
         </PasswordsProvider>
-        <Suspense fallback={<p className="hint">Loading…</p>}>
+        <Suspense fallback={<main><p className="hint">Loading…</p></main>}>
           {page === 'scoring' && <ScoringPage />}
           {page === 'fun' && <FunPage />}
         </Suspense>
@@ -131,17 +131,20 @@ export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
     if (!error) return this.props.children;
     const reset = this.props.onReset ?? (() => window.location.reload());
     return (
-      <div className="app" role="alert">
-        <h1>Something went wrong</h1>
-        <p className="error">{error.message || String(error)}</p>
-        <p className="hint">
-          This is a bug in the app, not a problem with your settings. Nothing has been sent anywhere. Starting again forgets
-          the passwords on screen and the sentences in this tab; My list and your settings stay.
-        </p>
-        <button type="button" className="primary" onClick={reset}>
-          {this.props.onReset ? 'Forget this session and reload' : 'Reload the page'}
-        </button>
-      </div>
+      // A main landmark holding the alert: the page has nothing else to offer.
+      <main className="app">
+        <div role="alert">
+          <h1>Something went wrong</h1>
+          <p className="error">{error.message || String(error)}</p>
+          <p className="hint">
+            This is a bug in the app, not a problem with your settings. Nothing has been sent anywhere. Starting again forgets
+            the passwords on screen and the sentences in this tab; My list and your settings stay.
+          </p>
+          <button type="button" className="primary" onClick={reset}>
+            {this.props.onReset ? 'Forget this session and reload' : 'Reload the page'}
+          </button>
+        </div>
+      </main>
     );
   }
 }

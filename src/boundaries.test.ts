@@ -232,7 +232,7 @@ function cyclesAmong(files: readonly string[], edges: (file: string) => string[]
 }
 
 describe('the import graph', () => {
-  // A cycle, even of types only, ties modules together so neither can be read or moved alone (audit L12: generate.ts, validation.ts and checks.ts).
+  // A cycle, even of types only, ties modules together so neither can be read or moved alone (audit L12: once generate.ts, validation.ts and checks.ts).
   it('has no cycle in src, type-only imports included', () => {
     const files = filesUnder('src').filter((f) => !isTest(f));
     expect(files).toContain('src/lib/generate.ts');

@@ -2,7 +2,7 @@
 title: The site's rules
 status: live
 summary: Site presets and pasted sign-up wording set the length and character rules; rules that cannot all hold are caught and explained, never generated from.
-sources: ['src/lib/{sitePresets,ruleText,consistency,requirements,validation,fitFixes}.*', src/components/SiteRules.tsx, src/components/RequirementsForm.tsx]
+sources: ['src/lib/{sitePresets,ruleText,consistency,validation,fitFixes}.*', src/components/SiteRules.tsx, src/components/RequirementsForm.tsx]
 ---
 
 Telling the product what the site will accept, in the site's own words.

@@ -1722,6 +1722,23 @@
     ]
   },
   {
+    "file": "src/App.ErrorBoundary.test.tsx",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "ErrorBoundary"
+      },
+      {
+        "kind": "test",
+        "title": "shows the error and a way out instead of a blank page"
+      },
+      {
+        "kind": "test",
+        "title": "renders children when nothing throws"
+      }
+    ]
+  },
+  {
     "file": "src/App.renders.test.tsx",
     "titles": [
       {
@@ -2696,6 +2713,43 @@
     ]
   },
   {
+    "file": "src/cli/io.wrap.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "wrapHanging"
+      },
+      {
+        "kind": "test",
+        "title": "leaves a line that fits, or any line at an unbounded width, whole"
+      },
+      {
+        "kind": "test",
+        "title": "breaks at spaces and starts each run-on line under the column"
+      },
+      {
+        "kind": "test",
+        "title": "keeps the first line's leading spaces and the gaps between its columns"
+      },
+      {
+        "kind": "test",
+        "title": "drops the gap at a break, so no line ends or starts with stray spaces"
+      },
+      {
+        "kind": "test",
+        "title": "splits a word longer than a line, still under the column"
+      },
+      {
+        "kind": "test",
+        "title": "starts run-on lines at the left when the column leaves too little room"
+      },
+      {
+        "kind": "test",
+        "title": "never loses or reorders a word, at any width"
+      }
+    ]
+  },
+  {
     "file": "src/cli/messages.test.ts",
     "titles": [
       {
@@ -3206,39 +3260,19 @@
     ]
   },
   {
-    "file": "src/cli/wrap.test.ts",
+    "file": "src/components/ApplyBar.SlowNotice.test.tsx",
     "titles": [
       {
         "kind": "group",
-        "title": "wrapHanging"
+        "title": "SlowNotice"
       },
       {
         "kind": "test",
-        "title": "leaves a line that fits, or any line at an unbounded width, whole"
+        "title": "shows nothing until work is slow, then names it and how long it took, as an alert"
       },
       {
         "kind": "test",
-        "title": "breaks at spaces and starts each run-on line under the column"
-      },
-      {
-        "kind": "test",
-        "title": "keeps the first line's leading spaces and the gaps between its columns"
-      },
-      {
-        "kind": "test",
-        "title": "drops the gap at a break, so no line ends or starts with stray spaces"
-      },
-      {
-        "kind": "test",
-        "title": "splits a word longer than a line, still under the column"
-      },
-      {
-        "kind": "test",
-        "title": "starts run-on lines at the left when the column leaves too little room"
-      },
-      {
-        "kind": "test",
-        "title": "never loses or reorders a word, at any width"
+        "title": "is dismissed by its button or by Escape inside it, and a newer failure replaces it"
       }
     ]
   },
@@ -3272,48 +3306,6 @@
       {
         "kind": "test",
         "title": "disables Submit while the draft contradicts itself, says why above it, and refuses Enter and Ctrl+Enter until it is fixed"
-      }
-    ]
-  },
-  {
-    "file": "src/components/CopyButton.test.tsx",
-    "titles": [
-      {
-        "kind": "group",
-        "title": "CopyButton"
-      },
-      {
-        "kind": "test",
-        "title": "can be an icon with the label as its accessible name"
-      },
-      {
-        "kind": "test",
-        "title": "reports success when the clipboard works"
-      },
-      {
-        "kind": "test",
-        "title": "selects the text and says so when the clipboard is unavailable"
-      },
-      {
-        "kind": "test",
-        "title": "also handles a rejecting clipboard, as in an unfocused or insecure page"
-      }
-    ]
-  },
-  {
-    "file": "src/components/ErrorBoundary.test.tsx",
-    "titles": [
-      {
-        "kind": "group",
-        "title": "ErrorBoundary"
-      },
-      {
-        "kind": "test",
-        "title": "shows the error and a way out instead of a blank page"
-      },
-      {
-        "kind": "test",
-        "title": "renders children when nothing throws"
       }
     ]
   },
@@ -3363,44 +3355,7 @@
     ]
   },
   {
-    "file": "src/components/InstantTip.test.tsx",
-    "titles": [
-      {
-        "kind": "group",
-        "title": "InstantTip"
-      },
-      {
-        "kind": "test",
-        "title": "opens at once on hover or focus, and closes on leave or Escape"
-      },
-      {
-        "kind": "test",
-        "title": "stays open while the pointer is over it, lives at the document level, and closes on scroll"
-      },
-      {
-        "kind": "test",
-        "title": "does nothing when its condition says there is nothing to show"
-      },
-      {
-        "kind": "group",
-        "title": "TipGroup"
-      },
-      {
-        "kind": "test",
-        "title": "is one tab stop, the first anchor, named as a group"
-      },
-      {
-        "kind": "test",
-        "title": "moves with the arrow keys, wraps, jumps with Home and End, and opens each tip on the way"
-      },
-      {
-        "kind": "test",
-        "title": "leaves other keys alone and keeps one stop when an anchor joins or leaves"
-      }
-    ]
-  },
-  {
-    "file": "src/components/ModeChanged.test.tsx",
+    "file": "src/components/RequirementsForm.ModeChanged.test.tsx",
     "titles": [
       {
         "kind": "group",
@@ -3417,56 +3372,6 @@
       {
         "kind": "test",
         "title": "names a value as the form shows it"
-      }
-    ]
-  },
-  {
-    "file": "src/components/NumberField.test.tsx",
-    "titles": [
-      {
-        "kind": "group",
-        "title": "NumberField"
-      },
-      {
-        "kind": "test",
-        "title": "can be typed through: \"1\" on the way to \"10\" is not snapped to the minimum"
-      },
-      {
-        "kind": "test",
-        "title": "clamps into range on blur and restores the last value for nonsense"
-      },
-      {
-        "kind": "test",
-        "title": "commits null for an empty field when allowed, and follows outside changes"
-      }
-    ]
-  },
-  {
-    "file": "src/components/PasswordText.test.tsx",
-    "titles": [
-      {
-        "kind": "group",
-        "title": "PasswordText"
-      },
-      {
-        "kind": "test",
-        "title": "is plain text when the password fits: no button, no tab stop, nothing to click"
-      },
-      {
-        "kind": "test",
-        "title": "cut short, is a button that shows the whole password on click and folds it back on the next"
-      },
-      {
-        "kind": "test",
-        "title": "works from the keyboard, and keeps Enter and Space to itself"
-      },
-      {
-        "kind": "test",
-        "title": "never copies: there is no copy bubble and no clipboard call"
-      },
-      {
-        "kind": "test",
-        "title": "starts folded again when the password changes"
       }
     ]
   },
@@ -3601,6 +3506,35 @@
     ]
   },
   {
+    "file": "src/components/SelectedList.SessionControls.test.tsx",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "SessionControls"
+      },
+      {
+        "kind": "test",
+        "title": "says the session is kept through a reload on the app's own origin, and offers no retry"
+      },
+      {
+        "kind": "test",
+        "title": "says the session is in memory only on a shared origin"
+      },
+      {
+        "kind": "test",
+        "title": "says when the session could not be saved, and Try saving again saves it once storage takes writes again"
+      },
+      {
+        "kind": "test",
+        "title": "asks before forgetting: the first click only asks, the second forgets and says so"
+      },
+      {
+        "kind": "test",
+        "title": "drops the question when focus leaves the button, so a later click asks again"
+      }
+    ]
+  },
+  {
     "file": "src/components/SelectedList.test.tsx",
     "titles": [
       {
@@ -3667,35 +3601,6 @@
     ]
   },
   {
-    "file": "src/components/SessionControls.test.tsx",
-    "titles": [
-      {
-        "kind": "group",
-        "title": "SessionControls"
-      },
-      {
-        "kind": "test",
-        "title": "says the session is kept through a reload on the app's own origin, and offers no retry"
-      },
-      {
-        "kind": "test",
-        "title": "says the session is in memory only on a shared origin"
-      },
-      {
-        "kind": "test",
-        "title": "says when the session could not be saved, and Try saving again saves it once storage takes writes again"
-      },
-      {
-        "kind": "test",
-        "title": "asks before forgetting: the first click only asks, the second forgets and says so"
-      },
-      {
-        "kind": "test",
-        "title": "drops the question when focus leaves the button, so a later click asks again"
-      }
-    ]
-  },
-  {
     "file": "src/components/SiteRules.test.tsx",
     "titles": [
       {
@@ -3729,19 +3634,31 @@
     ]
   },
   {
-    "file": "src/components/SlowNotice.test.tsx",
+    "file": "src/components/SuggestionCard.PasswordText.test.tsx",
     "titles": [
       {
         "kind": "group",
-        "title": "SlowNotice"
+        "title": "PasswordText"
       },
       {
         "kind": "test",
-        "title": "shows nothing until work is slow, then names it and how long it took, as an alert"
+        "title": "is plain text when the password fits: no button, no tab stop, nothing to click"
       },
       {
         "kind": "test",
-        "title": "is dismissed by its button or by Escape inside it, and a newer failure replaces it"
+        "title": "cut short, is a button that shows the whole password on click and folds it back on the next"
+      },
+      {
+        "kind": "test",
+        "title": "works from the keyboard, and keeps Enter and Space to itself"
+      },
+      {
+        "kind": "test",
+        "title": "never copies: there is no copy bubble and no clipboard call"
+      },
+      {
+        "kind": "test",
+        "title": "starts folded again when the password changes"
       }
     ]
   },
@@ -3819,23 +3736,6 @@
       {
         "kind": "test",
         "title": "shows it as the fourth badge, in four words"
-      }
-    ]
-  },
-  {
-    "file": "src/components/Tabs.test.tsx",
-    "titles": [
-      {
-        "kind": "group",
-        "title": "Tabs"
-      },
-      {
-        "kind": "test",
-        "title": "follows the ARIA tabs pattern: one tab stop, tabs name their panels, panels name their tabs"
-      },
-      {
-        "kind": "test",
-        "title": "moves with the arrow keys, wraps, and jumps with Home and End"
       }
     ]
   },
@@ -3979,6 +3879,106 @@
       {
         "kind": "test",
         "title": "never intercepts Ctrl+wheel or ⌘+wheel, which are pinch zoom, while still routing a plain wheel to the page"
+      }
+    ]
+  },
+  {
+    "file": "src/components/controls.CopyButton.test.tsx",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "CopyButton"
+      },
+      {
+        "kind": "test",
+        "title": "can be an icon with the label as its accessible name"
+      },
+      {
+        "kind": "test",
+        "title": "reports success when the clipboard works"
+      },
+      {
+        "kind": "test",
+        "title": "selects the text and says so when the clipboard is unavailable"
+      },
+      {
+        "kind": "test",
+        "title": "also handles a rejecting clipboard, as in an unfocused or insecure page"
+      }
+    ]
+  },
+  {
+    "file": "src/components/controls.InstantTip.test.tsx",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "InstantTip"
+      },
+      {
+        "kind": "test",
+        "title": "opens at once on hover or focus, and closes on leave or Escape"
+      },
+      {
+        "kind": "test",
+        "title": "stays open while the pointer is over it, lives at the document level, and closes on scroll"
+      },
+      {
+        "kind": "test",
+        "title": "does nothing when its condition says there is nothing to show"
+      },
+      {
+        "kind": "group",
+        "title": "TipGroup"
+      },
+      {
+        "kind": "test",
+        "title": "is one tab stop, the first anchor, named as a group"
+      },
+      {
+        "kind": "test",
+        "title": "moves with the arrow keys, wraps, jumps with Home and End, and opens each tip on the way"
+      },
+      {
+        "kind": "test",
+        "title": "leaves other keys alone and keeps one stop when an anchor joins or leaves"
+      }
+    ]
+  },
+  {
+    "file": "src/components/controls.NumberField.test.tsx",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "NumberField"
+      },
+      {
+        "kind": "test",
+        "title": "can be typed through: \"1\" on the way to \"10\" is not snapped to the minimum"
+      },
+      {
+        "kind": "test",
+        "title": "clamps into range on blur and restores the last value for nonsense"
+      },
+      {
+        "kind": "test",
+        "title": "commits null for an empty field when allowed, and follows outside changes"
+      }
+    ]
+  },
+  {
+    "file": "src/components/controls.Tabs.test.tsx",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "Tabs"
+      },
+      {
+        "kind": "test",
+        "title": "follows the ARIA tabs pattern: one tab stop, tabs name their panels, panels name their tabs"
+      },
+      {
+        "kind": "test",
+        "title": "moves with the arrow keys, wraps, and jumps with Home and End"
       }
     ]
   },
@@ -4147,7 +4147,7 @@
     ]
   },
   {
-    "file": "src/lib/config/names.test.ts",
+    "file": "src/lib/config/fields.names.test.ts",
     "titles": [
       {
         "kind": "group",
@@ -6699,6 +6699,100 @@
     ]
   },
   {
+    "file": "src/state/configStore.mappings.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "mapping settings"
+      },
+      {
+        "kind": "test",
+        "title": "reads settings saved under the earlier key"
+      },
+      {
+        "kind": "test",
+        "title": "drops malformed data instead of failing"
+      },
+      {
+        "kind": "test",
+        "title": "survives blocked storage"
+      },
+      {
+        "kind": "group",
+        "title": "mapping settings when the browser blocks storage"
+      },
+      {
+        "kind": "test",
+        "title": "loads nothing through a localStorage whose getter throws: an undefined store means defaults, quietly"
+      }
+    ]
+  },
+  {
+    "file": "src/state/configStore.settings.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "settings store"
+      },
+      {
+        "kind": "test",
+        "title": "keeps valid fields and falls back per field for odd ones"
+      },
+      {
+        "kind": "test",
+        "title": "gives settings saved before \"Ease awkward words\" existed the new default, on, and keeps a stored choice"
+      },
+      {
+        "kind": "test",
+        "title": "returns the defaults for anything that does not validate"
+      },
+      {
+        "kind": "test",
+        "title": "parses sentence options and the mode"
+      },
+      {
+        "kind": "test",
+        "title": "reads settings saved under the earlier keys, and survives a missing store"
+      },
+      {
+        "kind": "group",
+        "title": "stored requirements that fail validation as a whole"
+      },
+      {
+        "kind": "test",
+        "title": "are repaired field by field, so a minimum above the maximum never wipes every other setting on reload"
+      },
+      {
+        "kind": "test",
+        "title": "treats prototype keys as odd data: a stored \"toString\" is neither a comfort level nor an order"
+      },
+      {
+        "kind": "group",
+        "title": "stored requirements: contradictions, the reset report and older versions"
+      },
+      {
+        "kind": "test",
+        "title": "load every contradiction the form blocks as a set that validates, keeping what it can and naming what was reset"
+      },
+      {
+        "kind": "test",
+        "title": "put a separator the rules forbid back to Automatic rather than loosen the rules"
+      },
+      {
+        "kind": "test",
+        "title": "report nothing for a clean record, for no record, or for fields saved before they existed"
+      },
+      {
+        "kind": "test",
+        "title": "say which saved settings were reset, in words, or nothing at all"
+      },
+      {
+        "kind": "test",
+        "title": "read an older \";\" (the old default) as Automatic, and an older \"auto\" (a space first) as a space where spaces are allowed, so no passwords change"
+      }
+    ]
+  },
+  {
     "file": "src/state/configStore.test.ts",
     "titles": [
       {
@@ -6760,52 +6854,6 @@
       {
         "kind": "test",
         "title": "is kept when it passes the check, and left out, keeping the password and hint, when it does not"
-      }
-    ]
-  },
-  {
-    "file": "src/state/mappingStore.test.ts",
-    "titles": [
-      {
-        "kind": "group",
-        "title": "mapping settings"
-      },
-      {
-        "kind": "test",
-        "title": "reads settings saved under the earlier key"
-      },
-      {
-        "kind": "test",
-        "title": "drops malformed data instead of failing"
-      },
-      {
-        "kind": "test",
-        "title": "survives blocked storage"
-      },
-      {
-        "kind": "group",
-        "title": "mapping settings when the browser blocks storage"
-      },
-      {
-        "kind": "test",
-        "title": "loads nothing through a localStorage whose getter throws: an undefined store means defaults, quietly"
-      }
-    ]
-  },
-  {
-    "file": "src/state/origin.test.ts",
-    "titles": [
-      {
-        "kind": "group",
-        "title": "the app's own origin"
-      },
-      {
-        "kind": "test",
-        "title": "is a local server, and nothing on a shared host"
-      },
-      {
-        "kind": "test",
-        "title": "takes the hosts the build names, lower-cased and trimmed"
       }
     ]
   },
@@ -6920,71 +6968,6 @@
     ]
   },
   {
-    "file": "src/state/settingsStore.test.ts",
-    "titles": [
-      {
-        "kind": "group",
-        "title": "settings store"
-      },
-      {
-        "kind": "test",
-        "title": "keeps valid fields and falls back per field for odd ones"
-      },
-      {
-        "kind": "test",
-        "title": "gives settings saved before \"Ease awkward words\" existed the new default, on, and keeps a stored choice"
-      },
-      {
-        "kind": "test",
-        "title": "returns the defaults for anything that does not validate"
-      },
-      {
-        "kind": "test",
-        "title": "parses sentence options and the mode"
-      },
-      {
-        "kind": "test",
-        "title": "reads settings saved under the earlier keys, and survives a missing store"
-      },
-      {
-        "kind": "group",
-        "title": "stored requirements that fail validation as a whole"
-      },
-      {
-        "kind": "test",
-        "title": "are repaired field by field, so a minimum above the maximum never wipes every other setting on reload"
-      },
-      {
-        "kind": "test",
-        "title": "treats prototype keys as odd data: a stored \"toString\" is neither a comfort level nor an order"
-      },
-      {
-        "kind": "group",
-        "title": "stored requirements: contradictions, the reset report and older versions"
-      },
-      {
-        "kind": "test",
-        "title": "load every contradiction the form blocks as a set that validates, keeping what it can and naming what was reset"
-      },
-      {
-        "kind": "test",
-        "title": "put a separator the rules forbid back to Automatic rather than loosen the rules"
-      },
-      {
-        "kind": "test",
-        "title": "report nothing for a clean record, for no record, or for fields saved before they existed"
-      },
-      {
-        "kind": "test",
-        "title": "say which saved settings were reset, in words, or nothing at all"
-      },
-      {
-        "kind": "test",
-        "title": "read an older \";\" (the old default) as Automatic, and an older \"auto\" (a space first) as a space where spaces are allowed, so no passwords change"
-      }
-    ]
-  },
-  {
     "file": "src/state/slow.test.ts",
     "titles": [
       {
@@ -7006,6 +6989,23 @@
       {
         "kind": "test",
         "title": "lets a newer report replace the one showing, tells listeners after the current task, and forgets on dismiss"
+      }
+    ]
+  },
+  {
+    "file": "src/state/storage.origin.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the app's own origin"
+      },
+      {
+        "kind": "test",
+        "title": "is a local server, and nothing on a shared host"
+      },
+      {
+        "kind": "test",
+        "title": "takes the hosts the build names, lower-cased and trimmed"
       }
     ]
   },

@@ -65,4 +65,5 @@ config is exit 4. An invalid file lists every problem with its line number and t
 short), and every message about a setting names the file and line it came from (`tep.yml line 7 (rules.max-length)`).
 
 The values are plain YAML: text, numbers, `true` or `false`, lists and maps of keys. Anchors and aliases, and tags for
-other kinds of value (`!!set`, `!!omap`), are errors.
+other kinds of value (`!!set`, `!!omap`), are errors. A file is read as YAML 1.2 even when it says `%YAML 1.1`:
+`yes`, `on` and `no` are text, not `true` or `false`, and `024` is 24.
