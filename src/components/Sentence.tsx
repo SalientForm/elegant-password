@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import { LENGTH_TAG_CHOICES, SHRINK_CHOICES } from '../lib/choices';
 import { MIN_WORD, totalTagNumber, type LengthTag } from '../lib/fluff';
 import { lengthTagSymbol, SHRINK_FROM_RANGE, TAG_SYMBOLS, TARGET_LENGTH_RANGE, type SentenceOptions } from '../lib/fromSentence';
 import { comfortableSymbols, type Requirements, type Suggestion } from '../lib/generate';
 import { MAX_HINT_LENGTH } from '../lib/text';
-import { NumberField } from './NumberField';
+import { Check, NumberField, Segmented } from './NumberField';
 import { observeResize } from './resize';
 
 interface FittingProps {
@@ -43,42 +43,12 @@ export function FittingOptions({ options, onOptionsChange, req }: FittingProps) 
           onCommit={(n) => n !== null && onOptionsChange({ ...options, shrinkFrom: n })}
         />
         <span className="field-label">+ letters</span>
-        <div className="segmented">
-          {SHRINK_CHOICES.map((s) => (
-            <button
-              type="button"
-              key={s.value}
-              className={options.shrink === s.value ? 'active' : ''}
-              aria-pressed={options.shrink === s.value}
-              onClick={() => onOptionsChange({ ...options, shrink: s.value })}
-              title={s.hint}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
+        <Segmented options={SHRINK_CHOICES} value={options.shrink} onPick={(shrink) => onOptionsChange({ ...options, shrink })} titles />
       </div>
       <p className="hint">{SHRINK_CHOICES.find((s) => s.value === options.shrink)?.hint}</p>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={options.smallWordInitials}
-          onChange={(e) => onOptionsChange({ ...options, smallWordInitials: e.target.checked })}
-        />
-        Small words become a capital letter (for → F, the → T)
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={options.allowDropping}
-          onChange={(e) => onOptionsChange({ ...options, allowDropping: e.target.checked })}
-        />
-        Short targets may drop words entirely (small words first)
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={options.padding} onChange={(e) => onOptionsChange({ ...options, padding: e.target.checked })} />
-        Pad a sentence that is under the minimum length
-      </label>
+      <Check label="Small words become a capital letter (for → F, the → T)" checked={options.smallWordInitials} onChange={(smallWordInitials) => onOptionsChange({ ...options, smallWordInitials })} />
+      <Check label="Short targets may drop words entirely (small words first)" checked={options.allowDropping} onChange={(allowDropping) => onOptionsChange({ ...options, allowDropping })} />
+      <Check label="Pad a sentence that is under the minimum length" checked={options.padding} onChange={(padding) => onOptionsChange({ ...options, padding })} />
       <label className="field">
         <span>Length tag at the end of the padding</span>
         <select value={options.lengthTag} disabled={!options.padding} onChange={(e) => onOptionsChange({ ...options, lengthTag: e.target.value as LengthTag })}>
@@ -135,6 +105,7 @@ interface SentenceFieldProps {
 /** The one sentence box, generated into or typed in: a box that wraps like the text it holds and grows to fit it. */
 export function SentenceField({ value, onChange, onSubmit, describedBy, ref }: SentenceFieldProps) {
   const own = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(ref, () => own.current!, []);
   const fit = () => {
     const el = own.current;
     if (!el) return;
@@ -161,11 +132,7 @@ export function SentenceField({ value, onChange, onSubmit, describedBy, ref }: S
   }, []);
   return (
     <textarea
-      ref={(el) => {
-        own.current = el;
-        if (typeof ref === 'function') ref(el);
-        else if (ref) ref.current = el;
-      }}
+      ref={own}
       id="sentence"
       className="sentence-text"
       data-testid="sentence"

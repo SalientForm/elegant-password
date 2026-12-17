@@ -1,7 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePageFirstWheel } from './components/columnScroll';
 import { MEDIUM, NARROW, PHONE, useMediaQuery } from './components/useMediaQuery';
 import { ApplyBar } from './components/ApplyBar';
+import { Segmented } from './components/NumberField';
 import { SlowNotice } from './components/SlowNotice';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { RequirementsForm } from './components/RequirementsForm';
@@ -49,11 +50,11 @@ const LICENSE_URL = 'https://github.com/SalientForm/elegant-password/blob/main/L
 const DESCRIPTION = 'Passwords that read like a sentence, sit comfortably under your fingers, and are still hard to guess.';
 
 type Column = 'options' | 'suggestions' | 'list';
-/** The three columns in order, each with the label of the button it shrinks to when there is no room for all three. */
-const COLUMNS: { id: Column; label: string }[] = [
-  { id: 'options', label: 'Options' },
-  { id: 'suggestions', label: 'Suggestions' },
-  { id: 'list', label: 'Testing' },
+/** The three columns in order, each with the label of the button it shrinks to when there is no room for all three, and its class. */
+const COLUMNS: { id: Column; label: string; className: string }[] = [
+  { id: 'options', label: 'Options', className: 'sidebar' },
+  { id: 'suggestions', label: 'Suggestions', className: 'results' },
+  { id: 'list', label: 'Testing', className: 'aside' },
 ];
 /** A column's element id: the panel the matching tab in the phone bar controls. */
 const columnId = (id: Column) => panelId('section', id);
@@ -196,7 +197,6 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
     if (medium) setOuter('options');
   }, [medium]);
   const isOpen = (id: Column) => (!fewer ? true : medium ? id === 'suggestions' || id === outer : id === column);
-  const shrunk = (id: Column) => !isOpen(id);
   // Desktop and the medium range: the header scrolls away first, then the open columns stick and scroll on their own.
   const columns = useRef<HTMLElement>(null);
   usePageFirstWheel(columns, !narrow);
@@ -223,6 +223,8 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
     });
   };
   const blocked = p.problems.length > 0;
+  /** The tooltip of a button that submits the draft on its way: what stops it, or what it does. */
+  const submits = (does: string) => (blocked ? 'Fix the problems in the options first' : `${does}${p.dirty ? ' (submits your changes too)' : ''}`);
   // Practise from a card: the typing test takes the password, and on a narrow screen its column opens.
   const practiseLatest = useRef<(s: { password: string; hint: string }) => void>(() => {});
   practiseLatest.current = (s) => {
@@ -233,22 +235,6 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   const practiseHere = useCallback((s: { password: string; hint: string }) => practiseLatest.current(s), []);
   /** A shrunken column is a button in a strip, except on a phone, where the tabs in the bar stand in. */
   const strips = fewer && !phone;
-  const columnProps = (id: Column) => ({
-    id: columnId(id),
-    tabIndex: -1,
-    hidden: shrunk(id),
-    ...(phone ? { role: 'tabpanel', 'aria-labelledby': tabId('section', id) } : {}),
-  });
-  const index = (id: Column) => COLUMNS.findIndex((c) => c.id === id);
-  const firstOpen = COLUMNS.find((c) => isOpen(c.id))!.id;
-  // A strip left of the open columns reads bottom to top, one right of them top to bottom (like a book spine either side).
-  const strip = (id: Column) => (
-    <div className={index(id) < index(firstOpen) ? 'strip left' : 'strip right'}>
-      <button type="button" className="strip-button" aria-expanded={false} aria-controls={columnId(id)} onClick={() => open(id)}>
-        {COLUMNS[index(id)]!.label}
-      </button>
-    </div>
-  );
   // Kept until the batch or the target changes, so the cards' memo holds.
   const targetBits = applied.req.targetBits;
   const context = useMemo<CardContext | undefined>(
@@ -301,7 +287,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
         <TwistsPanel req={draft.req} onReqChange={p.setReq} settings={draft.mappingSettings} onSettingsChange={p.setMappingSettings} relevant={relevant} typingMode={draft.typingMode} />
     </>
   );
-  const centre = (
+  const suggestions = (
     <>
       {/* The sentence card: one box, generated into or typed in, labelled by where its sentence comes from. */}
       <section className="panel sentence-card" aria-labelledby="source-text">
@@ -332,11 +318,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
               onClick={p.newSentence}
               disabled={blocked}
               aria-label="Generate sentence"
-              title={
-                blocked
-                  ? 'Fix the problems in the options first'
-                  : `Generate a new sentence${custom ? ', replacing yours' : ''}${p.dirty ? ' (submits your changes too)' : ''}`
-              }
+              title={submits(`Generate a new sentence${custom ? ', replacing yours' : ''}`)}
             >
               <DiceIcon />
             </button>
@@ -368,13 +350,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
           <span className="field-label" id="order-by">
             Order by
           </span>
-          <div className="segmented sort" role="group" aria-labelledby="order-by">
-            {SORT_CHOICES.map((s) => (
-              <button type="button" key={s.value} className={p.sort === s.value ? 'active' : ''} aria-pressed={p.sort === s.value} title={s.hint} onClick={() => p.setSort(s.value)}>
-                {s.label}
-              </button>
-            ))}
-          </div>
+          <Segmented className="segmented sort" labelledBy="order-by" options={SORT_CHOICES} value={p.sort} onPick={p.setSort} titles />
           <div className="actions">
             {p.busy && (
               <span className="working" role="status">
@@ -387,11 +363,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
               onClick={p.regenerate}
               disabled={blocked}
               aria-label="Refresh"
-              title={
-                blocked
-                  ? 'Fix the problems in the options first'
-                  : `New versions of the same sentence${p.dirty ? ' (submits your changes too)' : ''}`
-              }
+              title={submits('New versions of the same sentence')}
             >
               <RefreshIcon />
             </button>
@@ -448,7 +420,7 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
       )}
     </>
   );
-  const aside = (
+  const list = (
     <>
       <TypingTest />
       <SelectedList />
@@ -463,20 +435,31 @@ export function ElegantPasswords({ column, onColumn, active = true }: ColumnsPro
   // is always in reach. On a phone the open column takes the whole width and
   // the bar's tabs choose it. Shrunken columns stay mounted, hidden, so
   // nothing in them is lost.
+  const firstOpen = COLUMNS.findIndex((c) => isOpen(c.id));
   return (
     <main ref={columns} className={medium ? `columns medium outer-${outer}` : narrow ? `columns narrow${phone ? ' phone' : ''} focus-${column}` : 'columns'}>
-      {strips && shrunk('options') && strip('options')}
-      <div className="sidebar" {...columnProps('options')}>
-        {options}
-      </div>
-      {strips && shrunk('suggestions') && strip('suggestions')}
-      <div className="results" aria-busy={p.busy} {...columnProps('suggestions')}>
-        {centre}
-      </div>
-      {strips && shrunk('list') && strip('list')}
-      <div className="aside" {...columnProps('list')}>
-        {aside}
-      </div>
+      {COLUMNS.map(({ id, label, className }, i) => (
+        <Fragment key={id}>
+          {/* A strip left of the open columns reads bottom to top, one right of them top to bottom (like a book spine either side). */}
+          {strips && !isOpen(id) && (
+            <div className={i < firstOpen ? 'strip left' : 'strip right'}>
+              <button type="button" className="strip-button" aria-expanded={false} aria-controls={columnId(id)} onClick={() => open(id)}>
+                {label}
+              </button>
+            </div>
+          )}
+          <div
+            className={className}
+            id={columnId(id)}
+            tabIndex={-1}
+            hidden={!isOpen(id)}
+            aria-busy={id === 'suggestions' ? p.busy : undefined}
+            {...(phone ? { role: 'tabpanel', 'aria-labelledby': tabId('section', id) } : {})}
+          >
+            {{ options, suggestions, list }[id]}
+          </div>
+        </Fragment>
+      ))}
       <ApplyBar onShowProblems={showProblems} active={active} />
     </main>
   );

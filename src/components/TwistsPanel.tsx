@@ -7,7 +7,9 @@ import { PROFILE_LABELS } from '../lib/modeProfiles';
 import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
 import { BUILT_IN_KINDS, BUILT_IN_MAPPINGS, MAPPING_KIND_LABELS, mappingKey, type Mapping } from '../lib/twists';
 import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
+import { attempt } from '../state/storage';
 import { ModeChanged } from './ModeChanged';
+import { countOptions, Segmented } from './NumberField';
 
 interface Props {
   req: Requirements;
@@ -72,12 +74,8 @@ const show = (to: string) => (to === '' ? '–' : to);
  * passwords whose drawn separator it would produce, and used on the rest.
  */
 function separatorInUse(req: Requirements): string {
-  try {
-    const choices = separatorsFor(req);
-    return choices.length === 1 ? choices[0]! : '';
-  } catch {
-    return '';
-  }
+  const choices = attempt(() => separatorsFor(req), []);
+  return choices.length === 1 ? choices[0]! : '';
 }
 
 export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, settings, onSettingsChange, relevant, typingMode = DEFAULT_TYPING_MODE }: Props) {
@@ -88,8 +86,15 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
   const disabled = new Set(settings.disabled);
   const separator = separatorInUse(req);
 
-  /** Why a mapping cannot be used with the current requirements, if it cannot: the core's reason (mappingBlock). */
-  const blocked = (m: Pick<Mapping, 'to'>): string | undefined => mappingBlock(m, req, separator);
+  /**
+   * How a swap stands: whether its letters are in the sentence, the classes that say so and that the rules skip it
+   * (the core's reason, mappingBlock), and the tooltip that says which.
+   */
+  const standing = (m: Pick<Mapping, 'from' | 'to'>) => {
+    const why = mappingBlock(m, req, separator);
+    const applies = relevant ? relevant(m) : true;
+    return { usable: !why && applies, applies, marks: `${why ? ' blocked' : ''}${applies ? '' : ' irrelevant'}`, title: !applies ? `“${m.from}” is not in the sentence` : why && `Skipped: ${why}` };
+  };
 
   const toggle = (key: string) =>
     onSettingsChange({
@@ -111,13 +116,8 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
     setError(undefined);
   };
 
-  const groups = BUILT_IN_KINDS.map((kind) => ({
-    kind,
-    mappings: BUILT_IN_MAPPINGS.filter((m) => m.kind === kind),
-  }));
   // On: switched on, usable under these rules, and able to apply to what is being made.
-  const usable = (m: Mapping) => !blocked(m) && (relevant ? relevant(m) : true);
-  const enabledCount = BUILT_IN_MAPPINGS.filter((m) => !disabled.has(mappingKey(m)) && usable(m)).length + settings.custom.filter((m) => usable({ ...m, kind: 'custom' })).length;
+  const enabledCount = [...BUILT_IN_MAPPINGS.filter((m) => !disabled.has(mappingKey(m))), ...settings.custom].filter((m) => standing(m).usable).length;
 
   return (
     <section className="panel twists">
@@ -129,19 +129,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
 
       <fieldset>
         <legend>{PROFILE_LABELS.twists}</legend>
-        <div className="segmented four">
-          {Array.from({ length: MAX_TWISTS + 1 }, (_, n) => (
-            <button
-              type="button"
-              key={n}
-              className={req.twists === n ? 'active' : ''}
-              aria-pressed={req.twists === n}
-              onClick={() => onReqChange({ ...req, twists: n })}
-            >
-              {n === 0 ? 'None' : n}
-            </button>
-          ))}
-        </div>
+        <Segmented className="segmented four" options={countOptions(MAX_TWISTS)} value={req.twists} onPick={(twists) => onReqChange({ ...req, twists })} />
         <ModeChanged option="twists" req={req} typingMode={typingMode} onChange={onReqChange} />
       </fieldset>
 
@@ -150,22 +138,22 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
           Mappings <span className="count">{enabledCount} on</span>
         </legend>
         {relevant && <p className="hint">A greyed swap's letters are not in the sentence, so it cannot apply.</p>}
-        {groups.map((g) => (
-          <div className="mapping-group" key={g.kind}>
-            <h3>{MAPPING_KIND_LABELS[g.kind]}</h3>
+        {BUILT_IN_KINDS.map((kind) => (
+          <div className="mapping-group" key={kind}>
+            <h3>{MAPPING_KIND_LABELS[kind]}</h3>
             <div className="mappings">
-              {g.mappings.map((m) => {
+              {BUILT_IN_MAPPINGS.filter((m) => m.kind === kind).map((m) => {
                 const key = mappingKey(m);
-                const why = blocked(m);
-                const applies = relevant ? relevant(m) : true;
+                const on = !disabled.has(key);
+                const { applies, marks, title } = standing(m);
                 return (
                   <button
                     type="button"
                     key={key}
-                    className={`mapping${disabled.has(key) ? '' : ' on'}${why ? ' blocked' : ''}${applies ? '' : ' irrelevant'}`}
-                    aria-pressed={!disabled.has(key)}
+                    className={`mapping${on ? ' on' : ''}${marks}`}
+                    aria-pressed={on}
                     disabled={!applies}
-                    title={!applies ? `“${m.from}” is not in the sentence` : why ? `Skipped: ${why}` : disabled.has(key) ? 'Off: click to use' : 'On: click to skip'}
+                    title={title || (on ? 'On: click to skip' : 'Off: click to use')}
                     onClick={() => toggle(key)}
                   >
                     {m.from}→{show(m.to)}
@@ -181,10 +169,9 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
           {settings.custom.length > 0 && (
             <div className="mappings">
               {settings.custom.map((m) => {
-                const why = blocked(m);
-                const applies = relevant ? relevant(m) : true;
+                const { marks, title } = standing(m);
                 return (
-                  <span key={mappingKey(m)} className={`mapping on custom${why ? ' blocked' : ''}${applies ? '' : ' irrelevant'}`} title={!applies ? `“${m.from}” is not in the sentence` : why && `Skipped: ${why}`}>
+                  <span key={mappingKey(m)} className={`mapping on custom${marks}`} title={title}>
                     {m.from}→{show(m.to)}
                     <button
                       type="button"

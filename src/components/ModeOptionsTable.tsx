@@ -1,5 +1,34 @@
+import type { ReactNode } from 'react';
 import { TYPING_MODES } from '../lib/difficulty';
 import { formatProfileValue, MODE_MEASURES, MODE_PROFILES, PROFILE_KEYS, PROFILE_LABELS, unusedIn } from '../lib/modeProfiles';
+
+/** A table that stacks on a phone: each cell carries its column's heading as its label. */
+function StackTable({ label, head, rows }: { label: string; head: readonly string[]; rows: readonly ReactNode[][] }) {
+  return (
+    <div className="table-scroll">
+      <table className="rubric stack" aria-label={label}>
+        <thead>
+          <tr>
+            {head.map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((cells, i) => (
+            <tr key={i}>
+              {cells.map((cell, j) => (
+                <td key={j} data-label={head[j]}>
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 /**
  * The options each typing mode fills in, one column per mode, and what they
@@ -8,42 +37,20 @@ import { formatProfileValue, MODE_MEASURES, MODE_PROFILES, PROFILE_KEYS, PROFILE
  */
 export function ModeOptionsTable() {
   // Each distinct reason gets one footnote number, in column order.
-  const footnotes: string[] = [];
-  for (const m of TYPING_MODES) for (const u of unusedIn(m.id)) if (!footnotes.includes(u.reason)) footnotes.push(u.reason);
-  const note = (reason: string) => footnotes.indexOf(reason) + 1;
+  const footnotes = [...new Set(TYPING_MODES.flatMap((m) => unusedIn(m.id).map((u) => u.reason)))];
+  const cell = (key: (typeof PROFILE_KEYS)[number], mode: (typeof TYPING_MODES)[number]['id']) => {
+    const unused = MODE_PROFILES[mode].unused.find((u) => u.key === key);
+    // One child beside the stacked label, so the footnote mark stays on the value's line on a phone.
+    return (
+      <span>
+        {formatProfileValue(key, mode)}
+        {unused && <sup> {footnotes.indexOf(unused.reason) + 1}</sup>}
+      </span>
+    );
+  };
   return (
     <>
-      <div className="table-scroll">
-        <table className="rubric stack" aria-label="Options by mode">
-          <thead>
-            <tr>
-              <th>Option</th>
-              {TYPING_MODES.map((m) => (
-                <th key={m.id}>{m.label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {PROFILE_KEYS.map((key) => (
-              <tr key={key}>
-                <td data-label="Option">{PROFILE_LABELS[key]}</td>
-                {TYPING_MODES.map((m) => {
-                  const unused = MODE_PROFILES[m.id].unused.find((u) => u.key === key);
-                  return (
-                    <td key={m.id} data-label={m.label}>
-                      {/* One child beside the stacked label, so the footnote mark stays on the value's line on a phone. */}
-                      <span>
-                        {formatProfileValue(key, m.id)}
-                        {unused && <sup> {note(unused.reason)}</sup>}
-                      </span>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <StackTable label="Options by mode" head={['Option', ...TYPING_MODES.map((m) => m.label)]} rows={PROFILE_KEYS.map((key) => [PROFILE_LABELS[key], ...TYPING_MODES.map((m) => cell(key, m.id))])} />
       {footnotes.length > 0 && (
         <ol className="footnotes">
           {footnotes.map((reason) => (
@@ -65,35 +72,11 @@ export function ModeMeasuresTable() {
         rubric; "defaults" is the ten-finger options scored in that mode, the figure a mode's options have to beat. Bits is
         the mean of the cards' own figure, each fitted password counted with its hint.
       </p>
-      <div className="table-scroll">
-        <table className="rubric stack" aria-label="Measured by mode">
-          <thead>
-            <tr>
-              <th>Mode</th>
-              <th>Difficulty</th>
-              <th>Defaults, in this mode</th>
-              <th>Bits</th>
-              <th>Memorability</th>
-              <th>Length</th>
-            </tr>
-          </thead>
-          <tbody>
-            {TYPING_MODES.map((m) => {
-              const r = byMode[m.id];
-              return (
-                <tr key={m.id}>
-                  <td data-label="Mode">{m.label}</td>
-                  <td data-label="Difficulty">{r.difficulty.toFixed(1)}</td>
-                  <td data-label="Defaults, in this mode">{defaults[m.id].toFixed(1)}</td>
-                  <td data-label="Bits">{r.bits.toFixed(1)}</td>
-                  <td data-label="Memorability">{r.memorability.toFixed(1)}</td>
-                  <td data-label="Length">{r.length.toFixed(1)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <StackTable
+        label="Measured by mode"
+        head={['Mode', 'Difficulty', 'Defaults, in this mode', 'Bits', 'Memorability', 'Length']}
+        rows={TYPING_MODES.map((m) => [m.label, ...[byMode[m.id].difficulty, defaults[m.id], byMode[m.id].bits, byMode[m.id].memorability, byMode[m.id].length].map((x) => x.toFixed(1))])}
+      />
     </>
   );
 }

@@ -56,15 +56,8 @@ export function readRequirements(raw: unknown): LoadedRequirements {
   for (const key of KEYS) {
     if (!own(raw, key)) continue; // saved before the field existed: the default, and nothing to report
     const value = raw[key];
-    const fallback = DEFAULT_REQUIREMENTS[key];
-    const ok =
-      key === 'comfort'
-        ? isString(value) && own(COMFORT_SHARE, value)
-        : typeof fallback === 'number'
-          ? isFiniteNumber(value)
-          : typeof fallback === 'boolean'
-            ? isBoolean(value)
-            : isString(value);
+    // The default's own type; a comfort the core knows; never NaN or an infinity.
+    const ok = typeof value === typeof DEFAULT_REQUIREMENTS[key] && (key !== 'comfort' || own(COMFORT_SHARE, value as string)) && (typeof value !== 'number' || Number.isFinite(value));
     if (ok) out[key] = value;
     else reset.add(key);
   }
@@ -84,23 +77,16 @@ const KEYS = Object.keys(DEFAULT_REQUIREMENTS) as (keyof Requirements)[];
 const REPAIR_ORDER: (keyof Requirements)[] = ['separator', ...KEYS.filter((k) => k !== 'separator')];
 const valid = (req: Requirements) => ruleProblems(req).length === 0;
 
+/** The rules with as few fields reset as makes them hold: one, then two, then each in turn on top of the last. */
 function repair(req: Requirements): Requirements {
   if (valid(req)) return req;
-  const reset = (base: Requirements, ...which: (keyof Requirements)[]) => Object.assign({ ...base }, ...which.map((k) => ({ [k]: DEFAULT_REQUIREMENTS[k] }))) as Requirements;
-  for (const key of REPAIR_ORDER) {
-    const fixed = reset(req, key);
-    if (valid(fixed)) return fixed;
-  }
-  for (const a of REPAIR_ORDER) {
-    for (const b of REPAIR_ORDER) {
-      if (a === b) continue;
-      const fixed = reset(req, a, b);
-      if (valid(fixed)) return fixed;
-    }
-  }
-  let fixed = req;
-  for (const key of REPAIR_ORDER) {
-    fixed = reset(fixed, key);
+  const tries = [
+    ...REPAIR_ORDER.map((key) => [key]),
+    ...REPAIR_ORDER.flatMap((a) => REPAIR_ORDER.filter((b) => b !== a).map((b) => [a, b])),
+    ...REPAIR_ORDER.map((_, i) => REPAIR_ORDER.slice(0, i + 1)),
+  ];
+  for (const which of tries) {
+    const fixed = Object.assign({ ...req }, ...which.map((k) => ({ [k]: DEFAULT_REQUIREMENTS[k] }))) as Requirements;
     if (valid(fixed)) return fixed;
   }
   return DEFAULT_REQUIREMENTS;
@@ -136,17 +122,15 @@ export function parseSentenceOptions(raw: unknown): SentenceOptions {
 
 export const loadRequirementsReport = (store: KeyValueStore | undefined) => readRequirements(readJson(store, REQUIREMENTS_KEY));
 export const loadSentenceOptions = (store: KeyValueStore | undefined) => parseSentenceOptions(readJson(store, SENTENCE_OPTIONS_KEY));
+// Earlier versions stored 'easiest' and 'strongest'.
+const EARLIER_SORTS: Record<string, SortOrder> = { easiest: 'difficulty', strongest: 'strength' };
 export function parseSort(raw: unknown): SortOrder {
-  // Earlier versions stored 'easiest' and 'strongest'.
-  const legacy: Record<string, SortOrder> = { easiest: 'difficulty', strongest: 'strength' };
-  if (isString(raw) && own(legacy, raw)) return legacy[raw]!;
-  return isString(raw) && SORT_ORDERS.includes(raw as SortOrder) ? (raw as SortOrder) : DEFAULT_SORT;
+  const sort = isString(raw) && own(EARLIER_SORTS, raw) ? EARLIER_SORTS[raw] : raw;
+  return SORT_ORDERS.includes(sort as SortOrder) ? (sort as SortOrder) : DEFAULT_SORT;
 }
 
 export const loadSort = (store: KeyValueStore | undefined) => parseSort(readJson(store, SORT_KEY));
 export const saveSort = (store: KeyValueStore | undefined, sort: SortOrder) => writeJson(store, SORT_KEY, sort);
 
-export function parseTypingMode(raw: unknown): TypingMode {
-  return isString(raw) && TYPING_MODE_IDS.includes(raw as TypingMode) ? (raw as TypingMode) : DEFAULT_TYPING_MODE;
-}
+export const parseTypingMode = (raw: unknown): TypingMode => (TYPING_MODE_IDS.includes(raw as TypingMode) ? (raw as TypingMode) : DEFAULT_TYPING_MODE);
 export const loadTypingMode = (store: KeyValueStore | undefined) => parseTypingMode(readJson(store, TYPING_MODE_KEY));

@@ -12,7 +12,7 @@
 import type { Config } from '../lib/config/json';
 import { entryConfig } from './configStore';
 import { ZXCVBN_ESTIMATOR, isZxcvbnLabel, type ZxcvbnReading } from '../lib/zxcvbnReading';
-import { browserStore, isFiniteNumber, isRecord, isString, parseJson, readJson, writeJson, type KeyValueStore } from './storage';
+import { attempt, browserStore, isRecord, isString, parseJson, readJson, shape, writeJson, type KeyValueStore } from './storage';
 
 export const SELECTED_KEY = 'elegant-passwords:selected:v1';
 
@@ -29,18 +29,11 @@ export interface SelectedEntry {
   config?: Config;
 }
 
+// A reading by another estimator is worked out again.
+const isReading = shape(['crackTime', 'checkedAt'], ['fill', 'guessesLog10', 'score'], { label: isZxcvbnLabel, estimator: (e) => e === ZXCVBN_ESTIMATOR }) as (x: unknown) => x is ZxcvbnReading;
+/** The reading's own fields, in the order they are stored; anything else saved with it is left behind. */
 const parseZxcvbn = (x: unknown): ZxcvbnReading | undefined =>
-  isRecord(x) &&
-  isZxcvbnLabel(x.label) &&
-  isString(x.crackTime) &&
-  isFiniteNumber(x.fill) &&
-  isFiniteNumber(x.guessesLog10) &&
-  isFiniteNumber(x.score) &&
-  isString(x.estimator) &&
-  isString(x.checkedAt) &&
-  x.estimator === ZXCVBN_ESTIMATOR // a reading by another estimator is worked out again
-    ? { label: x.label, crackTime: x.crackTime, fill: x.fill, guessesLog10: x.guessesLog10, score: x.score, estimator: x.estimator, checkedAt: x.checkedAt }
-    : undefined;
+  isReading(x) ? { label: x.label, crackTime: x.crackTime, fill: x.fill, guessesLog10: x.guessesLog10, score: x.score, estimator: x.estimator, checkedAt: x.checkedAt } : undefined;
 
 /** The stored list, dropping anything malformed and any repeated password. */
 export function parseSelected(raw: unknown): SelectedEntry[] {
@@ -80,14 +73,10 @@ export type ListEdit = (list: readonly SelectedEntry[]) => SelectedEntry[];
 /** Called under the list lock. A failed read leaves the queue pending too. */
 export function persistListEdits(store: KeyValueStore | undefined, edits: readonly ListEdit[]): SelectedEntry[] | undefined {
   if (!store) return undefined;
-  try {
-    const raw = store.getItem(SELECTED_KEY);
-    const entries = parseSelected(parseJson(raw));
-    const next = edits.reduce((list, edit) => edit(list), entries);
+  return attempt(() => {
+    const next = edits.reduce((list, edit) => edit(list), parseSelected(parseJson(store.getItem(SELECTED_KEY))));
     return saveSelected(store, next) ? next : undefined;
-  } catch {
-    return undefined;
-  }
+  }, undefined);
 }
 
 /** Serialize a change with other tabs using the same browser store. */

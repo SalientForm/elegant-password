@@ -19,49 +19,32 @@ export function memoryStore(): KeyValueStore {
   };
 }
 
-/** The browser's localStorage or sessionStorage, or undefined when it cannot be used. */
-export function browserStore(kind: 'local' | 'session'): KeyValueStore | undefined {
+/** What `work` returns, or `otherwise` when it throws: storage that is blocked or full, JSON that is not. */
+export function attempt<T>(work: () => T, otherwise: T): T {
   try {
-    return kind === 'local' ? globalThis.localStorage : globalThis.sessionStorage;
+    return work();
   } catch {
-    return undefined;
+    return otherwise;
   }
 }
 
-export function parseJson(raw: string | null): unknown {
-  try {
-    return raw === null ? undefined : JSON.parse(raw);
-  } catch {
-    return undefined;
-  }
-}
+/** The browser's localStorage or sessionStorage, or undefined when it cannot be used. */
+export const browserStore = (kind: 'local' | 'session') => attempt<KeyValueStore | undefined>(() => (kind === 'local' ? globalThis.localStorage : globalThis.sessionStorage), undefined);
+
+export const parseJson = (raw: string | null) => attempt<unknown>(() => (raw === null ? undefined : JSON.parse(raw)), undefined);
 
 /** Parsed JSON under `key`, or undefined when missing, malformed or blocked. */
-export function readJson(store: KeyValueStore | undefined, key: string): unknown {
-  try {
-    return store && parseJson(store.getItem(key));
-  } catch {
-    return undefined;
-  }
-}
+export const readJson = (store: KeyValueStore | undefined, key: string) => attempt<unknown>(() => store && parseJson(store.getItem(key)), undefined);
 
 /** Write a value as JSON; false when storage is blocked or full. */
-export function writeJson(store: KeyValueStore | undefined, key: string, value: unknown): boolean {
-  try {
+export const writeJson = (store: KeyValueStore | undefined, key: string, value: unknown) =>
+  attempt(() => {
     store?.setItem(key, JSON.stringify(value));
     return !!store;
-  } catch {
-    return false;
-  }
-}
+  }, false);
 
-export function removeKey(store: KeyValueStore | undefined, key: string): void {
-  try {
-    store?.removeItem(key);
-  } catch {
-    // Nothing to do: it will not persist either way.
-  }
-}
+/** Remove a key; when that fails there is nothing to do, as it will not persist either way. */
+export const removeKey = (store: KeyValueStore | undefined, key: string) => attempt<void>(() => store?.removeItem(key), undefined);
 
 /**
  * Call back when another tab changes `key` in this store, with the new raw
@@ -69,14 +52,8 @@ export function removeKey(store: KeyValueStore | undefined, key: string): void {
  * tab about another's writes; for any other store this does nothing.
  */
 export function watchKey(store: KeyValueStore | undefined, key: string, onChange: (raw: string | null) => void): () => void {
-  if (!store || typeof window === 'undefined') return () => {};
-  let local: Storage | undefined;
-  try {
-    local = globalThis.localStorage;
-  } catch {
-    return () => {};
-  }
-  if (store !== local) return () => {};
+  const local = typeof window === 'undefined' ? undefined : browserStore('local');
+  if (!store || store !== local) return () => {};
   const listener = (e: StorageEvent) => {
     if (e.storageArea === local && (e.key === key || e.key === null)) onChange(e.key === null ? null : e.newValue);
   };
@@ -88,3 +65,28 @@ export const isRecord = (x: unknown): x is Record<string, unknown> => typeof x =
 export const isString = (x: unknown): x is string => typeof x === 'string';
 export const isFiniteNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 export const isBoolean = (x: unknown): x is boolean => typeof x === 'boolean';
+
+/** A check of one stored value. */
+export type Guard = (x: unknown) => boolean;
+/**
+ * A record whose `strings` are strings, whose `numbers` are finite numbers
+ * and whose `others` each pass their own check: a stored record's shape as
+ * data, so every field a reader will touch is checked before it is trusted.
+ */
+export const shape =
+  (strings: readonly string[], numbers: readonly string[], others: Record<string, Guard> = {}): Guard =>
+  (x) =>
+    isRecord(x) && strings.every((k) => isString(x[k])) && numbers.every((k) => isFiniteNumber(x[k])) && Object.entries(others).every(([k, is]) => is(x[k]));
+export const listOf =
+  (is: Guard): Guard =>
+  (x) =>
+    Array.isArray(x) && x.every(is);
+export const optional =
+  (is: Guard): Guard =>
+  (x) =>
+    x === undefined || is(x);
+/** A string that is one of `o`'s own keys, never a prototype key such as "toString". */
+export const keyOf =
+  (o: object): Guard =>
+  (x) =>
+    isString(x) && Object.hasOwn(o, x);
