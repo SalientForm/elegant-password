@@ -93,7 +93,8 @@ import { cryptoRandom, everyOutcome, randomInt, type RandomSource } from './rand
 import { scoreCold } from './score';
 import { rawBits, strengthBits } from './strength';
 import { dropVowels, letterCount, normalizeSentence, plural, sentenceLengthProblem, smallWords, trimInterior, wordSpans } from './text';
-import { applyTwists, BUILT_IN_MAPPINGS, type AppliedTwist, type Mapping } from './twists';
+import { builtInMappings, tagSymbols, type Mapping } from './swaps';
+import { applyTwists, type AppliedTwist } from './twists';
 
 export type ShrinkStyle = 'none' | 'vowels' | 'ends';
 
@@ -189,16 +190,13 @@ function contextsFor(sentence: ReturnType<typeof sentenceLevel>, own: boolean, r
   });
 }
 
-/** The symbols each length tag may start with, in order of preference. */
-export const TAG_SYMBOLS: Record<Exclude<LengthTag, 'none'>, readonly string[]> = { total: ['%', '$', '#'], factor: ['@'] };
-
 /**
  * The symbol a length tag starts with under these rules, or undefined when
  * the site allows none of them comfortably: then the padding simply goes
  * without its tag, and the form says so.
  */
 export function lengthTagSymbol(tag: LengthTag, comfortable: readonly string[]): string | undefined {
-  return tag === 'none' ? undefined : TAG_SYMBOLS[tag].find((s) => comfortable.includes(s));
+  return tag === 'none' ? undefined : tagSymbols()[tag].find((s) => comfortable.includes(s));
 }
 
 /** Digit and symbol swaps made for a rule stop here; the rest of the rule comes from an appended number or closing marks (every extra swap multiplies the choices to search). */
@@ -888,7 +886,7 @@ function fit(
   options: GenerateOptions,
   warnings: string[],
 ): SentenceResult {
-  const { rng = cryptoRandom, mappings = BUILT_IN_MAPPINGS } = options;
+  const { rng = cryptoRandom, mappings = builtInMappings() } = options;
   const sentence = sentenceLevel(sentenceWords, sentenceRoles, sentenceHint, req, rng, warnings);
   const { words, roles } = sentence;
   // The batch's fitting work: its budget, or what is left of the caller's allowance when that is less.

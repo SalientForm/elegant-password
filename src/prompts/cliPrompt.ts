@@ -31,9 +31,13 @@ const block = (s: string, lang = '') => `\`\`\`${lang}\n${s.trimEnd()}\n\`\`\``;
 /**
  * The shared core the CLI uses, by module and name. Every one is defined by
  * prompt 1 (it is the app's own src/lib); the CLI calls them and never
- * reimplements them.
+ * reimplements them. `in` is the module a name is in now when the prompt
+ * still names the one it was in: the prompt's text is held byte for byte
+ * while the configuration moves into the catalogue (EP-M2.1's golden
+ * master), so `mappingSettings` stays named after it folded into the swap
+ * manager, `swaps`.
  */
-export const SHARED_CORE: readonly { module: string; names: string[]; for: string }[] = [
+export const SHARED_CORE: readonly { module: string; in?: string; names: string[]; for: string }[] = [
   { module: 'engine', names: ['runInputs'], for: 'generation: one pure call, the same the web app makes' },
   { module: 'fitFixes', names: ['fitFixes', 'describeFix'], for: 'when no password can be made: the single changes that would make some, each tried twice with the engine, and their wording' },
   { module: 'pipeline', names: ['inputsFor', 'presentSuggestions'], for: 'settings to engine inputs, and suggestions rescored for the typing mode and ordered' },
@@ -49,7 +53,7 @@ export const SHARED_CORE: readonly { module: string; names: string[]; for: strin
   { module: 'config/json', names: ['emptyModel', 'CONFIG_VERSION', 'MAX_CONFIG_BYTES', 'configToText', 'sectionLines'], for: 'a configuration\'s contents in the engine\'s terms, the format\'s version and the size past which text is not read; writing a configuration as YAML text, the comments in the front end\'s words' },
   { module: 'config/check', names: ['checkConfig'], for: 'a configuration as plain data checked with a strict zod schema and the field table: its model, or every problem at its key path; tep passes its output fields to be checked the same way' },
   { module: 'config/yaml', names: ['configFromYaml'], for: 'reading YAML text: anchors, aliases and tags refused, then checkConfig, each problem given its line; a problem whose wording would name tep (an empty file, a newer version, an anchor, an alias) comes with a code for tep to word' },
-  { module: 'mappingSettings', names: ['activeMappings', 'mappingSettingsProblems', 'DEFAULT_MAPPING_SETTINGS'], for: 'which swaps are on, and what is wrong with a list of them' },
+  { module: 'mappingSettings', in: 'swaps', names: ['activeMappings', 'mappingSettingsProblems', 'DEFAULT_MAPPING_SETTINGS'], for: 'which swaps are on, and what is wrong with a list of them' },
   { module: 'choices', names: ['COMFORT_CHOICES', 'SORT_CHOICES', 'SHRINK_CHOICES', 'LENGTH_TAG_CHOICES', 'SEPARATOR_KINDS', 'separatorChoices'], for: 'every choice list with the words the web form shows' },
   { module: 'fromSentence', names: ['DEFAULT_SENTENCE_OPTIONS', 'SHRINK_FROM_RANGE', 'TARGET_LENGTH_RANGE'], for: 'the fitting options\' defaults and ranges' },
   { module: 'difficulty', names: ['TYPING_MODES', 'DEFAULT_TYPING_MODE'], for: 'the typing modes and their hints' },

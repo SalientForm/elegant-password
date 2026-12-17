@@ -5,7 +5,7 @@ import { DEFAULT_REQUIREMENTS, drawSentence, fittedShortfallWarning, MAX_TARGET_
 import { seeded } from './testRandom';
 import { easedText } from './ease';
 import { isMadeUpNoun } from './grammar';
-import { BUILT_IN_MAPPINGS } from './twists';
+import { builtInMappings } from './swaps';
 
 const inOrder = (from: string, word: string) => {
   let found = 0;
@@ -16,7 +16,7 @@ const inOrder = (from: string, word: string) => {
 // Sentence draws are spied on, calling through, so the tests below can count them.
 vi.mock('./generate', { spy: true });
 
-const base: GenerateInputs = { req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS };
+const base: GenerateInputs = { req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings() };
 
 describe('engine', () => {
   it('fits a drawn sentence and the user\'s own through the one engine, and returns plain data', () => {
@@ -124,7 +124,7 @@ describe('engine', () => {
   it('keys the sentence, the rules, the fitting options and the swaps', () => {
     const k = inputsKey(base);
     expect(inputsKey({ ...base, req: { ...DEFAULT_REQUIREMENTS, twists: 3 } })).not.toBe(k);
-    expect(inputsKey({ ...base, mappings: BUILT_IN_MAPPINGS.slice(1) })).not.toBe(k);
+    expect(inputsKey({ ...base, mappings: builtInMappings().slice(1) })).not.toBe(k);
     expect(inputsKey({ ...base, sentenceOptions: { ...DEFAULT_SENTENCE_OPTIONS, targetLength: 12 } })).not.toBe(k);
     const reordered = Object.fromEntries(Object.entries(DEFAULT_REQUIREMENTS).reverse()) as typeof DEFAULT_REQUIREMENTS;
     expect(inputsKey({ ...base, req: reordered })).toBe(k);

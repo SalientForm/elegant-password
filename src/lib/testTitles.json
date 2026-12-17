@@ -1989,6 +1989,10 @@
       },
       {
         "kind": "test",
+        "title": "has its swap data read by the swap manager alone, src/lib/swaps.ts"
+      },
+      {
+        "kind": "test",
         "title": "is reached by the front ends only through the core's accessor, src/lib/catalog.ts"
       },
       {
@@ -2087,6 +2091,14 @@
       {
         "kind": "test",
         "title": "names a common password listed twice"
+      },
+      {
+        "kind": "test",
+        "title": "names a swap set whose rules are not in the notation, or break the rules of their kind"
+      },
+      {
+        "kind": "test",
+        "title": "names a language without one set of the user's own and one of the swaps for typing ease, and a kind it does not know"
       },
       {
         "kind": "test",
@@ -5730,43 +5742,6 @@
     ]
   },
   {
-    "file": "src/lib/mappingSettings.test.ts",
-    "titles": [
-      {
-        "kind": "group",
-        "title": "mapping settings"
-      },
-      {
-        "kind": "test",
-        "title": "turns the defaults into every built-in mapping"
-      },
-      {
-        "kind": "test",
-        "title": "knows the built-in keys"
-      },
-      {
-        "kind": "test",
-        "title": "finds every unusable entry, with where it is"
-      },
-      {
-        "kind": "test",
-        "title": "reads a list of any length in one pass: 30,000 custom swaps once took 11 s on a page load"
-      },
-      {
-        "kind": "group",
-        "title": "customMappingProblem"
-      },
-      {
-        "kind": "test",
-        "title": "is the one rule for a custom swap: valid, not a built-in, not listed already"
-      },
-      {
-        "kind": "test",
-        "title": "checks each of a list of any length against those kept before it in one pass, as the stored settings are read on load"
-      }
-    ]
-  },
-  {
     "file": "src/lib/modeProfiles.test.ts",
     "titles": [
       {
@@ -6515,6 +6490,115 @@
     ]
   },
   {
+    "file": "src/lib/swaps.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "the swap notation"
+      },
+      {
+        "kind": "test",
+        "title": "reads from>to, and a position after from: ^ for the word end only, !letters for not before them"
+      },
+      {
+        "kind": "test",
+        "title": "takes any character but white space after the first >, so a swap to a position mark or > reads one way"
+      },
+      {
+        "kind": "test",
+        "title": "refuses what is not a rule"
+      },
+      {
+        "kind": "group",
+        "title": "the swap sets"
+      },
+      {
+        "kind": "test",
+        "title": "are the catalogue's, in its order: the three built-in sets, the user's own and the swaps for typing ease"
+      },
+      {
+        "kind": "test",
+        "title": "keep the ease rules as they were written in code, in order, with their positions"
+      },
+      {
+        "kind": "test",
+        "title": "hold the length tags' symbols and the closing marks, in order of preference"
+      },
+      {
+        "kind": "group",
+        "title": "built-in mappings"
+      },
+      {
+        "kind": "test",
+        "title": "has 64 distinct, valid mappings"
+      },
+      {
+        "kind": "test",
+        "title": "lists its sets in the order they are shown, each mapping with its set's kind, every one on the keyboard"
+      },
+      {
+        "kind": "test",
+        "title": "is the same array for a catalogue, so what is kept per list of swaps is kept once"
+      },
+      {
+        "kind": "group",
+        "title": "validateMapping"
+      },
+      {
+        "kind": "test",
+        "title": "rejects unusable mappings"
+      },
+      {
+        "kind": "group",
+        "title": "mapping settings"
+      },
+      {
+        "kind": "test",
+        "title": "turns the defaults into every built-in mapping"
+      },
+      {
+        "kind": "test",
+        "title": "merges the settings over the sets: the built-in ones left on, in order, then the user's own"
+      },
+      {
+        "kind": "test",
+        "title": "knows the built-in keys"
+      },
+      {
+        "kind": "test",
+        "title": "finds every unusable entry, with where it is"
+      },
+      {
+        "kind": "test",
+        "title": "reads a list of any length in one pass: 30,000 custom swaps once took 11 s on a page load"
+      },
+      {
+        "kind": "group",
+        "title": "customMappingProblem"
+      },
+      {
+        "kind": "test",
+        "title": "is the one rule for a custom swap: valid, not a built-in, not listed already"
+      },
+      {
+        "kind": "test",
+        "title": "checks each of a list of any length against those kept before it in one pass, as the stored settings are read on load"
+      },
+      {
+        "kind": "group",
+        "title": "a catalogue with a swap set of its own"
+      },
+      {
+        "kind": "test",
+        "title": "flows through the manager: listed, built in, switchable, refused as a custom swap, and drawn from"
+      },
+      {
+        "kind": "test",
+        "title": "is gone when the bundled catalogue is installed again"
+      }
+    ]
+  },
+  {
     "file": "src/lib/testTitles.test.ts",
     "titles": [
       {
@@ -6567,26 +6651,6 @@
   {
     "file": "src/lib/twists.test.ts",
     "titles": [
-      {
-        "kind": "group",
-        "title": "built-in mappings"
-      },
-      {
-        "kind": "test",
-        "title": "has 64 distinct, valid mappings"
-      },
-      {
-        "kind": "test",
-        "title": "lists its kinds once each, in the order they are shown, and every built-in mapping is one of them"
-      },
-      {
-        "kind": "group",
-        "title": "validateMapping"
-      },
-      {
-        "kind": "test",
-        "title": "rejects unusable mappings"
-      },
       {
         "kind": "group",
         "title": "applyTwists"

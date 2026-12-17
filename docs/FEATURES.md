@@ -38,7 +38,8 @@ it, and Difficulty is scored for it. Words are ranked on a QWERTY model that rew
 64 built-in symbol swaps, number swaps and misspellings, each switchable, plus the user's own, and deliberate swaps that
 ease awkward words. Their strength is counted exactly.
 
-- **Where:** `src/lib/twists.ts`, `src/lib/mappingSettings.ts`, `src/lib/ease.ts`, `src/components/TwistsPanel.tsx`
+- **Where:** `src/lib/swaps.ts`, `src/lib/twists.ts`, `src/lib/ease.ts`, `src/catalog/languages/en/swaps.json`,
+  `src/components/TwistsPanel.tsx`
 - **Status:** shipped
 
 ## Readings and scoring

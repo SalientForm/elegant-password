@@ -3,7 +3,7 @@ import { cachedModelCount, closingSymbol, couldBeDrawn, DEFAULT_REQUIREMENTS, fe
 import { generate as fitted, type DrawnSentenceOptions } from './engine';
 import { crackEstimates, formatDuration } from './readings';
 import { seeded } from './testRandom';
-import { BUILT_IN_MAPPINGS, type Mapping } from './twists';
+import { builtInMappings, type Mapping } from './swaps';
 import { isMadeUpNoun, pools, twoLetter, type Slot } from './grammar';
 import { runInputs } from './engine';
 import { DEFAULT_SENTENCE_OPTIONS } from './fromSentence';
@@ -394,7 +394,7 @@ describe('generate: the separator is never a closing mark or a swap output', () 
         expect(s.checks.every((c) => c.met)).toBe(true);
       }
     }
-    const custom: Mapping[] = [...BUILT_IN_MAPPINGS, { from: 's', to: ';', kind: 'symbol' }];
+    const custom: Mapping[] = [...builtInMappings(), { from: 's', to: ';', kind: 'symbol' }];
     const r = generate({ ...DEFAULT_REQUIREMENTS, count: 20, twists: 2 }, { rng: seeded(2), mappings: custom });
     for (const s of r.suggestions) {
       expect([...s.password].length).toBeGreaterThanOrEqual(DEFAULT_REQUIREMENTS.minLength);
@@ -488,7 +488,7 @@ describe('a kept sentence', () => {
     const r = req({ initials: 1 });
     expect(() => generate(r, { rng: seeded(15), sentence })).toThrow(RequirementsError);
     expect(() => generate(r, { rng: seeded(15), sentence })).toThrow(/not one this tool makes.*Generate a new sentence/);
-    const outcome = runInputs({ req: r, sentence, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const outcome = runInputs({ req: r, sentence, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings() });
     expect(outcome.ok).toBe(false);
     expect(!outcome.ok && outcome.error).toMatch(/not one this tool makes/);
     expect(!outcome.ok && outcome.unexpected).toBeFalsy();

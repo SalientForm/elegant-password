@@ -154,6 +154,8 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   own rubric criterion. Numbers favour close-together digits (`357` over `129`).
 - **Swaps (twists).** 64 built-in symbol swaps, number swaps and misspellings (`a>@`, `e>3`, `ph>f`, ...), each
   switchable, plus your own.
+  - Every kind of swap is a swap set of the catalogue (`languages/en/swaps.json`), managed by `swaps.ts`: the built-in
+    sets, the user's own and the deliberate swaps for typing ease. Nothing else reads the sets.
   - Mapping choices are saved in localStorage.
   - Twist strength is counted exactly from the number of distinct ways the twists could land.
   - One word's swapped spellings are written out only within a fixed budget (`SPELLING_BUDGET` in `twists.ts`:
@@ -168,7 +170,8 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   it: `wise` -> `wyse`, `cool` -> `cul`, `bricks` -> `brix`.
   - It is a function of the word alone, so it adds no bits and nothing to remember: the cold scorer works it out from
     the hint, never counts it as a random swap, and charges it no memory load and no memorability.
-  - Typing comfort then ranks words as typed. The rule and its table are in `src/lib/ease.ts`.
+  - Typing comfort then ranks words as typed. The rule is in `src/lib/ease.ts`, its misspellings the catalogue's
+    `ease` swap set.
   - Measured on 6,000 suggestions at the defaults: about 30% get a swap, and those are 1.7 difficulty points easier.
     Over all suggestions, mean difficulty goes 41.6 -> 41.3 and same-finger pairs per 10 keys 0.67 -> 0.61, with
     memorability (73.6) and bits unchanged.
@@ -259,7 +262,9 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 - `validation.ts`: the shape of a site's requirements and the plain types they are written with, the defaults and
   labels, every contradiction in a set of them, each with a code, and the checks a finished password must pass
 - `consistency.ts`: contradictions including what only planning finds, and the unreachable-target warning
-- `twists.ts`, `mappingSettings.ts`: the 64 mappings, exact twist counting, and which are on
+- `swaps.ts`: the swap manager: the catalogue's swap sets (built-in, the user's own, the ease swaps), the built-in
+  mappings, which are on under the user's settings, and the one rule for a swap of the user's own
+- `twists.ts`: exact twist counting, and drawing twists
 - `fromSentence.ts`: fitting, the one engine that makes every password from a sentence, drawn or the user's own
 - `sitePresets.ts`, `ruleText.ts`: site rule presets and the pasted-rules parser
 - `modeProfiles.ts`: the options each typing mode fills in

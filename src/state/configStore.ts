@@ -10,7 +10,7 @@
 // sentence options, the typing mode, the swaps) are read once with their own
 // repairs, written as the configuration, and removed. readRequirements'
 // repairs also run on every configuration loaded. What the swap settings
-// mean is shared core (src/lib/mappingSettings.ts). None of these is a
+// mean is shared core (the swap manager, src/lib/swaps.ts). None of these is a
 // secret, so they live in localStorage. Anything malformed falls back to
 // the default.
 
@@ -24,9 +24,8 @@ import type { LengthTag } from '../lib/fluff';
 import { DEFAULT_SENTENCE_OPTIONS, SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE, type SentenceOptions, type ShrinkStyle } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
 import { COMFORT_SHARE } from '../lib/grammar';
-import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
+import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, isBuiltInKey, type MappingSettings } from '../lib/swaps';
 import { DEFAULT_SORT, SORT_ORDERS, type SortOrder } from '../lib/pipeline';
-import { BUILT_IN_MAPPINGS, mappingKey } from '../lib/twists';
 import { allowedSymbolSet, FIELD_LABELS, MAX_COUNT, MIN_COUNT, ruleProblems } from '../lib/validation';
 import { attempt, isBoolean, isFiniteNumber, isRecord, isString, readJson, removeKey, writeJson, type KeyValueStore } from './storage';
 
@@ -154,8 +153,7 @@ export const MAPPINGS_KEY = 'elegant-passwords:mappings:v1';
 /** Stored settings as parsed JSON, dropping anything malformed rather than failing. */
 export function parseMappingSettings(raw: unknown): MappingSettings {
   if (!isRecord(raw)) return DEFAULT_MAPPING_SETTINGS;
-  const builtIn = new Set(BUILT_IN_MAPPINGS.map(mappingKey));
-  const disabled = Array.isArray(raw.disabled) ? raw.disabled.filter((k): k is string => isString(k) && builtIn.has(k)) : [];
+  const disabled = Array.isArray(raw.disabled) ? raw.disabled.filter((k): k is string => isString(k) && isBuiltInKey(k)) : [];
   // A custom swap is kept only if the swaps panel would have added it: the core's one rule (customMappingProblem).
   const custom: { from: string; to: string }[] = [];
   if (Array.isArray(raw.custom)) {

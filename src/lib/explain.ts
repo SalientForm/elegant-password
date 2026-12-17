@@ -8,7 +8,8 @@ import { describeRemoved, easeOf, type Ease } from './ease';
 import type { Suggestion } from './generate';
 import { isPinkyStretch, lookupKey, type TypingProfile } from './keyboard';
 import { scoreCold, type ScoredWord } from './score';
-import { MAPPING_KIND_LABELS, type AppliedTwist } from './twists';
+import { kindLabel } from './swaps';
+import type { AppliedTwist } from './twists';
 import { isSymbol } from './validation';
 
 export const ROW_NAMES = ['number row', 'top row', 'home row', 'bottom row', 'space bar'];
@@ -90,7 +91,7 @@ export const easedIn = (password: string, hint: string): Ease[] => easedOf(score
 export const easedLine = (e: Ease) => `${e.rule.from} → ${e.rule.to} in "${e.word}" (${e.text}) removes ${describeRemoved(e)} (deliberate swap)`;
 
 /** A swap's kind as the card names it: "symbol swap", "number swap", "misspelling"... */
-export const twistKind = (t: AppliedTwist) => MAPPING_KIND_LABELS[t.mapping.kind].toLowerCase().replace(/s$/, '');
+export const twistKind = (t: AppliedTwist) => kindLabel(t.mapping.kind).toLowerCase().replace(/s$/, '');
 
 /** A random swap as a sentence: "a → @ in "cat" (symbol swap)". */
 export const twistLine = (t: AppliedTwist) => `${t.mapping.from} → ${t.mapping.to || '–'} in "${t.before}" (${twistKind(t)})`;

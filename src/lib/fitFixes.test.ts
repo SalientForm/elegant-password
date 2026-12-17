@@ -4,7 +4,7 @@ import { describeFix, FIT_FIX_TRIALS, FIT_FIXES_MAX_TRIALS, FIT_FIXES_WORK, fitF
 import { DEFAULT_SENTENCE_OPTIONS, FIT_BUDGET } from './fromSentence';
 import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
 import { profileValues } from './modeProfiles';
-import { BUILT_IN_MAPPINGS } from './twists';
+import { builtInMappings } from './swaps';
 
 /** 4 uppercase letters and 4 digits fit in 10 characters on paper; even the nearest sentence, compressed, makes 11. */
 const base = { ...DEFAULT_REQUIREMENTS, minLength: 8, maxLength: 10, minUppercase: 4, minDigits: 4, minSymbols: 0, allowSpaces: false };
@@ -48,7 +48,7 @@ describe('fitFixes', () => {
   });
 
   it('finds the same fixes however slow the machine is (item 19: a one-second clock cut the search short under load)', () => {
-    const narrow: GenerateInputs = { req: { ...DEFAULT_REQUIREMENTS, minLength: 1, maxLength: 1, minUppercase: 0, minDigits: 0, minSymbols: 0 }, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS, sentence: null };
+    const narrow: GenerateInputs = { req: { ...DEFAULT_REQUIREMENTS, minLength: 1, maxLength: 1, minUppercase: 0, minDigits: 0, minSymbols: 0 }, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings(), sentence: null };
     expect(runInputs(narrow).ok).toBe(false);
     expect(fitFixes(narrow).map(describeFix)).toEqual(['raise the maximum length to 3']);
     // A clock that has moved on by an hour each time it is read: however slow the machine, the search finds the same.
@@ -64,7 +64,7 @@ describe('fitFixes', () => {
 
   it("offers the same fixes for the same inputs, every time (item 20: a fix that worked now and then was offered now and then)", () => {
     // "Turn glue on" makes passwords from this sentence only some of the time: it was offered in 32 searches of 40.
-    const own: GenerateInputs = { req: { ...DEFAULT_REQUIREMENTS, minLength: 1, maxLength: 4 }, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS, sentence: 'sleepy otters swim daily in big lakes' };
+    const own: GenerateInputs = { req: { ...DEFAULT_REQUIREMENTS, minLength: 1, maxLength: 4 }, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings(), sentence: 'sleepy otters swim daily in big lakes' };
     expect(runInputs(own).ok).toBe(false);
     const first = fitFixes(own);
     expect(first.map(describeFix)).toContain('raise the maximum length to 5');
@@ -94,7 +94,7 @@ describe('fitFixes', () => {
     // and once it is spent the rest make nothing.
     const sixteen = 'sleepy otters swimming daily around bigger lakes without getting tired because swimming makes otters happier';
     const req = { ...DEFAULT_REQUIREMENTS, minLength: 6, maxLength: 16, minUppercase: 2, minLowercase: 1, minDigits: 1, minSymbols: 2, allowedSymbols: '-', separator: '-', twists: 1, initials: 3 };
-    const inputs: GenerateInputs = { req, sentenceOptions: { ...DEFAULT_SENTENCE_OPTIONS, shrinkFrom: 7 }, mappings: BUILT_IN_MAPPINGS, sentence: `${sixteen} ${sixteen} ${sixteen}` };
+    const inputs: GenerateInputs = { req, sentenceOptions: { ...DEFAULT_SENTENCE_OPTIONS, shrinkFrom: 7 }, mappings: builtInMappings(), sentence: `${sixteen} ${sixteen} ${sixteen}` };
     expect(FIT_FIXES_WORK).toBe(FIT_BUDGET);
     const search = () => {
       let least = Infinity;

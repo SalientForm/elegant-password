@@ -13,7 +13,7 @@
 
 import { DEFAULT_APP_MODE, type AppMode } from '../choices';
 import { DEFAULT_TYPING_MODE, type TypingMode } from '../difficulty';
-import type { MappingSettings } from '../mappingSettings';
+import type { MappingSettings } from '../swaps';
 import { modeLabel } from '../modeProfiles';
 import { APP_MODE_NAMES, appModeName, fieldsIn, formatValue, MODE_NAMES, modeName, SITE_NAMES, type FieldGroup, type FieldOf } from './fields';
 

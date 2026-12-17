@@ -12,7 +12,8 @@ import { isFarShift, isPinkyStretch, type TypingProfile } from './keyboard';
 import { LengthModel } from './lengthModel';
 import { cryptoRandom, randomInt, weightedIndex, type RandomSource } from './random';
 import { letterCount, plural, wordList } from './text';
-import type { AppliedTwist, Mapping } from './twists';
+import { endPreference, type Mapping } from './swaps';
+import type { AppliedTwist } from './twists';
 import { allowedSymbolSet, countUpper, isSymbol, MAX_DIGITS, MAX_LENGTH, MUST_CONTAIN, RequirementsError, separatorProblem, validate, type RequirementCheck, type Requirements } from './validation';
 
 // The requirements, their rule checks and the checks every password must pass live in validation.ts; re-exported so callers keep one import for requirements.
@@ -119,7 +120,6 @@ export interface GeneratedSentence {
   words: string[];
 }
 
-export const END_PREFERENCE = ['.', '!', '?'] as const;
 /** The symbol the form and the config's messages offer as an example of a separator of your own. */
 export const SEPARATOR_EXAMPLE = ';';
 
@@ -178,7 +178,7 @@ export const drawSeparator = (choices: readonly string[], rng: RandomSource = cr
  */
 export function closingSymbol(req: Requirements, allowed: string[], separator = ''): string | undefined {
   const other = closingChoices(req, allowed, separator);
-  return END_PREFERENCE.find((s) => other.includes(s)) ?? other[0];
+  return endPreference().find((s) => other.includes(s)) ?? other[0];
 }
 
 /**

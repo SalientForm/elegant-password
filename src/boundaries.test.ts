@@ -127,6 +127,17 @@ describe('src/catalog, the configuration library', () => {
     expect(uses).toEqual([]);
   });
 
+  it('has its swap data read by the swap manager alone, src/lib/swaps.ts', () => {
+    // Every kind of swap goes through one manager (the spec's decision 6): twists, ease spellings, scoring, the swaps
+    // panel, the config check and the CLI ask it, and never read the sets, the tag symbols or the closing marks.
+    const swapData = /\blanguage\s*\.\s*swaps\b|\blanguage\s*:\s*\{[^}]*\bswaps\b|swaps\.json|catalog\/swapRules/;
+    const readers = [...LIB, ...CLI, ...WEB, ...filesUnder('src/prompts')]
+      .filter((f) => !isTest(f) && f !== 'src/lib/swaps.ts' && swapData.test(code(f)))
+      .map((f) => `${f} reads the swap data`);
+    expect(readers).toEqual([]);
+    expect(swapData.test(code('src/lib/swaps.ts'))).toBe(true);
+  });
+
   it('is reached by the front ends only through the core\'s accessor, src/lib/catalog.ts', () => {
     const reaching = [...CLI, ...WEB].filter((f) => !isTest(f)).flatMap((f) =>
       importsOf(f)

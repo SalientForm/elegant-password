@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import commonPasswords from './languages/en/common-passwords.json';
 import language from './languages/en/language.json';
+import swaps from './languages/en/swaps.json';
 import { bundled, BUNDLED_PARTS, CatalogError, loadCatalog, type CatalogParts } from './load';
 
 /** The bundled parts with one file's contents replaced. */
@@ -100,6 +101,46 @@ describe('a catalogue that fails its check', () => {
   it('names a common password listed twice', () => {
     const e = failure(withFile('language', 'commonPasswords', { ...commonPasswords, passwords: ['password', '123456', 'password'] }));
     expect(e.problems).toEqual([{ file: 'languages/en/common-passwords.json', path: 'passwords[2]', message: '"password" is on the list twice' }]);
+  });
+
+  it('names a swap set whose rules are not in the notation, or break the rules of their kind', () => {
+    const [symbol, digit, spelling, custom, ease] = swaps.sets;
+    const e = failure(
+      withFile('language', 'swaps', {
+        ...swaps,
+        sets: [
+          { ...symbol, rules: 'a>@ a>@ A>4 s^>$ i>I' },
+          { ...digit, id: 'symbol', rules: 'a>@ o>0 é>e' },
+          spelling,
+          { ...custom, rules: 'x>y' },
+          { ...ease, rules: 'i>y c!eiyhk>k s^>5 nope' },
+        ],
+      }),
+    );
+    expect(e.problems.map((p) => `${p.path}: ${p.message}`)).toEqual([
+      'sets[0].rules: "a>@" is in the set twice',
+      'sets[0].rules: "A>4" is not a swap rule: write from>to, from^>to (word end only) or from!letters>to (not before those letters)',
+      'sets[0].rules: "s^>$" has a position, which only the swaps for typing ease take',
+      'sets[0].rules: "i>I" swaps to a capital, which would make the case alternate inside a word',
+      'sets[1].id: "symbol" names two sets',
+      'sets[1].rules: "a>@" is in the set "symbol" too, so swaps.off could not tell them apart',
+      'sets[1].rules: "é>e" has a letter outside the alphabet',
+      "sets[3].rules: the user's own swaps come from their settings, so this set's rules are empty",
+      'sets[4].rules: "s^>5" swaps to something other than letters: a swap for typing ease never adds a digit or symbol',
+      'sets[4].rules: "nope" is not a swap rule: write from>to, from^>to (word end only) or from!letters>to (not before those letters)',
+    ]);
+    expect(e.file).toBe('languages/en/swaps.json');
+  });
+
+  it('names a language without one set of the user\'s own and one of the swaps for typing ease, and a kind it does not know', () => {
+    const [symbol, , , custom] = swaps.sets;
+    expect(failure(withFile('language', 'swaps', { ...swaps, sets: [symbol, custom, custom] })).problems.map((p) => `${p.path}: ${p.message}`)).toEqual([
+      'sets: a language has one set of kind custom; this one has 2',
+      'sets: a language has one set of kind ease; this one has 0',
+      'sets[2].id: "custom" names two sets',
+    ]);
+    expect(failure(withFile('language', 'swaps', { ...swaps, sets: [{ ...symbol, kind: 'leet' }] })).problems[0]).toMatchObject({ file: 'languages/en/swaps.json', path: 'sets[0].kind' });
+    expect(failure(withFile('language', 'swaps', { ...swaps, endPreference: ['..'] })).problems[0]).toMatchObject({ path: 'endPreference[0]' });
   });
 
   it('names a part that is missing', () => {

@@ -1,8 +1,9 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import { LENGTH_TAG_CHOICES, SHRINK_CHOICES } from '../lib/choices';
 import { MIN_WORD, totalTagNumber, type LengthTag } from '../lib/fluff';
-import { lengthTagSymbol, SHRINK_FROM_RANGE, TAG_SYMBOLS, TARGET_LENGTH_RANGE, type SentenceOptions } from '../lib/fromSentence';
+import { lengthTagSymbol, SHRINK_FROM_RANGE, TARGET_LENGTH_RANGE, type SentenceOptions } from '../lib/fromSentence';
 import { comfortableSymbols, type Requirements } from '../lib/generate';
+import { tagSymbols } from '../lib/swaps';
 import { MAX_HINT_LENGTH } from '../lib/text';
 import { Check, NumberField, Segmented } from './controls';
 import { observeResize, onEnter, PLAIN_TEXT } from './hooks';
@@ -61,14 +62,14 @@ export function FittingOptions({ options, onOptionsChange, req }: FittingProps) 
       </label>
       {noTag && (
         <p className="hint">
-          The site allows none of {TAG_SYMBOLS[tag].map((c) => `“${c}”`).join(' ')}
+          The site allows none of {tagSymbols()[tag].map((c) => `“${c}”`).join(' ')}
           {comfortably.length ? ` (${comfortably.join(' and ')})` : ''}, so padding goes without a tag here.
         </p>
       )}
       <p className="hint">
         Padding only adds what is missing, after every word has been kept whole: a word when more than {MIN_WORD} short, a digit
         or symbol repeated (“$t33l” → “$t33333l”), a run of digits (123), closing marks (!!), and the tag last. The tag
-        states the finished length, so it is worked out once, never by trial: 47 characters get “{TAG_SYMBOLS.total[0]}{totalTagNumber(47)}”.
+        states the finished length, so it is worked out once, never by trial: 47 characters get “{tagSymbols().total[0]}{totalTagNumber(47)}”.
       </p>
       <label className="field inline">
         <span>Compress toward (characters)</span>

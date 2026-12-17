@@ -8,7 +8,8 @@ verdict: current
 ## Stale content
 
 None found. Written in EP-M2.1's phase 0 with the catalogue's skeleton and extended in phase 1 with the language's
-words and lexicons, the common passwords and the curation history of the word lists (moved from `src/lib/words.ts`).
+words and lexicons, the common passwords and the curation history of the word lists (moved from `src/lib/words.ts`),
+and in phase 2 with the swap sets, their notation and the loader's checks of them.
 
 ## Recommendation
 

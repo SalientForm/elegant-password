@@ -5,68 +5,13 @@
 // password we count every distinct way the chosen number of twists could have
 // been applied, pick one uniformly, and report log2 of that count as the bits
 // it added. The same table answers "how many ways were there" for a password
-// scored cold from its hint.
+// scored cold from its hint. Which swaps there are, and which are on, is the
+// swap manager's (src/lib/swaps.ts).
 
 import { Capped, memo } from './cache';
-import { lookupKey } from './keyboard';
 import { weightedIndex, type RandomSource } from './random';
-import { letterCount, pairsOf } from './text';
-
-export type MappingKind = 'symbol' | 'digit' | 'spelling' | 'custom';
-
-export interface Mapping {
-  from: string;
-  to: string;
-  kind: MappingKind;
-}
-
-export const MAPPING_KIND_LABELS: Record<MappingKind, string> = {
-  symbol: 'Symbol swaps',
-  digit: 'Number swaps',
-  spelling: 'Misspellings',
-  custom: 'Your mappings',
-};
-
-/** The built-in kinds in the order they are listed: symbol swaps, number swaps, misspellings. */
-export const BUILT_IN_KINDS = ['symbol', 'digit', 'spelling'] as const satisfies readonly MappingKind[];
-
-const pairs = (kind: MappingKind, spec: string): Mapping[] => pairsOf(spec).map(([from, to]) => ({ from, to, kind }));
-
-// 64 built-in mappings: 12 symbol swaps, 18 number swaps, 34 misspellings.
-export const BUILT_IN_MAPPINGS: readonly Mapping[] = [
-  ...pairs('symbol', 'a>@ at>@ and>& l>! i>! s>$ c>( h># t>+ x>* i>| ll>!!'),
-  ...pairs('digit', 'o>0 i>1 l>1 e>3 a>4 s>5 g>6 t>7 b>8 g>9 z>2 to>2 too>2 for>4 ate>8 one>1 won>1 four>4'),
-  ...pairs(
-    'spelling',
-    `ph>f f>ph ck>k c>k ce>z qu>kw x>ks cks>x s>z z>s ee>ea ea>ee ie>ee oo>u
-     ou>ow er>a ight>ite you>u are>r see>c ie>y y>ie tion>shun wh>w th>d
-     ing>in ll>l tt>t ss>s pp>p le>el ei>ie ise>ize i>y`,
-  ),
-];
-
-export const mappingKey = (m: Pick<Mapping, 'from' | 'to'>) => `${m.from}>${m.to}`;
-
-/** The most characters either side of a custom swap may have: Replace is 1 to this many lowercase letters, With at most this many characters. */
-export const MAX_MAPPING_LENGTH = 8;
-const CUSTOM_FROM = new RegExp(`^[a-z]{1,${MAX_MAPPING_LENGTH}}$`);
-
-/**
- * Reason a custom mapping is unusable, or undefined if it is fine. The
- * output may only use lowercase letters, digits and keyboard symbols: a
- * capital in the middle of a word would make the case alternate, which the
- * typing model never allows, and it would be silently skipped anyway.
- */
-export function validateMapping(from: string, to: string): string | undefined {
-  if (!CUSTOM_FROM.test(from)) return `Replace: 1-${MAX_MAPPING_LENGTH} lowercase letters.`;
-  if (to.length > MAX_MAPPING_LENGTH) return `With: at most ${MAX_MAPPING_LENGTH} characters.`;
-  if (to === from) return 'Replace and With are the same.';
-  for (const c of to) {
-    if (c === ' ') return 'With: spaces are not allowed.';
-    if (/[A-Z]/.test(c)) return 'With: lowercase letters only, so the case never alternates inside a word.';
-    if (!lookupKey(c)) return `With: "${c}" is not on a standard keyboard.`;
-  }
-  return undefined;
-}
+import { mappingKey, type Mapping } from './swaps';
+import { letterCount } from './text';
 
 export interface AppliedTwist {
   wordIndex: number;

@@ -8,8 +8,10 @@ import commonPasswords from './languages/en/common-passwords.json';
 import language from './languages/en/language.json';
 import words from './languages/en/words.json';
 import layout from './layouts/us-qwerty/layout.json';
+import swaps from './languages/en/swaps.json';
 import { PART_SCHEMAS, type Catalog, type PartName } from './schema';
 import limits from './shared/limits.json';
+import { hasPosition, parseRule, ruleTokens } from './swapRules';
 
 /** One part as read from its folder: the folder, for messages, and each file's contents by its name without ".json". */
 export interface PartFiles {
@@ -110,13 +112,75 @@ function languageProblems({ language, words, commonPasswords }: Catalog['languag
 }
 
 /**
+ * A language's swap sets checked: ids once each; one set of the user's own
+ * (custom, its rules empty: they come from the settings) and one of the
+ * swaps for typing ease; every other set with rules, each rule in the
+ * notation (swapRules.ts) with its `from` spelled in the alphabet; a
+ * position only on the ease set (the twists are drawn anywhere: a position
+ * there would be ignored); an ease swap's `to` in the alphabet too, so it
+ * never adds a digit or symbol; a built-in swap's `to` without capitals, and
+ * its key (`from>to`, what `swaps.off` names) in no other built-in set.
+ * Whether a `to` is on the keyboard is the layout's to say, once the
+ * layout's keys are in the catalogue (phase 3): until then src/lib/swaps.test.ts
+ * checks the bundled sets with the core's keyboard.
+ */
+function swapProblems({ language, swaps }: Catalog['language'], folder: string): CatalogProblem[] {
+  const problems: CatalogProblem[] = [];
+  const at = (path: string, message: string) => problems.push({ file: fileOf(folder, 'swaps'), path, message });
+  const alphabet = new Set(language.alphabet);
+  const spelled = (w: string) => [...w].every((c) => alphabet.has(c));
+  const ids = new Set<string>();
+  const keys = new Map<string, string>();
+  for (const kind of ['custom', 'ease'] as const) {
+    const count = swaps.sets.filter((s) => s.kind === kind).length;
+    if (count !== 1) at('sets', `a language has one set of kind ${kind}; this one has ${count}`);
+  }
+  swaps.sets.forEach((set, i) => {
+    if (ids.has(set.id)) at(`sets[${i}].id`, `"${set.id}" names two sets`);
+    ids.add(set.id);
+    const tokens = ruleTokens(set.rules);
+    if (set.kind === 'custom') {
+      if (tokens.length) at(`sets[${i}].rules`, "the user's own swaps come from their settings, so this set's rules are empty");
+      return;
+    }
+    if (!tokens.length) at(`sets[${i}].rules`, 'a set has at least one rule');
+    const seen = new Set<string>();
+    for (const token of tokens) {
+      const rule = parseRule(token);
+      const problem = !rule
+        ? 'is not a swap rule: write from>to, from^>to (word end only) or from!letters>to (not before those letters)'
+        : !spelled(rule.from) || (rule.notBefore !== undefined && !spelled(rule.notBefore))
+          ? 'has a letter outside the alphabet'
+          : set.kind !== 'ease' && hasPosition(rule)
+            ? 'has a position, which only the swaps for typing ease take'
+            : set.kind === 'ease' && !spelled(rule.to)
+              ? 'swaps to something other than letters: a swap for typing ease never adds a digit or symbol'
+              : rule.to !== rule.to.toLowerCase()
+                ? 'swaps to a capital, which would make the case alternate inside a word'
+                : rule.from === rule.to
+                  ? 'swaps a text for itself'
+                  : seen.has(`${rule.from}>${rule.to}`)
+                    ? 'is in the set twice'
+                    : set.kind !== 'ease' && keys.has(`${rule.from}>${rule.to}`)
+                      ? `is in the set "${keys.get(`${rule.from}>${rule.to}`)}" too, so swaps.off could not tell them apart`
+                      : undefined;
+      if (problem) at(`sets[${i}].rules`, `"${token}" ${problem}`);
+      if (!rule) continue;
+      seen.add(`${rule.from}>${rule.to}`);
+      if (set.kind !== 'ease') keys.set(`${rule.from}>${rule.to}`, set.id);
+    }
+  });
+  return problems;
+}
+
+/**
  * The parts checked against each other, and the files of a part against
  * each other. As more data moves in, the checks of spec §5.1 join them:
  * every message id the data names exists, every preset's typing mode
- * exists, every swap's characters are on the layout.
+ * exists, every swap's characters are on the layout (phase 3).
  */
 function crossProblems(catalog: Catalog, parts: CatalogParts): CatalogProblem[] {
-  return languageProblems(catalog.language, parts.language.folder);
+  return [...languageProblems(catalog.language, parts.language.folder), ...swapProblems(catalog.language, parts.language.folder)];
 }
 
 /** Freeze plain data all the way down. */
@@ -148,7 +212,7 @@ export function loadCatalog(parts: CatalogParts): Catalog {
 export const BUNDLED_PARTS: CatalogParts = {
   shared: { folder: 'shared', files: { limits } },
   layout: { folder: 'layouts/us-qwerty', files: { layout } },
-  language: { folder: 'languages/en', files: { language, words, commonPasswords } },
+  language: { folder: 'languages/en', files: { language, words, swaps, commonPasswords } },
 };
 
 let built: Catalog | undefined;

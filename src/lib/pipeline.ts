@@ -12,8 +12,7 @@ import { difficultyIn, type TypingMode } from './difficulty';
 import type { GenerateInputs } from './engine';
 import type { SentenceOptions } from './fromSentence';
 import type { GeneratedSentence, Requirements, Suggestion } from './generate';
-import { activeMappings, type MappingSettings } from './mappingSettings';
-import type { Mapping } from './twists';
+import { activeMappings, type Mapping, type MappingSettings } from './swaps';
 
 /**
  * Longer than this, one piece of work is a failure (the user's line,

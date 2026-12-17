@@ -6,9 +6,9 @@ import { clearRunning, clearSession, isOutcome, isSuggestion, loadRunning, loadS
 import { MAX_STORED_HINT, memoryStore } from './storage';
 import { MAX_HINT_LENGTH } from '../lib/text';
 import { MAX_LENGTH } from '../lib/validation';
-import { BUILT_IN_MAPPINGS } from '../lib/twists';
+import { builtInMappings } from '../lib/swaps';
 
-const inputs: GenerateInputs = { req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS };
+const inputs: GenerateInputs = { req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings() };
 
 describe('session store', () => {
   it('round-trips a real outcome so the current passwords survive a reload', () => {
@@ -99,7 +99,7 @@ describe('the mark on a batch being made', () => {
 
 describe('session records the cards cannot read', () => {
   it('rejects a suggestion whose typing profile or plan breakdown lacks the fields a card reads, instead of crashing a render', () => {
-    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings() });
     expect(isOutcome(good)).toBe(true);
     if (!good.ok) throw new Error('unexpected');
     const s = good.suggestions[0]!;
@@ -111,7 +111,7 @@ describe('session records the cards cannot read', () => {
   });
 
   it('rejects swaps, criteria and words the "Why?" panel cannot read (a stored twists: [null] crashed it)', () => {
-    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1, twists: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1, twists: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings() });
     if (!good.ok) throw new Error('unexpected');
     const s = good.suggestions[0]!;
     expect(isSuggestion(s)).toBe(true);
@@ -130,7 +130,7 @@ describe('session records the cards cannot read', () => {
   });
 
   it('rejects a plan whose figures the bits panel cannot format (text for the length penalty crashed it)', () => {
-    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings() });
     if (!good.ok || !good.plan) throw new Error('unexpected');
     const { plan } = good;
     expect(isOutcome({ ...good, plan: { ...plan, shortest: true, easeSwaps: true } })).toBe(true);
@@ -149,7 +149,7 @@ describe('session records the cards cannot read', () => {
   });
 
   it('rejects difficulty measurements short of a criterion: another typing mode scores the card again from them (a stored measurements: {} crashed "Why?")', () => {
-    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings() });
     if (!good.ok) throw new Error('unexpected');
     const s = good.suggestions[0]!;
     expect(Object.keys(s.difficulty.measurements)).toHaveLength(11);
@@ -162,13 +162,13 @@ describe('session records the cards cannot read', () => {
   });
 
   it('rejects a batch with no passwords in it, which the engine never makes and the page would draw as nothing at all', () => {
-    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings() });
     expect(isOutcome({ ...good, suggestions: [] })).toBe(false);
     expect(parseSession({ key: 'k', round: 0, outcome: { ...good, suggestions: [] } })).toBeUndefined();
   });
 
   it('rejects a password or a hint longer than the app ever makes: every card is scored again on load, and such text could hold the tab for good', () => {
-    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+    const good = runInputs({ req: { ...DEFAULT_REQUIREMENTS, count: 1 }, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings() });
     if (!good.ok) throw new Error('unexpected');
     const s = good.suggestions[0]!;
     expect(isSuggestion({ ...s, password: 'a'.repeat(MAX_LENGTH), hint: 'x'.repeat(MAX_STORED_HINT) })).toBe(true);
@@ -183,7 +183,7 @@ describe('session records the cards cannot read', () => {
     let longest = 0;
     for (const rules of [{}, { minDigits: 4 }, { minLength: MAX_LENGTH, maxLength: MAX_LENGTH, minDigits: 4, madeUp: 3 }]) {
       for (const own of [sentence, 'my cat naps']) {
-        const made = runInputs({ req: { ...DEFAULT_REQUIREMENTS, ...rules }, sentence: own, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS });
+        const made = runInputs({ req: { ...DEFAULT_REQUIREMENTS, ...rules }, sentence: own, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings() });
         if (!made.ok) throw new Error(made.error);
         expect(isOutcome(JSON.parse(JSON.stringify(made)))).toBe(true);
         longest = Math.max(longest, ...made.suggestions.map((s) => s.hint.length));

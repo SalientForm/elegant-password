@@ -545,7 +545,7 @@ describe.skipIf(!ON)('the golden master', () => {
     const { scoreReadings } = await import('./lib/readings');
     const { typingLines, twistLine, twistOptionsLine, easedIn, easedLine } = await import('./lib/explain');
     const { seeded } = await import('./lib/testRandom');
-    type Settings = { req: import('./lib/generate').Requirements; sentenceOptions: import('./lib/fromSentence').SentenceOptions; mappingSettings: import('./lib/mappingSettings').MappingSettings; typingMode: import('./lib/difficulty').TypingMode };
+    type Settings = { req: import('./lib/generate').Requirements; sentenceOptions: import('./lib/fromSentence').SentenceOptions; mappingSettings: import('./lib/swaps').MappingSettings; typingMode: import('./lib/difficulty').TypingMode };
     type Drawn = import('./lib/generate').GeneratedSentence;
 
     const run = (settings: Settings, sentence: string, kept: Drawn | null, seed: number, count = 3) => {

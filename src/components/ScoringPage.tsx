@@ -5,7 +5,7 @@ import { LONG_REACH } from '../lib/ease';
 import { formatProfileValue, MODE_MEASURES, MODE_PROFILES, PROFILE_KEYS, PROFILE_LABELS, unusedIn } from '../lib/modeProfiles';
 import { MEMORABILITY, MEMORABILITY_BANDS, STRENGTH_BANDS } from '../lib/score';
 import { andList, ATTACK_SCENARIOS, crackEstimates, formatDuration, largeNumber, numberWord, STRENGTH_WORDS } from '../lib/readings';
-import { BUILT_IN_MAPPINGS } from '../lib/twists';
+import { builtInMappings } from '../lib/swaps';
 import { ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_LABELS, ZXCVBN_LEVELS, ZXCVBN_URL, ZXCVBN_VERSION } from '../lib/zxcvbnReading';
 import { catalog } from '../lib/catalog';
 import { commonPasswordCount } from '../lib/common';
@@ -192,7 +192,7 @@ export function ScoringPage() {
           card also shows its own bits figure, dim beside the badges: the hint's words found in the password (whole,
           shortened, as an initial, or swapped), matched to a sentence pattern and counted at the most restrictive
           typing-comfort level that contains them, plus which of them became random initials and the number of distinct ways the swaps found could have landed,
-          over the swaps in force (one custom swap makes the count run over {BUILT_IN_MAPPINGS.length + 1} mappings, not {BUILT_IN_MAPPINGS.length}). It does not know the
+          over the swaps in force (one custom swap makes the count run over {builtInMappings().length + 1} mappings, not {builtInMappings().length}). It does not know the
           length limits, so it can sit above the plan's figure. It needs the session, so it is never saved with a
           password: My list and the typing test show the badges only.
         </p>

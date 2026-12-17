@@ -67,7 +67,8 @@ import { typingProfile, type TypingProfile } from './keyboard';
 import { easedText, clearEaseCache } from './ease';
 import { BITS_PER_ENGLISH_LETTER, collapseRuns, isMemorableDigits, MEMORABLE_DIGITS_CHOICES } from './strength';
 import { dropVowels, normalizeSentence, smallWords, trimInterior } from './text';
-import { BUILT_IN_MAPPINGS, spellingsOf, twistOutcomes, type Mapping, type Spelling, clearSpellingCache } from './twists';
+import { builtInMappings, type Mapping } from './swaps';
+import { spellingsOf, twistOutcomes, type Spelling, clearSpellingCache } from './twists';
 
 /** 'eased': whole, with its deliberate swap for typing ease ("wise" typed "wyse"). */
 export type WordForm = 'word' | 'eased' | 'short' | 'initial' | 'number' | 'dropped';
@@ -166,7 +167,7 @@ export const twistsToTry = (length: number) => (length <= 10 ? MAX_TWISTS_PER_WO
 const POOL_SLOTS: readonly Exclude<Slot, 'num' | 'and'>[] = ['adj', 'noun', 'verb', 'adv', 'end', 'prep'];
 
 /** The most characters one built-in swap takes off a word ("four" -> "4"). */
-const MOST_A_SWAP_SHORTENS = Math.max(...BUILT_IN_MAPPINGS.map((m) => m.from.length - m.to.length));
+const mostASwapShortens = () => derived('score.mostASwapShortens', () => Math.max(...builtInMappings().map((m) => m.from.length - m.to.length)));
 
 /** Base forms a hint word can take in a password, longest first, each with its kind. */
 function formsOf(word: string): { base: string; form: WordForm }[] {
@@ -347,8 +348,8 @@ function bestMatch(rest: string, word: string, forms: ReturnType<typeof formsOf>
   for (const { base, form } of forms) {
     const twists = twistsToTry(base.length);
     // Nor when it is longer than what is left, as every spelling of a form this long is: its swaps cannot shorten it enough.
-    if (form === 'number' || base.length - twists * MOST_A_SWAP_SHORTENS > rest.length) continue;
-    const twisted = twistedByFirst(spellingsOf(base, BUILT_IN_MAPPINGS, twists)).get(first);
+    if (form === 'number' || base.length - twists * mostASwapShortens() > rest.length) continue;
+    const twisted = twistedByFirst(spellingsOf(base, builtInMappings(), twists)).get(first);
     if (!twisted) continue;
     const mayBeThere = mayBeAt(rest, base);
     for (const s of twisted) {
@@ -587,7 +588,7 @@ const cache = () => derived('score.cold', () => new Capped<ColdScore>(400));
  * changes only the bits; see the note at the top of this file for what the
  * figures mean and what they leave out.
  */
-export function scoreCold(password: string, hint: string, mappings: readonly Mapping[] = BUILT_IN_MAPPINGS): ColdScore {
+export function scoreCold(password: string, hint: string, mappings: readonly Mapping[] = builtInMappings()): ColdScore {
   return cache().take(`${listId(mappings)}\u0000${password}\u0000${hint}`, () => {
     const words = normalizeSentence(hint);
     const { scored, leftover } = align(password, words);
@@ -781,7 +782,7 @@ const inferredCache = () => derived('score.inferred', () => new Capped<string>(1
  * stripped the way normalizeSentence strips them, so "naïve" reads as
  * "naive".
  */
-export function inferredHint(password: string, mappings: readonly Mapping[] = BUILT_IN_MAPPINGS): string {
+export function inferredHint(password: string, mappings: readonly Mapping[] = builtInMappings()): string {
   return inferredCache().take(`${listId(mappings)}:${password}`, () => {
     const { chars } = reverseOf(mappings);
     const plain = password.normalize('NFD').replace(/[\u0300-\u036f]/g, '');

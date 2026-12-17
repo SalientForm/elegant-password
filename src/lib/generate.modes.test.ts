@@ -6,7 +6,7 @@ import { applyUppercase, DEFAULT_REQUIREMENTS, separatorsFor, mappingBlock, plan
 import { generate } from './engine';
 import { isFarShift } from './keyboard';
 import { seeded } from './testRandom';
-import { BUILT_IN_MAPPINGS, mappingKey } from './twists';
+import { builtInMappings, mappingKey } from './swaps';
 
 const req = (over: Partial<Requirements>): Requirements => ({ ...DEFAULT_REQUIREMENTS, ...over });
 
@@ -98,10 +98,10 @@ describe('keep Shift within reach', () => {
   });
 
   it('drops the mappings whose output needs a far Shift key', () => {
-    const usable = usableMappings(BUILT_IN_MAPPINGS, req({ shiftReach: true }), ';').map(mappingKey);
+    const usable = usableMappings(builtInMappings(), req({ shiftReach: true }), ';').map(mappingKey);
     for (const gone of ['s>$', 'x>*', 'and>&']) expect(usable).not.toContain(gone);
     for (const kept of ['a>@', 'h>#', 'e>3', 'ph>f']) expect(usable).toContain(kept);
-    expect(usableMappings(BUILT_IN_MAPPINGS, req({}), ';').map(mappingKey)).toContain('s>$'); // off: as ever
+    expect(usableMappings(builtInMappings(), req({}), ';').map(mappingKey)).toContain('s>$'); // off: as ever
   });
 
   it('says why a mapping cannot be used, and usableMappings keeps exactly the ones with no reason', () => {
@@ -111,7 +111,7 @@ describe('keep Shift within reach', () => {
     expect(mappingBlock({ to: '!' }, r, ';')).toBe('"!" needs a pinky stretch');
     expect(mappingBlock({ to: '$' }, r, ';')).toBe('"$" needs a Shift key out of one hand\'s reach');
     expect(mappingBlock({ to: '#' }, r, ';')).toBeUndefined();
-    expect(usableMappings(BUILT_IN_MAPPINGS, r, ';')).toEqual(BUILT_IN_MAPPINGS.filter((m) => !mappingBlock(m, r, ';')));
+    expect(usableMappings(builtInMappings(), r, ';')).toEqual(builtInMappings().filter((m) => !mappingBlock(m, r, ';')));
   });
 
   it('keeps the automatic separator in reach: a space before a far symbol, and the closing mark with a warning when every symbol is far', () => {

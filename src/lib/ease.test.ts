@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { awkwardMoves, describeRemoved, EASE_RULES, easedText, easeOf, LONG_REACH, plainOf, typingSeconds } from './ease';
+import { awkwardMoves, describeRemoved, easedText, easeOf, LONG_REACH, plainOf, typingSeconds } from './ease';
 import { pools } from './grammar';
-import { BUILT_IN_MAPPINGS, mappingKey } from './twists';
+import { builtInMappings, easeRules, mappingKey } from './swaps';
 import { catalog } from './catalog';
 
 const { words: W, language: L } = catalog().language;
@@ -84,8 +84,8 @@ describe('the deliberate swap rule', () => {
   });
 
   it('draws only on sound-alike misspellings that are also built-in swaps', () => {
-    const builtIn = new Set(BUILT_IN_MAPPINGS.filter((m) => m.kind === 'spelling').map(mappingKey));
-    for (const rule of EASE_RULES) {
+    const builtIn = new Set(builtInMappings().filter((m) => m.kind === 'spelling').map(mappingKey));
+    for (const rule of easeRules()) {
       // "ers>as" and "ies>ys" are "er>a" and "ie>y" before a plural s.
       const base = rule.from === 'ers' ? 'er>a' : rule.from === 'ies' ? 'ie>y' : `${rule.from}>${rule.to}`;
       expect(builtIn.has(base), base).toBe(true);

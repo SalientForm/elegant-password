@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TYPING_MODE_IDS } from '../lib/difficulty';
 import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
-import { DEFAULT_MAPPING_SETTINGS } from '../lib/mappingSettings';
+import { DEFAULT_MAPPING_SETTINGS } from '../lib/swaps';
 import { withProfile } from '../lib/modeProfiles';
 import { SITE_PRESETS } from '../lib/sitePresets';
 import { CONFIG_KEY, configOf, COUNT_KEY, EARLIER_KEYS, entryConfig, loadSettings, readConfig, readCount, saveSettings, MAPPINGS_KEY, REQUIREMENTS_KEY, SENTENCE_OPTIONS_KEY, TYPING_MODE_KEY, type StoredSettings } from './configStore';

@@ -8,7 +8,7 @@ import { DEFAULT_REQUIREMENTS, type Requirements } from './generate';
 import { generate } from './engine';
 import { catalog } from './catalog';
 import { madeUpNouns, pools, twoLettersOf } from './grammar';
-import { activeMappings, DEFAULT_MAPPING_SETTINGS } from './mappingSettings';
+import { activeMappings, DEFAULT_MAPPING_SETTINGS } from './swaps';
 import { MINIMAL_BITS, MODE_PROFILES, withProfile } from './modeProfiles';
 import { letterBits } from './strength';
 import { seeded } from './testRandom';

@@ -855,7 +855,7 @@ undone).
   fitting a new draw fails, eight sentences in all, the first included), `MAX_TARGET_DRAWS` (`generate.ts`;
   it draws again when a new draw's plan reaches the target and fitting takes every card below it, three sentences in
   all) and `MAX_MAPPING_LENGTH`
-  (`twists.ts`, for both sides of a custom swap). The README stays static
+  (`swaps.ts`, for both sides of a custom swap). The README stays static
   text and states none of them.
 - **The three largest core modules are split only as a change needs it**
   (accepted 2026-10-22, audit L13): `generate.ts`, `score.ts` and

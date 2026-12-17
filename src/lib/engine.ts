@@ -22,7 +22,7 @@ import {
   type Suggestion,
 } from './generate';
 import { cryptoRandom, type RandomSource } from './random';
-import { mappingKey, type Mapping } from './twists';
+import { type Mapping, mappingKey } from './swaps';
 
 export interface DrawnSentenceOptions extends GenerateOptions {
   /** The sentence to build the batch from. A new one is drawn only when there is none. */

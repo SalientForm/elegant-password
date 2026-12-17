@@ -10,7 +10,7 @@ import type { GeneratedSentence, Suggestion } from '../lib/generate';
 import { isCriterionId, LEVELS, RUBRICS, TYPING_MODE_IDS, type TypingMode } from '../lib/difficulty';
 import { couldBeDrawn, ROLE_LABELS } from '../lib/generate';
 import { SLOT_LABELS } from '../lib/grammar';
-import { MAPPING_KIND_LABELS } from '../lib/twists';
+import { isMappingKind } from '../lib/swaps';
 import { isBoolean, isFiniteNumber, isRecord, isStoredHint, isStoredPassword, isString, keyOf, listOf, optional, readJson, removeKey, shape, writeJson, type Guard, type KeyValueStore } from './storage';
 
 export const SESSION_KEY = 'elegant-passwords:session:v1';
@@ -33,7 +33,7 @@ const isLevel: Guard = (x) => isFiniteNumber(x) && Number.isInteger(x) && x >= 0
 const isRound = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0;
 
 /** A swap as the card's "Why?" reads it: its word, its mapping (from, to, a known kind) and the text before and after. */
-const isTwist = shape(['before', 'after'], ['wordIndex'], { mapping: shape(['from', 'to'], [], { kind: keyOf(MAPPING_KIND_LABELS) }) });
+const isTwist = shape(['before', 'after'], ['wordIndex'], { mapping: shape(['from', 'to'], [], { kind: isMappingKind }) });
 
 /** Every criterion some mode scores: what a card's measurements hold, as a card shown in another typing mode is scored again from them. */
 const CRITERION_IDS = [...new Set(Object.values(RUBRICS).flatMap((rubric) => rubric.map((c) => c.id)))];

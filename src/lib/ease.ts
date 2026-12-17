@@ -7,10 +7,17 @@
 //      not a roll: "ed", "un", "ki") or a long reach (LONG_REACH key widths
 //      or more between consecutive keys: "w-i", "a-i", "s-o"). A word with
 //      none is left alone.
-//   2. Candidates: every place one EASE_RULES entry applies, never touching
+//   2. Candidates: every place one rule of the ease swap set applies
+//      (languages/<code>/swaps.json, through easeRules()), never touching
 //      the first letter (so the word still starts as it should and takes
 //      the opening capital), never half of a double letter ("jazzy" keeps
-//      its "zz"), end rules only at the very end, a hard "c" only.
+//      its "zz"), a rule with a position only where it allows: `s^>z` at the
+//      very end only, `c!eiyhk>k` a hard "c" only (not before e i y h k).
+//      The rules are sound-alike spellings from the built-in swaps, each
+//      kept to where it still reads as the word, and their outputs are
+//      lowercase letters only, so a deliberate swap never adds a digit or
+//      symbol, never meets the separator and never depends on which symbols
+//      a site allows.
 //   3. A candidate counts only if it leaves fewer awkward moves, is quicker
 //      to type on the rubric's time model, keeps at least 3 letters, and is
 //      not a word on any list or in the language's easeExcluded
@@ -29,31 +36,7 @@ import { Capped } from './cache';
 import { derived } from './catalog';
 import { keySeconds } from './difficulty';
 import { distance, isRoll, lookupKey, pressFor } from './keyboard';
-import { pairsOf } from './text';
-
-export interface EaseRule {
-  from: string;
-  to: string;
-  /** Only at the very end of the word ("cows" -> "cowz"). */
-  end?: boolean;
-  /** Not when the next letter is one of these: a soft "c" (in "ce", "ci", "cy") stays a "c". */
-  notBefore?: string;
-}
-
-const rules = (spec: string, extra: Partial<EaseRule> = {}): EaseRule[] => pairsOf(spec).map(([from, to]) => ({ from, to, ...extra }));
-
-/**
- * The misspellings a deliberate swap may use: sound-alike spellings from
- * the built-in swap list, each kept to where it still reads as the word.
- * Outputs are lowercase letters only, so a deliberate swap never adds a
- * digit or symbol, never meets the separator and never depends on which
- * symbols a site allows.
- */
-export const EASE_RULES: readonly EaseRule[] = [
-  ...rules('i>y ee>ea ea>ee oo>u ou>ow z>s ck>k ph>f qu>kw ight>ite'),
-  { from: 'c', to: 'k', notBefore: 'eiyhk' },
-  ...rules('s>z er>a ers>as ce>z cks>x ing>in ies>ys', { end: true }),
-];
+import { easeRules, type SwapRule } from './swaps';
 
 /** A reach this many key widths or longer between consecutive keys is awkward. */
 export const LONG_REACH = 6;
@@ -88,7 +71,7 @@ export interface Ease {
   word: string;
   /** The word as typed. */
   text: string;
-  rule: EaseRule;
+  rule: SwapRule;
   /** Where the rule applied in the word. */
   at: number;
   /** The word's awkward moves this swap takes away. */
@@ -110,7 +93,7 @@ function bestEase(word: string): Ease | undefined {
   if (before.length === 0) return undefined;
   const seconds = typingSeconds(word);
   let best: { ease: Ease; left: number; seconds: number } | undefined;
-  for (const rule of EASE_RULES) {
+  for (const rule of easeRules()) {
     for (let at = word.indexOf(rule.from, 1); at >= 1; at = word.indexOf(rule.from, at + 1)) {
       const end = at + rule.from.length;
       if (rule.end && end !== word.length) continue;

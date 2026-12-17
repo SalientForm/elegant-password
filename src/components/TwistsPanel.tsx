@@ -4,8 +4,7 @@ import { easedText } from '../lib/ease';
 import { isListWord } from '../lib/grammar';
 import { normalizeSentence } from '../lib/text';
 import { PROFILE_LABELS } from '../lib/modeProfiles';
-import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
-import { BUILT_IN_KINDS, BUILT_IN_MAPPINGS, MAPPING_KIND_LABELS, mappingKey, type Mapping } from '../lib/twists';
+import { builtInMappings, builtInSets, customMappingProblem, DEFAULT_MAPPING_SETTINGS, kindLabel, type Mapping, mappingKey, mappingsOf, type MappingSettings } from '../lib/swaps';
 import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
 import { attempt } from '../state/storage';
 import { countOptions, Segmented } from './controls';
@@ -117,7 +116,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
   };
 
   // On: switched on, usable under these rules, and able to apply to what is being made.
-  const enabledCount = [...BUILT_IN_MAPPINGS.filter((m) => !disabled.has(mappingKey(m))), ...settings.custom].filter((m) => standing(m).usable).length;
+  const enabledCount = [...builtInMappings().filter((m) => !disabled.has(mappingKey(m))), ...settings.custom].filter((m) => standing(m).usable).length;
 
   return (
     <section className="panel twists">
@@ -138,11 +137,11 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
           Mappings <span className="count">{enabledCount} on</span>
         </legend>
         {relevant && <p className="hint">A greyed swap's letters are not in the sentence, so it cannot apply.</p>}
-        {BUILT_IN_KINDS.map((kind) => (
-          <div className="mapping-group" key={kind}>
-            <h3>{MAPPING_KIND_LABELS[kind]}</h3>
+        {builtInSets().map((set) => (
+          <div className="mapping-group" key={set.id}>
+            <h3>{set.label}</h3>
             <div className="mappings">
-              {BUILT_IN_MAPPINGS.filter((m) => m.kind === kind).map((m) => {
+              {mappingsOf(set.id).map((m) => {
                 const key = mappingKey(m);
                 const on = !disabled.has(key);
                 const { applies, marks, title } = standing(m);
@@ -165,7 +164,7 @@ export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, setting
         ))}
 
         <div className="mapping-group">
-          <h3>{MAPPING_KIND_LABELS.custom}</h3>
+          <h3>{kindLabel('custom')}</h3>
           {settings.custom.length > 0 && (
             <div className="mappings">
               {settings.custom.map((m) => {

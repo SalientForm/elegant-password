@@ -3,7 +3,7 @@ import { difficultyIn } from './difficulty';
 import { runInputs } from './engine';
 import { DEFAULT_SENTENCE_OPTIONS } from './fromSentence';
 import { DEFAULT_REQUIREMENTS, type Suggestion } from './generate';
-import { activeMappings } from './mappingSettings';
+import { activeMappings } from './swaps';
 import { inputsFor, presentSuggestions, type GenerationSettings } from './pipeline';
 import { sortSuggestions } from './pipeline';
 

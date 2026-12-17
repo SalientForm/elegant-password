@@ -7,7 +7,7 @@ import { dismissSlow, reportSlow } from './state/slow';
 import { CONFIG_KEY, loadSettings, saveSettings } from './state/configStore';
 import { DEFAULT_REQUIREMENTS } from './lib/generate';
 import { DEFAULT_SENTENCE_OPTIONS } from './lib/fromSentence';
-import { DEFAULT_MAPPING_SETTINGS } from './lib/mappingSettings';
+import { DEFAULT_MAPPING_SETTINGS } from './lib/swaps';
 import { profileValues } from './lib/modeProfiles';
 import { MEDIUM, NARROW, PHONE } from './components/hooks';
 

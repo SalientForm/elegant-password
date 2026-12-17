@@ -6,7 +6,8 @@ import { scoreCold } from './score';
 import { rawBits, strengthBits } from './strength';
 import { randomInt, type RandomSource } from './random';
 import { seeded } from './testRandom';
-import { applyTwists, BUILT_IN_MAPPINGS, type Mapping } from './twists';
+import { applyTwists } from './twists';
+import { builtInMappings, type Mapping } from './swaps';
 import { dropVowels, MAX_HINT_LENGTH, normalizeSentence, trimInterior } from './text';
 import { catalog } from './catalog';
 import { MAX_LENGTH, MAX_MADE_HINT_LENGTH } from './validation';
@@ -312,7 +313,7 @@ describe('fromSentence: fits found by review', () => {
   });
 
   it('never lets a swap produce the separator character, which the edge trim would remove', () => {
-    const mappings: Mapping[] = [...BUILT_IN_MAPPINGS, { from: 's', to: ';', kind: 'symbol' }];
+    const mappings: Mapping[] = [...builtInMappings(), { from: 's', to: ';', kind: 'symbol' }];
     for (let seed = 1; seed <= 6; seed++) {
       const r = fromSentence('minks buy a rat', req({ minLength: 15, maxLength: 15, separator: ';', twists: 2 }), undefined, { rng: seeded(seed), mappings });
       for (const sg of r.suggestions) {
@@ -574,7 +575,7 @@ describe('the budget: what a batch may cost', () => {
     expect(rawBits).toHaveBeenCalledTimes(r.suggestions.length);
     for (const sg of r.suggestions) {
       expect(sg.strength).toBe(strengthBits(sg.password));
-      expect(sg.bits).toBe(scoreCold(sg.password, sg.hint, BUILT_IN_MAPPINGS).bits + sg.separatorBits);
+      expect(sg.bits).toBe(scoreCold(sg.password, sg.hint, builtInMappings()).bits + sg.separatorBits);
     }
   });
 

@@ -19,7 +19,7 @@ describe('the CLI prompt', () => {
 
   it('names only shared-core functions that exist, in the modules it says', () => {
     for (const m of SHARED_CORE) {
-      const mod = modules[`../lib/${m.module}.ts`];
+      const mod = modules[`../lib/${m.in ?? m.module}.ts`];
       expect(mod, m.module).toBeDefined();
       for (const name of m.names) expect(mod![name], `${m.module}.${name}`).toBeDefined();
       expect(prompt).toContain(`src/lib/${m.module}.ts`);

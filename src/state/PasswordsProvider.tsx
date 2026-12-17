@@ -22,7 +22,7 @@ import { timed } from './slow';
 import type { SentenceOptions } from '../lib/fromSentence';
 import type { GeneratedSentence, Requirements, Suggestion } from '../lib/generate';
 import { clearReadingCache, checkWithZxcvbn, type ZxcvbnCheck } from './zxcvbnCheck';
-import { activeMappings, type MappingSettings } from '../lib/mappingSettings';
+import { activeMappings, type MappingSettings } from '../lib/swaps';
 import type { Config } from '../lib/config/json';
 import { configOf, loadSettings, loadSort, resetNotice, saveSettings, saveSort, usedSymbols } from './configStore';
 import { withProfile } from '../lib/modeProfiles';

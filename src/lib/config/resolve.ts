@@ -11,7 +11,7 @@
 import { DEFAULT_TYPING_MODE, type TypingMode } from '../difficulty';
 import { DEFAULT_SENTENCE_OPTIONS, type SentenceOptions } from '../fromSentence';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../generate';
-import { DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../mappingSettings';
+import { DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../swaps';
 import { changedFromProfile, modeLabel, profileValues, PROFILE_KEYS, unusedIn } from '../modeProfiles';
 import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../ruleText';
 import { RULE_KEYS, type SitePreset } from '../sitePresets';

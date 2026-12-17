@@ -6,7 +6,7 @@
 // checked as the core's own are.
 
 import { z } from 'zod';
-import { mappingSettingsProblems, type MappingSettings } from '../mappingSettings';
+import { type MappingSettings, mappingSettingsProblems } from '../swaps';
 import { APP_MODE_NAMES, fieldsIn, lookup, meant, MODE_NAMES, parseValue, shownValue, SITE_NAMES, type FieldGroup, type FieldOf, type Named } from './fields';
 import { CONFIG_VERSION, emptyModel, READ_VERSIONS, VERSIONS_READ, type ConfigModel } from './json';
 

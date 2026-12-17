@@ -104,10 +104,43 @@ export const commonPasswordsFileSchema = z.strictObject({
   passwords: z.array(z.string().min(1)).min(1),
 });
 
+/**
+ * What a swap set is for. symbol, digit and spelling: built-in swaps a user
+ * can switch off, dropped onto random letters (twists), each set a group in
+ * the swaps panel. custom: the user's own swaps, which come from their
+ * settings (its rules are empty: it gives them a label). ease: the deliberate
+ * swaps for typing ease, which may carry positions.
+ */
+export const SWAP_KINDS = ['symbol', 'digit', 'spelling', 'custom', 'ease'] as const;
+
+/** One character, as a tag symbol or closing mark is. */
+const symbol = z.string().length(1, 'one character');
+
+/** languages/<code>/swaps.json: the swap sets in the order they are listed and drawn from, and the symbols padding and closing draw on. */
+export const swapsFileSchema = z.strictObject({
+  sets: z
+    .array(
+      z.strictObject({
+        id,
+        kind: z.enum(SWAP_KINDS),
+        /** The set's heading in the swaps panel and the prompt documents ("Symbol swaps"). */
+        label: z.string().min(1),
+        /** Its rules in the swap notation (swapRules.ts): "a>@ at>@", "s^>z", "c!eiyhk>k". */
+        rules: z.string(),
+      }),
+    )
+    .min(1),
+  /** The symbols each length tag may start with, in order of preference. */
+  tagSymbols: z.strictObject({ total: z.array(symbol).min(1), factor: z.array(symbol).min(1) }),
+  /** The closing marks a sentence's plan prefers, in order: ".", "!", "?". */
+  endPreference: z.array(symbol).min(1),
+});
+
 /** A language. */
 export const languageSchema = z.strictObject({
   language: languageFileSchema,
   words: wordsFileSchema,
+  swaps: swapsFileSchema,
   commonPasswords: commonPasswordsFileSchema,
 });
 

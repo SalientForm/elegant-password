@@ -3,8 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it } from 'vitest';
 import { useState } from 'react';
 import { DEFAULT_REQUIREMENTS, type Requirements } from '../lib/generate';
-import { DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
-import { BUILT_IN_MAPPINGS } from '../lib/twists';
+import { builtInMappings, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/swaps';
 import { madeUpNouns } from '../lib/grammar';
 import { easedText } from '../lib/ease';
 import { relevantTo, swapWords, TwistsPanel } from './TwistsPanel';
@@ -30,13 +29,13 @@ describe('TwistsPanel', () => {
     expect(chip.getAttribute('aria-pressed')).toBe('true');
     // "On" counts the mappings that can apply: switched on and not skipped under these rules (a skipped one says so in its tip).
     const usable = () => document.querySelectorAll('button.mapping[aria-pressed="true"]:not(.blocked)').length;
-    const skipped = BUILT_IN_MAPPINGS.length - usable();
+    const skipped = builtInMappings().length - usable();
     expect(skipped).toBeGreaterThan(0); // the defaults avoid pinky stretches, so "l→!" and friends are skipped
     expect(screen.getByText(`${usable()} on`)).toBeTruthy();
     fireEvent.click(chip);
     expect(state().disabled).toEqual(['a>@']);
     expect(chip.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByText(`${BUILT_IN_MAPPINGS.length - skipped - 1} on`)).toBeTruthy();
+    expect(screen.getByText(`${builtInMappings().length - skipped - 1} on`)).toBeTruthy();
     fireEvent.click(chip);
     expect(state().disabled).toEqual([]);
   });

@@ -10,7 +10,7 @@ import { DEFAULT_TYPING_MODE } from '../lib/difficulty';
 import { runInputs } from '../lib/engine';
 import { fitFixes } from '../lib/fitFixes';
 import { DEFAULT_SENTENCE_OPTIONS, type SentenceOptions } from '../lib/fromSentence';
-import { DEFAULT_MAPPING_SETTINGS } from '../lib/mappingSettings';
+import { DEFAULT_MAPPING_SETTINGS } from '../lib/swaps';
 import { modeLabel } from '../lib/modeProfiles';
 import { DEFAULT_SORT, inputsFor, presentSuggestions, type SortOrder } from '../lib/pipeline';
 import { scoreReadings } from '../lib/readings';

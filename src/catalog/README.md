@@ -6,8 +6,8 @@ change wherever English or QWERTY is assumed. "Config" already means the user's 
 which say *which* preset or swap a user chose; the catalogue says what the presets and swaps *are*.
 
 The data moves in phase by phase (EP-M2.1, `docs/plans/2026-12-17-configuration-library-plan.md`). Today it holds the
-schema, the loader and the three parts: the language's words and lexicons and its common passwords, and the layout's
-id.
+schema, the loader and the three parts: the language's words and lexicons, its swap sets and its common passwords,
+and the layout's id.
 
 ## Parts
 
@@ -18,7 +18,7 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
 | --- | --- | --- |
 | `shared/` | Data that is the same in every language: limits, presets, scoring tables, measures | `limits.json` (empty) |
 | `layouts/<id>/` | A keyboard layout | `layout.json`: its `id` |
-| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `common-passwords.json` (below) |
+| `languages/<code>/` | Words, grammar, swaps, the rules-text vocabulary and messages | `language.json`, `words.json`, `swaps.json`, `common-passwords.json` (below) |
 
 ### languages/en/
 
@@ -33,6 +33,9 @@ A catalogue is one of each kind of part, `{ shared, layout, language }`. The bun
   - `paddingSequences`, padding's memorable runs of digits by length (the first list one digit long, and so on);
   - `memorableDigitSets`, the runs Strength reads as one pick besides repeats and steps of one.
 - `words.json`: the sentence grammar's six word lists and `wordLength`, the 3-8 letters every word has.
+- `swaps.json`: every kind of swap, as swap sets (below), and two short lists padding and closing draw on:
+  `tagSymbols`, the symbols each length tag may start with (`total`: `%`, `$`, `#`; `factor`: `@`), and
+  `endPreference`, the closing marks a sentence's plan prefers (`.`, `!`, `?`), each in order of preference.
 - `common-passwords.json`: the 10,001 most common passwords, most common first, and their `source`. It is written by
   `pnpm common:passwords` (`scripts/commonPasswords.mjs`) from SecLists' `10k-most-common.txt`; never edit it by hand.
 
@@ -59,19 +62,54 @@ other 62, three were restored once deliberate swaps for typing ease existed (`sr
 inside the balanced comfort share: "blazing" (blasing), "bleak" (bleek) and "seize" (seise). No swap helps the rest
 enough, so they stay out.
 
+### The swap sets
+
+Each set is an `id`, a `kind`, a `label` (its heading in the swaps panel; a message id from phase 7) and its `rules`.
+The kind says what the set is for:
+
+| Kind | Sets in English | What it is |
+| --- | --- | --- |
+| `symbol`, `digit`, `spelling` | `symbol` (12), `digit` (18), `spelling` (34) | Built-in swaps dropped onto random letters, each switchable; a set is a group in the swaps panel |
+| `custom` | `custom` | The user's own swaps: they come from the settings, so its rules are empty and it gives them their label |
+| `ease` | `ease` (18) | The deliberate swaps for typing ease (`src/lib/ease.ts`), sound-alike spellings of the built-in ones |
+
+Rules are written in one notation (`swapRules.ts`), separated by spaces: `from>to`, with an optional position straight
+after `from`:
+
+| Rule | Applies |
+| --- | --- |
+| `a>@` | anywhere `a` is |
+| `s^>z` | only at the very end of the word |
+| `c!eiyhk>k` | not when the next letter is one of `e i y h k` |
+
+`from` is lowercase letters of the alphabet, so neither a position mark nor the first `>` can be part of it, and `to`
+is everything after that `>` but white space, so `l>!`, `ll>!!` and `a>^` each read one way. Only the ease set takes
+positions: twists land anywhere. A rule's key, as a configuration's `swaps.off` names it, is `from>to` without its
+position (`a>@`). The user's own swaps are never written in the notation: they are kept as `{ from, to }` pairs, and
+checked by the swap manager, which allows any keyboard character in `to`.
+
+Order matters here as in the word lists: seeded draws index into the built-in mappings, set by set, and ties between
+ease swaps go to the rule listed first.
+
 ## Files
 
 - `schema.ts`: one zod schema per file, grouped by part, and the `Catalog` type. Every object is strict: a key the
   schema does not know is a mistake. A part's key is its file's name in camelCase: `commonPasswords` is
   `common-passwords.json`.
+- `swapRules.ts`: the swap notation's reader (`parseRule`, `parseRules`), shared by the loader's check and the swap
+  manager (`src/lib/swaps.ts`).
 - `load.ts`:
   - `loadCatalog(parts)` checks each part's files with its schema, then the files against each other, and returns the
     catalogue frozen. A language's words, small words and vowels must be spelled in its alphabet, each list word must
     be within `wordLength` and on its list once, `units` and `tens` must be rule number words, each padding run as
-    long as its place says, and each common password listed once;
+    long as its place says, and each common password listed once. Its swap sets have ids once each, one `custom` set
+    with no rules and one `ease` set, every rule in the notation with `from` in the alphabet, positions on the ease
+    set only, ease swaps to letters only, no capital in a `to`, and no built-in key in two sets. Whether each `to` is
+    on the keyboard waits for the layout (phase 3): until then `src/lib/swaps.test.ts` checks it with the core's
+    keyboard;
   - a failure throws a `CatalogError` naming each problem's file and path (`languages/en/language.json at locale`);
   - `bundled()` is the English catalogue, built once.
-- `load.test.ts`: the bundled catalogue passes; broken ones fail with their file and path.
+- `load.test.ts`: the bundled catalogue passes; broken ones fail with their file and path, the swap sets' included.
 - `words.test.ts`: the English word lists hold only lowercase words of 3-8 letters, once each, and a broken list fails.
 
 ## How it is read
@@ -94,6 +132,7 @@ enough, so they stay out.
 - the catalogue imports only itself (its files and its JSON) and `zod`;
 - it names no browser or Node global;
 - the front ends reach it only through `src/lib/catalog.ts`;
+- only the swap manager, `src/lib/swaps.ts`, reads the swap data;
 - in the browser bundle, `schema.ts` may take `zod`.
 
 ## Adding a language or a layout

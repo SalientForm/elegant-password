@@ -5,13 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inputsKey, runInputs, type GenerateInputs, type Outcome } from '../lib/engine';
 import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS, NEAREST_WARNING } from '../lib/generate';
-import { activeMappings } from '../lib/mappingSettings';
+import { activeMappings, builtInMappings, mappingKey } from '../lib/swaps';
 import { CONFIG_KEY, EARLIER_KEYS, loadSettings, REQUIREMENTS_KEY, saveSettings } from './configStore';
 import { SELECTED_KEY } from './selectedStore';
 import { loadSession, RUNNING_KEY, SESSION_KEY } from './sessionStore';
 import type { ZxcvbnCheck } from './zxcvbnCheck';
 import { memoryStore, type KeyValueStore } from './storage';
-import { BUILT_IN_MAPPINGS, mappingKey } from '../lib/twists';
 import { PasswordsProvider, UNFINISHED, usePasswords } from './PasswordsProvider';
 import { currentSlow, dismissSlow } from './slow';
 
@@ -83,7 +82,7 @@ function Probe() {
       <button onClick={() => p.setSentence(`  ${p.generated?.words.join('  ')} `)}>respace</button>
       <button onClick={() => p.setSentence(p.generated?.words.join(' ') ?? '')}>untype</button>
       <button onClick={() => p.setSentence('')}>clear</button>
-      <button onClick={() => p.setMappingSettings({ ...p.draft.mappingSettings, disabled: [mappingKey(BUILT_IN_MAPPINGS[0]!)] })}>disable-one</button>
+      <button onClick={() => p.setMappingSettings({ ...p.draft.mappingSettings, disabled: [mappingKey(builtInMappings()[0]!)] })}>disable-one</button>
     </div>
   );
 }
@@ -607,7 +606,7 @@ describe('PasswordsProvider: a batch the tab stopped in the middle of', () => {
     const { engine, left } = stoppingEngine(session);
     mount(engine, memoryStore(), session);
     await settled();
-    expect(JSON.parse(left.getItem(RUNNING_KEY)!)).toBe(inputsKey({ req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS }));
+    expect(JSON.parse(left.getItem(RUNNING_KEY)!)).toBe(inputsKey({ req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: builtInMappings() }));
     expect(session.getItem(RUNNING_KEY)).toBeNull();
     expect(session.getItem(SESSION_KEY)).not.toBeNull();
   });
