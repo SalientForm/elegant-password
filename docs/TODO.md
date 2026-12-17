@@ -589,7 +589,7 @@ The description lists difficulty first, while the value list `<memorability|diff
 - **Source:** audit
 - **Added:** 2026-12-17
 
-`inferredHint` still reads `E$S$S` as "esssss", so its bits come out lower (16.3, against 19.4 with `;`). Strength already treats a symbol typed twice as a separator. Using that rule here changed 4,045 of 15,956 golden-master pairs, in both directions, so decide this as a scoring change and record it in `docs/decisions.md`.
+`inferredHint` still reads `E$S$S` as "esssss", so its bits come out lower (16.3, against 19.4 with `;`). Strength already treats a symbol typed twice as a separator. Using that rule here changed 4,045 of 15,956 password and hint pairs (EP-M2.1's golden master, since retired), in both directions, so decide this as a scoring change and record it in `docs/decisions.md`.
 
 ## EP-41 Name the re-exports of `generate.ts`
 

@@ -965,9 +965,9 @@ it. What each file holds, the schema, the message syntax and how to add a langua
   unchanged, so English stayed byte for byte the same. Where a phase had to change a prompt document's text (it
   cited moved code), the comparison took a list of the exact edits. The golden master, a local file, was retired
   when the work shipped.
-- **Sizes**, against the build before: `dist/` 1,894,563 to 2,075,589 bytes (the first chunk now carries the
+- **Sizes**, against the build before: `dist/` 1,894,563 to 2,075,385 bytes (the first chunk now carries the
   Scoring page's and the prompts' messages, which the loader checks at startup); `dist-cli/tep.mjs` 894,488 to
-  1,154,117; `packages/core/dist` 381,299 to 654,594. The growth is the data as JSON (the common passwords as an
+  1,154,172; `packages/core/dist` 381,299 to 654,661. The growth is the data as JSON (the common passwords as an
   array rather than one string), the schema and the loader, and the messages.
 
 ## The core as a package

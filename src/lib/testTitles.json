@@ -4306,39 +4306,6 @@
     ]
   },
   {
-    "file": "src/golden.test.ts",
-    "titles": [
-      {
-        "kind": "test",
-        "title": "generation: every typing mode × site preset × strength preset, drawn, kept and given sentences"
-      },
-      {
-        "kind": "test",
-        "title": "readings: scorePassword and zxcvbn over a corpus of about 2,000 passwords and hints"
-      },
-      {
-        "kind": "test",
-        "title": "rules text: every example in the tests and some of our own, read and applied"
-      },
-      {
-        "kind": "test",
-        "title": "configuration: the fields, their descriptions, every value error, YAML both ways, and the exported tables"
-      },
-      {
-        "kind": "test",
-        "title": "tep: help, every flag, generate under every preset, config and uninstall, wizard transcripts"
-      },
-      {
-        "kind": "test",
-        "title": "the two prompt documents"
-      },
-      {
-        "kind": "test",
-        "title": "the pages, rendered: Passwords after a seeded generate, Scoring and Fun"
-      }
-    ]
-  },
-  {
     "file": "src/lib/adversarial.test.ts",
     "titles": [
       {
