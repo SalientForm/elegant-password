@@ -7,6 +7,7 @@ import { PROFILE_LABELS } from '../lib/modeProfiles';
 import { customMappingProblem, DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSettings';
 import { BUILT_IN_KINDS, BUILT_IN_MAPPINGS, MAPPING_KIND_LABELS, mappingKey, type Mapping } from '../lib/twists';
 import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
+import { attempt } from '../state/storage';
 import { ModeChanged } from './ModeChanged';
 import { countOptions, Segmented } from './NumberField';
 
@@ -73,12 +74,8 @@ const show = (to: string) => (to === '' ? '–' : to);
  * passwords whose drawn separator it would produce, and used on the rest.
  */
 function separatorInUse(req: Requirements): string {
-  try {
-    const choices = separatorsFor(req);
-    return choices.length === 1 ? choices[0]! : '';
-  } catch {
-    return '';
-  }
+  const choices = attempt(() => separatorsFor(req), []);
+  return choices.length === 1 ? choices[0]! : '';
 }
 
 export const TwistsPanel = memo(function TwistsPanel({ req, onReqChange, settings, onSettingsChange, relevant, typingMode = DEFAULT_TYPING_MODE }: Props) {

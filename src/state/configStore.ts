@@ -21,7 +21,7 @@ import { DEFAULT_MAPPING_SETTINGS, type MappingSettings } from '../lib/mappingSe
 import { MAX_COUNT, MIN_COUNT } from '../lib/validation';
 import { loadMappingSettings, STORAGE_KEY as MAPPINGS_KEY } from './mappingStore';
 import { loadRequirementsReport, loadSentenceOptions, loadTypingMode, readRequirements, REQUIREMENTS_KEY, REQUIREMENTS_VERSION, SENTENCE_OPTIONS_KEY, TYPING_MODE_KEY } from './settingsStore';
-import { isRecord, readJson, removeKey, writeJson, type KeyValueStore } from './storage';
+import { attempt, isRecord, readJson, removeKey, writeJson, type KeyValueStore } from './storage';
 
 export const CONFIG_KEY = 'elegant-passwords:config:v1';
 export const COUNT_KEY = 'elegant-passwords:count:v1';
@@ -128,13 +128,7 @@ export function readCount(raw: unknown): number {
   return typeof raw === 'number' && Number.isInteger(raw) && raw >= MIN_COUNT && raw <= MAX_COUNT ? raw : DEFAULT_REQUIREMENTS.count;
 }
 
-const has = (store: KeyValueStore | undefined, key: string) => {
-  try {
-    return !!store && store.getItem(key) !== null;
-  } catch {
-    return false;
-  }
-};
+const has = (store: KeyValueStore | undefined, key: string) => attempt(() => !!store && store.getItem(key) !== null, false);
 
 /** Write the settings as the configuration and the count; false when either could not be written. */
 export function saveSettings(store: KeyValueStore | undefined, s: StoredSettings): boolean {

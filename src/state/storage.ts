@@ -19,49 +19,32 @@ export function memoryStore(): KeyValueStore {
   };
 }
 
-/** The browser's localStorage or sessionStorage, or undefined when it cannot be used. */
-export function browserStore(kind: 'local' | 'session'): KeyValueStore | undefined {
+/** What `work` returns, or `otherwise` when it throws: storage that is blocked or full, JSON that is not. */
+export function attempt<T>(work: () => T, otherwise: T): T {
   try {
-    return kind === 'local' ? globalThis.localStorage : globalThis.sessionStorage;
+    return work();
   } catch {
-    return undefined;
+    return otherwise;
   }
 }
 
-export function parseJson(raw: string | null): unknown {
-  try {
-    return raw === null ? undefined : JSON.parse(raw);
-  } catch {
-    return undefined;
-  }
-}
+/** The browser's localStorage or sessionStorage, or undefined when it cannot be used. */
+export const browserStore = (kind: 'local' | 'session') => attempt<KeyValueStore | undefined>(() => (kind === 'local' ? globalThis.localStorage : globalThis.sessionStorage), undefined);
+
+export const parseJson = (raw: string | null) => attempt<unknown>(() => (raw === null ? undefined : JSON.parse(raw)), undefined);
 
 /** Parsed JSON under `key`, or undefined when missing, malformed or blocked. */
-export function readJson(store: KeyValueStore | undefined, key: string): unknown {
-  try {
-    return store && parseJson(store.getItem(key));
-  } catch {
-    return undefined;
-  }
-}
+export const readJson = (store: KeyValueStore | undefined, key: string) => attempt<unknown>(() => store && parseJson(store.getItem(key)), undefined);
 
 /** Write a value as JSON; false when storage is blocked or full. */
-export function writeJson(store: KeyValueStore | undefined, key: string, value: unknown): boolean {
-  try {
+export const writeJson = (store: KeyValueStore | undefined, key: string, value: unknown) =>
+  attempt(() => {
     store?.setItem(key, JSON.stringify(value));
     return !!store;
-  } catch {
-    return false;
-  }
-}
+  }, false);
 
-export function removeKey(store: KeyValueStore | undefined, key: string): void {
-  try {
-    store?.removeItem(key);
-  } catch {
-    // Nothing to do: it will not persist either way.
-  }
-}
+/** Remove a key; when that fails there is nothing to do, as it will not persist either way. */
+export const removeKey = (store: KeyValueStore | undefined, key: string) => attempt<void>(() => store?.removeItem(key), undefined);
 
 /**
  * Call back when another tab changes `key` in this store, with the new raw
