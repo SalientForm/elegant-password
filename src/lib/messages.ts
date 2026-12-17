@@ -3,6 +3,10 @@
 // small subset of ICU MessageFormat (src/catalog/messageFormat.ts says how a
 // message is written). An id is the file's name and the message's key:
 // `core.validation.tooLong` is the key `validation.tooLong` of core.json.
+// core.json is the base's; every other file is a domain (`messages.web`),
+// looked up by the id's file when the message is read, so a message file
+// loaded after the first message was read is found all the same, and one
+// not loaded yet throws, naming its domain.
 //
 // msg() keeps a message's tags (<code>, <strong>, <em>, <a href>) for the
 // web's <Message>; plain() takes them out, for tep and every other plain
@@ -12,7 +16,8 @@
 // user typed.
 
 import { parseMessage, type MessagePart, type MessageTag } from '../catalog/messageFormat';
-import { catalog, derived } from './catalog';
+import { DOMAIN_SCHEMAS } from '../catalog/schema';
+import { catalog, derived, domain, type DomainName } from './catalog';
 
 /** The values a message is filled in with: text and numbers, and lists for {name, list}. */
 export type MessageParams = Readonly<Record<string, string | number | readonly string[]>>;
@@ -24,13 +29,21 @@ export type MessageParams = Readonly<Record<string, string | number | readonly s
  */
 export type MessageNode = string | { readonly tag: MessageTag; readonly href?: string; readonly children: readonly MessageNode[] };
 
-/** Every message's text by its full id, for the installed catalogue. */
-const texts = () =>
-  derived('messages.texts', (c) => {
-    const all = new Map<string, string>();
-    for (const [file, messages] of Object.entries(c.language.messages)) for (const [key, text] of Object.entries(messages)) all.set(`${file}.${key}`, text);
-    return all;
-  });
+/**
+ * A message's text by its full id, from the base's core.json or the domain
+ * of its file; undefined when there is no such message. Throws when the
+ * file's domain is not loaded.
+ */
+function textOf(id: string): string | undefined {
+  const dot = id.indexOf('.');
+  if (dot < 0) return undefined;
+  const file = id.slice(0, dot);
+  const key = id.slice(dot + 1);
+  const c = catalog();
+  const name = `messages.${file}`;
+  const texts: Readonly<Record<string, string>> | undefined = file === 'core' ? c.language.messages.core : Object.hasOwn(DOMAIN_SCHEMAS, name) ? domain(name as DomainName & `messages.${string}`, c) : undefined;
+  return texts && Object.hasOwn(texts, key) ? texts[key] : undefined;
+}
 
 /** Messages read so far, by id: each is read once for each catalogue. */
 const readMessages = () => derived('messages.read', () => new Map<string, readonly MessagePart[]>());
@@ -46,15 +59,15 @@ function partsOf(id: string): readonly MessagePart[] {
   const read = readMessages();
   let parts = read.get(id);
   if (!parts) {
-    const text = texts().get(id);
+    const text = textOf(id);
     if (text === undefined) throw new Error(`No message ${id} in the catalogue.`);
     read.set(id, (parts = parseMessage(text)));
   }
   return parts;
 }
 
-/** Whether the installed catalogue has a message by this id. */
-export const has = (id: string): boolean => texts().has(id);
+/** Whether the installed catalogue has a message by this id (throwing, as reading it would, when its file's domain is not loaded). */
+export const has = (id: string): boolean => readMessages().has(id) || textOf(id) !== undefined;
 
 /** Items joined with the language's list words, without the Oxford comma: "a, b and c". */
 export function joinList(items: readonly string[], style: 'and' | 'or' = 'and'): string {

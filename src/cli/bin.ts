@@ -1,7 +1,7 @@
 // The tep executable: the real terminal, environment and clipboard, handed
 // to main. The bundle (pnpm build:cli) starts here.
 
-import { bundled } from '../lib/catalog';
+import { bundled } from '../catalog/bundled';
 import { systemClipboard } from './clipboard';
 import type { Io } from './io';
 import { main } from './main';

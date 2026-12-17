@@ -3,7 +3,10 @@
 // the catalogue that was installed when its module was imported.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bundledWeb, BUNDLED_PARTS, catalog, derived, loadCatalog, useCatalog, type Catalog } from './catalog';
+import { BASE_PARTS } from '../catalog/base';
+import { bundled } from '../catalog/bundled';
+import { complete, COMPLETE_DOMAINS } from '../catalog/complete';
+import { catalog, derived, loadCatalog, useCatalog, type Catalog } from './catalog';
 import { commonPasswordCount, commonRank } from './common';
 import { fieldNamed } from './config/fields';
 import { typingModes } from './difficulty';
@@ -17,23 +20,23 @@ import { parseRuleText } from './ruleText';
 import { normalizeSentence, smallWords } from './text';
 import { fieldLabels } from './validation';
 
-const { files } = BUNDLED_PARTS.language;
+const { files } = BASE_PARTS.language;
 
 /** The bundled catalogue with language.json and words.json changed: another language, as far as a derived table can see. */
 const modified = (language: Partial<Catalog['language']['language']> = {}, words: Partial<Catalog['language']['words']> = {}) =>
   loadCatalog({
-    ...BUNDLED_PARTS,
+    ...BASE_PARTS,
     language: {
       folder: 'languages/xx',
       files: { ...files, language: { ...(files.language as object), locale: 'en-GB', ...language }, words: { ...(files.words as object), ...words } },
     },
-  });
+  }, COMPLETE_DOMAINS);
 
-afterEach(() => useCatalog(bundledWeb()));
+afterEach(() => useCatalog(complete()));
 
 describe('the installed catalogue', () => {
-  it('is the web app\'s in the tests, as in the web app (src/test.setup.ts)', () => {
-    expect(catalog()).toBe(bundledWeb());
+  it('is the complete one in the tests, every domain installed (src/test.setup.ts)', () => {
+    expect(catalog()).toBe(complete());
   });
 
   it('is the one installed last', () => {
@@ -42,10 +45,15 @@ describe('the installed catalogue', () => {
     expect(catalog()).toBe(other);
   });
 
-  it('falls back to the bundled one when none was installed', async () => {
+  it('is none until one is installed: reading it then throws, unless a default was named (the package names the bundled one)', async () => {
     vi.resetModules();
     const fresh = await import('./catalog');
-    expect(fresh.catalog()).toBe(fresh.bundled());
+    expect(() => fresh.catalog()).toThrow('No catalogue is installed: a front end installs one at startup (useCatalog), before the core reads it.');
+    fresh.setDefaultCatalog(bundled);
+    expect(fresh.catalog()).toBe(bundled());
+    const other = modified();
+    fresh.useCatalog(other);
+    expect(fresh.catalog()).toBe(other);
     vi.resetModules();
   });
 });
@@ -67,7 +75,7 @@ describe('a derived table', () => {
     expect(locale()).toBe('EN-GB');
     expect(builds).toBe(2);
 
-    useCatalog(bundledWeb());
+    useCatalog(complete());
     expect(locale()).toBe('EN');
     expect(builds).toBe(2); // the bundled catalogue's table was kept
   });
@@ -88,7 +96,7 @@ describe('the core\'s tables from the catalogue', () => {
     expect(isMadeUpNoun('pods')).toBe(false); // a key roll that is a word on the installed lists
     expect(smallWords().has('xyz')).toBe(true);
 
-    useCatalog(bundledWeb());
+    useCatalog(complete());
     expect(pools('relaxed').noun).toBe(catalog().language.words.nouns);
     expect(isListWord('noun', 'cats')).toBe(true);
     expect(smallWords().has('xyz')).toBe(false);
@@ -102,17 +110,17 @@ describe('the core\'s tables from the catalogue', () => {
     useCatalog(modified({}, { nouns: [word, ...catalog().language.words.nouns] }));
     expect(isMadeUpNoun(word)).toBe(false);
     expect(madeUpNouns()).toHaveLength(made.length - 2); // lowercase and ALL CAPS
-    useCatalog(bundledWeb());
+    useCatalog(complete());
     expect(isMadeUpNoun(word)).toBe(true);
     expect(easedText('wise')).toBe('wyse');
   });
 
   it('follow another layout: its keys, its rows of letters, its reaches and its typing figures', () => {
-    const { layout, typing } = BUNDLED_PARTS.layout.files as { layout: Catalog['layout']['layout']; typing: Catalog['layout']['typing'] };
+    const { layout, typing } = BASE_PARTS.layout.files as { layout: Catalog['layout']['layout']; typing: Catalog['layout']['typing'] };
     const [numbers, top, home, bottom] = layout.rows;
     // q and z change places (both under the left pinky), one hand reaches less far holding Shift, and a digit is one of 16.
     const swapped = loadCatalog({
-      ...BUNDLED_PARTS,
+      ...BASE_PARTS,
       layout: {
         folder: 'layouts/xx',
         files: {
@@ -120,7 +128,7 @@ describe('the core\'s tables from the catalogue', () => {
           typing: { ...typing, classSizes: { ...typing.classSizes, digit: 16 } },
         },
       },
-    });
+    }, COMPLETE_DOMAINS);
     const bits = rawBits('1234');
     expect(isFarShift('R')).toBe(false);
     useCatalog(swapped);
@@ -132,7 +140,7 @@ describe('the core\'s tables from the catalogue', () => {
     expect(isFarShift('R')).toBe(true);
     expect(rawBits('1234')).toBe(4 * Math.log2(16));
 
-    useCatalog(bundledWeb());
+    useCatalog(complete());
     expect(lookupKey('q')!.key.y).toBe(1);
     expect(keyRolls()).toContain('qwe');
     expect(rawBits('1234')).toBe(bits);
@@ -144,8 +152,8 @@ describe('the core\'s tables from the catalogue', () => {
     const drawn = shapes().length;
     const noun = pools('relaxed').noun.length;
     const changed = loadCatalog({
-      ...BUNDLED_PARTS,
-      shared: { folder: 'shared', files: { ...BUNDLED_PARTS.shared.files, presets: { ...(BUNDLED_PARTS.shared.files.presets as object), comfortShares: { strict: 0.2, balanced: 0.5, relaxed: 1 } } } },
+      ...BASE_PARTS,
+      shared: { folder: 'shared', files: { ...BASE_PARTS.shared.files, presets: { ...(BASE_PARTS.shared.files.presets as object), comfortShares: { strict: 0.2, balanced: 0.5, relaxed: 1 } } } },
       language: {
         folder: 'languages/xx',
         files: {
@@ -155,7 +163,7 @@ describe('the core\'s tables from the catalogue', () => {
           language: { ...(files.language as object), vowels: 'aeiouy', alphabet: 'abcdefghijklmnopqrstuvwxyz' },
         },
       },
-    });
+    }, COMPLETE_DOMAINS);
     useCatalog(changed);
     // Seven clauses alone, then each of the seven joined to every one: 7 + 7 * 7.
     expect(templates()).toHaveLength(7 + 7 * 7);
@@ -168,7 +176,7 @@ describe('the core\'s tables from the catalogue', () => {
     expect(twoLetter('gently')).toBe('gl'); // y is a vowel here
     expect(easedText('wise')).toBe('wyse');
 
-    useCatalog(bundledWeb());
+    useCatalog(complete());
     expect(templates()).toHaveLength(bare);
     expect(shapes()).toHaveLength(drawn);
     expect(templates()[0]!.slots).toEqual(['noun', 'verb', 'noun']);
@@ -184,20 +192,20 @@ describe('the core\'s tables from the catalogue', () => {
   });
 
   it('follow other presets and limits: the defaults, the field table, the labels and the typing modes, and come back with the bundled ones', () => {
-    const presets = BUNDLED_PARTS.shared.files.presets as Catalog['shared']['presets'];
-    const limits = BUNDLED_PARTS.shared.files.limits as Catalog['shared']['limits'];
+    const presets = BASE_PARTS.shared.files.presets as Catalog['shared']['presets'];
+    const limits = BASE_PARTS.shared.files.limits as Catalog['shared']['limits'];
     const fields = presets.requirementFields;
     const before = { defaults: defaultRequirements(), labels: fieldLabels(), maxLength: fieldNamed('max-length')!.kind, modes: typingModes().map((m) => m.label) };
-    const language = BUNDLED_PARTS.language;
+    const language = BASE_PARTS.language;
     const messages = language.files.messages as Catalog['language']['messages'];
     useCatalog(
       loadCatalog({
-        ...BUNDLED_PARTS,
+        ...BASE_PARTS,
         language: { ...language, files: { ...language.files, messages: { ...messages, core: { ...messages.core, 'test.glue': 'joined words', 'test.fast': 'Fast' } } } },
         shared: {
-          ...BUNDLED_PARTS.shared,
+          ...BASE_PARTS.shared,
           files: {
-            ...BUNDLED_PARTS.shared.files,
+            ...BASE_PARTS.shared.files,
             limits: { ...limits, maxLength: 64, targetLength: { min: 1, max: 64 } },
             presets: {
               ...presets,
@@ -206,7 +214,7 @@ describe('the core\'s tables from the catalogue', () => {
             },
           },
         },
-      }),
+      }, COMPLETE_DOMAINS),
     );
     expect(defaultRequirements().maxLength).toBe(40);
     expect(fieldLabels().glue).toBe('joined words');
@@ -214,7 +222,7 @@ describe('the core\'s tables from the catalogue', () => {
     expect(fieldNamed('glue')!.label).toBe('joined words');
     expect(typingModes().find((m) => m.id === 'quick')!.label).toBe('Fast');
 
-    useCatalog(bundledWeb());
+    useCatalog(complete());
     expect(defaultRequirements()).toEqual(before.defaults);
     expect(fieldLabels()).toEqual(before.labels);
     expect(fieldNamed('max-length')!.kind).toEqual(before.maxLength);
@@ -222,25 +230,19 @@ describe('the core\'s tables from the catalogue', () => {
   });
 
   it('read rules text with the installed vocabulary: its cues, abbreviations, list joiners and kinds, and come back with the bundled one', () => {
-    const ruleText = files.ruleText as Catalog['language']['ruleText'];
+    const ruleText = COMPLETE_DOMAINS.ruleText;
     const texts = ['Symbols obligatory', 'Required, esp. digits', 'One of ! oder @', 'At least 2 ziffern'];
     const before = texts.map((t) => parseRuleText(t).rules);
     expect(before).toEqual([{}, {}, {}, {}]);
     useCatalog(
-      loadCatalog({
-        ...BUNDLED_PARTS,
-        language: {
-          folder: 'languages/xx',
-          files: {
-            ...files,
-            ruleText: {
-              ...ruleText,
-              cues: { ...ruleText.cues, required: [...ruleText.cues.required, 'obligatory'] },
-              abbreviations: [...ruleText.abbreviations, 'esp'],
-              listJoiners: [...ruleText.listJoiners, 'oder'],
-              kinds: { ...ruleText.kinds, digit: String(ruleText.kinds.digit).replace('digits?', 'digits?|ziffern') },
-            },
-          },
+      loadCatalog(BASE_PARTS, {
+        ...COMPLETE_DOMAINS,
+        ruleText: {
+          ...ruleText,
+          cues: { ...ruleText.cues, required: [...ruleText.cues.required, 'obligatory'] },
+          abbreviations: [...ruleText.abbreviations, 'esp'],
+          listJoiners: [...ruleText.listJoiners, 'oder'],
+          kinds: { ...ruleText.kinds, digit: String(ruleText.kinds.digit).replace('digits?', 'digits?|ziffern') },
         },
       }),
     );
@@ -249,7 +251,7 @@ describe('the core\'s tables from the catalogue', () => {
     expect(parseRuleText('One of ! oder @')).toMatchObject({ rules: { minSymbols: 1, allowedSymbols: '!@' }, understood: ['a symbol from !@'] });
     expect(parseRuleText('At least 2 ziffern').rules).toEqual({ minDigits: 2 });
 
-    useCatalog(bundledWeb());
+    useCatalog(complete());
     expect(texts.map((t) => parseRuleText(t).rules)).toEqual(before);
   });
 });

@@ -38,7 +38,7 @@ function settingsFor(config: unknown) {
 describe('the index', () => {
   it('exports only the names the package README gives, and the zxcvbn reading is not one of them', () => {
     expect(Object.keys(api).sort()).toEqual(
-      ['APP_MODES', 'CONFIG_VERSION', 'CatalogError', 'DEFAULT_CONFIG', 'FIELDS', 'SITE_PRESETS', 'STRENGTH_PRESETS', 'TYPING_MODES', 'configFromYaml', 'configToYaml', 'generate', 'loadCatalog', 'readRulesText', 'resolveConfig', 'scorePassword', 'useCatalog'].sort(),
+      ['APP_MODES', 'CONFIG_VERSION', 'CatalogError', 'DEFAULT_CONFIG', 'FIELDS', 'SITE_PRESETS', 'STRENGTH_PRESETS', 'TYPING_MODES', 'configFromYaml', 'configToYaml', 'generate', 'loadCatalog', 'loadDomains', 'readRulesText', 'resolveConfig', 'scorePassword', 'useCatalog'].sort(),
     );
   });
 });

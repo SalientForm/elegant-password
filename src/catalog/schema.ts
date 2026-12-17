@@ -1,7 +1,8 @@
 // The catalogue's schema: one zod schema for each kind of file, grouped into
-// the three parts a catalogue is made of (README.md). A part is an object
-// with one key per file, named after the file in camelCase: the language
-// part's `language` is languages/<code>/language.json, its `commonPasswords`
+// the three parts of a catalogue's base and the domains loaded beside it
+// (README.md). A part is an object with one key per file, named after the
+// file in camelCase: the language part's `language` is
+// languages/<code>/language.json; the domain `commonPasswords` is
 // languages/<code>/common-passwords.json. Every object is strict, so a
 // key the schema does not know is a mistake caught at load, not data the code
 // silently never reads.
@@ -779,28 +780,44 @@ export const messagesFileSchema = z.record(messageKey, z.string());
  */
 export const MESSAGE_FILES = ['core', 'config', 'cli', 'web', 'scoringPage', 'prompts'] as const;
 
-/** A language. */
+/**
+ * A language's base: the files every front end reads from its first page,
+ * loaded with the catalogue. Its common passwords, its rules-text vocabulary
+ * and its message files other than core.json are domains (below), loaded
+ * when a front end first needs them.
+ */
 export const languageSchema = z.strictObject({
   language: languageFileSchema,
   words: wordsFileSchema,
   grammar: grammarFileSchema,
   swaps: swapsFileSchema,
+  /** The base's one message file, core.json: the core's (src/lib). Every other message file is a domain. */
+  messages: z.strictObject({ core: messagesFileSchema }),
+});
+
+// ---------------------------------------------------------------- the domains
+
+/**
+ * The domains: files a catalogue holds beyond its base, each checked and
+ * installed when a front end first needs it rather than at startup
+ * (load.ts, README.md "Base and domains"). Each is one file of the language;
+ * a message file other than core.json is the domain `messages.<file>`.
+ */
+export const DOMAIN_SCHEMAS = {
   commonPasswords: commonPasswordsFileSchema,
   ruleText: ruleTextFileSchema,
-  /**
-   * The messages, one file for each part of the app (languages/<code>/messages/<file>.json). Every catalogue has
-   * the core's, a configuration's and tep's; the web app's three are its alone (src/catalog/web.ts adds them), so
-   * tep and the package do not carry the web's words.
-   */
-  messages: z.strictObject({
-    core: messagesFileSchema,
-    config: messagesFileSchema,
-    cli: messagesFileSchema,
-    web: messagesFileSchema.optional(),
-    scoringPage: messagesFileSchema.optional(),
-    prompts: messagesFileSchema.optional(),
-  } satisfies Record<(typeof MESSAGE_FILES)[number], z.ZodType>),
-});
+  'messages.config': messagesFileSchema,
+  'messages.cli': messagesFileSchema,
+  'messages.web': messagesFileSchema,
+  'messages.scoringPage': messagesFileSchema,
+  'messages.prompts': messagesFileSchema,
+} as const satisfies Record<string, z.ZodType> & Record<`messages.${Exclude<(typeof MESSAGE_FILES)[number], 'core'>}`, z.ZodType>;
+
+/** A domain's name: `commonPasswords`, `messages.web`. */
+export type DomainName = keyof typeof DOMAIN_SCHEMAS;
+
+/** Every domain's name. */
+export const DOMAIN_NAMES = Object.keys(DOMAIN_SCHEMAS) as DomainName[];
 
 // ---------------------------------------------------------------- the catalogue
 
@@ -810,8 +827,15 @@ export type DeepReadonly<T> = T extends (infer U)[] ? readonly DeepReadonly<U>[]
 export type Shared = DeepReadonly<z.infer<typeof sharedSchema>>;
 export type Layout = DeepReadonly<z.infer<typeof layoutSchema>>;
 export type Language = DeepReadonly<z.infer<typeof languageSchema>>;
+/** Each domain's data, checked and frozen. */
+export type DomainData = { readonly [N in DomainName]: DeepReadonly<z.infer<(typeof DOMAIN_SCHEMAS)[N]>> };
+export type CommonPasswords = DomainData['commonPasswords'];
+export type RuleText = DomainData['ruleText'];
 
-/** A catalogue: one shared part, one keyboard layout and one language, checked and frozen. */
+/**
+ * A catalogue: one shared part, one keyboard layout and one language's base, checked and frozen. Its domains are held
+ * beside it, by the catalogue (load.ts), and read through the core's `domain` (src/lib/catalog.ts).
+ */
 export interface Catalog {
   readonly shared: Shared;
   readonly layout: Layout;

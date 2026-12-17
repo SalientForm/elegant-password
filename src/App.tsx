@@ -13,6 +13,8 @@ import { SuggestionCard, type CardContext } from './components/SuggestionCard';
 import { relevantTo, swapWords, TwistsPanel } from './components/TwistsPanel';
 import { TypingTest } from './components/TypingTest';
 import { Message } from './components/Message';
+import { Needs } from './components/Needs';
+import { loadDomains, type DomainName } from './lib/catalog';
 import { sortChoices } from './lib/choices';
 import { presentSuggestions } from './lib/pipeline';
 import { describeFix } from './lib/fitFixes';
@@ -28,12 +30,28 @@ const forgetAndReload = () => {
   window.location.reload();
 };
 
-// The Scoring and Fun pages carry their own text (the rubric tables, the rebuild prompts); they load when first visited.
-const ScoringPage = lazy(() => import('./components/ScoringPage').then((m) => ({ default: m.ScoringPage })));
-const FunPage = lazy(() => import('./components/FunPage').then((m) => ({ default: m.FunPage })));
-
 type Page = 'main' | 'scoring' | 'fun';
-const pageFromHash = (): Page => (window.location.hash === '#/fun' ? 'fun' : window.location.hash === '#/scoring' ? 'scoring' : 'main');
+export const pageFromHash = (): Page => (window.location.hash === '#/fun' ? 'fun' : window.location.hash === '#/scoring' ? 'scoring' : 'main');
+
+/**
+ * The catalogue's domains each page reads (src/lib/catalog.ts), loaded when it is first shown; the base and the web's
+ * messages are there from the start (src/catalog/web.ts). The Passwords page scores every password against the
+ * common passwords, reads a site's pasted rules and checks the stored settings as a configuration (whose problems are
+ * a configuration's messages). It stays mounted behind the other pages, so its needs load on every first page. The
+ * Scoring page states the common passwords' count and source; the Fun page's prompts state them, the rules-text
+ * reader's figures, and tep's and a configuration's words. <Needs> (src/components/Needs.tsx) waits for them.
+ */
+export const PAGE_NEEDS: Readonly<Record<Page, readonly DomainName[]>> = {
+  main: ['commonPasswords', 'ruleText', 'messages.config'],
+  scoring: ['messages.scoringPage', 'commonPasswords'],
+  fun: ['messages.prompts', 'messages.cli', 'messages.config', 'commonPasswords', 'ruleText'],
+};
+
+// The Scoring and Fun pages carry their own text (the rubric tables, the rebuild prompts); they load when first
+// visited, their code and their domains at once, behind the Suspense below. <Needs> around each finds its domains
+// loaded by then; it waits only for a catalogue installed since (a test's).
+const ScoringPage = lazy(() => Promise.all([import('./components/ScoringPage'), loadDomains(PAGE_NEEDS.scoring)]).then(([m]) => ({ default: m.ScoringPage })));
+const FunPage = lazy(() => Promise.all([import('./components/FunPage'), loadDomains(PAGE_NEEDS.fun)]).then(([m]) => ({ default: m.FunPage })));
 /** The pages, each named by its message (web.page.<id>). */
 const PAGES: { id: Page; href: string }[] = [
   { id: 'main', href: '#/' },
@@ -91,21 +109,39 @@ export function App() {
           </div>
         </header>
         {phone && <PhoneBar page={page} column={column} onColumn={setColumn} />}
-        <PasswordsProvider>
-          {/* Kept mounted so settings, the sentence and the typing test survive a visit to the other pages. */}
-          <div hidden={page !== 'main'}>
-            <ElegantPasswords column={column} onColumn={setColumn} active={page === 'main'} />
-          </div>
-        </PasswordsProvider>
-        <Suspense fallback={<main><p className="hint">{plain('web.app.loading')}</p></main>}>
-          {page === 'scoring' && <ScoringPage />}
-          {page === 'fun' && <FunPage />}
+        {/* Behind another page the Passwords page waits for its domains with no notice of its own. */}
+        <Needs domains={PAGE_NEEDS.main} fallback={page === 'main' ? <Loading /> : null}>
+          <PasswordsProvider>
+            {/* Kept mounted so settings, the sentence and the typing test survive a visit to the other pages. */}
+            <div hidden={page !== 'main'}>
+              <ElegantPasswords column={column} onColumn={setColumn} active={page === 'main'} />
+            </div>
+          </PasswordsProvider>
+        </Needs>
+        <Suspense fallback={<Loading />}>
+          {page === 'scoring' && (
+            <Needs domains={PAGE_NEEDS.scoring} fallback={<Loading />}>
+              <ScoringPage />
+            </Needs>
+          )}
+          {page === 'fun' && (
+            <Needs domains={PAGE_NEEDS.fun} fallback={<Loading />}>
+              <FunPage />
+            </Needs>
+          )}
         </Suspense>
         <SlowNotice />
       </div>
     </ErrorBoundary>
   );
 }
+
+/** What a page shows while its code or its domains load. */
+const Loading = () => (
+  <main>
+    <p className="hint">{plain('web.app.loading')}</p>
+  </main>
+);
 
 /**
  * The app, or, when startup failed before it could render (the catalogue,

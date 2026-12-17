@@ -2,7 +2,8 @@
 // into a message on stderr and an exit code.
 
 import pkg from '../../package.json';
-import { bundled, CatalogError, useCatalog, type Catalog } from '../lib/catalog';
+import { bundled } from '../catalog/bundled';
+import { CatalogError, useCatalog, type Catalog } from '../lib/catalog';
 import { commas, plain } from '../lib/messages';
 import { configCommand } from './config';
 import { CliError, configError, EXIT, ISSUES, usageError } from './errors';

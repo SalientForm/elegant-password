@@ -5,7 +5,7 @@ plain JSON with a zod schema, so a second language or keyboard layout is a secon
 change wherever English or QWERTY is assumed. "Config" already means the user's settings (`tep.yml`, `src/lib/config/`),
 which say *which* preset or swap a user chose; the catalogue says what the presets and swaps *are*.
 
-It holds the schema, the loader and the three parts: the language's words and lexicons, its grammar, its swap sets,
+It holds the schema, the loader, the sources each front end loads it from and the three parts: the language's words and lexicons, its grammar, its swap sets,
 its common passwords, its rules-text vocabulary and its messages, the keyboard layout with its typing figures, and the
 shared presets, scoring tables, measures and limits. The algorithms that read them stay code, in `src/lib/`; the
 decisions behind this split are in `docs/decisions.md` ("The configuration library").
@@ -13,8 +13,8 @@ decisions behind this split are in `docs/decisions.md` ("The configuration libra
 ## Parts
 
 A catalogue is one of each kind of part, `{ shared, layout, language }`. The bundled one is `shared`, `us-qwerty` and
-`en`; tep and the package carry it with the core's, a configuration's and tep's messages, and the web app adds its
-own three message files (below).
+`en`. Its files are a base, loaded at startup, and domains, each loaded when a front end first needs it (below,
+"Base and domains").
 
 | Folder | Holds | Files today |
 | --- | --- | --- |
@@ -138,9 +138,9 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
   the rebuild prompt, `prompts.spec.*`, and of the CLI prompt, `prompts.cli.*`) say, by key (below). `messages/` has
   one file a front end or area (`MESSAGE_FILES` in `schema.ts`); a file's name in camelCase is its messages' first
   word (`scoring-page.json`'s are `scoringPage.*`).
-  `core`, `config` and `cli` are in every catalogue; `web`, `scoringPage` and `prompts` are the web app's alone and
-  optional in the schema, so tep and the package do not carry them (`web.ts` adds them). The web app needs `cli` too:
-  the Fun page's CLI prompt shows tep's real output.
+  `core.json` is the base's; every other file is a domain, `messages.<file>` (below). tep and the package carry
+  `config` and `cli`; `web`, `scoringPage` and `prompts` are the web app's alone. The web app needs `cli` too: the
+  Fun page's CLI prompt shows tep's real output.
 
 Seeded draws index into the lists, so their order is part of the data: a word moved changes every password drawn after
 it.
@@ -305,11 +305,60 @@ or more words, except in a test, a type, a `new Error`, `TypeError` or `RangeErr
 `tep` command, and the few texts its `ALLOWED` list names with their reasons. A sentence it finds belongs in a message
 file.
 
+## Base and domains
+
+A front end does not load every file at startup, only those its first page reads; the rest load when a page that needs
+them is first shown.
+
+- **The base** is every file the core reads on any page: `shared/` (all four files), the layout (both), and the
+  language's `language.json`, `words.json`, `grammar.json`, `swaps.json` and `messages/core.json`. `loadCatalog`
+  checks it at once, and the data in it names only `core.*` messages (the cross-check says so), so a page that has
+  loaded nothing else can still show every label the data names.
+- **A domain** is one more file of the language, read only by some pages or commands. Each is named in `schema.ts`
+  (`DOMAIN_SCHEMAS`, its schema) and `load.ts` (`DOMAIN_CHECKS`, its own checks, given the checked base too):
+
+  | Domain | File | Read by | Its own check |
+  | --- | --- | --- | --- |
+  | `commonPasswords` | `common-passwords.json` | every score (`src/lib/common.ts`) | each password once |
+  | `ruleText` | `rule-text.json` | the rules-text reader (`src/lib/ruleText.ts`) | every pattern compiles, with the groups the reader takes |
+  | `messages.config` | `messages/config.json` | a configuration's checks and texts (`src/lib/config/`) | every message parses |
+  | `messages.cli` | `messages/cli.json` | tep, and the Fun page's CLI prompt | every message parses |
+  | `messages.web` | `messages/web.json` | the web app's shell and pages | every message parses |
+  | `messages.scoringPage` | `messages/scoring-page.json` | the Scoring page | every message parses |
+  | `messages.prompts` | `messages/prompts.json` | the Fun page's two prompts | every message parses |
+
+A front end's **source** gives the base's files and, for each domain it offers, either its file (checked and
+installed with the base) or a loader, `() => Promise<file>`: a dynamic `import()` of the JSON, which a bundler puts in
+a chunk of its own, called the first time the domain is loaded and checked then. A domain a source leaves out is not
+part of that catalogue.
+
+| Source | Front end | Domains as files | Domains as loaders |
+| --- | --- | --- | --- |
+| `bundled.ts`, `bundled()` | tep (`src/cli/bin.ts`), the package (`src/lib/index.ts` names it the default) | `commonPasswords`, `ruleText`, `messages.config`, `messages.cli` | none: the web app's three are left out |
+| `web.ts`, `webCatalog()` | the web app (`src/main.tsx`) | `messages.web` (the shell shows it at first paint) | every other one |
+| `complete.ts`, `complete()` | the tests (`src/test.setup.ts`) | every one | none |
+
+The web app loads a domain when a page that reads it is first shown: `PAGE_NEEDS` in `src/App.tsx` lists each
+page's, and `<Needs domains>` (`src/components/Needs.tsx`) waits for them behind the page's loading line, in a
+committed render rather than by suspending, so a page's first render runs once. The
+Passwords page needs `commonPasswords`, `ruleText` and `messages.config`, and stays mounted behind the other pages,
+so these load on every first page; `src/main.tsx` starts loading them, and the needs of the page the address names,
+before the first render. The Scoring page adds `messages.scoringPage`; the Fun page `messages.prompts` and
+`messages.cli`, each fetched with the page's code. A domain that fails its check rejects with its `CatalogError`,
+which reaches the error page as a base's failure does at startup.
+
+To add a domain: give its file a schema in `schema.ts` and add it to `DOMAIN_SCHEMAS` (a message file also to
+`MESSAGE_FILES`); add its checks to `DOMAIN_CHECKS` in `load.ts`; give it to each source that offers it (a file in
+`bundled.ts` or `complete.ts`, a loader in `web.ts`); read it only through `domain(name)` (`src/lib/catalog.ts`), in
+a `derived` table's build if a table is made from it; and list it in the needs of each page that reads it.
+`src/boundaries.test.ts` checks which files each front end carries.
+
 ## Files
 
-- `schema.ts`: one zod schema per file, grouped by part, and the `Catalog` type. Every object is strict: a key the
-  schema does not know is a mistake. A part's key is its file's name in camelCase: `commonPasswords` is
-  `common-passwords.json`.
+- `schema.ts`: one zod schema per file, grouped by part, the domains' (`DOMAIN_SCHEMAS`, `DomainName`, `DomainData`)
+  and the `Catalog` type, the base. Every object is strict: a key the schema does not know is a mistake. A part's key
+  is its file's name in camelCase (`words` is `words.json`), and so is a domain's: `commonPasswords` is
+  `common-passwords.json`, `messages.scoringPage` `messages/scoring-page.json`.
 - `swapRules.ts`: the swap notation's reader (`parseRule`, `parseRules`), shared by the loader's check and the swap
   manager (`src/lib/swaps.ts`).
 - `patterns.ts`: how the rules-text vocabulary's patterns are written (`expandPattern`: pieces and alternatives),
@@ -317,10 +366,11 @@ file.
 - `messageFormat.ts`: the message syntax's reader (`parseMessage` into parts, `MessageSyntaxError` naming the
   character it stopped at, `messageArgs`), shared by the loader's check and `src/lib/messages.ts`.
 - `load.ts`:
-  - `loadCatalog(parts)` checks each part's files with its schema, then the files against each other, and returns the
-    catalogue frozen. A language's words, small words and vowels must be spelled in its alphabet, each list word must
-    be within `wordLength` and on its list once, `units` and `tens` must be rule number words, each padding run as
-    long as its place says, and each common password listed once. Its grammar has each clause once, its joiner
+  - `loadCatalog(parts, domains)` checks each part's files with its schema, then the files against each other, and
+    returns the catalogue frozen; then it checks and installs each domain given as a file, and keeps each loader for
+    `loadDomain`. A language's words, small words and vowels must be spelled in its alphabet, each list word must
+    be within `wordLength` and on its list once, `units` and `tens` must be rule number words, and each padding run
+    as long as its place says; each common password is listed once (its domain's check). Its grammar has each clause once, its joiner
     spelled in its alphabet, its slot priorities each naming a slot once (never the number), and its number range
     from 1, low to high, within `maxDigits`; the schema keeps its clauses to word slots and its pools to the lists of
     `words.json`. The comfort shares rise from the strictest. Its swap sets have ids once each, one `custom` set
@@ -334,41 +384,50 @@ file.
     the strength presets weakest first, the first site preset stating no rules, a profile's strength an existing
     preset, each order's tie-breakers the other orders; each rubric's weights adding up to 100 and its own readings
     of criteria it weighs, cut-points in order, green above yellow, memorability's weights adding up to 1. Across the
-    parts, every swap's `to` is on the layout, and so are the presets' symbols. The rules-text vocabulary: every pattern,
+    parts, every swap's `to` is on the layout, and so are the presets' symbols. The rules-text vocabulary (its
+    domain's check): every pattern,
     its pieces put in, compiles, no piece names one that is not there or itself, each pattern captures the groups
     the reader takes from it, and the orders of kinds name each kind once, the said and cheapest orders every one.
-    Every message parses, and every message id the data names is in a message file and takes only the parameters
-    its reader passes;
+    Every message parses (each message file's own check), and every message id the data names is in `core.json` and
+    takes only the parameters its reader passes;
   - a failure throws a `CatalogError` naming each problem's file and path (`languages/en/language.json at locale`);
-  - `BUNDLED_PARTS` are the bundled catalogue's files (with the core's, a configuration's and tep's messages), and
-    `bundled()` is the catalogue they make, built once.
-- `web.ts`: the web app's catalogue: `WEB_PARTS`, the bundled files with `web.json`, `scoring-page.json` and
-  `prompts.json` added, and `bundledWeb()`. A module of its own, so tep and the package, which never import it, do
-  not carry the web's words.
-- `load.test.ts`: the bundled catalogue passes; broken ones fail with their file and path, the swap sets', the
-  layout's, the grammar's, the presets', the limits', the scoring tables', the rules-text vocabulary's and the
-  messages' included.
+  - `loadDomain(catalog, name)` loads one domain (the same promise for each call), `domainOf` reads one and throws,
+    naming it, when it is not installed, and `domainLoaded` and `offersDomain` say whether it is. The domains are
+    held by the catalogue they belong to (a `WeakMap`), so installing another catalogue leaves each one's own.
+- `base.ts`: `BASE_PARTS`, the bundled base's files.
+- `bundled.ts`, `web.ts`, `complete.ts`: the sources (above), each a module of its own, so a front end carries only
+  the files its source imports: tep and the package never the web's words, the web app's first load none of the
+  domains it loads later.
+- `load.test.ts`: the bundled catalogue passes, and each source offers and installs the domains above; broken ones
+  fail with their file and path, the swap sets', the layout's, the grammar's, the presets', the limits', the scoring
+  tables', the domains' and the messages' included.
 - `words.test.ts`: the English word lists hold only lowercase words of 3-8 letters, once each, and a broken list fails.
 - `coverage.test.ts`: the prose scan (above, "What stays English").
 
 ## How it is read
 
 - The core reads only through `src/lib/catalog.ts`:
-  - `catalog()` is the installed catalogue, or the bundled one when none was installed;
+  - `catalog()` is the installed catalogue, or the default one (`setDefaultCatalog`) when none was installed; with
+    neither, it throws;
+  - `domain(name)` is one of its domains, and throws, naming it, when it was not loaded first; `loadDomains(names)`
+    loads some (the same promise for the same names, settled at once when they are loaded, rejecting with the
+    `CatalogError` of one that fails its check) and `domainsLoaded(names)` says whether they are;
   - `derived(key, build)` is a table built from it, once for each catalogue;
   - `limits()` is its `limits.json`, read often enough to have an accessor of its own;
   - its messages are formatted by `src/lib/messages.ts` (`msg`, `plain`, `msgNodes`, `has`, `joinList`,
-    `formatNumber`), which reads each message once for each catalogue, when it is first said.
+    `formatNumber`), which reads each message once for each catalogue, when it is first said, from `core.json` or
+    from the domain of its file, looked up then, so a message file loaded later is found.
 - Each entry point installs the catalogue with `useCatalog` before anything else:
-  - the web app's `src/main.tsx` installs `bundledWeb()`, and shows the error page when the check fails;
+  - the web app's `src/main.tsx` installs `webCatalog()`, starts loading its first pages' domains, and shows the
+    error page when the check fails;
   - `tep`'s `main` installs the one `src/cli/bin.ts` passes, `bundled`, and exits with code 4 when it fails (it is
     loaded inside `main`, so the failure is reported as any other error of tep's);
-  - the tests' `src/test.setup.ts` installs `bundledWeb()`, the superset; a test that runs tep's `main` passes it
-    `bundledWeb` so the web's messages stay installed.
-- The package installs nothing: `catalog()` falls back to `bundled()` for a caller that installs none.
+  - the tests' `src/test.setup.ts` installs `complete()`, the superset; a test that runs tep's `main` passes it
+    `complete` so the web's messages stay installed.
+- The package installs nothing: its entry names `bundled` the default, read by a caller that installs none.
 - A table built from the data is never a module-level constant: a constant is computed when its module is imported,
   before startup installs anything. It goes through `derived`, which also rebuilds it when another catalogue is
-  installed.
+  installed. A table built from a domain reads it in its build, so it is built only once the domain is loaded.
 - The one exception is the package's constants (`src/lib/index.ts`: `FIELDS`, `TYPING_MODES`, `SITE_PRESETS`...):
   they keep their names and values (decision 9), so they describe the bundled catalogue, built when the package
   loads. Everything the package's functions do reads the installed catalogue.
@@ -379,7 +438,10 @@ file.
 
 - the catalogue imports only itself (its files and its JSON) and `zod`;
 - it names no browser or Node global;
-- the front ends reach it only through `src/lib/catalog.ts`;
+- the front ends reach it only through `src/lib/catalog.ts`, but for the source each installs (`web.ts` in
+  `src/main.tsx`, `bundled.ts` in tep's `bin.ts` and `main.ts`);
+- the web app's entry reaches the base and `web.json` by static imports and every other domain only by dynamic ones;
+  tep and the package reach the base and their four domains, never the web's message files;
 - only the swap manager, `src/lib/swaps.ts`, reads the swap data;
 - in the browser bundle, `schema.ts` may take `zod`.
 
@@ -395,8 +457,8 @@ own data, or adds its own: code, reviewed like any other.
 ## Adding a language or a layout
 
 Copy `languages/en/` (or `layouts/us-qwerty/`) to a folder of its own, translate or
-re-map every file, and load it with `loadCatalog` in place of the bundled part. The schema checks each file; the
-cross-checks in `load.ts` check the parts against each other. A language's messages go in its own `messages/` folder,
-the web app's three included (`web.ts` imports the bundled language's). A language whose algorithms differ from
+re-map every file, and load it with `loadCatalog` in place of the bundled part, its domains with it (as files, or
+loaders). The schema checks each file; the cross-checks in `load.ts` check the parts against each other. A language's
+messages go in its own `messages/` folder, the web app's three included (`web.ts` loads the bundled language's). A language whose algorithms differ from
 English needs hooks of its own (above). Picking a language or layout at runtime is not built yet (`docs/TODO.md`,
 EP-29).

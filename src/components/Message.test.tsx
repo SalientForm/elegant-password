@@ -5,7 +5,9 @@
 
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { bundledWeb, BUNDLED_PARTS, loadCatalog, useCatalog, type Catalog } from '../lib/catalog';
+import { BASE_PARTS } from '../catalog/base';
+import { complete, COMPLETE_DOMAINS } from '../catalog/complete';
+import { loadCatalog, useCatalog, type Catalog } from '../lib/catalog';
 import { msgNodes } from '../lib/messages';
 import { Message } from './Message';
 
@@ -19,15 +21,13 @@ const MESSAGES: Record<string, string> = {
 };
 
 function withMessages(extra: Record<string, string>): Catalog {
-  const language = BUNDLED_PARTS.language;
-  const messages = language.files.messages as Catalog['language']['messages'];
-  return loadCatalog({ ...BUNDLED_PARTS, language: { ...language, files: { ...language.files, messages: { ...messages, web: { ...messages.web, ...extra } } } } });
+  return loadCatalog(BASE_PARTS, { ...COMPLETE_DOMAINS, 'messages.web': { ...COMPLETE_DOMAINS['messages.web'], ...extra } });
 }
 
 const html = (id: string, params?: Parameters<typeof msgNodes>[1]) => render(<p><Message id={id} params={params} /></p>).container.innerHTML;
 
 describe('a message read into runs and tags', () => {
-  afterEach(() => useCatalog(bundledWeb()));
+  afterEach(() => useCatalog(complete()));
 
   it('holds each tag with what it encloses, and joins text next to text into one run', () => {
     useCatalog(withMessages(MESSAGES));
@@ -58,7 +58,7 @@ describe('a message read into runs and tags', () => {
 describe('<Message>', () => {
   afterEach(() => {
     cleanup();
-    useCatalog(bundledWeb());
+    useCatalog(complete());
   });
 
   it('draws the tags as elements, the same markup as the JSX it stands in for', () => {

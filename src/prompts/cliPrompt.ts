@@ -59,7 +59,7 @@ export const SHARED_CORE: readonly { module: string; names: readonly string[] }[
   { module: 'fromSentence', names: ['defaultSentenceOptions'] },
   { module: 'difficulty', names: ['typingModes', 'defaultTypingMode'] },
   { module: 'text', names: ['normalizeSentence'] },
-  { module: 'catalog', names: ['bundled', 'useCatalog', 'limits', 'catalog'] },
+  { module: 'catalog', names: ['useCatalog', 'limits', 'catalog'] },
   { module: 'messages', names: ['plain', 'joinList', 'commas'] },
 ];
 

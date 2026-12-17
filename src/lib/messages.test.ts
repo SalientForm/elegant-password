@@ -5,7 +5,9 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseMessage } from '../catalog/messageFormat';
-import { bundledWeb, BUNDLED_PARTS, loadCatalog, useCatalog, type Catalog } from './catalog';
+import { BASE_PARTS } from '../catalog/base';
+import { complete, COMPLETE_DOMAINS } from '../catalog/complete';
+import { loadCatalog, useCatalog, type Catalog } from './catalog';
 import { formatNumber, has, joinList, msg, plain } from './messages';
 
 const MESSAGES: Record<string, string> = {
@@ -25,13 +27,13 @@ const MESSAGES: Record<string, string> = {
 
 /** The bundled catalogue with the test's messages added to core.json. */
 function withMessages(extra: Record<string, string>): Catalog {
-  const language = BUNDLED_PARTS.language;
+  const language = BASE_PARTS.language;
   const messages = language.files.messages as Catalog['language']['messages'];
-  return loadCatalog({ ...BUNDLED_PARTS, language: { ...language, files: { ...language.files, messages: { ...messages, core: { ...messages.core, ...extra } } } } });
+  return loadCatalog({ ...BASE_PARTS, language: { ...language, files: { ...language.files, messages: { ...messages, core: { ...messages.core, ...extra } } } } }, COMPLETE_DOMAINS);
 }
 
 describe('a message filled in', () => {
-  afterEach(() => useCatalog(bundledWeb()));
+  afterEach(() => useCatalog(complete()));
   const install = () => useCatalog(withMessages(MESSAGES));
 
   it('puts each value in where it is named, as it is', () => {
@@ -101,8 +103,9 @@ describe('a message filled in', () => {
 });
 
 describe('a message as it is written', () => {
-  it('reads every message of the web app\'s catalogue, the bundled one\'s included', () => {
-    for (const [file, messages] of Object.entries(bundledWeb().language.messages)) for (const text of Object.values(messages)) expect(() => parseMessage(text), `${file}: ${text}`).not.toThrow();
+  it('reads every message of the complete catalogue, the base\'s and every domain\'s', () => {
+    const files: [string, Readonly<Record<string, string>>][] = [['core', complete().language.messages.core], ...Object.entries(COMPLETE_DOMAINS).filter(([name]) => name.startsWith('messages.')).map(([name, texts]) => [name, texts as Readonly<Record<string, string>>] as [string, Readonly<Record<string, string>>])];
+    for (const [file, messages] of files) for (const text of Object.values(messages)) expect(() => parseMessage(text), `${file}: ${text}`).not.toThrow();
   });
 
   it.each([

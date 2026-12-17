@@ -5,7 +5,9 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseRule, parseRules } from '../catalog/swapRules';
-import { bundledWeb, BUNDLED_PARTS, loadCatalog, useCatalog, limits } from './catalog';
+import { BASE_PARTS } from '../catalog/base';
+import { complete, COMPLETE_DOMAINS } from '../catalog/complete';
+import { loadCatalog, useCatalog, limits } from './catalog';
 
 import {
   activeMappings,
@@ -28,7 +30,7 @@ import {
 } from './swaps';
 import { spellingsOf } from './twists';
 
-afterEach(() => useCatalog(bundledWeb()));
+afterEach(() => useCatalog(complete()));
 
 describe('the swap notation', () => {
   it('reads from>to, and a position after from: ^ for the word end only, !letters for not before them', () => {
@@ -193,21 +195,21 @@ describe('customMappingProblem', () => {
 });
 
 describe('a catalogue with a swap set of its own', () => {
-  const { files } = BUNDLED_PARTS.language;
+  const { files } = BASE_PARTS.language;
   const swaps = files.swaps as { sets: object[] };
   const messages = files.messages as { core: Record<string, string> };
   const withLeet = () =>
     loadCatalog({
-      ...BUNDLED_PARTS,
+      ...BASE_PARTS,
       language: {
-        ...BUNDLED_PARTS.language,
+        ...BASE_PARTS.language,
         files: {
           ...files,
           swaps: { ...swaps, sets: [...swaps.sets.slice(0, 1), { id: 'leet', kind: 'symbol', label: 'core.swaps.set.leet', one: 'core.swaps.set.leet.one', rules: 'o>() u>|_|' }, ...swaps.sets.slice(1)] },
           messages: { ...messages, core: { ...messages.core, 'swaps.set.leet': 'Leet swaps', 'swaps.set.leet.one': 'leet swap' } },
         },
       },
-    });
+    }, COMPLETE_DOMAINS);
 
   it('flows through the manager: listed, built in, switchable, refused as a custom swap, and drawn from', () => {
     useCatalog(withLeet());
@@ -225,7 +227,7 @@ describe('a catalogue with a swap set of its own', () => {
   it('is gone when the bundled catalogue is installed again', () => {
     useCatalog(withLeet());
     expect(builtInMappings()).toHaveLength(66);
-    useCatalog(bundledWeb());
+    useCatalog(complete());
     expect(builtInMappings()).toHaveLength(64);
     expect(isBuiltInKey('o>()')).toBe(false);
     expect(spellingsOf('dog', builtInMappings(), 1).map((s) => s.text)).not.toContain('d()g');

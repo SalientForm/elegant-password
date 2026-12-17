@@ -1,27 +1,15 @@
-// Loading a catalogue: each part checked against its schema, then the parts
-// checked against each other, then frozen. A front end loads one at startup
-// and installs it (src/lib/catalog.ts); a check that fails stops startup
-// with the file and the path of every problem. `bundled()` is the English
-// catalogue this folder holds, built once.
+// Loading a catalogue: its base (each part checked against its schema, then
+// the parts checked against each other, then frozen) and its domains, each
+// checked and frozen when it is installed: at load for a domain given as
+// files, on first need for one given as a loader. A front end loads one at
+// startup and installs it (src/lib/catalog.ts); a check that fails stops
+// startup, or the page that needed the domain, with the file and the path of
+// every problem. The sources are in modules of their own (bundled.ts,
+// web.ts, complete.ts), so a front end carries only the files it reads.
 
-import commonPasswords from './languages/en/common-passwords.json';
-import grammar from './languages/en/grammar.json';
-import language from './languages/en/language.json';
-import cliMessages from './languages/en/messages/cli.json';
-import configMessages from './languages/en/messages/config.json';
-import coreMessages from './languages/en/messages/core.json';
-import ruleText from './languages/en/rule-text.json';
-import words from './languages/en/words.json';
-import layout from './layouts/us-qwerty/layout.json';
-import typing from './layouts/us-qwerty/typing.json';
-import swaps from './languages/en/swaps.json';
 import { messageArgs, parseMessage } from './messageFormat';
 import { expandPattern, type Alternatives } from './patterns';
-import { APP_MODE_IDS, CHOICE_KINDS, COMFORTS, LENGTH_TAGS, MESSAGE_ID, PART_SCHEMAS, SHRINK_STYLES, SORT_ORDERS, TYPING_MODE_IDS, WORD_LISTS, type Catalog, type PartName } from './schema';
-import limits from './shared/limits.json';
-import measures from './shared/measures.json';
-import presets from './shared/presets.json';
-import scoring from './shared/scoring.json';
+import { APP_MODE_IDS, CHOICE_KINDS, COMFORTS, DOMAIN_SCHEMAS, LENGTH_TAGS, MESSAGE_ID, PART_SCHEMAS, SHRINK_STYLES, SORT_ORDERS, TYPING_MODE_IDS, WORD_LISTS, type Catalog, type CommonPasswords, type DomainData, type DomainName, type PartName, type RuleText } from './schema';
 import { hasPosition, parseRule, ruleTokens } from './swapRules';
 
 /** One part as read from its folder: the folder, for messages, and each file's contents by its name without ".json". */
@@ -31,8 +19,20 @@ export interface PartFiles {
   files: Readonly<Record<string, unknown>>;
 }
 
-/** The files of a catalogue's three parts. */
+/** The files of a catalogue's three parts: its base. */
 export type CatalogParts = Record<PartName, PartFiles>;
+
+/**
+ * A domain's source: its file's contents, checked and installed with the
+ * base, or a loader that resolves to them (a dynamic import(), so a bundler
+ * puts the file in a chunk of its own), called when the domain is first
+ * loaded (`loadDomain`). A loader is the one function; a file's contents
+ * never are.
+ */
+export type DomainSource = unknown;
+
+/** The domains a catalogue offers, by name. A domain left out is not part of the catalogue: tep has no web messages. */
+export type CatalogDomains = Partial<Record<DomainName, DomainSource>>;
 
 /** A problem in one file: the file, the path within it ("" for the whole file), and what is wrong. */
 export interface CatalogProblem {
@@ -75,13 +75,15 @@ function checkPart(name: PartName, part: PartFiles | undefined): { data?: unknow
     const said = issue.code === 'invalid_key' ? (issue.issues[0]?.message ?? issue.message) : issue.message;
     // A file the part does not know comes as an unknown key of the part itself.
     if (file === undefined && issue.code === 'unrecognized_keys') {
-      return issue.keys.map((key) => ({ file: fileOf(part.folder, key), path: '', message: 'a file the catalogue does not know' }));
+      return issue.keys.map((key) => ({ file: fileOf(part.folder, key), path: '', message: key in DOMAIN_SCHEMAS ? 'a domain, not a file of the base: give it with the domains' : 'a file the catalogue does not know' }));
     }
     if (file === undefined) return [{ file: part.folder, path: '', message: issue.message }];
     // The messages are a folder of files: messages/core.json, not a file of their own.
     if (file === 'messages' && name === 'language') {
       const [messageFile, ...within] = rest;
-      if (messageFile === undefined && issue.code === 'unrecognized_keys') return issue.keys.map((key) => ({ file: messagesFileOf(part.folder, key), path: '', message: 'a message file the catalogue does not know' }));
+      if (messageFile === undefined && issue.code === 'unrecognized_keys') {
+        return issue.keys.map((key) => ({ file: messagesFileOf(part.folder, key), path: '', message: `messages.${key}` in DOMAIN_SCHEMAS ? 'a domain, not a file of the base: give it with the domains' : 'a message file the catalogue does not know' }));
+      }
       if (messageFile !== undefined) return [{ file: messagesFileOf(part.folder, String(messageFile)), path: pathText(within), message: within.length === 0 && issue.code === 'invalid_type' && issue.input === undefined ? 'the file is missing' : said }];
     }
     return [{ file: fileOf(part.folder, String(file)), path: pathText(rest), message: rest.length === 0 && issue.code === 'invalid_type' && issue.input === undefined ? 'the file is missing' : said }];
@@ -93,10 +95,9 @@ function checkPart(name: PartName, part: PartFiles | undefined): { data?: unknow
  * A language's files checked against each other: every word spelled in its
  * alphabet, every list word within the word-length range and on its list
  * once, the vowels among the letters, the rule number words' units and tens
- * among them, each padding run as long as its place says, and the common
- * passwords each listed once.
+ * among them, and each padding run as long as its place says.
  */
-function languageProblems({ language, words, commonPasswords }: Catalog['language'], folder: string): CatalogProblem[] {
+function languageProblems({ language, words }: Catalog['language'], folder: string): CatalogProblem[] {
   const problems: CatalogProblem[] = [];
   const at = (key: string, path: string, message: string) => problems.push({ file: fileOf(folder, key), path, message });
   const alphabet = new Set(language.alphabet);
@@ -123,11 +124,16 @@ function languageProblems({ language, words, commonPasswords }: Catalog['languag
       seen.add(w);
     });
   }
+  return problems;
+}
 
-  const passwords = new Set<string>();
-  commonPasswords.passwords.forEach((p, i) => {
-    if (passwords.has(p)) at('commonPasswords', `passwords[${i}]`, `"${p}" is on the list twice`);
-    passwords.add(p);
+/** The common passwords (the domain commonPasswords) each listed once. */
+function commonPasswordProblems({ passwords }: CommonPasswords, file: string): CatalogProblem[] {
+  const problems: CatalogProblem[] = [];
+  const seen = new Set<string>();
+  passwords.forEach((p, i) => {
+    if (seen.has(p)) problems.push({ file, path: `passwords[${i}]`, message: `"${p}" is on the list twice` });
+    seen.add(p);
   });
   return problems;
 }
@@ -233,9 +239,9 @@ const groupsIn = (re: RegExp) => new RegExp(`${re.source}|`).exec('')!.length - 
  * none, as the reader groups each polarity's cues itself); and the orders
  * of kinds name each kind once, the said and the cheapest orders every one.
  */
-function ruleTextProblems({ ruleText }: Catalog['language'], folder: string): CatalogProblem[] {
+function ruleTextProblems(ruleText: RuleText, file: string): CatalogProblem[] {
   const problems: CatalogProblem[] = [];
-  const at = (path: string, message: string) => problems.push({ file: fileOf(folder, 'ruleText'), path, message });
+  const at = (path: string, message: string) => problems.push({ file, path, message });
   const compiled = (path: string, pattern: Alternatives, groups?: number) => {
     let re: RegExp;
     try {
@@ -274,18 +280,17 @@ function ruleTextProblems({ ruleText }: Catalog['language'], folder: string): Ca
 }
 
 /**
- * A language's messages checked: each one written in the message format
- * (messageFormat.ts), so none fails when it is first shown.
+ * A message file checked (core.json with the base, any other as its domain):
+ * each message written in the message format (messageFormat.ts), so none
+ * fails when it is first shown.
  */
-function messageProblems({ messages }: Catalog['language'], folder: string): CatalogProblem[] {
+function messageProblems(texts: Readonly<Record<string, string>>, file: string): CatalogProblem[] {
   const problems: CatalogProblem[] = [];
-  for (const [file, texts] of Object.entries(messages)) {
-    for (const [key, text] of Object.entries(texts)) {
-      try {
-        parseMessage(text);
-      } catch (e) {
-        problems.push({ file: messagesFileOf(folder, file), path: key, message: (e as Error).message });
-      }
+  for (const [key, text] of Object.entries(texts)) {
+    try {
+      parseMessage(text);
+    } catch (e) {
+      problems.push({ file, path: key, message: (e as Error).message });
     }
   }
   return problems;
@@ -294,18 +299,21 @@ function messageProblems({ messages }: Catalog['language'], folder: string): Cat
 /**
  * Every message id the data names (labels, hints, notes, names) a message of
  * the language, taking no more values than the code gives it: a label left
- * out of the messages would fail when it is first shown. `params` are the
- * values the code fills each kind of text with.
+ * out of the messages would fail when it is first shown. The data is the
+ * base's, so the messages it names are the base's too, core.json's: a
+ * label that named a domain's message would fail on a page that has not
+ * loaded the domain. `params` are the values the code fills each kind of
+ * text with.
  */
 function messageIdProblems(catalog: Catalog, parts: CatalogParts): CatalogProblem[] {
   const problems: CatalogProblem[] = [];
-  const { messages } = catalog.language;
+  const { core } = catalog.language.messages;
   const check = (file: string, path: string, id: string, params: readonly string[] = []) => {
-    const dot = id.indexOf('.');
-    const texts: Readonly<Record<string, string>> | undefined = MESSAGE_ID.test(id) ? (messages as Record<string, Readonly<Record<string, string>>>)[id.slice(0, dot)] : undefined;
-    const text = texts && Object.hasOwn(texts, id.slice(dot + 1)) ? texts[id.slice(dot + 1)] : undefined;
+    const key = MESSAGE_ID.test(id) && id.startsWith('core.') ? id.slice('core.'.length) : undefined;
+    const text = key !== undefined && Object.hasOwn(core, key) ? core[key] : undefined;
     if (text === undefined) {
-      problems.push({ file, path, message: `"${id}" is not a message of ${parts.language.folder}` });
+      const said = MESSAGE_ID.test(id) && !id.startsWith('core.') ? `"${id}" is not a message of ${messagesFileOf(parts.language.folder, 'core')}: the data names only the base's messages, which every front end loads first` : `"${id}" is not a message of ${parts.language.folder}`;
+      problems.push({ file, path, message: said });
       return;
     }
     let args: string[];
@@ -588,8 +596,9 @@ function swapsOnLayout(catalog: Catalog, parts: CatalogParts): CatalogProblem[] 
 }
 
 /**
- * The parts checked against each other, and the files of a part against
- * each other: every message id the data names a message. The presets' symbols are checked
+ * The base's parts checked against each other, and the files of a part
+ * against each other: every message id the data names a message of
+ * core.json. The presets' symbols are checked
  * against a layout only once the layout passes its own check.
  */
 function crossProblems(catalog: Catalog, parts: CatalogParts): CatalogProblem[] {
@@ -604,8 +613,7 @@ function crossProblems(catalog: Catalog, parts: CatalogParts): CatalogProblem[] 
     ...(layoutFound.length ? [] : presetsOnLayout(catalog, parts)),
     ...swapProblems(catalog.language, parts.language.folder),
     ...swapsOnLayout(catalog, parts),
-    ...ruleTextProblems(catalog.language, parts.language.folder),
-    ...messageProblems(catalog.language, parts.language.folder),
+    ...messageProblems(catalog.language.messages.core, messagesFileOf(parts.language.folder, 'core')),
     ...messageIdProblems(catalog, parts),
   ];
 }
@@ -619,12 +627,58 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
+/** A domain's file: `commonPasswords` is languages/en/common-passwords.json, `messages.web` languages/en/messages/web.json. */
+export function domainFile(parts: CatalogParts, name: DomainName): string {
+  return name.startsWith('messages.') ? messagesFileOf(parts.language.folder, name.slice('messages.'.length)) : fileOf(parts.language.folder, name);
+}
+
+/** A domain's own checks, beyond its schema. Each is given the checked base too, for a check against it. */
+const DOMAIN_CHECKS: { readonly [N in DomainName]: (data: DomainData[N], file: string, base: Catalog) => CatalogProblem[] } = {
+  commonPasswords: commonPasswordProblems,
+  ruleText: ruleTextProblems,
+  'messages.config': messageProblems,
+  'messages.cli': messageProblems,
+  'messages.web': messageProblems,
+  'messages.scoringPage': messageProblems,
+  'messages.prompts': messageProblems,
+};
+
+/** A domain's file checked by its schema and its own checks: its data (a copy, frozen), or each problem placed in its file. */
+function checkDomain(base: Catalog, parts: CatalogParts, name: DomainName, files: unknown): { data?: unknown; problems: CatalogProblem[] } {
+  const file = domainFile(parts, name);
+  const checked = DOMAIN_SCHEMAS[name].safeParse(files);
+  if (!checked.success) {
+    return {
+      problems: checked.error.issues.map((issue) => ({
+        file,
+        path: pathText(issue.path),
+        message: issue.path.length === 0 && issue.code === 'invalid_type' && issue.input === undefined ? 'the file is missing' : issue.code === 'invalid_key' ? (issue.issues[0]?.message ?? issue.message) : issue.message,
+      })),
+    };
+  }
+  const problems = (DOMAIN_CHECKS[name] as (data: unknown, file: string, base: Catalog) => CatalogProblem[])(checked.data, file, base);
+  return problems.length ? { problems } : { data: deepFreeze(checked.data), problems };
+}
+
+/** A catalogue's domains: where each comes from, those installed, and each load begun. */
+interface Domains {
+  readonly parts: CatalogParts;
+  readonly sources: CatalogDomains;
+  readonly installed: Map<DomainName, unknown>;
+  readonly loading: Map<DomainName, Promise<void>>;
+}
+
+/** Each catalogue's domains. They belong to the catalogue, so installing another (a test's) leaves this one's alone. */
+const domainsOf = new WeakMap<Catalog, Domains>();
+
 /**
- * A catalogue from its parts' files: each part checked by its schema, then
- * the parts against each other, the result frozen. Throws a CatalogError
- * naming every problem's file and path.
+ * A catalogue from its base's files and its domains' sources: each part
+ * checked by its schema, then the parts against each other, the result
+ * frozen; then each domain given as files checked and installed. A domain
+ * given as a loader waits for `loadDomain`. Throws a CatalogError naming
+ * every problem's file and path.
  */
-export function loadCatalog(parts: CatalogParts): Catalog {
+export function loadCatalog(parts: CatalogParts, domains: CatalogDomains = {}): Catalog {
   const names = Object.keys(PART_SCHEMAS) as PartName[];
   const checked = names.map((name) => [name, checkPart(name, parts[name])] as const);
   const problems = checked.flatMap(([, c]) => c.problems);
@@ -632,23 +686,75 @@ export function loadCatalog(parts: CatalogParts): Catalog {
   const catalog = Object.fromEntries(checked.map(([name, c]) => [name, c.data])) as unknown as Catalog;
   const crossed = crossProblems(catalog, parts);
   if (crossed.length) throw new CatalogError(crossed);
-  return deepFreeze(catalog);
+  deepFreeze(catalog);
+
+  const unknown = Object.keys(domains).filter((name) => !(name in DOMAIN_SCHEMAS));
+  if (unknown.length) throw new CatalogError(unknown.map((name) => ({ file: `(${name})`, path: '', message: `a domain the catalogue does not know: the domains are ${Object.keys(DOMAIN_SCHEMAS).join(', ')}` })));
+  const store: Domains = { parts, sources: { ...domains }, installed: new Map(), loading: new Map() };
+  const given = (Object.entries(domains) as [DomainName, DomainSource][]).filter(([, source]) => typeof source !== 'function');
+  const results = given.map(([name, files]) => [name, checkDomain(catalog, parts, name, files)] as const);
+  const domainProblems = results.flatMap(([, r]) => r.problems);
+  if (domainProblems.length) throw new CatalogError(domainProblems);
+  for (const [name, r] of results) store.installed.set(name, r.data);
+  domainsOf.set(catalog, store);
+  return catalog;
+}
+
+/** The catalogue's domains, or an error for one that loadCatalog did not make. */
+function storeOf(catalog: Catalog): Domains {
+  const store = domainsOf.get(catalog);
+  if (!store) throw new Error('This catalogue was not made by loadCatalog, so it has no domains.');
+  return store;
+}
+
+/** Whether the catalogue offers a domain: from its files or a loader. */
+export const offersDomain = (catalog: Catalog, name: DomainName): boolean => storeOf(catalog).sources[name] !== undefined;
+
+/** Whether a domain of the catalogue is installed: checked and ready to read. */
+export const domainLoaded = (catalog: Catalog, name: DomainName): boolean => storeOf(catalog).installed.has(name);
+
+/**
+ * A domain's data. Throws, naming the domain, when it is not installed: the
+ * code that reads it runs before the page that needs it loaded it, a bug in
+ * the code (the page's needs leave it out), never in the data.
+ */
+export function domainOf<N extends DomainName>(catalog: Catalog, name: N): DomainData[N] {
+  const store = storeOf(catalog);
+  if (!store.installed.has(name)) {
+    throw new Error(
+      store.sources[name] === undefined
+        ? `The ${name} domain is not part of this catalogue: this front end does not offer it.`
+        : `The ${name} domain was not loaded before use: a page that needs it must load it first (loadDomains).`,
+    );
+  }
+  return store.installed.get(name) as DomainData[N];
 }
 
 /**
- * The files of the bundled catalogue: the shared part, us-qwerty and English, with the core's, a configuration's and
- * tep's messages. The web app adds its own (src/catalog/web.ts).
+ * Load a domain of the catalogue: call its loader, check what it gives and
+ * install it. The same promise for every call with the catalogue and the
+ * domain, settled at once for a domain already installed; it rejects with
+ * the CatalogError of a domain that fails its check (and stays rejected:
+ * the files will not change), or an Error for a domain the catalogue does
+ * not offer.
  */
-export const BUNDLED_PARTS: CatalogParts = {
-  shared: { folder: 'shared', files: { limits, presets, scoring, measures } },
-  layout: { folder: 'layouts/us-qwerty', files: { layout, typing } },
-  language: { folder: 'languages/en', files: { language, words, grammar, swaps, commonPasswords, ruleText, messages: { core: coreMessages, config: configMessages, cli: cliMessages } } },
-};
-
-let built: Catalog | undefined;
-
-/** The bundled catalogue (us-qwerty, English, without the web app's messages), loaded on first use and the same object after. */
-export function bundled(): Catalog {
-  built ??= loadCatalog(BUNDLED_PARTS);
-  return built;
+export function loadDomain(catalog: Catalog, name: DomainName): Promise<void> {
+  const store = storeOf(catalog);
+  let loading = store.loading.get(name);
+  if (!loading) {
+    const source = store.sources[name];
+    loading = store.installed.has(name)
+      ? Promise.resolve()
+      : typeof source !== 'function'
+        ? Promise.reject(new Error(`The ${name} domain is not part of this catalogue: this front end does not offer it.`))
+        : Promise.resolve()
+            .then(source as () => Promise<unknown>)
+            .then((files) => {
+              const { data, problems } = checkDomain(catalog, store.parts, name, files);
+              if (problems.length) throw new CatalogError(problems);
+              store.installed.set(name, data);
+            });
+    store.loading.set(name, loading);
+  }
+  return loading;
 }

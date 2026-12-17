@@ -911,9 +911,10 @@ it. What each file holds, the schema, the message syntax and how to add a langua
 - **Loaded at startup by each front end, read through one accessor.** The web app's `src/main.tsx` installs the
   catalogue with `useCatalog` before rendering and shows the error page when it fails; the tests' setup file installs
   it for every test file. `tep` loads it inside `main` (`src/cli/bin.ts` passes the loader), not in `bin.ts`, so a
-  failure exits 4 as a configuration error and a test can pass another catalogue. The package installs nothing:
-  `catalog()` falls back to the bundled one, so a caller who imports one function still works. The core reads only
-  through `catalog()`, `limits()` and `derived()` (`src/lib/catalog.ts`).
+  failure exits 4 as a configuration error and a test can pass another catalogue. The package installs nothing: its
+  entry names the bundled one the default (`setDefaultCatalog`), so a caller who imports one function still works;
+  with none installed and no default, `catalog()` throws. The core reads only through `catalog()`, `limits()`,
+  `domain()` and `derived()` (`src/lib/catalog.ts`).
 - **A table built from the data is never a module-level constant**: a constant is computed at import, before startup
   installs anything. It goes through `derived(key, build)`, built once for each catalogue and rebuilt when another
   is installed; `src/lib/catalog.test.ts` installs other word lists, grammar, presets and vocabulary and checks the
@@ -948,9 +949,29 @@ it. What each file holds, the schema, the message syntax and how to add a langua
   document's shape (help's columns, the Scoring page's tables, a prompt's headings and lists) stays code; each
   paragraph, cell and comment is a message. Messages are parsed once for each catalogue, when first said, and the
   locale's `Intl` objects made on first use, so `tep`'s startup did not slow (233-235 ms for `tep g -n 5`, as before).
-- **The web app's messages are its own**: `web`, `scoringPage` and `prompts` are optional in the schema and added by
-  `src/catalog/web.ts` (`bundledWeb()`), which only the web app and the tests install, so `tep` and the package carry
-  only `core`, `config` and `cli`. The web app keeps `cli`: the Fun page's CLI prompt shows tep's real output.
+- **A base, and domains loaded when a page needs them** (user decision, 2026-12-17): one catalogue built whole at
+  startup put every file in the web app's first chunk, the Fun page's 127 kB of prompts and the 143 kB of common
+  passwords included, and grew it from about 600 kB to 881 kB. So a catalogue is a base, the files every page of
+  every front end reads (the shared part, the layout, the language's words, grammar, swaps and `core.json`), and
+  domains, one more file each, scoped to what reads it: `commonPasswords`, `ruleText`, and each other message file
+  (`messages.config`, `messages.cli`, `messages.web`, `messages.scoringPage`, `messages.prompts`). Each domain has
+  its own schema and checks and is checked when it is installed. A front end's source gives each domain it offers
+  as a file or as a loader (a dynamic `import()`, a chunk of its own): tep and the package (`bundled.ts`) give theirs
+  as files and stay synchronous, leaving out the web's three message files; the tests (`complete.ts`) give all; the
+  web app (`web.ts`) gives `web.json` as a file and loads the rest when a page lists them in its needs
+  (`PAGE_NEEDS`, `<Needs>`), starting its first pages' at startup. `<Needs>` waits in a committed render, showing
+  the loading line, rather than suspending: a Suspense boundary renders a suspended tree more than once before it
+  commits it, and the Passwords page's first render moves settings saved under the earlier keys once, saying which
+  it reset (the e2e caught the notice lost). The data in the base names only `core.*`
+  messages, checked with the base, so a page shows every label the data names before any domain is loaded. Code
+  reads a domain through `domain(name)`, which throws, naming it, when it was not loaded first: a page that forgets
+  a need fails in its tests, not with stale data. Domains belong to their catalogue (a `WeakMap`), so a test that
+  installs another catalogue reads that one's. The common passwords are a domain although the Passwords page reads
+  them at once: they load in parallel with its first render, out of the first chunk. The first chunk went from
+  880.6 kB (300.8 kB gzipped) to 633.0 kB (201.8 kB gzipped); the domains' chunks are below ("Sizes").
+- **The web app's messages are its own**: `web`, `scoringPage` and `prompts` are domains only the web app's source
+  (`src/catalog/web.ts`) and the tests' offer, so `tep` and the package carry only `core`, `config` and `cli`. The
+  web app keeps `cli`: the Fun page's CLI prompt shows tep's real output.
 - **What stays English**: an error thrown for a caller's mistake or a broken invariant (read in a stack trace),
   identifiers, notation, words quoted from elsewhere (Node's, the YAML reader's, zod's), `index.html`'s title, and
   three texts that must work without a catalogue: the web app's error page (it also shows a catalogue that failed
@@ -959,7 +980,8 @@ it. What each file holds, the schema, the message syntax and how to add a langua
   list. TypeScript 7's compiler has no in-process parser, so the scan reads the code with Vite's (oxc).
 - **The package's API did not change**: its constants (`APP_MODES`, `TYPING_MODES`, `SITE_PRESETS`,
   `STRENGTH_PRESETS`, `FIELDS`, `DEFAULT_CONFIG`) keep their names and values, describing the bundled catalogue, built
-  when the package loads; `loadCatalog`, `useCatalog`, `CatalogError` and the catalogue's types were added.
+  when the package loads; `loadCatalog`, `loadDomains`, `useCatalog`, `CatalogError` and the catalogue's types were
+  added. The package's entry names the bundled catalogue the default, read until a caller installs another.
 - **Built one phase at a time, behaviour pinned**: each phase moved one kind of data and ended with a golden master
   (every password drawn under a seed, reading, rules-text result, configuration error, tep output, prompt and page)
   unchanged, so English stayed byte for byte the same. Where a phase had to change a prompt document's text (it
@@ -968,7 +990,12 @@ it. What each file holds, the schema, the message syntax and how to add a langua
 - **Sizes**, against the build before: `dist/` 1,894,563 to 2,075,385 bytes (the first chunk now carries the
   Scoring page's and the prompts' messages, which the loader checks at startup); `dist-cli/tep.mjs` 894,488 to
   1,154,172; `packages/core/dist` 381,299 to 654,661. The growth is the data as JSON (the common passwords as an
-  array rather than one string), the schema and the loader, and the messages.
+  array rather than one string), the schema and the loader, and the messages. With the domains (above), the web
+  app's first chunk is 633.0 kB (201.8 kB gzipped), and each domain a chunk of its own: `common-passwords` 73.2 kB,
+  `prompts` 126.3 kB, `cli` 27.0 kB, `scoring-page` 11.6 kB, `config` 7.8 kB, `rule-text` 6.5 kB; `dist/` is
+  2,083,142 bytes. `tep.mjs` is 1,170,404 bytes and the package's `index.mjs` 621,560 (from 1,162,627 and 592,825
+  built from the same tree before): the bundler now writes the JSON inline, one tab deeper on each of its lines;
+  without the indentation tep is 4 kB smaller and the package 6 kB larger (the domain loader).
 
 ## The core as a package
 

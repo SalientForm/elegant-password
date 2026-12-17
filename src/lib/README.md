@@ -255,13 +255,16 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 ## Files
 
 - `catalog.ts`: the catalogue (`src/catalog/`, the data this core reads) a front end installed at startup with
-  `useCatalog` (the bundled one, `bundled()`, for tep and the package; `bundledWeb()`, with the web app's own
-  messages, for the web app and the tests), read through `catalog()` (its limits and budgets through `limits()`), and
-  the tables built from it (`derived`), rebuilt when another is installed. The presets, choices, rubric, bands and limits are the catalogue's (`shared/*.json`):
+  `useCatalog` (`bundled()` for tep, and for the package as its default; `webCatalog()` for the web app; `complete()`
+  for the tests), read through `catalog()` (its limits and budgets through `limits()`, its domains, such as the
+  common passwords and each message file but `core.json`, through `domain(name)`, which throws when the domain was
+  not loaded first), the domains loaded on demand (`loadDomains`, `domainsLoaded`), and the tables built from it
+  (`derived`), rebuilt when another is installed. The presets, choices, rubric, bands and limits are the catalogue's (`shared/*.json`):
   the modules below read them through functions (`defaultRequirements()`, `strengthPresets()`, `rubrics()`), never
   module-level constants
 - `messages.ts`: every sentence the core returns, formatted from the catalogue's messages
-  (`languages/en/messages/core.json`, and `config.json` for `config/`): `msg(id, params)` keeps the tags, `plain`
+  (`languages/en/messages/core.json`, and `config.json` for `config/`, each other file read from its domain when the
+  message is said): `msg(id, params)` keeps the tags, `plain`
   drops them, `msgNodes` reads one into runs of text and tags for the web's `<Message>`, `has` says whether a message
   exists, and `joinList`, `commas` and `formatNumber` join and write in the language's way. The syntax is in
   `src/catalog/README.md`. Only errors thrown for a caller's mistake stay English in the code

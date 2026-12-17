@@ -1023,6 +1023,10 @@
       },
       {
         "kind": "test",
+        "title": "each page loads its own part of the configuration library: the Passwords page none of the Scoring or Fun page's words, each of those its own on the first visit"
+      },
+      {
+        "kind": "test",
         "title": "the Passwords page stays as it was left behind the other pages: a draft, an open Why, a half-typed sentence and the typing test"
       },
       {
@@ -1747,6 +1751,55 @@
     ]
   },
   {
+    "file": "src/App.domains.test.tsx",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "each page's needs"
+      },
+      {
+        "kind": "test",
+        "title": "suffice for the Scoring page"
+      },
+      {
+        "kind": "test",
+        "title": "suffice for the Fun page's two prompts"
+      },
+      {
+        "kind": "test",
+        "title": "suffice for the Passwords page to make its first suggestions"
+      },
+      {
+        "kind": "test",
+        "title": "leave out the domains only another page reads"
+      },
+      {
+        "kind": "group",
+        "title": "<Needs>"
+      },
+      {
+        "kind": "test",
+        "title": "shows the fallback until its domains load, then its children, rendered once"
+      },
+      {
+        "kind": "test",
+        "title": "renders its children at once when its domains are loaded"
+      },
+      {
+        "kind": "test",
+        "title": "shows the error page, naming the file and the path, when a domain fails its check"
+      },
+      {
+        "kind": "group",
+        "title": "a page shown first"
+      },
+      {
+        "kind": "test",
+        "title": "loads its domains on the way: the Scoring page, straight from #/scoring"
+      }
+    ]
+  },
+  {
     "file": "src/App.renders.test.tsx",
     "titles": [
       {
@@ -1993,7 +2046,7 @@
       },
       {
         "kind": "test",
-        "title": "is reached by the front ends only through the core's accessor, src/lib/catalog.ts"
+        "title": "is reached by the front ends only through the core's accessor, src/lib/catalog.ts, but for the source each installs at startup"
       },
       {
         "kind": "group",
@@ -2018,6 +2071,18 @@
       {
         "kind": "test",
         "title": "the web builds its inputs, orders its suggestions and reads its badges through the same shared calls"
+      },
+      {
+        "kind": "group",
+        "title": "the catalogue's files each front end carries"
+      },
+      {
+        "kind": "test",
+        "title": "for the web app, the base and its own messages at first load, and each other domain in a chunk of its own"
+      },
+      {
+        "kind": "test",
+        "title": "for tep and the package, the base and their domains, never the web app's messages"
       },
       {
         "kind": "group",
@@ -2091,15 +2156,23 @@
       },
       {
         "kind": "group",
-        "title": "the web app's catalogue"
+        "title": "each front end's catalogue"
       },
       {
         "kind": "test",
-        "title": "is the bundled one with the web app's messages: tep and the package carry only the core's, a configuration's and tep's"
+        "title": "is the base, the same in each, with the domains that front end reads"
       },
       {
         "kind": "test",
-        "title": "checks the web app's messages as it checks the rest"
+        "title": "for tep and the package, has the common passwords, the rules-text vocabulary, a configuration's and tep's messages, all loaded: never the web app's"
+      },
+      {
+        "kind": "test",
+        "title": "for the web app, offers every domain, its own messages loaded with the base and the rest loaded when a page needs them"
+      },
+      {
+        "kind": "test",
+        "title": "for the tests, has every domain loaded"
       },
       {
         "kind": "group",
@@ -2120,6 +2193,10 @@
       {
         "kind": "test",
         "title": "names a file by its name on disk: commonPasswords is common-passwords.json"
+      },
+      {
+        "kind": "test",
+        "title": "names a domain given as a file of the base, and a domain it does not know"
       },
       {
         "kind": "test",
@@ -2192,6 +2269,10 @@
       {
         "kind": "test",
         "title": "names a message that is not written in the message format, a message file it does not know, and a missing one"
+      },
+      {
+        "kind": "test",
+        "title": "checks a domain's messages as it checks the base's"
       },
       {
         "kind": "test",
@@ -4355,7 +4436,7 @@
       },
       {
         "kind": "test",
-        "title": "is the web app's in the tests, as in the web app (src/test.setup.ts)"
+        "title": "is the complete one in the tests, every domain installed (src/test.setup.ts)"
       },
       {
         "kind": "test",
@@ -4363,7 +4444,7 @@
       },
       {
         "kind": "test",
-        "title": "falls back to the bundled one when none was installed"
+        "title": "is none until one is installed: reading it then throws, unless a default was named (the package names the bundled one)"
       },
       {
         "kind": "group",
@@ -4832,6 +4913,47 @@
       {
         "kind": "test",
         "title": "with two fingers, charges length and travel, not rolls or same-finger moves"
+      }
+    ]
+  },
+  {
+    "file": "src/lib/domains.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "loading domains"
+      },
+      {
+        "kind": "test",
+        "title": "loads each domain once, whoever asks: the same promise for the same names, in any order, and none for those loaded"
+      },
+      {
+        "kind": "test",
+        "title": "resolves at once for domains given as files, without calling a loader"
+      },
+      {
+        "kind": "test",
+        "title": "throws a clear error when the code reads a domain before it is loaded, and reads it once it is"
+      },
+      {
+        "kind": "test",
+        "title": "finds a message file loaded after the first message was read"
+      },
+      {
+        "kind": "test",
+        "title": "refuses a domain the catalogue does not offer, as tep's offers no web messages"
+      },
+      {
+        "kind": "test",
+        "title": "rejects with the CatalogError of a domain that fails its check, naming its file and path, and installs nothing"
+      },
+      {
+        "kind": "test",
+        "title": "freezes what it installs"
+      },
+      {
+        "kind": "test",
+        "title": "keeps each catalogue's domains its own: loading one's leaves another's alone, and installing another back finds them loaded"
       }
     ]
   },
@@ -5964,7 +6086,7 @@
       },
       {
         "kind": "test",
-        "title": "reads every message of the web app's catalogue, the bundled one's included"
+        "title": "reads every message of the complete catalogue, the base's and every domain's"
       },
       {
         "kind": "test",

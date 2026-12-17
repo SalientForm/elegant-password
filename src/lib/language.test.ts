@@ -3,10 +3,13 @@
 // read (the vowels) the installed language's.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { bundled, bundledWeb, BUNDLED_PARTS, loadCatalog, useCatalog } from './catalog';
+import { BASE_PARTS } from '../catalog/base';
+import { bundled } from '../catalog/bundled';
+import { complete, COMPLETE_DOMAINS } from '../catalog/complete';
+import { loadCatalog, useCatalog } from './catalog';
 import { hooks, twoLetter } from './language';
 
-afterEach(() => useCatalog(bundledWeb()));
+afterEach(() => useCatalog(complete()));
 
 describe("English's hooks", () => {
   it('type a word as two letters: its first letter and its last consonant', () => {
@@ -24,8 +27,8 @@ describe("English's hooks", () => {
   it('are the ones the installed language names, and read its vowels', () => {
     expect(bundled().language.language.hooks).toBe('en');
     expect(hooks().twoLetter('jupiter')).toBe('jr');
-    const { files } = BUNDLED_PARTS.language;
-    useCatalog(loadCatalog({ ...BUNDLED_PARTS, language: { folder: 'languages/xx', files: { ...files, language: { ...(files.language as object), vowels: 'aeiouy' } } } }));
+    const { files } = BASE_PARTS.language;
+    useCatalog(loadCatalog({ ...BASE_PARTS, language: { folder: 'languages/xx', files: { ...files, language: { ...(files.language as object), vowels: 'aeiouy' } } } }, COMPLETE_DOMAINS));
     expect(twoLetter('gently')).toBe('gl');
   });
 });

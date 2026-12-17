@@ -139,10 +139,13 @@ describe('src/catalog, the configuration library', () => {
     expect(swapData.test(code('src/lib/swaps.ts'))).toBe(true);
   });
 
-  it('is reached by the front ends only through the core\'s accessor, src/lib/catalog.ts', () => {
+  it('is reached by the front ends only through the core\'s accessor, src/lib/catalog.ts, but for the source each installs at startup', () => {
+    // A source names the files a front end carries (README.md, "Base and domains"): the web app's (web.ts) and tep's
+    // (bundled.ts, its bin.ts and main.ts) are picked by the front end itself, so neither carries the other's.
+    const source: Record<string, string> = { 'src/main.tsx': './catalog/web', 'src/cli/bin.ts': '../catalog/bundled', 'src/cli/main.ts': '../catalog/bundled' };
     const reaching = [...CLI, ...WEB].filter((f) => !isTest(f)).flatMap((f) =>
       importsOf(f)
-        .filter((i) => /(^|\/)catalog\//.test(i.from))
+        .filter((i) => /(^|\/)catalog\//.test(i.from) && i.from !== source[f])
         .map((i) => `${f} imports ${i.from}`),
     );
     expect(reaching).toEqual([]);
@@ -160,7 +163,7 @@ describe('the front ends', () => {
   });
 
   it('keep apart: the CLI imports only src/lib, Node, its own packages and package.json', () => {
-    const allowed = /^(\.\/|\.\.\/lib\/|node:|yaml$|zod$|@clack\/prompts$|\.\.\/\.\.\/package\.json$|vitest$)/;
+    const allowed = /^(\.\/|\.\.\/lib\/|\.\.\/catalog\/bundled$|node:|yaml$|zod$|@clack\/prompts$|\.\.\/\.\.\/package\.json$|vitest$)/;
     const outside = CLI.flatMap((f) =>
       importsOf(f)
         .filter((i) => !allowed.test(i.from) && !(isTest(f) && /^\.\.\/\.\.\//.test(i.from)))
@@ -231,6 +234,54 @@ function reachable(entries: string[]): Set<string> {
   }
   return seen;
 }
+
+/** A dynamic import() in a file, which a bundler splits into a chunk of its own. */
+const dynamicImports = (file: string) => new Set([...code(file).matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]!));
+
+/**
+ * The catalogue's JSON files these entries carry: every JSON file a module
+ * they reach imports, following static imports only (`dynamic: false`, what
+ * loads with the entry) or every import (what can load at all).
+ */
+function catalogFilesFrom(entries: string[], dynamic: boolean): string[] {
+  const seen = new Set<string>();
+  const json = new Set<string>();
+  const queue = [...entries];
+  while (queue.length) {
+    const file = queue.pop()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const lazy = dynamicImports(file);
+    for (const i of importsOf(file)) {
+      if (i.typeOnly || (!dynamic && lazy.has(i.from) && i.names.length === 0)) continue;
+      if (i.from.endsWith('.json') && i.from.startsWith('.')) {
+        const path = relative(ROOT, join(ROOT, file, '..', i.from));
+        if (path.startsWith('src/catalog/')) json.add(path.slice('src/catalog/'.length));
+        continue;
+      }
+      const next = resolveImport(file, i.from);
+      if (next) queue.push(next);
+    }
+  }
+  return [...json].sort();
+}
+
+describe('the catalogue\'s files each front end carries', () => {
+  const BASE = ['languages/en/grammar.json', 'languages/en/language.json', 'languages/en/messages/core.json', 'languages/en/swaps.json', 'languages/en/words.json', 'layouts/us-qwerty/layout.json', 'layouts/us-qwerty/typing.json', 'shared/limits.json', 'shared/measures.json', 'shared/presets.json', 'shared/scoring.json'];
+  const TEP = ['languages/en/common-passwords.json', 'languages/en/messages/cli.json', 'languages/en/messages/config.json', 'languages/en/rule-text.json'];
+  const WEB_ONLY = ['languages/en/messages/prompts.json', 'languages/en/messages/scoring-page.json', 'languages/en/messages/web.json'];
+
+  it('for the web app, the base and its own messages at first load, and each other domain in a chunk of its own', () => {
+    expect(catalogFilesFrom(['src/main.tsx'], false)).toEqual([...BASE, 'languages/en/messages/web.json'].sort());
+    expect(catalogFilesFrom(['src/main.tsx'], true)).toEqual([...BASE, ...TEP, ...WEB_ONLY].sort());
+  });
+
+  it('for tep and the package, the base and their domains, never the web app\'s messages', () => {
+    expect(catalogFilesFrom(['src/cli/bin.ts'], true)).toEqual([...BASE, ...TEP].sort());
+    expect(catalogFilesFrom(['src/lib/index.ts'], true)).toEqual([...BASE, ...TEP].sort());
+    expect(catalogFilesFrom(['src/lib/zxcvbnEntry.ts'], true)).toEqual([]);
+  });
+});
 
 describe('the browser bundle', () => {
   it('loads nothing that needs Node or the CLI\'s packages, though the Fun page shows the CLI\'s prompt; zod only to check a configuration or the catalogue, never yaml', () => {

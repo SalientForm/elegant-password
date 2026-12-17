@@ -3,15 +3,16 @@
 // valid), naming the file and the path of each problem.
 
 import { describe, expect, it } from 'vitest';
-import { bundled, BUNDLED_PARTS, catalog, loadCatalog, useCatalog } from '../lib/catalog';
+import { BASE_PARTS, bundled, BUNDLED_DOMAINS } from '../catalog/bundled';
+import { catalog, loadCatalog, useCatalog } from '../lib/catalog';
 import { EXIT } from './errors';
 import { main } from './main';
 import { fakeIo } from './testing';
 
 /** A catalogue whose language file fails its check. */
 const broken = () => {
-  const { files } = BUNDLED_PARTS.language;
-  return loadCatalog({ ...BUNDLED_PARTS, language: { folder: 'languages/en', files: { ...files, language: { ...(files.language as object), hooks: 'English!' } } } });
+  const { files } = BASE_PARTS.language;
+  return loadCatalog({ ...BASE_PARTS, language: { folder: 'languages/en', files: { ...files, language: { ...(files.language as object), hooks: 'English!' } } } }, BUNDLED_DOMAINS);
 };
 
 describe('tep and its catalogue', () => {
@@ -31,8 +32,7 @@ describe('tep and its catalogue', () => {
 
   it('says so in its own words, reading no message: there may be no catalogue to read them from', async () => {
     // The installed catalogue has none of tep's messages, as when the bundled one itself fails its check.
-    const { files } = BUNDLED_PARTS.language;
-    const silent = loadCatalog({ ...BUNDLED_PARTS, language: { folder: 'languages/en', files: { ...files, messages: { ...(files.messages as object), cli: {} } } } });
+    const silent = loadCatalog(BASE_PARTS, { ...BUNDLED_DOMAINS, 'messages.cli': {} });
     useCatalog(silent);
     try {
       const io = fakeIo();

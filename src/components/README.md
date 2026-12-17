@@ -124,8 +124,10 @@
 - **Every word is a message.** What the web app says, from the title to a tooltip, is a message of the catalogue
   ([`src/catalog/`](../catalog/README.md#messages)): `web.json` (`web.*`) for the app, `scoring-page.json`
   (`scoringPage.*`) for the Scoring page's prose, `prompts.json` (`prompts.*`) for the Fun page's prompts. These three
-  are the web app's own: `src/main.tsx` installs `bundledWeb()` (`src/catalog/web.ts`), the bundled catalogue with
-  them added, so tep and the package do not carry them. A component names its messages by id; the shape of what it draws
+  are the web app's own: `src/main.tsx` installs `webCatalog()` (`src/catalog/web.ts`), whose source offers them as
+  domains, so tep and the package do not carry them. `web.json` comes with the first load; the others, and the other
+  domains a page reads, load when the page is first shown: `PAGE_NEEDS` in `src/App.tsx` lists each page's, and
+  `Needs.tsx` waits for them behind the loading line. A component names its messages by id; the shape of what it draws
   (paragraphs, lists, tables, which element holds what) stays in the component, and a figure it quotes is a parameter.
 - **Plain text** (a text node, a `title`, an `aria-label`, a `placeholder`) is `plain(id, params)` from
   `src/lib/messages.ts`.
@@ -155,6 +157,7 @@
   - `TypingTest.tsx`, `SelectedList.tsx` (My list and the session card): the Testing column
   - `ApplyBar.tsx`: the two snackbars, unapplied changes and slow work
   - `Message.tsx`: a message of the catalogue with its tags drawn as elements
+  - `Needs.tsx`: its children once the catalogue's domains they read are loaded, suspending until then
   - `ScoringPage.tsx` (with its rubric and mode tables), `FunPage.tsx`: the other two pages
   - `scrollbars.ts`, `columnScroll.ts`: scroll bars shown while in use, and the page scrolling before its columns
 - `src/prompts/specPrompt.ts`, `cliPrompt.ts`: the Fun page's two prompts, the app's and then the command line's; `markdown.ts`: the Markdown both are written in

@@ -32,15 +32,18 @@ import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from './ruleT
 import { rulesOf } from './sitePresets';
 import { plain } from './messages';
 import { capitalise, sentenceProblem } from './text';
-import { limits } from './catalog';
+import { bundled } from '../catalog/bundled';
+import { limits, setDefaultCatalog } from './catalog';
 import { maxMadeHintLength } from './validation';
 
 export { CONFIG_VERSION };
 export type { Band, Config, ConfigValue, Reading, RequirementCheck };
 
-// The catalogue: the data the core reads (word lists, presets, messages...). The bundled English one is read unless
-// the caller installs another; the constants below describe the bundled one.
-export { CatalogError, loadCatalog, useCatalog, type Catalog, type CatalogParts, type CatalogProblem, type PartFiles } from './catalog';
+// The catalogue: the data the core reads (word lists, presets, messages...). The bundled English one, every domain the
+// package carries given as files, is read unless the caller installs another; the constants below describe it. It is
+// named the default before they are built.
+setDefaultCatalog(bundled);
+export { CatalogError, loadCatalog, loadDomains, useCatalog, type Catalog, type CatalogDomains, type CatalogParts, type CatalogProblem, type DomainName, type PartFiles } from './catalog';
 
 /** Freeze plain data all the way down: a caller cannot change the package's lists by accident. */
 function frozen<T>(value: T): T {

@@ -4,7 +4,8 @@
 
 import { describe, expect, it } from 'vitest';
 import words from './languages/en/words.json';
-import { BUNDLED_PARTS, CatalogError, loadCatalog } from './load';
+import { BASE_PARTS } from './base';
+import { CatalogError, loadCatalog } from './load';
 
 const LISTS = ['adjectives', 'nouns', 'verbs', 'adverbs', 'endings', 'prepositions'] as const;
 
@@ -25,7 +26,7 @@ describe('a word list the loader refuses', () => {
   /** The problems loading the bundled catalogue with these words in place of words.json's. */
   const problems = (changed: Partial<typeof words>) => {
     try {
-      loadCatalog({ ...BUNDLED_PARTS, language: { ...BUNDLED_PARTS.language, files: { ...BUNDLED_PARTS.language.files, words: { ...words, ...changed } } } });
+      loadCatalog({ ...BASE_PARTS, language: { ...BASE_PARTS.language, files: { ...BASE_PARTS.language.files, words: { ...words, ...changed } } } });
     } catch (e) {
       if (e instanceof CatalogError) return e.problems.map((p) => `${p.file} at ${p.path}: ${p.message}`);
       throw e;

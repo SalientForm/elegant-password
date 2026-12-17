@@ -1,8 +1,10 @@
-// Every test file starts as the web app does: with the bundled catalogue and
-// the web app's messages installed (src/lib/catalog.ts), so the core reads the
-// same data as the web app and tep. A test that needs another installs it, and
-// puts this one back.
+// Every test file starts with the complete catalogue installed
+// (src/lib/catalog.ts): the bundled one with every domain given as files, the
+// web app's messages among them, so the core reads the same data as the web
+// app and tep without waiting for a domain to load. A test that needs another
+// installs it, and puts this one back.
 
-import { bundledWeb, useCatalog } from './lib/catalog';
+import { complete } from './catalog/complete';
+import { useCatalog } from './lib/catalog';
 
-useCatalog(bundledWeb());
+useCatalog(complete());

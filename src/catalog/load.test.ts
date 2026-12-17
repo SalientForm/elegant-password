@@ -13,18 +13,23 @@ import typing from './layouts/us-qwerty/typing.json';
 import limits from './shared/limits.json';
 import presets from './shared/presets.json';
 import scoring from './shared/scoring.json';
-import { bundled, BUNDLED_PARTS, CatalogError, loadCatalog, type CatalogParts } from './load';
-import { bundledWeb, WEB_PARTS } from './web';
+import cliMessages from './languages/en/messages/cli.json';
+import { BASE_PARTS } from './base';
+import { bundled, BUNDLED_DOMAINS } from './bundled';
+import { complete, COMPLETE_DOMAINS } from './complete';
+import { CatalogError, domainLoaded, domainOf, loadCatalog, offersDomain, type CatalogDomains, type CatalogParts } from './load';
+import { DOMAIN_NAMES, type DomainName } from './schema';
+import { webCatalog } from './web';
 
-/** The bundled parts (or others) with one file's contents replaced. */
-function withFile(part: keyof CatalogParts, file: string, contents: unknown, parts: CatalogParts = BUNDLED_PARTS): CatalogParts {
+/** The base's parts (or others) with one file's contents replaced. */
+function withFile(part: keyof CatalogParts, file: string, contents: unknown, parts: CatalogParts = BASE_PARTS): CatalogParts {
   return { ...parts, [part]: { ...parts[part], files: { ...parts[part].files, [file]: contents } } };
 }
 
-/** The CatalogError loading these parts throws. */
-function failure(parts: CatalogParts): CatalogError {
+/** The CatalogError loading these parts throws, with the bundled domains (or others) given as files. */
+function failure(parts: CatalogParts, domains: CatalogDomains = BUNDLED_DOMAINS): CatalogError {
   try {
-    loadCatalog(parts);
+    loadCatalog(parts, domains);
   } catch (e) {
     if (e instanceof CatalogError) return e;
     throw e;
@@ -32,12 +37,15 @@ function failure(parts: CatalogParts): CatalogError {
   throw new Error('the catalogue loaded');
 }
 
+/** The CatalogError loading the bundled catalogue throws with one domain's file replaced. */
+const domainFailure = (name: DomainName, contents: unknown) => failure(BASE_PARTS, { ...BUNDLED_DOMAINS, [name]: contents });
+
 describe('the bundled catalogue', () => {
   it('passes its check: us-qwerty and English', () => {
     const c = bundled();
     expect(c.layout.layout.id).toBe('us-qwerty');
     expect(c.language.language).toMatchObject({ locale: 'en', hooks: 'en', alphabet: 'abcdefghijklmnopqrstuvwxyz' });
-    expect(c.language.commonPasswords.passwords.slice(0, 3)).toEqual(['password', '123456', '12345678']);
+    expect(domainOf(c, 'commonPasswords').passwords.slice(0, 3)).toEqual(['password', '123456', '12345678']);
   });
 
   it('is built once, and frozen all the way down', () => {
@@ -50,25 +58,38 @@ describe('the bundled catalogue', () => {
   });
 
   it('leaves the files it was loaded from as they were', () => {
-    loadCatalog(BUNDLED_PARTS);
-    expect(Object.isFrozen(BUNDLED_PARTS.language.files.language)).toBe(false);
-    expect(Object.isFrozen(BUNDLED_PARTS.language.files.words)).toBe(false);
+    loadCatalog(BASE_PARTS, BUNDLED_DOMAINS);
+    expect(Object.isFrozen(BASE_PARTS.language.files.language)).toBe(false);
+    expect(Object.isFrozen(BASE_PARTS.language.files.words)).toBe(false);
+    expect(Object.isFrozen(BUNDLED_DOMAINS.commonPasswords)).toBe(false);
+    expect(Object.isFrozen(domainOf(bundled(), 'commonPasswords'))).toBe(true);
   });
 });
 
-describe('the web app\'s catalogue', () => {
-  it('is the bundled one with the web app\'s messages: tep and the package carry only the core\'s, a configuration\'s and tep\'s', () => {
-    expect(Object.keys(bundled().language.messages)).toEqual(['core', 'config', 'cli']);
-    expect(Object.keys(bundledWeb().language.messages)).toEqual(['core', 'config', 'cli', 'web', 'scoringPage', 'prompts']);
-    expect(bundledWeb().language.words).toEqual(bundled().language.words);
-    expect(bundledWeb()).toBe(bundledWeb());
+describe('each front end\'s catalogue', () => {
+  const offered = (c: ReturnType<typeof bundled>) => DOMAIN_NAMES.filter((name) => offersDomain(c, name));
+  const loaded = (c: ReturnType<typeof bundled>) => DOMAIN_NAMES.filter((name) => domainLoaded(c, name));
+
+  it('is the base, the same in each, with the domains that front end reads', () => {
+    expect(webCatalog().language).toEqual(bundled().language);
+    expect(complete().language).toEqual(bundled().language);
+    expect(Object.keys(bundled().language.messages)).toEqual(['core']);
   });
 
-  it('checks the web app\'s messages as it checks the rest', () => {
-    const messages = WEB_PARTS.language.files.messages as { web: Record<string, string> };
-    expect(failure(withFile('language', 'messages', { ...messages, web: { ...messages.web, 'test.open': 'Hello {name' } }, WEB_PARTS)).problems).toEqual([
-      { file: 'languages/en/messages/web.json', path: 'test.open', message: 'expected , or } after {name (at character 12)' },
-    ]);
+  it('for tep and the package, has the common passwords, the rules-text vocabulary, a configuration\'s and tep\'s messages, all loaded: never the web app\'s', () => {
+    expect(offered(bundled())).toEqual(['commonPasswords', 'ruleText', 'messages.config', 'messages.cli']);
+    expect(loaded(bundled())).toEqual(offered(bundled()));
+  });
+
+  it('for the web app, offers every domain, its own messages loaded with the base and the rest loaded when a page needs them', () => {
+    expect(offered(webCatalog())).toEqual(DOMAIN_NAMES);
+    expect(loaded(webCatalog())).toEqual(['messages.web']);
+    expect(webCatalog()).toBe(webCatalog());
+  });
+
+  it('for the tests, has every domain loaded', () => {
+    expect(loaded(complete())).toEqual(DOMAIN_NAMES);
+    expect(Object.keys(COMPLETE_DOMAINS).sort()).toEqual([...DOMAIN_NAMES].sort());
   });
 });
 
@@ -92,7 +113,7 @@ describe('a catalogue that fails its check', () => {
   });
 
   it('names a file that is missing, and a file it does not know', () => {
-    expect(failure({ ...BUNDLED_PARTS, shared: { folder: 'shared', files: {} } }).problems).toEqual([
+    expect(failure({ ...BASE_PARTS, shared: { folder: 'shared', files: {} } }).problems).toEqual([
       { file: 'shared/limits.json', path: '', message: 'the file is missing' },
       { file: 'shared/presets.json', path: '', message: 'the file is missing' },
       { file: 'shared/scoring.json', path: '', message: 'the file is missing' },
@@ -102,10 +123,18 @@ describe('a catalogue that fails its check', () => {
   });
 
   it('names a file by its name on disk: commonPasswords is common-passwords.json', () => {
-    const { commonPasswords: _, ...files } = BUNDLED_PARTS.language.files;
-    expect(failure({ ...BUNDLED_PARTS, language: { ...BUNDLED_PARTS.language, files } }).problems).toEqual([
-      { file: 'languages/en/common-passwords.json', path: '', message: 'the file is missing' },
+    expect(domainFailure('commonPasswords', undefined).problems).toEqual([{ file: 'languages/en/common-passwords.json', path: '', message: 'the file is missing' }]);
+    expect(domainFailure('messages.scoringPage', undefined).problems).toEqual([{ file: 'languages/en/messages/scoring-page.json', path: '', message: 'the file is missing' }]);
+  });
+
+  it('names a domain given as a file of the base, and a domain it does not know', () => {
+    expect(failure(withFile('language', 'commonPasswords', commonPasswords)).problems).toEqual([
+      { file: 'languages/en/common-passwords.json', path: '', message: 'a domain, not a file of the base: give it with the domains' },
     ]);
+    expect(failure(withFile('language', 'messages', { core: {}, web: {} })).problems).toEqual([
+      { file: 'languages/en/messages/web.json', path: '', message: 'a domain, not a file of the base: give it with the domains' },
+    ]);
+    expect(failure(BASE_PARTS, { ...BUNDLED_DOMAINS, recipes: {} } as CatalogDomains).problems[0]).toMatchObject({ file: '(recipes)', message: expect.stringMatching(/^a domain the catalogue does not know: the domains are commonPasswords, ruleText, /) });
   });
 
   it('names a language whose files disagree with its alphabet, or with themselves', () => {
@@ -128,7 +157,7 @@ describe('a catalogue that fails its check', () => {
   });
 
   it('names a common password listed twice', () => {
-    const e = failure(withFile('language', 'commonPasswords', { ...commonPasswords, passwords: ['password', '123456', 'password'] }));
+    const e = domainFailure('commonPasswords', { ...commonPasswords, passwords: ['password', '123456', 'password'] });
     expect(e.problems).toEqual([{ file: 'languages/en/common-passwords.json', path: 'passwords[2]', message: '"password" is on the list twice' }]);
   });
 
@@ -322,15 +351,13 @@ describe('a catalogue that fails its check', () => {
   });
 
   it('names a rules-text pattern that does not compile, or names a piece that is not there or names itself', () => {
-    const e = failure(
-      withFile('language', 'ruleText', {
+    const e = domainFailure('ruleText', {
         ...ruleText,
         pieces: { ...ruleText.pieces, loop: '(?:a|{again})', again: '{loop}' },
         kinds: { ...ruleText.kinds, symbol: '\\b(?:symbols?' },
         edge: '\\b{edgeWords}\\b',
         noise: ['[base'],
-      }),
-    );
+    });
     expect(e.problems.map((p) => `${p.path}: ${p.message}`)).toEqual([
       'pieces.loop: the piece {loop} names itself (loop -> again -> loop)',
       'pieces.again: the piece {again} names itself (again -> loop -> again)',
@@ -343,15 +370,13 @@ describe('a catalogue that fails its check', () => {
 
   it('names a rules-text pattern that captures other groups than the reader takes, and orders of kinds that leave one out or name one twice', () => {
     const [first, ...rest] = ruleText.lengths.patterns;
-    const e = failure(
-      withFile('language', 'ruleText', {
+    const e = domainFailure('ruleText', {
         ...ruleText,
         lengths: { ...ruleText.lengths, patterns: [{ ...first, reads: 'range' }, ...rest] },
         cues: { ...ruleText.cues, required: [...ruleText.cues.required, '(obligatory)'] },
         countTail: '\\b(an?|\\d{1,3})\\b',
         saidOrder: ['letter', 'upper', 'lower', 'digit', 'digit'],
-      }),
-    );
+    });
     expect(e.problems.map((p) => `${p.path}: ${p.message}`)).toEqual([
       'lengths.patterns[0].pattern: the pattern captures 1 group; the reader takes 2 from it',
       `cues.required[${ruleText.cues.required.length}]: the pattern captures 1 group; the reader takes 0 from it`,
@@ -363,17 +388,17 @@ describe('a catalogue that fails its check', () => {
 
   it('names rules-text vocabulary the schema does not know: a length reading, a kind of mention, a key', () => {
     const [first, ...rest] = ruleText.lengths.patterns;
-    const e = failure(withFile('language', 'ruleText', { ...ruleText, lengths: { ...ruleText.lengths, patterns: [{ ...first, reads: 'twice' }, ...rest] }, kinds: { ...ruleText.kinds, emoji: 'emoji' }, flags: 'g' }));
+    const e = domainFailure('ruleText', { ...ruleText, lengths: { ...ruleText.lengths, patterns: [{ ...first, reads: 'twice' }, ...rest] }, kinds: { ...ruleText.kinds, emoji: 'emoji' }, flags: 'g' });
     expect(e.problems.map((p) => [p.file, p.path])).toEqual([
       ['languages/en/rule-text.json', 'lengths.patterns[0].reads'],
       ['languages/en/rule-text.json', 'kinds'],
       ['languages/en/rule-text.json', ''],
     ]);
-    expect(failure(withFile('language', 'ruleText', { ...ruleText, listJoiners: ['Or '] })).problems[0]).toMatchObject({ path: 'listJoiners[0]' });
+    expect(domainFailure('ruleText', { ...ruleText, listJoiners: ['Or '] }).problems[0]).toMatchObject({ path: 'listJoiners[0]' });
   });
 
   it('names a message that is not written in the message format, a message file it does not know, and a missing one', () => {
-    const messages = BUNDLED_PARTS.language.files.messages as { core: Record<string, string> };
+    const messages = BASE_PARTS.language.files.messages as { core: Record<string, string> };
     const e = failure(withFile('language', 'messages', { ...messages, core: { ...messages.core, 'test.open': 'Hello {name', 'test.tag': '<em>x' }, recipes: {} }));
     expect(e.problems).toEqual([
       { file: 'languages/en/messages/recipes.json', path: '', message: 'a message file the catalogue does not know' },
@@ -385,12 +410,21 @@ describe('a catalogue that fails its check', () => {
       { file: 'languages/en/messages/core.json', path: 'test.open', message: 'expected , or } after {name (at character 12)' },
       { file: 'languages/en/messages/core.json', path: 'test.tag', message: '<em> is not closed (at character 1)' },
     ]);
-    expect(failure(withFile('language', 'messages', { ...messages, cli: undefined })).problems).toEqual([{ file: 'languages/en/messages/cli.json', path: '', message: 'the file is missing' }]);
-    expect(failure(withFile('language', 'messages', {})).problems.map((p) => p.file)).toEqual(['core', 'config', 'cli'].map((f) => `languages/en/messages/${f}.json`));
+    expect(domainFailure('messages.cli', undefined).problems).toEqual([{ file: 'languages/en/messages/cli.json', path: '', message: 'the file is missing' }]);
+    expect(failure(withFile('language', 'messages', {})).problems.map((p) => p.file)).toEqual(['languages/en/messages/core.json']);
+  });
+
+  it('checks a domain\'s messages as it checks the base\'s', () => {
+    expect(domainFailure('messages.cli', { ...cliMessages, 'test.open': 'Hello {name' }).problems).toEqual([
+      { file: 'languages/en/messages/cli.json', path: 'test.open', message: 'expected , or } after {name (at character 12)' },
+    ]);
+    expect(failure(BASE_PARTS, { ...COMPLETE_DOMAINS, 'messages.web': { 'Bad key': 'x' } }).problems).toEqual([
+      { file: 'languages/en/messages/web.json', path: 'Bad key', message: 'a message key: words joined by dots, such as validation.tooLong' },
+    ]);
   });
 
   it('names a message id the data names that is not a message, or a message that takes values the code does not fill in', () => {
-    const messages = BUNDLED_PARTS.language.files.messages as { core: Record<string, string> };
+    const messages = BASE_PARTS.language.files.messages as { core: Record<string, string> };
     const { 'slot.and': _, ...core } = messages.core;
     const parts = withFile('language', 'messages', { ...messages, core: { ...core, 'level.easy': 'Easy for {who}' } });
     const e = failure({
@@ -409,10 +443,15 @@ describe('a catalogue that fails its check', () => {
       { file: 'shared/scoring.json', path: 'levels[1]', message: '"core.level.easy" takes {who}, which the code does not fill in here' },
       { file: 'languages/en/grammar.json', path: 'slotLabels.and', message: '"core.slot.and" is not a message of languages/en' },
     ]);
+    // The data is the base's, so it names the base's messages only: a page that has not loaded a domain still shows it.
+    const e3 = failure(withFile('shared', 'presets', { ...presets, typingModes: presets.typingModes.map((m, i) => (i ? m : { ...m, label: 'web.page.main' })) }));
+    expect(e3.problems).toEqual([
+      { file: 'shared/presets.json', path: 'typingModes[0].label', message: '"web.page.main" is not a message of languages/en/messages/core.json: the data names only the base\'s messages, which every front end loads first' },
+    ]);
   });
 
   it('names a part that is missing', () => {
-    const { language: _, ...rest } = BUNDLED_PARTS;
+    const { language: _, ...rest } = BASE_PARTS;
     expect(failure(rest as CatalogParts).problems).toEqual([{ file: '(language)', path: '', message: 'the part is missing: a catalogue has a shared part, a layout and a language' }]);
   });
 });

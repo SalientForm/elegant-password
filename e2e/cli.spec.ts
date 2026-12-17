@@ -2811,14 +2811,16 @@ test.describe('tep uninstall, and the link pnpm link:cli makes', () => {
 // ------------------------------------------------------------ the library
 
 /** Every value the package's entry exports, and every type its declarations export. */
-const EXPORTED_VALUES = ['APP_MODES', 'CONFIG_VERSION', 'CatalogError', 'DEFAULT_CONFIG', 'FIELDS', 'SITE_PRESETS', 'STRENGTH_PRESETS', 'TYPING_MODES', 'configFromYaml', 'configToYaml', 'generate', 'loadCatalog', 'readRulesText', 'resolveConfig', 'scorePassword', 'useCatalog'];
+const EXPORTED_VALUES = ['APP_MODES', 'CONFIG_VERSION', 'CatalogError', 'DEFAULT_CONFIG', 'FIELDS', 'SITE_PRESETS', 'STRENGTH_PRESETS', 'TYPING_MODES', 'configFromYaml', 'configToYaml', 'generate', 'loadCatalog', 'loadDomains', 'readRulesText', 'resolveConfig', 'scorePassword', 'useCatalog'];
 const EXPORTED_TYPES = [
   'Band',
   'Catalog',
+  'CatalogDomains',
   'CatalogParts',
   'CatalogProblem',
   'Config',
   'ConfigValue',
+  'DomainName',
   'DrawnSentence',
   'Field',
   'GenerateRequest',

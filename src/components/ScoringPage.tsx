@@ -7,7 +7,7 @@ import { memorabilityWeights, bands } from '../lib/score';
 import { attackScenarios, crackEstimates, formatDuration, largeNumber, numberWord, strengthWords, ZXCVBN_LABELS, zxcvbnLevels, zxcvbnWord } from '../lib/readings';
 import { builtInMappings } from '../lib/swaps';
 import { ZXCVBN_GUESSES_PER_SECOND, ZXCVBN_URL, ZXCVBN_VERSION } from '../lib/zxcvbnReading';
-import { catalog } from '../lib/catalog';
+import { catalog, domain } from '../lib/catalog';
 import { commonPasswordCount } from '../lib/common';
 import {
   strengthFigures,
@@ -103,7 +103,8 @@ const levelTotals = () =>
 
 /** The Scoring page: how difficulty and strength are scored, in one place. Its prose is scoring-page.json's (scoringPage.*); its tables' shape is here. */
 export function ScoringPage() {
-  const { language, commonPasswords } = catalog().language;
+  const { language } = catalog().language;
+  const commonPasswords = domain('commonPasswords');
   const { classSizes } = catalog().layout.typing;
   const figures = strengthFigures();
   const weights = memorabilityWeights();

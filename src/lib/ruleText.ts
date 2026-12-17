@@ -32,7 +32,7 @@
 
 import { MENTION_KINDS, type CHOICE_KINDS, type COUNT_KINDS, type CUE_POLARITIES, type LANGUAGE_HOOKS, type LENGTH_READINGS } from '../catalog/schema';
 import { expandPattern, joined, type Alternatives } from '../catalog/patterns';
-import { catalog, derived, limits } from './catalog';
+import { catalog, derived, domain, limits } from './catalog';
 import type { Requirements } from './generate';
 import { settleRules, type RuleFields, type RuleKey } from './sitePresets';
 import { plain } from './messages';
@@ -139,12 +139,14 @@ const CLOSERS: Record<string, string> = { '(': ')', '[': ']', '{': '}', '"': '"'
 type Vocabulary = ReturnType<typeof vocabulary>;
 
 /**
- * The installed language's vocabulary (rule-text.json, with language.json's
+ * The installed language's vocabulary (rule-text.json, the domain ruleText, with language.json's
  * rule number words), compiled once for each catalogue. Each pattern takes
  * the flags its matching needs: `g` where every match is read or replaced.
  */
 const vocabulary = () =>
-  derived('ruleText.vocabulary', ({ language: { language: l, ruleText: v } }) => {
+  derived('ruleText.vocabulary', (c) => {
+    const l = c.language.language;
+    const v = domain('ruleText', c);
     const re = (pattern: Alternatives, flags = '') => new RegExp(expandPattern(pattern, v.pieces), flags);
     const joiners = v.listJoiners.map(literal).join('|');
     return {
