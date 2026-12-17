@@ -3350,8 +3350,8 @@ test.describe('the library', () => {
         "  letters: thrown(() => scorePassword('a'.repeat(100_000), '')),",
         "  mixed: thrown(() => scorePassword('ab1!'.repeat(25_000), '')),",
         "  hint: thrown(() => scorePassword('Correct Horse', 'x'.repeat(52_000))),",
-        "  over: [thrown(() => scorePassword('a'.repeat(129), '')), thrown(() => scorePassword('a', 'x'.repeat(513)))],",
-        "  within: scorePassword('a'.repeat(128), 'x'.repeat(512)).strength.label,",
+        "  over: [thrown(() => scorePassword('a'.repeat(129), '')), thrown(() => scorePassword('a', 'x'.repeat(769)))],",
+        "  within: scorePassword('a'.repeat(128), 'x'.repeat(768)).strength.label,",
         "  zxcvbn: [await rejected(zxcvbnReading('a'.repeat(2_000))), await rejected(zxcvbnReading('ab1!'.repeat(25_000))), await rejected(zxcvbnReading('a'.repeat(129)))],",
         "  zxcvbnWithin: (await zxcvbnReading('a'.repeat(128))).label,",
         "  typingMode: thrown(() => scorePassword('a', '', long))?.slice(0, 14),",
@@ -3368,8 +3368,9 @@ test.describe('the library', () => {
     expect(JSON.parse(r.stdout)).toEqual({
       letters: 'RangeError: The password is 100000 characters; 128 is the most this tool scores.',
       mixed: 'RangeError: The password is 100000 characters; 128 is the most this tool scores.',
-      hint: 'RangeError: The hint is 52000 characters; 512 is the most this tool takes.',
-      over: ['RangeError: The password is 129 characters; 128 is the most this tool scores.', 'RangeError: The hint is 513 characters; 512 is the most this tool takes.'],
+      // A hint up to the longest generate returns: the 512 of a sentence and what fitting adds.
+      hint: 'RangeError: The hint is 52000 characters; 768 is the most this tool takes.',
+      over: ['RangeError: The password is 129 characters; 128 is the most this tool scores.', 'RangeError: The hint is 769 characters; 768 is the most this tool takes.'],
       within: 'Strength',
       zxcvbn: [
         'RangeError: The password is 2000 characters; 128 is the most this tool scores.',

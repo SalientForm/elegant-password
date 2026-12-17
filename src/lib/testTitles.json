@@ -1477,7 +1477,7 @@
       },
       {
         "kind": "test",
-        "title": "a sentence that fits one way makes one card and a warning, each check says how it is met, and a capital before a digit is a Shift press given no reason"
+        "title": "a sentence that fits one way makes one card and a warning, each check says how it is met, and a capital before a digit is the opening capital"
       },
       {
         "kind": "test",

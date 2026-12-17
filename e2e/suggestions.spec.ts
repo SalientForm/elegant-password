@@ -585,10 +585,9 @@ test.describe('a suggestion card', () => {
     }
   });
 
-  // The first "Fast to type" line for "b2b" is as the app reads today, and it looks wrong: the one capital is on a word
-  // whose second character is a digit, which the line has no words for, so its brackets are empty. A fix changes this
-  // test on purpose. (A random swap of a capitalised word's second letter gives the same line now and then.)
-  test('a sentence that fits one way makes one card and a warning, each check says how it is met, and a capital before a digit is a Shift press given no reason', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
+  // The one capital of "b2b" is on a word whose second character is a digit: once the line had no words for it and its
+  // brackets were empty, "1 Shift press ()" (item 12).
+  test('a sentence that fits one way makes one card and a warning, each check says how it is met, and a capital before a digit is the opening capital', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
     await settledPasswords(page);
     await page.getByRole('group', { name: 'Minimum swaps' }).getByRole('button', { name: 'None', exact: true }).click();
     await page.getByRole('textbox', { name: 'Symbols', exact: true }).fill(';');
@@ -614,7 +613,7 @@ test.describe('a suggestion card', () => {
       return fast.nth(0);
     };
     await expect(await shiftLine('bob sales grow fast', 'Bob;sales;grow;fast')).toHaveText('1 Shift press (the opening capital). Case never alternates.');
-    await expect(await shiftLine('b2b sales grow fast', 'B2b;sales;grow;fast')).toHaveText('1 Shift press (). Case never alternates.');
+    await expect(await shiftLine('b2b sales grow fast', 'B2b;sales;grow;fast')).toHaveText('1 Shift press (the opening capital). Case never alternates.');
   });
 
   test('the difficulty table in "Why?" adds up to the score on the badge, and its size is the length of the password', { tag: '@feature:scoring' }, async ({ page }) => {
