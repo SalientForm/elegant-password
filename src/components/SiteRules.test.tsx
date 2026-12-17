@@ -68,6 +68,18 @@ describe('SiteRules', () => {
     expect(status().textContent).toBe('Understood: 9-21 characters.');
   });
 
+  it('says what "Fill in" did once it is pressed, not that an earlier paste was refused', () => {
+    render(<Harness />);
+    fireEvent.change(box(), { target: { value: 'Must be 9-21 characters. ' } });
+    box().setSelectionRange(box().value.length, box().value.length);
+    expect(paste('x'.repeat(MAX_RULES_TEXT_LENGTH))).toBe(false);
+    expect(status().textContent).toMatch(/^Not pasted\. /);
+    fireEvent.click(screen.getByRole('button', { name: 'Fill in' })); // the text is as it was before the paste
+    expect(req()).toMatchObject({ minLength: 9, maxLength: 21 });
+    expect(status().textContent).toBe('Filled in: 9-21 characters.');
+    expect(status().className).toBe('hint');
+  });
+
   it('counts only what a paste leaves: replacing a selection with text that fits is taken', () => {
     render(<Harness />);
     fireEvent.change(box(), { target: { value: 'something long to replace' } });

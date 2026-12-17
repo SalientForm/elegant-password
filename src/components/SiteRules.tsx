@@ -64,6 +64,7 @@ export const SiteRules = memo(function SiteRules({ value, onChange }: Props) {
   const note = presetNote && JSON.stringify(presetNote.made) === JSON.stringify(value) ? presetNote.message : null;
 
   const fill = (source: string) => {
+    setRefused(null); // what is said from here on is about this fill, not about a paste refused before it
     const parsed = read(source);
     const notKept = parsed.unsupported;
     if (!parsed.understood.length) {
