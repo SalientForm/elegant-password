@@ -57,6 +57,15 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   - Fitting is exact: each compression step is finished into a real password, and the least-compressed one that fits
     and keeps every rule is kept.
   - No step takes the letters the uppercase rule needs, so "ducks" with 5 capitals is `DUCKS`, not a refusal.
+  - The compression steps from a state depend on the state alone, so the ladders of one batch share every state they
+    have in common (one more word kept whole joins the ladder before it within a few steps).
+  - A batch's fitting is bounded by work, counted and never timed (`FIT_BUDGET` in `fromSentence.ts`: 4,000,000
+    units; a compression step costs two per token of its state, a rung walked one, a state finished 64 and three
+    per character and 24 per token; about a second on a desktop). An ordinary batch spends a hundredth of it. A
+    long sentence under rules no state of it meets (fifty words into 16 characters that must hold a lowercase letter
+    its initials leave no room for) reaches it: the attempt in hand then goes straight to the last step of backing
+    off, every word whole, and no other attempt is made, so the batch ends with the passwords it has or with that
+    attempt's problem. Before, that batch took a minute.
   - Property tests prove any sentence reduces to 12 characters that pass every rule (`src/lib/reduceTo12.test.ts`).
 - **Made-up nouns.** One or two key rolls joined (`ertdfg`), all lowercase or ALL CAPS, about 14 bits each, counted
   exactly. Only the tool puts one in: a word you type is yours, even one spelled like a key roll ("were").
@@ -147,6 +156,11 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   switchable, plus your own.
   - Mapping choices are saved in localStorage.
   - Twist strength is counted exactly from the number of distinct ways the twists could land.
+  - One word's swapped spellings are written out only within a fixed budget (`SPELLING_BUDGET` in `twists.ts`:
+    spellings × the word's letters, 524,288 characters). A word past it takes fewer swaps: three on any word up to
+    some 20 letters, two to some 40, one beyond. The draw and the count leave out the same placements, so the count
+    stays exact for what can be drawn and is never above what no limit would give, and any password of 128
+    characters or sentence of 512 is scored and fitted in bounded time and memory.
   - A swap whose letters are in no word of the sentence in the box, generated or your own, is greyed out, as it cannot
     apply.
 - **Deliberate swaps for typing ease** (on by default). Instead of being filtered out, a word with a same-finger jump
@@ -252,7 +266,8 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 - `common.ts`, `commonPasswords.ts`: a password's rank among the most common passwords, and the list
 - `engine.ts`: generation as one pure function of plain inputs: draw when there is no sentence, then fit
 - `fitFixes.ts`: when no password can be made, the single changes that would make some, each tried twice with the
-  engine
+  engine on draws seeded by what is tried, within a fixed number of tries and one batch's fitting work between them,
+  so the same inputs get the same fixes
 - `pipeline.ts`: settings to engine inputs, and suggestions as shown (rescored for the typing mode, put in one of the
   sort orders); how long one piece of work may take before it is a failure (2 s), for both front ends
 - `readings.ts`: a password's four scores and how they read (badge label, figure, band, sentence), and how long an

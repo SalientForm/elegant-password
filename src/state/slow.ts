@@ -3,7 +3,7 @@
 // over SLOW_MS is a failure (the user's line, 2026-10-21): it is reported
 // here, and SlowNotice shows it as a floating error until it is dismissed.
 // The clock lives in the web app; the line itself is the core's
-// (src/lib/budget.ts), shared with the CLI.
+// (src/lib/pipeline.ts), shared with the CLI.
 
 import { SLOW_MS } from '../lib/pipeline';
 

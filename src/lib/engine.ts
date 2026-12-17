@@ -9,9 +9,11 @@ import {
   fittedShortfallWarning,
   keptDraw,
   MAX_SENTENCE_DRAWS,
+  MAX_TARGET_DRAWS,
   NEAREST_WARNING,
   RequirementsError,
   shortfallWarning,
+  type FitWork,
   type GenerateOptions,
   type GenerateResult,
   type GeneratedSentence,
@@ -19,7 +21,7 @@ import {
   type Requirements,
   type Suggestion,
 } from './generate';
-import { cryptoRandom } from './random';
+import { cryptoRandom, type RandomSource } from './random';
 import { mappingKey, type Mapping } from './twists';
 
 export interface DrawnSentenceOptions extends GenerateOptions {
@@ -50,9 +52,13 @@ export function generate(req: Requirements, options: DrawnSentenceOptions = {}):
     const draw = kept ? keptDraw(kept, req) : drawSentence(req, rng);
     try {
       const fitted = fitDrawn(draw.sentence, req, sentenceOptions, options);
+      const planShort = draw.plan && !draw.plan.meetsTarget && !draw.nearest;
+      const fittedShort = planShort ? [] : fittedShortfall(fitted.suggestions, req, draw.nearest ? 'nearest' : 'fitting');
+      // The plan reached the target and fitting took every card below it: another sentence, a few times at most.
+      if (!kept && !planShort && !draw.nearest && fittedShort.length && i < MAX_TARGET_DRAWS) continue;
       const warnings = [
         ...(draw.nearest ? [NEAREST_WARNING] : []),
-        ...(draw.plan && !draw.plan.meetsTarget && !draw.nearest ? [shortfallWarning(draw.plan.bits, req)] : fittedShortfall(fitted.suggestions, req, draw.nearest ? 'nearest' : 'fitting')),
+        ...(planShort ? [shortfallWarning(draw.plan!.bits, req)] : fittedShort),
         ...fitted.warnings,
       ];
       return { ...(draw.plan ? { plan: draw.plan } : {}), separators: fitted.separators, suggestions: fitted.suggestions, warnings, sentence: draw.sentence, words: fitted.words };
@@ -102,16 +108,22 @@ export type Outcome =
       unexpected?: boolean;
     };
 
-/** Run the generator for these inputs. Never throws: problems come back as an outcome. */
-export function runInputs(inputs: GenerateInputs): Outcome {
+/**
+ * Run the generator for these inputs. Never throws: problems come back as
+ * an outcome. Passwords are drawn from cryptoRandom; `rng` is for a run
+ * that only asks whether these inputs make passwords and must answer the
+ * same each time (fitFixes), never for a password that is shown, and
+ * `work` is that caller's allowance of fitting work for all its runs.
+ */
+export function runInputs(inputs: GenerateInputs, rng?: RandomSource, work?: FitWork): Outcome {
   try {
     const { req, sentenceOptions, mappings, sentence } = inputs;
     if (typeof sentence === 'string') {
-      const r = fromSentence(sentence, req, sentenceOptions, { mappings });
+      const r = fromSentence(sentence, req, sentenceOptions, { mappings, rng, work });
       // The same target warning as a drawn sentence's.
       return { ok: true, source: 'own', separators: r.separators, suggestions: r.suggestions, warnings: [...fittedShortfall(r.suggestions, req, 'own'), ...r.warnings], typedWords: r.words };
     }
-    const r = generate(req, { mappings, sentence: sentence ?? undefined, sentenceOptions });
+    const r = generate(req, { mappings, sentence: sentence ?? undefined, sentenceOptions, rng, work });
     return { ok: true, source: 'drawn', separators: r.separators, suggestions: r.suggestions, warnings: r.warnings, ...(r.plan ? { plan: r.plan } : {}), generated: r.sentence, typedWords: r.words };
   } catch (e) {
     if (e instanceof RequirementsError) return { ok: false, error: e.message };

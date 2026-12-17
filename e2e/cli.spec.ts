@@ -3333,22 +3333,27 @@ test.describe('the library', () => {
 
   test('text longer than the fields of the web app hold is refused at once, each function its own way: nothing hangs or runs out of memory', { tag: '@feature:library' }, () => {
     // In a process of its own, with little memory and a time limit: a password of 100,000 letters once ran out of memory,
-    // and 100,000 characters of a password or 52,000 of a hint overflowed the stack.
+    // and 100,000 characters of a password or 52,000 of a hint overflowed the stack. zxcvbn's reading had no limit at
+    // all: 2,000 letters took 37 s.
     const file = path.join(APP, 'limits.mjs');
     fs.writeFileSync(
       file,
       text(
         "import { configFromYaml, generate, readRulesText, resolveConfig, scorePassword } from '@salientform/elegant-passwords';",
+        "import { zxcvbnReading } from '@salientform/elegant-passwords/zxcvbn';",
         'const { settings } = resolveConfig({ version: 2 });',
         'const thrown = (call) => { try { call(); return null; } catch (e) { return `${e.name}: ${e.message}`; } };',
+        'const rejected = (promise) => promise.then(() => null, (e) => `${e.name}: ${e.message}`);',
         "const long = 'x'.repeat(1_000_000);",
         'const started = performance.now();',
         'const out = {',
         "  letters: thrown(() => scorePassword('a'.repeat(100_000), '')),",
         "  mixed: thrown(() => scorePassword('ab1!'.repeat(25_000), '')),",
         "  hint: thrown(() => scorePassword('Correct Horse', 'x'.repeat(52_000))),",
-        "  over: [thrown(() => scorePassword('a'.repeat(129), '')), thrown(() => scorePassword('a', 'x'.repeat(513)))],",
-        "  within: scorePassword('a'.repeat(128), 'x'.repeat(512)).strength.label,",
+        "  over: [thrown(() => scorePassword('a'.repeat(129), '')), thrown(() => scorePassword('a', 'x'.repeat(769)))],",
+        "  within: scorePassword('a'.repeat(128), 'x'.repeat(768)).strength.label,",
+        "  zxcvbn: [await rejected(zxcvbnReading('a'.repeat(2_000))), await rejected(zxcvbnReading('ab1!'.repeat(25_000))), await rejected(zxcvbnReading('a'.repeat(129)))],",
+        "  zxcvbnWithin: (await zxcvbnReading('a'.repeat(128))).label,",
         "  typingMode: thrown(() => scorePassword('a', '', long))?.slice(0, 14),",
         "  sentence: generate(settings, { sentence: 'word '.repeat(200_000) }),",
         "  rules: readRulesText('8-20 characters. '.repeat(200_000)),",
@@ -3363,9 +3368,16 @@ test.describe('the library', () => {
     expect(JSON.parse(r.stdout)).toEqual({
       letters: 'RangeError: The password is 100000 characters; 128 is the most this tool scores.',
       mixed: 'RangeError: The password is 100000 characters; 128 is the most this tool scores.',
-      hint: 'RangeError: The hint is 52000 characters; 512 is the most this tool takes.',
-      over: ['RangeError: The password is 129 characters; 128 is the most this tool scores.', 'RangeError: The hint is 513 characters; 512 is the most this tool takes.'],
+      // A hint up to the longest generate returns: the 512 of a sentence and what fitting adds.
+      hint: 'RangeError: The hint is 52000 characters; 768 is the most this tool takes.',
+      over: ['RangeError: The password is 129 characters; 128 is the most this tool scores.', 'RangeError: The hint is 769 characters; 768 is the most this tool takes.'],
       within: 'Strength',
+      zxcvbn: [
+        'RangeError: The password is 2000 characters; 128 is the most this tool scores.',
+        'RangeError: The password is 100000 characters; 128 is the most this tool scores.',
+        'RangeError: The password is 129 characters; 128 is the most this tool scores.',
+      ],
+      zxcvbnWithin: 'very weak',
       typingMode: 'RangeError: "x',
       sentence: { ok: false, problem: { keys: [], message: 'The sentence is 1000000 characters; 512 is the most this tool takes. Use a shorter sentence.' } },
       rules: { rules: {}, understood: [], unsupported: ['The rules text is 3400000 characters; 2000 is the most this tool reads. Copy just the password rules.'] },

@@ -585,10 +585,9 @@ test.describe('a suggestion card', () => {
     }
   });
 
-  // The first "Fast to type" line for "b2b" is as the app reads today, and it looks wrong: the one capital is on a word
-  // whose second character is a digit, which the line has no words for, so its brackets are empty. A fix changes this
-  // test on purpose. (A random swap of a capitalised word's second letter gives the same line now and then.)
-  test('a sentence that fits one way makes one card and a warning, each check says how it is met, and a capital before a digit is a Shift press given no reason', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
+  // The one capital of "b2b" is on a word whose second character is a digit: once the line had no words for it and its
+  // brackets were empty, "1 Shift press ()" (item 12).
+  test('a sentence that fits one way makes one card and a warning, each check says how it is met, and a capital before a digit is the opening capital', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
     await settledPasswords(page);
     await page.getByRole('group', { name: 'Minimum swaps' }).getByRole('button', { name: 'None', exact: true }).click();
     await page.getByRole('textbox', { name: 'Symbols', exact: true }).fill(';');
@@ -614,7 +613,7 @@ test.describe('a suggestion card', () => {
       return fast.nth(0);
     };
     await expect(await shiftLine('bob sales grow fast', 'Bob;sales;grow;fast')).toHaveText('1 Shift press (the opening capital). Case never alternates.');
-    await expect(await shiftLine('b2b sales grow fast', 'B2b;sales;grow;fast')).toHaveText('1 Shift press (). Case never alternates.');
+    await expect(await shiftLine('b2b sales grow fast', 'B2b;sales;grow;fast')).toHaveText('1 Shift press (the opening capital). Case never alternates.');
   });
 
   test('the difficulty table in "Why?" adds up to the score on the badge, and its size is the length of the password', { tag: '@feature:scoring' }, async ({ page }) => {
@@ -896,15 +895,18 @@ test.describe('a suggestion card', () => {
     expect(Math.min(...cramped)).toBeLessThan(2);
   });
 
-  // As the app behaves today, and it looks wrong: the breakdown is read from the password and its hint alone, and it takes
-  // a "$" separator after a shortened word for that word's "s" swapped. The card, which knows what was swapped, lists
-  // nothing; the score still loses the five points. A fix changes this test on purpose.
-  test('a "$" separator after a shortened word is read by the memorability breakdown as a swapped "s", costing five points, though the card lists no random swap', { tag: '@feature:scoring' }, async ({ page }) => {
+  // The breakdown is read from the password and its hint alone. "$" is an "s" swapped, but between the initials it is the
+  // separator: once "S$" was read as "sweets" shortened to "ss" with a swap, costing five points the card never charged (item 7).
+  test('a "$" separator after a shortened word is read as the separator, not a swapped "s": the breakdown and memorability are as with ";"', { tag: '@feature:scoring' }, async ({ page }) => {
     await settledPasswords(page);
     const symbols = page.getByRole('textbox', { name: 'Symbols', exact: true });
     const breakdown = (i: number) => cards(page).nth(i).locator('.why > section').nth(3).locator('ul li');
     const swapLines = (i: number) => cards(page).nth(i).locator('.twist-list:not(.eased-list) li:has(small)');
-    const memorability = async () => (await figures(page)).map((f) => f.memorability);
+    // A password's shape, whatever its digit and separator: the memorability of one shape is the same with either separator.
+    const byShape = async (passwords: string[]) => {
+      const memorability = (await figures(page)).map((f) => f.memorability);
+      return new Map(passwords.map((p, i) => [p.replace(/\d/, '#').replace(/[$;]/g, '|'), memorability[i]]));
+    };
 
     // One allowed symbol, so it is Auto's separator in every password; eight characters leave the sentence as initials.
     await symbols.fill('$');
@@ -916,14 +918,13 @@ test.describe('a suggestion card', () => {
       expect(password).toMatch(/^(\d\$E\$S\$S|E\$S\$S\$\d)$/);
       await openWhy(page, i);
       await expect(swapLines(i)).toHaveCount(0);
-      // The digit for the rule goes in front or at the end, and the "$" beside the next initial is read into it.
-      await expect(breakdown(i).nth(0)).toContainText(password.startsWith('E') ? '“eats” became “E” (1 of 4 letters), “sweets” became “S$” (2 of 6 letters)' : '“eats” became “E$” (2 of 4 letters), “sweets” became “S” (1 of 6 letters)');
-      await expect(breakdown(i).nth(2)).toHaveText('1 word has random swaps: −5 points.');
+      await expect(breakdown(i).nth(0)).toContainText('“eats” became “E” (1 of 4 letters), “sweets” became “S” (1 of 6 letters)');
+      await expect(breakdown(i).nth(2)).toHaveText('No random swaps, so no penalty.');
     }
     expect((await storedSession(page)).outcome!.suggestions.map((s) => s.twists.length)).toEqual([0, 0, 0, 0, 0]);
-    const withDollar = await memorability();
+    const withDollar = await byShape(dollars);
 
-    // The same passwords with another separator: no swap is read, and each scores higher.
+    // The same passwords with another separator: the same reading, and the same memorability.
     await symbols.fill(';');
     const semicolons = await submit(page);
     for (const [i, password] of semicolons.entries()) {
@@ -933,7 +934,7 @@ test.describe('a suggestion card', () => {
       await expect(breakdown(i).nth(0)).toContainText('“eats” became “E” (1 of 4 letters), “sweets” became “S” (1 of 6 letters)');
       await expect(breakdown(i).nth(2)).toHaveText('No random swaps, so no penalty.');
     }
-    expect(Math.min(...(await memorability()))).toBeGreaterThan(Math.max(...withDollar));
+    for (const [shape, memorability] of await byShape(semicolons)) if (withDollar.has(shape)) expect(memorability, shape).toBe(withDollar.get(shape));
   });
 
   test('with random swaps off, "Why?" lists only the deliberate swaps, each with what it removes, and memorability takes no penalty', { tag: '@feature:swaps' }, async ({ page }) => {
@@ -1081,7 +1082,7 @@ test.describe('the order and Refresh', () => {
   });
 });
 
-/** A time as the bits panel writes it (src/lib/checks.ts): "instantly", "44 seconds", "5.1 days", "111,103 years", "12 million years". */
+/** A time as the bits panel writes it (src/lib/readings.ts): "instantly", "44 seconds", "5.1 days", "111,103 years", "12 million years". */
 function duration(seconds: number): string {
   if (seconds < 1) return 'instantly';
   const units: [string, number][] = [['year', 365.25 * 24 * 3600], ['day', 24 * 3600], ['hour', 3600], ['minute', 60], ['second', 1]];
@@ -1251,6 +1252,25 @@ test.describe('rules that leave nothing to make', () => {
     for (const password of await submit(page)) expect(password.length, password).toBeLessThanOrEqual(6);
     await expect(failure(page)).toHaveCount(0);
     await everyCheckMet(page);
+  });
+
+  test('the changes offered for one sentence under one set of rules are the same every time they are worked out', { tag: '@feature:site-rules' }, async ({ page }) => {
+    // Item 20. "Turn glue on" makes passwords from this sentence only now and then, and each change was tried twice
+    // at random: it was offered in 10 runs of 12. Each try now draws the same way for the same inputs.
+    const OFFERED = ['Set the separator to none.', 'Turn glue on.', 'Raise the maximum length to 5.', 'Require no digits.'];
+    await settledPasswords(page);
+    await useSentence(page, 'sleepy otters swim daily in big lakes');
+    await minimum(page).fill('1');
+    for (let run = 0; run < 6; run++) {
+      await maximum(page).fill('4');
+      await submitDraft(page);
+      await expect(failure(page).locator('p').first()).toHaveText('Even compressed, your sentence makes 5 characters, over the 4 maximum. Use fewer words or raise the maximum.');
+      await expect(fixes(page)).toHaveText(OFFERED);
+      // A maximum that fits makes passwords again, so the next round works the changes out afresh.
+      await maximum(page).fill('5');
+      for (const password of await submit(page)) expect(password.length, password).toBeLessThanOrEqual(5);
+      await expect(failure(page)).toHaveCount(0);
+    }
   });
 
   test('a kept generated sentence that cannot be fitted says so with fixes that work, and the die, with no sentence it can fit, leaves the box empty', { tag: '@feature:site-rules' }, async ({ page }) => {

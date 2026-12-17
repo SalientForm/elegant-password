@@ -5,10 +5,17 @@
 // and still compress no shorter than the maximum. Each front end words the
 // fixes its own way (tep names flags, config keys or review lines; the page
 // names its fields).
+//
+// What is offered depends on the configuration alone: every try draws from a
+// source seeded with what is tried, and the search is bounded by how many
+// tries it makes and by the fitting work they may spend between them, never
+// by a clock. The same configuration gets the same fixes on every run, on a
+// loaded machine as on an idle one.
 
-import { runInputs, type GenerateInputs } from './engine';
-import type { SentenceOptions } from './fromSentence';
-import type { Requirements } from './generate';
+import { inputsKey, runInputs, type GenerateInputs } from './engine';
+import { FIT_BUDGET, type SentenceOptions } from './fromSentence';
+import type { FitWork, Requirements } from './generate';
+import { repeatableRandom, type RandomSource } from './random';
 import { plural } from './text';
 import { FIELD_LABELS, MAX_INITIALS, MAX_LENGTH, MAX_SHORTHAND, MIN_LENGTH, MUST_CONTAIN } from './validation';
 
@@ -24,22 +31,37 @@ export interface FitFixOptions {
   optionLimit?: number;
   /** At most this many changes to the rules, after the options. */
   ruleLimit?: number;
-  /** What tries each change: the engine, unless a caller has its own (the page's tests count its calls). */
-  engine?: (inputs: GenerateInputs) => { ok: boolean };
-  /** Stop trying after this long, in milliseconds, with the fixes found so far: a failed try draws several sentences, and the page runs this on its own thread. */
-  budgetMs?: number;
+  /**
+   * What tries each change: the engine, unless a caller has its own (the page's tests count its calls). It is handed
+   * the source to draw from, the same for the same inputs, so that a try ends the same way every time, and what is
+   * left of the fitting work the whole search may spend.
+   */
+  engine?: (inputs: GenerateInputs, rng: RandomSource, work: FitWork) => { ok: boolean };
+  /** Stop after this many tries of the engine, with the fixes found so far: a failed try draws several sentences, and the page runs this on its own thread. */
+  maxTrials?: number;
 }
 
-/** How long the search may take by default: half the core's line for slow work (pipeline.ts's SLOW_MS), on a typical laptop. */
-export const FIT_FIXES_BUDGET_MS = 1000;
+/** How many times a change is tried before it is offered: every one of them must make passwords. */
+export const FIT_FIX_TRIALS = 2;
 
 /**
- * The budget a call without its own uses: FIT_FIXES_BUDGET_MS. A test that
- * checks which fixes are found raises it for its own file, so a machine
- * loaded by the other test files does not cut the search short; nothing
- * else changes it.
+ * The most tries of the engine one search makes by default. A search that
+ * finds its fixes makes 8 to some 50 (a failed try of a drawn sentence
+ * takes some 40 ms on a typical laptop, of the user's own a millisecond or
+ * two); the cap is for the configuration no single change helps, where
+ * every one of a hundred tries would fail. Counted, not timed, so a slow
+ * machine finds what a fast one does.
  */
-export const FIT_FIXES_DEFAULTS = { budgetMs: FIT_FIXES_BUDGET_MS };
+export const FIT_FIXES_MAX_TRIALS = 64;
+
+/**
+ * The fitting work one search may spend over all its tries: what one batch
+ * may (FIT_BUDGET in fromSentence.ts). A try of an ordinary sentence spends
+ * a few thousand units; a long sentence under rules nothing meets could
+ * spend a batch's whole budget on every try. When it is spent the tries
+ * left make nothing, so the search ends with the fixes found so far.
+ */
+export const FIT_FIXES_WORK = FIT_BUDGET;
 
 const COUNT_KEYS = ['minUppercase', 'minDigits', 'minSymbols', 'minLowercase'] as const;
 /** How far a length is moved one step at a time before the rest of the range is searched by halves. */
@@ -53,14 +75,24 @@ const LINEAR_STEPS = 8;
  * passwords: the inputs as they are are not tried again here.
  */
 export function fitFixes(inputs: GenerateInputs, opts: FitFixOptions = {}): FitFix[] {
-  const { sentenceOptions = true, optionLimit = 3, ruleLimit = 2, engine = runInputs, budgetMs = FIT_FIXES_DEFAULTS.budgetMs } = opts;
+  const { sentenceOptions = true, optionLimit = 3, ruleLimit = 2, engine = runInputs, maxTrials = FIT_FIXES_MAX_TRIALS } = opts;
   const { req } = inputs;
-  const deadline = performance.now() + budgetMs;
-  // Past the deadline every try fails, so the search ends with what it has found. A change is confirmed by a second
-  // trial: drawing and fitting are random, so a value that works only now and then (a sentence that just fits) would
-  // otherwise be offered one run and not the next, and could fail when applied.
-  const trial = (r: Requirements, s: SentenceOptions) => performance.now() < deadline && engine({ ...inputs, req: { ...r, count: 1 }, sentenceOptions: s }).ok;
-  const works = (r: Requirements, s: SentenceOptions = inputs.sentenceOptions) => trial(r, s) && trial(r, s);
+  let trials = 0;
+  const work: FitWork = { left: FIT_FIXES_WORK };
+  // Once the tries are spent every further one fails, so the search ends with what it has found. A change is
+  // confirmed by a second trial: drawing and fitting are random, so a value that works only now and then (a sentence
+  // that just fits) could fail when applied. Each trial draws from a source seeded with what it tries and which
+  // trial it is, so the same change gets the same answer every time it is tried, in this search and the next.
+  const works = (r: Requirements, s: SentenceOptions = inputs.sentenceOptions) => {
+    const tried: GenerateInputs = { ...inputs, req: { ...r, count: 1 }, sentenceOptions: s };
+    const key = inputsKey(tried);
+    for (let n = 0; n < FIT_FIX_TRIALS; n++) {
+      if (trials >= maxTrials) return false;
+      trials++;
+      if (!engine(tried, repeatableRandom(`${n}:${key}`), work).ok) return false;
+    }
+    return true;
+  };
   const fixes: FitFix[] = [];
   let limit = optionLimit;
   /** Offer a change when there is room for one more, it is a change, and it works; true when it was offered. */

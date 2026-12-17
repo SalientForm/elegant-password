@@ -178,11 +178,17 @@ export const COMFORTS: readonly Comfort[] = Object.keys(COMFORT_SHARE) as Comfor
 /** The leading number when at most one digit is required. It starts at 2 so plural nouns stay grammatical. */
 export const NUMBER_RANGE = { min: 2, max: 99 } as const;
 
+/** The most digits a number the tool draws has, and so the most a rule may require. */
+export const MAX_DIGITS = 4;
+
 /**
  * The leading number. For one digit (or none) it is NUMBER_RANGE; for n
  * digits it is every n-digit number, so the digit count is guaranteed.
+ * Every one of them is built, ten times as many for each digit more, so
+ * never for more digits than the tool draws.
  */
 function numbers(minDigits: number): string[] {
+  if (minDigits > MAX_DIGITS) throw new RangeError(`The tool's numbers have at most ${MAX_DIGITS} digits, not ${minDigits}.`);
   const lo = minDigits <= 1 ? NUMBER_RANGE.min : 10 ** (minDigits - 1);
   const hi = minDigits <= 1 ? NUMBER_RANGE.max : 10 ** minDigits - 1;
   return Array.from({ length: hi - lo + 1 }, (_, i) => String(lo + i));

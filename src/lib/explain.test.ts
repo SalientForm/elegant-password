@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { changedWordsOf, easedIn, easedLine, separatorPhrase, shiftReasons, twistLine, twistOptionsLine, typingLines } from './explain';
 import { DEFAULT_REQUIREMENTS } from './generate';
 import { generate } from './engine';
+import { fromSentence } from './fromSentence';
 import { scoreCold } from './score';
 import { seeded } from './testRandom';
 
@@ -16,6 +17,8 @@ describe('the "Why?" sentences', () => {
     expect(shiftReasons('Ffancy;puffs', w('F', 'fancy', 'puffs'))).toBe('1 capital initial'); // glued to the next word, still an initial
     expect(shiftReasons('Red;Foxes;Run', w('red', 'foxes', 'run'))).toBe('capitals on 3 words');
     expect(shiftReasons('abc', w('abc'))).toBe('');
+    // A capital before a digit is the opening capital too: once "1 Shift press ()" (item 12).
+    expect(shiftReasons('B2b;sales;grow;fast', w('b2b', 'sales', 'grow', 'fast'))).toBe('the opening capital');
   });
 
   it('say what the separator does', () => {
@@ -34,6 +37,9 @@ describe('the "Why?" sentences', () => {
       expect(lines[1]).toMatch(/^\d+% of letter-to-letter moves stay on the same keyboard row\.$/);
       expect(lines[4]).toBe(separatorPhrase(s.separator, s.separatorOptions));
     }
+    // "b2b" typed with its capital: the Shift line names it, never "1 Shift press ()" (item 12).
+    const b2b = fromSentence('b2b sales grow fast', { ...DEFAULT_REQUIREMENTS, twists: 0, allowedSymbols: ';', count: 3 }, undefined, { rng: seeded(1) });
+    for (const s of b2b.suggestions) expect(typingLines(s)[0], s.password).toMatch(/^\d+ Shift press(es)? \([^)]+\)\./);
   });
 
   it('read deliberate swaps from the password and hint, and word them', () => {

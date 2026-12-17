@@ -158,6 +158,21 @@ describe('scoreCold', () => {
     expect(scoreCold('Red;@pples', 'red apples').words[1]).toMatchObject({ form: 'word', text: '@pples', twists: 1 });
   });
 
+  it('reads a symbol that a swap could make but that separates initials as the separator, never as a swap (item 7)', () => {
+    const hint = 'Sally eats sweets on Sundays';
+    const semicolons = scoreCold('E;S;S;4', `${hint} 4`);
+    // "$" is s swapped, so "S$" (or "$S") could be "ss", the short form of "sweets": read so, it charged a swap that is not there.
+    // The number for the digit rule joins the hint at the end it goes to.
+    for (const [password, withNumber] of [['E$S$S$4', `${hint} 4`], ['4$E$S$S', `4 ${hint}`]] as const) {
+      const dollars = scoreCold(password, withNumber);
+      expect(dollars.twistCount, password).toBe(0);
+      expect(dollars.words.filter((w) => w.form === 'initial').map((w) => [w.word, w.text]), password).toEqual([['eats', 'E'], ['sweets', 'S'], ['sundays', 'S']]);
+      expect(dollars.memorability.swappedWords, password).toBe(0);
+    }
+    expect(scoreCold('E$S$S$4', `${hint} 4`).memorability.score).toBe(semicolons.memorability.score);
+    expect(scoreCold('holie$S$bury$80grsy$S', 'holy servants bury 80 grassy stoves').words[1]).toMatchObject({ form: 'initial', text: 'S', twists: 0 });
+  });
+
   it('agrees with fitting, which uses it for every card', () => {
     const r = fromSentence('the otters eat their salad at noon', req({ minDigits: 2, minSymbols: 3, twists: 2, count: 5 }), undefined, { rng: seeded(6) });
     for (const s of r.suggestions) {
@@ -320,6 +335,29 @@ describe('characters off the US keyboard', () => {
     expect(OFF_MODEL_PRESS.shifted).toBe(true);
     expect(pressFor('é').key).toBe(lookupKey('`')!.key);
     expect(difficultyAlone('cafe').score).toBeLessThan(difficultyAlone('café').score); // it costs more, never nothing
+  });
+});
+
+describe('a number in the hint that the tool never draws (item 2)', () => {
+  it("reads a hint with a number of up to four digits as one of the tool's sentences, and one with a longer number as the user's own", () => {
+    const tools = scoreCold('1234;Fresh;raccoons;spill;paddles', '1234 fresh raccoons spill paddles');
+    expect(tools.template).toEqual(['num', 'adj', 'noun', 'verb', 'noun']);
+    expect(tools.words[0]).toMatchObject({ slot: 'num', poolSize: pools(tools.comfort!, 4).num.length });
+    // Five digits and more, leading zeros, the number first or in the middle: once every number that long was built to look it up.
+    for (const number of ['12345', '123456', '1234567', '12345678', '00123', '9'.repeat(60)]) {
+      const own = scoreCold(`${number};Fresh;raccoons;spill;paddles`, `${number} fresh raccoons spill paddles`);
+      expect(own.template, number).toBeUndefined();
+      expect(own.words[0], number).toMatchObject({ word: number, form: 'number', text: number });
+      expect(own.words[0]!.slot, number).toBeUndefined();
+      // Each word from its text, as in any sentence of the user's: the number by its digits, a list word as one pick from its list.
+      expect(own.sentenceBits, number).toBeCloseTo(own.words.reduce((sum, w) => sum + wordBitsFromText(w), 0), 9);
+      expect(scoreCold(`Fresh;raccoons;${number};spill;paddles`, `fresh raccoons ${number} spill paddles`).template, number).toBeUndefined();
+    }
+  });
+
+  it('never builds the numbers of more digits than the tool draws', () => {
+    expect(pools('relaxed', 4).num).toHaveLength(9000);
+    expect(() => pools('relaxed', 5)).toThrow(RangeError);
   });
 });
 

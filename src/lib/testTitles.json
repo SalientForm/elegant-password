@@ -718,7 +718,7 @@
       },
       {
         "kind": "test",
-        "title": "\"Letters and numbers only\" takes the symbols away and leaves spaces allowed, unlike the No symbols preset"
+        "title": "\"Letters and numbers only\" takes the symbols and the spaces away, as the No symbols preset does"
       },
       {
         "kind": "test",
@@ -1477,7 +1477,7 @@
       },
       {
         "kind": "test",
-        "title": "a sentence that fits one way makes one card and a warning, each check says how it is met, and a capital before a digit is a Shift press given no reason"
+        "title": "a sentence that fits one way makes one card and a warning, each check says how it is met, and a capital before a digit is the opening capital"
       },
       {
         "kind": "test",
@@ -1521,7 +1521,7 @@
       },
       {
         "kind": "test",
-        "title": "a \"$\" separator after a shortened word is read by the memorability breakdown as a swapped \"s\", costing five points, though the card lists no random swap"
+        "title": "a \"$\" separator after a shortened word is read as the separator, not a swapped \"s\": the breakdown and memorability are as with \";\""
       },
       {
         "kind": "test",
@@ -1582,6 +1582,10 @@
       {
         "kind": "test",
         "title": "a custom sentence too long for a small maximum, with dropping off, says why and lists the changes that would make passwords, and each one does"
+      },
+      {
+        "kind": "test",
+        "title": "the changes offered for one sentence under one set of rules are the same every time they are worked out"
       },
       {
         "kind": "test",
@@ -4029,6 +4033,43 @@
     ]
   },
   {
+    "file": "src/lib/adversarial.test.ts",
+    "titles": [
+      {
+        "kind": "group",
+        "title": "bounded work on any input: the adversarial sweep"
+      },
+      {
+        "kind": "test",
+        "title": "reads the triaged passwords that froze or killed the tab (items 1 and N2), each inside the line for slow work"
+      },
+      {
+        "kind": "test",
+        "title": "fits the triaged sentences that ran out of memory (items 1 and N3), each inside the line for slow work"
+      },
+      {
+        "kind": "test",
+        "title": "reads a word of nothing but swap letters at any length to 128, plain or swapped, with its hint or without"
+      },
+      {
+        "kind": "test",
+        "title": "reads passwords of swap symbols and of repeated blocks against the longest hints"
+      },
+      {
+        "kind": "test",
+        "title": "fits sentences of long words of swap letters at the most swaps"
+      },
+      {
+        "kind": "test",
+        "title": "fits or refuses a sentence of many words under rules no state of it meets within the fit budget, where it took a minute"
+      },
+      {
+        "kind": "test",
+        "title": "reads and fits a number of any length without building every number that long (item 2)"
+      }
+    ]
+  },
+  {
     "file": "src/lib/choices.test.ts",
     "titles": [
       {
@@ -4506,6 +4547,14 @@
       },
       {
         "kind": "test",
+        "title": "draws another sentence when its plan reaches the target but fitting takes every card below it, a few times at most"
+      },
+      {
+        "kind": "test",
+        "title": "never says a figure short of the target as the target: one decimal, or more where one would round up to it"
+      },
+      {
+        "kind": "test",
         "title": "turns requirement problems into messages and bugs into flagged messages, never throws"
       },
       {
@@ -4576,7 +4625,23 @@
       },
       {
         "kind": "test",
-        "title": "stops at its time budget with what it has found"
+        "title": "stops when its tries are spent, with what it has found: counted, never timed"
+      },
+      {
+        "kind": "test",
+        "title": "finds the same fixes however slow the machine is (item 19: a one-second clock cut the search short under load)"
+      },
+      {
+        "kind": "test",
+        "title": "offers the same fixes for the same inputs, every time (item 20: a fix that worked now and then was offered now and then)"
+      },
+      {
+        "kind": "test",
+        "title": "tries a change the same way each time: the engine is handed a source that repeats for the same inputs"
+      },
+      {
+        "kind": "test",
+        "title": "spends on fitting, over all its tries, what one batch may: a long sentence under rules nothing meets does not take a budget per try"
       },
       {
         "kind": "test",
@@ -4691,6 +4756,10 @@
       {
         "kind": "test",
         "title": "explains what cannot be fitted"
+      },
+      {
+        "kind": "test",
+        "title": "makes no hint longer than MAX_MADE_HINT_LENGTH: the sentence at its cap, and what fitting adds to it"
       },
       {
         "kind": "test",
@@ -4861,12 +4930,32 @@
         "title": "makes at most three attempts per password asked for, then settles for fewer with the variety warning"
       },
       {
+        "kind": "test",
+        "title": "spends a fixed budget of work on a long sentence under rules no state of it meets, where it took a minute"
+      },
+      {
+        "kind": "test",
+        "title": "counts the same work for the same batch: steps, rungs and states finished, never time"
+      },
+      {
+        "kind": "test",
+        "title": "out of work, ends the attempt on the last step of backing off: every word whole, padded when that is still short"
+      },
+      {
+        "kind": "test",
+        "title": "takes what a batch spent from the caller's allowance, so many batches share one"
+      },
+      {
         "kind": "group",
         "title": "the drawing options on any sentence"
       },
       {
         "kind": "test",
         "title": "puts a leading number first, in the hint too, unless the sentence has a number"
+      },
+      {
+        "kind": "test",
+        "title": "puts the leading number first whenever digits are required, with \"Include a number\" off too, as for a drawn sentence (item 10)"
       },
       {
         "kind": "test",
@@ -4960,6 +5049,10 @@
       {
         "kind": "test",
         "title": "keeps the automatic separator in reach: a space before a far symbol, and the closing mark with a warning when every symbol is far"
+      },
+      {
+        "kind": "test",
+        "title": "says which closing marks out of reach were used in the order the site lists them, whatever order the draws used them in (item 22)"
       }
     ]
   },
@@ -4997,6 +5090,10 @@
       {
         "kind": "test",
         "title": "warns rather than failing when the limits cap the strength"
+      },
+      {
+        "kind": "test",
+        "title": "says a password short of a minimum of one swap has none, not \"fewer than 1 swaps\" (item 34)"
       },
       {
         "kind": "test",
@@ -5297,7 +5394,11 @@
       },
       {
         "kind": "test",
-        "title": "scorePassword takes a password up to 128 characters and a hint up to 512, and refuses longer with a RangeError before scoring anything"
+        "title": "scorePassword takes a password up to 128 characters and a hint up to 768, the longest generate returns, and refuses longer with a RangeError before scoring anything"
+      },
+      {
+        "kind": "test",
+        "title": "scorePassword takes back every hint generate returns, one made from a sentence at its 512 and padded to 128 too"
       },
       {
         "kind": "test",
@@ -5447,12 +5548,20 @@
         "title": "finds every unusable entry, with where it is"
       },
       {
+        "kind": "test",
+        "title": "reads a list of any length in one pass: 30,000 custom swaps once took 11 s on a page load"
+      },
+      {
         "kind": "group",
         "title": "customMappingProblem"
       },
       {
         "kind": "test",
         "title": "is the one rule for a custom swap: valid, not a built-in, not listed already"
+      },
+      {
+        "kind": "test",
+        "title": "checks each of a list of any length against those kept before it in one pass, as the stored settings are read on load"
       }
     ]
   },
@@ -5597,6 +5706,22 @@
       {
         "kind": "test",
         "title": "never picks zero-weight entries and follows the weights"
+      },
+      {
+        "kind": "group",
+        "title": "repeatableRandom"
+      },
+      {
+        "kind": "test",
+        "title": "gives the same numbers for the same text, every time"
+      },
+      {
+        "kind": "test",
+        "title": "gives other numbers for another text, however small the difference"
+      },
+      {
+        "kind": "test",
+        "title": "spreads its numbers evenly enough for a trial: every value of a small range, about as often"
       }
     ]
   },
@@ -5844,6 +5969,10 @@
       },
       {
         "kind": "test",
+        "title": "reads a symbol that a swap could make but that separates initials as the separator, never as a swap (item 7)"
+      },
+      {
+        "kind": "test",
         "title": "agrees with fitting, which uses it for every card"
       },
       {
@@ -5917,6 +6046,18 @@
       {
         "kind": "test",
         "title": "charges such a character as a shifted press of the key furthest from home"
+      },
+      {
+        "kind": "group",
+        "title": "a number in the hint that the tool never draws (item 2)"
+      },
+      {
+        "kind": "test",
+        "title": "reads a hint with a number of up to four digits as one of the tool's sentences, and one with a longer number as the user's own"
+      },
+      {
+        "kind": "test",
+        "title": "never builds the numbers of more digits than the tool draws"
       },
       {
         "kind": "group",
@@ -6302,12 +6443,44 @@
         "title": "counts outcomes exactly the way it samples them"
       },
       {
+        "kind": "test",
+        "title": "ignores a swap that replaces nothing, which is at every place in a word and after its end"
+      },
+      {
+        "kind": "group",
+        "title": "the limit on one word's spellings"
+      },
+      {
+        "kind": "test",
+        "title": "gives a word every spelling of up to three swaps while writing them out is within SPELLING_BUDGET"
+      },
+      {
+        "kind": "test",
+        "title": "gives a longer word fewer swaps, and every spelling of that many: never a part of them"
+      },
+      {
+        "kind": "test",
+        "title": "never counts more than there would be with no limit, and counts exactly what a draw chooses from"
+      },
+      {
+        "kind": "test",
+        "title": "is asked for in bounded work whatever the word: all swap letters, every length to 128, any number of swaps"
+      },
+      {
         "kind": "group",
         "title": "the spelling cache"
       },
       {
         "kind": "test",
-        "title": "keeps at most VARIANT_CACHE_LIMIT spellings for one mapping list, however many words it is asked about"
+        "title": "keeps at most VARIANT_CACHE_LIMIT spellings, however many words it is asked about: the ones asked about last"
+      },
+      {
+        "kind": "test",
+        "title": "keeps a word that is asked about again while others come and go"
+      },
+      {
+        "kind": "test",
+        "title": "shares a word between lists that have the same swaps for it, as the lists for two separators do"
       }
     ]
   },
@@ -6460,6 +6633,14 @@
       {
         "kind": "test",
         "title": "puts strong and good in green, weak in yellow and very weak in red"
+      },
+      {
+        "kind": "group",
+        "title": "the package's zxcvbn entry"
+      },
+      {
+        "kind": "test",
+        "title": "reads a password of up to 128 characters and refuses a longer one at once, in the words scorePassword uses"
       }
     ]
   },

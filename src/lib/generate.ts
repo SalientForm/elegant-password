@@ -517,10 +517,22 @@ export function applyUppercase(
   return out;
 }
 
+/** What is left of an allowance of fitting work (FIT_BUDGET in fromSentence.ts), counted down as the work is done. */
+export interface FitWork {
+  left: number;
+}
+
 export interface GenerateOptions {
   rng?: RandomSource;
   /** Mappings twists are drawn from. Defaults to all built-in mappings. */
   mappings?: readonly Mapping[];
+  /**
+   * An allowance of fitting work shared with other batches: a caller that
+   * makes many batches for one answer (fitFixes) hands each the same one,
+   * and a batch stops fitting when it is spent. Without one a batch has its
+   * own budget only.
+   */
+  work?: FitWork;
 }
 
 /**
@@ -657,6 +669,18 @@ export const NEAREST_WARNING = 'No sentence the tool draws fits these rules, so 
 export const MAX_SENTENCE_DRAWS = 8;
 
 /**
+ * The most sentences one batch draws, the first included, while the plan
+ * reaches the target but fitting takes every card below it: a shortened
+ * sentence can read as fewer bits than its plan counted on. At the defaults
+ * about one draw in 600 does, so a third all but never; and no more, since
+ * under fitting options that miss every time each draw is one more fitting.
+ */
+export const MAX_TARGET_DRAWS = 3;
+
+/** Bits short of the target as a warning says them: one decimal, or more where one would round up to the target ("39.97", never "40.0 bits, below the 40-bit target"). */
+const bitsBelow = (bits: number, target: number) => [1, 2, 3].map((d) => bits.toFixed(d)).find((text) => Number(text) < target) ?? (Math.floor(bits * 1000) / 1000).toFixed(3);
+
+/**
  * The warning when the fitted passwords do not reach the target: fitting
  * typed the sentence shorter than the plan counted on; or (`nearest`) the
  * rules leave room for no sentence the tool draws, so the fitting options
@@ -669,13 +693,13 @@ export function fittedShortfallWarning(bits: number, req: Requirements, cause: '
     nearest: 'Raise the maximum length or require fewer characters.',
     own: 'Use a longer sentence, shrink fewer words, or use fewer initials and two-letter words.',
   }[cause];
-  return `Fitted to the rules and the fitting options, these passwords reach at most ${bits.toFixed(1)} bits, below the ${req.targetBits}-bit target. ${advice}`;
+  return `Fitted to the rules and the fitting options, these passwords reach at most ${bitsBelow(bits, req.targetBits)} bits, below the ${req.targetBits}-bit target. ${advice}`;
 }
 
 /** The warning for a plan short of the target, so a front end that says it its own way can tell it apart. */
 export function shortfallWarning(bits: number, req: Requirements): string {
   return (
-    `The length limits allow at most ${bits.toFixed(1)} bits, below the ${req.targetBits}-bit target. ` +
+    `The length limits allow at most ${bitsBelow(bits, req.targetBits)} bits, below the ${req.targetBits}-bit target. ` +
     `Raise the maximum length${req.comfort === 'relaxed' ? '' : ', relax typing comfort'}` +
     `${req.includeNumber || req.minDigits > 0 ? '' : ', or add a leading number'}.`
   );
@@ -683,7 +707,7 @@ export function shortfallWarning(bits: number, req: Requirements): string {
 
 export function fewerSwapsWarning(count: number, minimum: number): string {
   return (
-    `${count === 1 ? 'One password has' : `${count} passwords have`} fewer than ${minimum} swaps: not enough swappable ` +
+    `${count === 1 ? 'One password has' : `${count} passwords have`} ${minimum === 1 ? 'no swaps' : `fewer than ${minimum} swaps`}: not enough swappable ` +
     'letters left. Raise the maximum length, use fewer initials or two-letter words, or enable more mappings.'
   );
 }

@@ -54,6 +54,7 @@ import {
   isListWord,
   isMadeUpNoun,
   MADE_UP_NOUNS,
+  MAX_DIGITS,
   pools,
   SHAPES,
   twoLetter,
@@ -65,7 +66,7 @@ import { typingProfile, type TypingProfile } from './keyboard';
 import { easedText, clearEaseCache } from './ease';
 import { BITS_PER_ENGLISH_LETTER, collapseRuns, isMemorableDigits, MEMORABLE_DIGITS_CHOICES } from './strength';
 import { dropVowels, normalizeSentence, SMALL_WORDS, trimInterior } from './text';
-import { BUILT_IN_MAPPINGS, spellingsOf, twistOutcomes, type Mapping, clearSpellingCache } from './twists';
+import { BUILT_IN_MAPPINGS, spellingsOf, twistOutcomes, type Mapping, type Spelling, clearSpellingCache } from './twists';
 
 /** 'eased': whole, with its deliberate swap for typing ease ("wise" typed "wyse"). */
 export type WordForm = 'word' | 'eased' | 'short' | 'initial' | 'number' | 'dropped';
@@ -163,6 +164,9 @@ export const MAX_TWISTS_PER_WORD = 3;
 export const twistsToTry = (length: number) => (length <= 10 ? MAX_TWISTS_PER_WORD : length <= 16 ? 2 : 1);
 const POOL_SLOTS: readonly Exclude<Slot, 'num' | 'and'>[] = ['adj', 'noun', 'verb', 'adv', 'end', 'prep'];
 
+/** The most characters one built-in swap takes off a word ("four" -> "4"). */
+const MOST_A_SWAP_SHORTENS = Math.max(...BUILT_IN_MAPPINGS.map((m) => m.from.length - m.to.length));
+
 /** Base forms a hint word can take in a password, longest first, each with its kind. */
 function formsOf(word: string): { base: string; form: WordForm }[] {
   if (/^[0-9]+$/.test(word)) {
@@ -203,6 +207,67 @@ function expandedLength(rest: string, spelling: string): number | undefined {
   return at > spelling.length ? at : undefined;
 }
 
+/** A twisted spelling, and how many of its characters from the start are the plain word's too. */
+interface Twisted {
+  text: string;
+  twists: number;
+  shared: number;
+}
+
+/**
+ * The twisted spellings of a list by their first character, in the list's
+ * order (the list starts with the plain word). A long word has thousands,
+ * and it is looked for at every place in the password: only the ones that
+ * start as the text there does are gone through.
+ */
+const twistedByFirst = memo((spellings: readonly Spelling[]) => {
+  const base = spellings[0]!.text;
+  const byFirst = new Map<string, Twisted[]>();
+  for (const { text, twists } of spellings) {
+    if (twists === 0) continue;
+    let shared = 0;
+    while (shared < text.length && text[shared] === base[shared]) shared++;
+    const group = byFirst.get(text[0]!);
+    if (group) group.push({ text, twists, shared });
+    else byFirst.set(text[0]!, [{ text, twists, shared }]);
+  }
+  return byFirst;
+});
+
+/**
+ * Whether a twisted spelling of `base` could be at the start of `rest`, from
+ * how far the plain word is there. A spelling is the plain word up to its
+ * first swap, so it is read as the plain word is up to there: when the plain
+ * word has already stopped matching before the swap, or the text does not go
+ * on as the swap does, the spelling is not there, and comparing the whole of
+ * it is saved. Never false for a spelling startsWithFold or expandedLength
+ * finds: `base` is lowercase letters and digits, as a hint's words are.
+ */
+function mayBeAt(rest: string, base: string): (spelling: Twisted) => boolean {
+  // Read one for one, case aside: how many characters of the plain word are there.
+  let plain = 0;
+  while (plain < base.length && rest.charAt(plain).toLowerCase() === base[plain]) plain++;
+  // Read as expandedLength reads: where in `rest` each character of the plain word is looked for, as far as it is found.
+  const at = [0];
+  for (let i = 0; i < base.length; i++) {
+    const c = base[i]!;
+    const typed = rest[at[i]!];
+    if (typed !== c.toLowerCase() && typed !== c.toUpperCase()) break;
+    let next = at[i]! + 1;
+    if (!/[a-zA-Z]/.test(c) && base[i + 1] !== c) while (rest[next] === c) next++;
+    at.push(next);
+  }
+  return ({ text, shared }) => {
+    const swapped = text[shared]; // none when the spelling is the start of the plain word and no more
+    if (shared <= plain && (swapped === undefined || rest.charAt(shared).toLowerCase() === swapped)) return true;
+    if (shared >= at.length) return false;
+    // After a digit the run may end differently than in the plain word: left to the comparison.
+    if (swapped === undefined || (shared > 0 && !/[a-zA-Z]/.test(base[shared - 1]!))) return true;
+    const typed = rest[at[shared]!];
+    return typed === swapped.toLowerCase() || typed === swapped.toUpperCase();
+  };
+}
+
 /** The most single-character edits a word of this many letters may be found through: the swaps tried for its length, and never more than a third of its letters (so a word typed as its initial is not "found" whole with half its letters changed). */
 export const editsToTry = (length: number) => Math.min(twistsToTry(length), Math.floor(length / 3));
 
@@ -219,6 +284,8 @@ export function editMatch(rest: string, base: string, max: number): { length: nu
   if (max <= 0 || !base || !/^[a-z0-9]/i.test(rest)) return undefined;
   const b = base.toLowerCase();
   const r = rest.slice(0, base.length + max).toLowerCase();
+  // Too little text left to be the word within that many edits: each character short is one.
+  if (b.length - r.length > max) return undefined;
   // row[j] = edits turning b[0..i) into r[0..j). With no base consumed, only the empty prefix is reachable.
   let row = Array.from({ length: r.length + 1 }, (_, j) => (j === 0 ? 0 : Number.POSITIVE_INFINITY));
   for (let i = 1; i <= b.length; i++) {
@@ -249,8 +316,7 @@ export function editMatch(rest: string, base: string, max: number): { length: nu
  * `plainEdges`, only a reading that starts and ends on a letter or digit:
  * one that leaves a symbol at its edge to be the separator.
  */
-function bestMatch(rest: string, word: string, plainEdges = false): ScoredWord | undefined {
-  const forms = formsOf(word);
+function bestMatch(rest: string, word: string, forms: ReturnType<typeof formsOf>, plainEdges = false): ScoredWord | undefined {
   let best: ScoredWord | undefined;
   /** A reading of the first `length` characters of `rest`, where one was found: kept when it beats the best so far. */
   const consider = (form: WordForm, base: string, length: number | undefined, twists: number) => {
@@ -275,10 +341,17 @@ function bestMatch(rest: string, word: string, plainEdges = false): ScoredWord |
   if (/[A-Z]/.test(initial) && rest[0] === initial) consider('initial', initial, 1, 0);
   // Only look for twisted spellings when it is not: enumerating spellings costs more.
   if (untwisted()) return best;
+  // A spelling is plain ASCII, so it can only be there when it starts as `rest` does.
+  const first = rest.charAt(0).toLowerCase();
   for (const { base, form } of forms) {
-    if (form === 'number') continue;
-    for (const s of spellingsOf(base, BUILT_IN_MAPPINGS, twistsToTry(base.length))) {
-      if (s.twists === 0) continue;
+    const twists = twistsToTry(base.length);
+    // Nor when it is longer than what is left, as every spelling of a form this long is: its swaps cannot shorten it enough.
+    if (form === 'number' || base.length - twists * MOST_A_SWAP_SHORTENS > rest.length) continue;
+    const twisted = twistedByFirst(spellingsOf(base, BUILT_IN_MAPPINGS, twists)).get(first);
+    if (!twisted) continue;
+    const mayBeThere = mayBeAt(rest, base);
+    for (const s of twisted) {
+      if (!mayBeThere(s)) continue;
       if (startsWithFold(rest, s.text)) consider(form, base, s.text.length, s.twists);
       // Padding may have repeated a digit or symbol of this spelling; the longer run is the same word.
       consider(form, base, expandedLength(rest, s.text), s.twists);
@@ -322,6 +395,16 @@ function align(password: string, words: readonly string[]): { scored: ScoredWord
   }
   const isSymbolAt = (i: number) => i < password.length && /[^A-Za-z0-9]/.test(password[i]!);
   const alnum = (text: string) => text.replace(/[^A-Za-z0-9]/g, '').length;
+  // Each word's forms, worked out once: a word is looked for at every place the words before it may end.
+  const formsBy = new Map<string, ReturnType<typeof formsOf>>();
+  for (const word of words) if (!formsBy.has(word)) formsBy.set(word, formsOf(word));
+  // And a word the hint has many times is looked for at the same places each time: what is found there is kept.
+  const found = new Map<string, ScoredWord | undefined>();
+  const matchAt = (start: number, word: string, plainEdges = false) => {
+    const key = `${plainEdges ? 1 : 0}:${start}:${word}`;
+    if (!found.has(key)) found.set(key, bestMatch(password.slice(start), word, formsBy.get(word)!, plainEdges));
+    return found.get(key);
+  };
   // The best way to read words i onward from pos; at most three ways a word, so memoised by (i, pos) it stays small.
   const memo = new Map<string, Path>();
   const walk = (i: number, pos: number): Path => {
@@ -333,19 +416,27 @@ function align(password: string, words: readonly string[]): { scored: ScoredWord
     /** The word read at `from`, or failing that further along the run of symbols there. */
     const readFrom = (from: number): Step => {
       for (let start = from; ; start++) {
-        const match = bestMatch(password.slice(start), word);
+        const match = matchAt(start, word);
         if (match || !isSymbolAt(start)) return { match, start };
       }
     };
     const first = readFrom(pos);
     const options = [first];
-    if (first.match && /^[^A-Za-z0-9]|[^A-Za-z0-9]$/.test(first.match.text)) {
-      // A match with a symbol at its edge: the word may also be read in place without it ("T", not "T#")...
-      const plain = bestMatch(password.slice(first.start), word, true);
-      if (plain) options.push({ match: plain, start: first.start });
-      // ...or, when it starts on one, past that run of symbols ("High", not "#H").
+    const symbolAtEdge = (step: Step) => !!step.match && /^[^A-Za-z0-9]|[^A-Za-z0-9]$/.test(step.match.text);
+    /** A match with a symbol at its edge: the word may also be read in place without it ("T", not "T#"). */
+    const withPlain = (step: Step) => {
+      const plain = symbolAtEdge(step) ? matchAt(step.start, word, true) : undefined;
+      if (plain) options.push({ match: plain, start: step.start });
+    };
+    if (symbolAtEdge(first)) {
+      withPlain(first);
+      // ...or, when it starts on one, past that run of symbols ("High", not "#H"), and that too without a symbol at
+      // its edge: in "E$S$S" the "$" between the initials is the separator, never an "s" of "sweets" swapped (item 7).
       const past = first.start === pos && isSymbolAt(pos) ? readFrom(pos + 1) : undefined;
-      if (past?.match) options.push(past);
+      if (past?.match) {
+        options.push(past);
+        withPlain(past);
+      }
     }
     let best: Path | undefined;
     for (const option of options) {
@@ -380,7 +471,9 @@ const listSlots = (word: string) => POOL_SLOTS.filter((slot) => isListWord(slot,
 
 /** Parts of speech a hint word could fill, from the full word lists. */
 function slotsFor(word: string): Slot[] {
-  if (/^[0-9]+$/.test(word)) return ['num'];
+  // A number of more digits than the tool ever draws is not the tool's: it fills no slot, so the hint is none of the
+  // tool's sentences, and no pool of every number that long is built to look for it.
+  if (/^[0-9]+$/.test(word)) return word.length <= MAX_DIGITS ? ['num'] : [];
   if (word === 'and') return ['and'];
   if (isMadeUpNoun(word)) return ['noun'];
   return listSlots(word);

@@ -9,7 +9,6 @@ import { DEFAULT_REQUIREMENTS } from './lib/generate';
 import { DEFAULT_SENTENCE_OPTIONS } from './lib/fromSentence';
 import { DEFAULT_MAPPING_SETTINGS } from './lib/mappingSettings';
 import { profileValues } from './lib/modeProfiles';
-import { FIT_FIXES_DEFAULTS } from './lib/fitFixes';
 import { MEDIUM, NARROW, PHONE } from './components/hooks';
 
 /** The settings saved in this browser (one configuration, src/state/configStore.ts), in the engine's terms. */
@@ -17,8 +16,6 @@ const saved = () => loadSettings(window.localStorage);
 
 afterEach(cleanup);
 
-// Which fixes are found is checked here, not how fast: a search cut short by a loaded machine would find fewer.
-FIT_FIXES_DEFAULTS.budgetMs = 60_000;
 beforeEach(() => {
   Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: async (_key: string, work: () => void) => work() } });
   window.localStorage.clear();

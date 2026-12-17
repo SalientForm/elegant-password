@@ -118,13 +118,15 @@ reads the same in a year. Difficulty is for the typing mode given, `ten-finger` 
 
 ### Limits on text
 
-Text is taken up to the length the web app's fields hold, counted as a string's `length`. Longer text is refused
-whole, never cut, before any work is done on it.
+Text is taken up to the length the web app's fields hold, counted as a string's `length`; a hint up to the longest
+`generate` returns, so a suggestion's own hint is never refused. Longer text is refused whole, never cut, before any
+work is done on it.
 
 | Text | Most | Past it |
 | --- | --- | --- |
 | A password to score | 128 | `scorePassword` throws a `RangeError` |
-| Its hint | 512 | `scorePassword` throws a `RangeError` |
+| A password for zxcvbn's reading | 128 | `zxcvbnReading` rejects with a `RangeError`, before the library loads |
+| Its hint | 768: a sentence's 512, and up to 256 that fitting adds (a number, made-up nouns, padding) | `scorePassword` throws a `RangeError` |
 | The user's own sentence | 512 | `generate` gives `{ ok: false, problem }` |
 | Sign-up text | 2,000 | `readRulesText` reads none of it and says so in `unsupported` |
 | `tep.yml` text | 64 KB | `configFromYaml` gives one problem |
@@ -137,7 +139,8 @@ const { label, crackTime } = await zxcvbnReading(password); // 'strong', 'centur
 ```
 
 The zxcvbn library's reading of a password: its word and its crack time for an offline attack on a slow hash. The
-library (about 400 KB gzipped) loads on the first call, so a caller that never shows the reading never loads it.
+library (about 400 KB gzipped) loads on the first call, so a caller that never shows the reading never loads it. A
+password of more than 128 characters is refused, as `scorePassword` refuses it (Limits on text).
 
 ## Versions
 
