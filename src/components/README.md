@@ -104,6 +104,9 @@
 
 - **The clipboard failing** (insecure context, page not focused) selects the text instead of silently doing nothing.
 - **A render error** shows a message and a button that forgets the session and reloads, never a blank page.
+- **Passwords the tab stopped in the middle of making** (a crash, or the tab closed) are not made again on the next
+  load: the Suggestions column says so, with the sentence still in the box, until Refresh or a change asks again
+  ([`src/state/`](../state/README.md)).
 - **Work over 2 seconds** is reported as a failure, which `SlowNotice` shows until dismissed.
 - **No network.** The built page carries a Content-Security-Policy that allows only the app itself and no network at
   all (`build/csp.ts`), plus `referrer: no-referrer`.

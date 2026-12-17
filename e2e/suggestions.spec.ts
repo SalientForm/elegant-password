@@ -1933,6 +1933,59 @@ test.describe('this session', () => {
     expect(made).toHaveLength(5);
   });
 
+  test('passwords the tab stopped in the middle of making are not made again on reload: the page says so, the sentence stays in the box, and Refresh makes them', { tag: '@feature:sentence-passwords' }, async ({ page }) => {
+    const RUNNING_KEY = 'elegant-passwords:running:v1';
+    const first = await settledPasswords(page);
+    // What a tab that stops while it makes a batch leaves in its storage is copied as the engine starts on the batch
+    // (its first draw of random numbers, with the mark on the batch in place), to be put back once the batch is made.
+    await page.evaluate((running) => {
+      const draw = crypto.getRandomValues.bind(crypto);
+      const state = window as unknown as { left?: Record<string, string> };
+      Object.defineProperty(crypto, 'getRandomValues', {
+        configurable: true,
+        value: (array: never) => {
+          if (!state.left && sessionStorage.getItem(running) !== null) state.left = Object.fromEntries(Object.entries(sessionStorage));
+          return draw(array);
+        },
+      });
+    }, RUNNING_KEY);
+    const made = await useSentence(page, SENTENCE);
+    const left = await page.evaluate(() => (window as unknown as { left: Record<string, string> }).left);
+    expect(Object.keys(left).sort()).toEqual([RUNNING_KEY, SESSION_KEY]);
+    expect(JSON.parse(left[RUNNING_KEY]!)).toContain(SENTENCE); // the mark is the key of the batch under way
+    const before = JSON.parse(left[SESSION_KEY]!) as StoredSession;
+    expect(before.edited).toBe(SENTENCE); // the applied sentence is stored before the engine has it
+    expect(before.outcome!.suggestions.map((s) => s.password).sort()).toEqual([...first].sort()); // beside the batch before
+    expect(await page.evaluate(() => Object.keys(sessionStorage)), 'the mark goes when the batch is made').toEqual([SESSION_KEY]);
+
+    const stopped = 'This tab stopped while these passwords were being made, so they have not been made again: making them may be what stopped it. Change the sentence or the options, or press Refresh to try again.';
+    await page.evaluate((entries) => {
+      sessionStorage.clear();
+      for (const [key, value] of Object.entries(entries)) sessionStorage.setItem(key, value);
+    }, left);
+    for (const reload of ['the reload after it stopped', 'and the one after that']) {
+      await page.reload();
+      await expect(failure(page), reload).toHaveText(stopped);
+      await expect(failure(page).locator('ul.fixes')).toHaveCount(0);
+      await expect(cards(page)).toHaveCount(0);
+      await expect(results(page)).toHaveAttribute('aria-busy', 'false');
+      await expect(sentenceBox(page)).toHaveValue(SENTENCE);
+      await expect(source(page)).toHaveText('Custom');
+      await page.waitForTimeout(400); // well past the debounce: nothing is being made
+      await expect(cards(page)).toHaveCount(0);
+    }
+
+    await refresh(page).click();
+    const again = await settledPasswords(page);
+    await expect(failure(page)).toHaveCount(0);
+    expect(again).toHaveLength(made.length);
+    await openWhy(page);
+    await expect(cards(page).first().locator('.hint-line')).toHaveText(new RegExp(`^Hint: .*${SENTENCE}`));
+    expect(await page.evaluate(() => Object.keys(sessionStorage))).toEqual([SESSION_KEY]);
+    await page.reload();
+    expect(await settledPasswords(page), 'and these are kept through a reload, as usual').toEqual(again);
+  });
+
   test('a stored session that crashes a render shows the error page, whose button forgets the session and reloads; My list and the settings stay', { tag: '@feature:passwords' }, async ({ page, consoleErrors }) => {
     await settledPasswords(page);
     await page.getByRole('button', { name: 'Strict', exact: true }).click();

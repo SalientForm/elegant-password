@@ -40,6 +40,8 @@ Each suggestion shows its readings (see [What's available](10-whats-available.md
 
 When the rules leave nothing to make, the column says why and lists changes, any one of which would make passwords.
 
+If the tab stops while passwords are being made (it crashes, or is closed part-way), the next load does not make them again on its own. The column says so, with your sentence still in the box: change the sentence or the options, or press **Refresh** to try again.
+
 ## Testing
 
 The right column holds **Test a password** above **My list**.

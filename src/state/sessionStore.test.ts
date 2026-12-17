@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { inputsKey, runInputs, type GenerateInputs } from '../lib/engine';
 import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS } from '../lib/generate';
-import { clearSession, isOutcome, isSuggestion, loadSession, parseSession, saveSession, SESSION_KEY } from './sessionStore';
+import { clearRunning, clearSession, isOutcome, isSuggestion, loadRunning, loadSession, markRunning, parseSession, RUNNING_KEY, saveSession, SESSION_KEY } from './sessionStore';
 import { MAX_STORED_HINT, memoryStore } from './storage';
 import { MAX_HINT_LENGTH } from '../lib/text';
 import { MAX_LENGTH } from '../lib/validation';
@@ -69,6 +69,31 @@ describe('session store', () => {
     expect(isSuggestion({ password: 'x' })).toBe(false);
     expect(isOutcome({ ok: false })).toBe(false);
     expect(isOutcome({ ok: false, error: 'why' })).toBe(true);
+  });
+});
+
+describe('the mark on a batch being made', () => {
+  it('holds the key of the inputs while the batch is made, and is gone once it is, or when the session is forgotten', () => {
+    const store = memoryStore();
+    expect(loadRunning(store)).toBeUndefined();
+    markRunning(store, 'the key');
+    expect(loadRunning(store)).toBe('the key');
+    clearRunning(store);
+    expect(loadRunning(store)).toBeUndefined();
+    markRunning(store, 'the key');
+    saveSession(store, { key: 'k', round: 0, outcome: null });
+    clearSession(store);
+    expect(store.getItem(RUNNING_KEY)).toBeNull();
+    expect(store.getItem(SESSION_KEY)).toBeNull();
+  });
+
+  it('reads anything but a key as no mark, and no storage as none', () => {
+    const store = memoryStore();
+    for (const raw of ['{ not JSON', '5', 'null', '{"key":"k"}']) {
+      store.setItem(RUNNING_KEY, raw);
+      expect(loadRunning(store), raw).toBeUndefined();
+    }
+    expect(loadRunning(undefined)).toBeUndefined();
   });
 });
 

@@ -2,7 +2,8 @@
 // have come from are secrets, so they live in sessionStorage: kept through
 // a refresh, gone when the tab closes. The stored outcome carries the key
 // of the inputs that made it, so on reload the app shows it again instead
-// of rolling fresh passwords.
+// of rolling fresh passwords. A batch under way is marked beside it, so a
+// tab that stopped while making one does not make it again on its own.
 
 import { SENTENCE_KINDS, type Outcome, type SentenceKind } from '../lib/engine';
 import type { GeneratedSentence, Suggestion } from '../lib/generate';
@@ -119,4 +120,23 @@ export function loadSession(store: KeyValueStore | undefined): StoredSession | u
   return session;
 }
 export const saveSession = (store: KeyValueStore | undefined, session: StoredSession) => writeJson(store, SESSION_KEY, session);
-export const clearSession = (store: KeyValueStore | undefined) => removeKey(store, SESSION_KEY);
+
+/**
+ * The mark on a batch being made: the key of its inputs, stored only while
+ * the engine has them. A load that finds it is in a tab that stopped in the
+ * middle of that batch (it crashed, ran out of memory or was closed), and
+ * making the same batch again may be what stops it, on every reload.
+ */
+export const RUNNING_KEY = 'elegant-passwords:running:v1';
+export const markRunning = (store: KeyValueStore | undefined, key: string) => writeJson(store, RUNNING_KEY, key);
+export const clearRunning = (store: KeyValueStore | undefined) => removeKey(store, RUNNING_KEY);
+export function loadRunning(store: KeyValueStore | undefined): string | undefined {
+  const raw = readJson(store, RUNNING_KEY);
+  return isString(raw) ? raw : undefined;
+}
+
+/** Forget the session: its record, and the mark on a batch it never finished. */
+export function clearSession(store: KeyValueStore | undefined): void {
+  removeKey(store, SESSION_KEY);
+  clearRunning(store);
+}

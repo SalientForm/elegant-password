@@ -6,13 +6,13 @@ import { inputsKey, runInputs, type GenerateInputs, type Outcome } from '../lib/
 import { DEFAULT_SENTENCE_OPTIONS } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS, NEAREST_WARNING } from '../lib/generate';
 import { activeMappings } from '../lib/mappingSettings';
-import { CONFIG_KEY, EARLIER_KEYS, loadSettings, REQUIREMENTS_KEY } from './configStore';
+import { CONFIG_KEY, EARLIER_KEYS, loadSettings, REQUIREMENTS_KEY, saveSettings } from './configStore';
 import { SELECTED_KEY } from './selectedStore';
-import { loadSession, SESSION_KEY } from './sessionStore';
+import { loadSession, RUNNING_KEY, SESSION_KEY } from './sessionStore';
 import type { ZxcvbnCheck } from './zxcvbnCheck';
 import { memoryStore, type KeyValueStore } from './storage';
 import { BUILT_IN_MAPPINGS, mappingKey } from '../lib/twists';
-import { PasswordsProvider, usePasswords } from './PasswordsProvider';
+import { PasswordsProvider, UNFINISHED, usePasswords } from './PasswordsProvider';
 import { currentSlow, dismissSlow } from './slow';
 
 /** The user's own sentence a run was given, or null. */
@@ -582,6 +582,109 @@ describe('PasswordsProvider: inputs that go back to what is on screen within the
     expect(text('first')).toBe(shown);
     expect(text('error')).toBe('');
     expect(text('stale')).toBe('false');
+  });
+});
+
+describe('PasswordsProvider: a batch the tab stopped in the middle of', () => {
+  /** An engine that copies this tab's storage as it stands while a batch is being made: what a tab that stops there leaves behind. */
+  function stoppingEngine(session: KeyValueStore) {
+    const left = memoryStore();
+    const runs: GenerateInputs[] = [];
+    const engine: Engine = (inputs) => {
+      runs.push(inputs);
+      for (const key of [SESSION_KEY, RUNNING_KEY]) {
+        const value = session.getItem(key);
+        if (value === null) left.removeItem(key);
+        else left.setItem(key, value);
+      }
+      return runInputs(inputs);
+    };
+    return { engine, left, runs };
+  }
+
+  it('is marked in this tab\'s storage while the engine has it, and the mark goes once it is made', async () => {
+    const session = memoryStore();
+    const { engine, left } = stoppingEngine(session);
+    mount(engine, memoryStore(), session);
+    await settled();
+    expect(JSON.parse(left.getItem(RUNNING_KEY)!)).toBe(inputsKey({ req: DEFAULT_REQUIREMENTS, sentence: null, sentenceOptions: DEFAULT_SENTENCE_OPTIONS, mappings: BUILT_IN_MAPPINGS }));
+    expect(session.getItem(RUNNING_KEY)).toBeNull();
+    expect(session.getItem(SESSION_KEY)).not.toBeNull();
+  });
+
+  it('is not made again on its own after a reload: the page says so with the sentence still in the box, and Refresh makes the passwords', async () => {
+    const session = memoryStore();
+    const { engine, left } = stoppingEngine(session);
+    const { local, unmount } = mount(engine, memoryStore(), session);
+    await settled();
+    fireEvent.click(screen.getByText('type'));
+    fireEvent.click(screen.getByText('apply'));
+    await waitFor(() => expect(text('hints')).toMatch(/Sally eats sweets on Sundays/));
+    unmount();
+    // `left` is the tab's storage as the second batch began: the applied sentence, the batch before it, and the mark.
+    expect(JSON.parse(left.getItem(SESSION_KEY)!).edited).toBe('Sally eats sweets on Sundays');
+    expect(left.getItem(RUNNING_KEY)).toContain('Sally eats sweets on Sundays');
+
+    for (let reload = 0; reload < 2; reload++) {
+      const gen = countingEngine();
+      const again = mount(gen, local, left);
+      await waitFor(() => expect(text('error')).toBe(UNFINISHED));
+      expect(gen.runs).toHaveLength(0);
+      expect(text('busy')).toBe('false');
+      expect(text('first')).toBe('');
+      expect(text('box')).toBe('Sally eats sweets on Sundays');
+      expect(text('source')).toBe('own');
+      again.unmount();
+    }
+
+    const gen = countingEngine();
+    mount(gen, local, left);
+    await waitFor(() => expect(text('error')).toBe(UNFINISHED));
+    fireEvent.click(screen.getByText('again'));
+    await settled();
+    expect(gen.runs).toHaveLength(1);
+    expect(own(gen.runs[0]!)).toBe('Sally eats sweets on Sundays');
+    expect(text('error')).toBe('');
+    expect(left.getItem(RUNNING_KEY)).toBeNull();
+  });
+
+  it('is made when the inputs are no longer the ones it stopped on', async () => {
+    const session = memoryStore();
+    const { engine, left } = stoppingEngine(session);
+    const { unmount } = mount(engine, memoryStore(), session);
+    await settled();
+    fireEvent.click(screen.getByText('type'));
+    fireEvent.click(screen.getByText('apply'));
+    await waitFor(() => expect(text('hints')).toMatch(/Sally eats sweets on Sundays/));
+    unmount();
+    // The same tab, with other settings saved since (another tab's): not the batch that was under way.
+    const other = memoryStore();
+    saveSettings(other, { ...loadSettings(memoryStore()), req: { ...DEFAULT_REQUIREMENTS, twists: 3 } });
+    const gen = countingEngine();
+    mount(gen, other, left);
+    await settled();
+    expect(gen.runs).toHaveLength(1);
+    expect(text('error')).toBe('');
+    expect(left.getItem(RUNNING_KEY)).toBeNull();
+  });
+
+  it('does not stand in the way of Refresh when the batch restored on screen is whole', async () => {
+    const { local, session, unmount } = mount(countingEngine());
+    await settled();
+    const shown = text('first');
+    unmount();
+    // A mark for the very inputs on screen: the tab stopped during a Refresh of this batch.
+    session.setItem(RUNNING_KEY, JSON.stringify(loadSession(session)!.key));
+    const gen = countingEngine();
+    mount(gen, local, session);
+    await settled();
+    expect(text('first')).toBe(shown);
+    expect(gen.runs).toHaveLength(0);
+    fireEvent.click(screen.getByText('again'));
+    await waitFor(() => expect(gen.runs).toHaveLength(1));
+    await settled();
+    expect(text('error')).toBe('');
+    expect(session.getItem(RUNNING_KEY)).toBeNull();
   });
 });
 

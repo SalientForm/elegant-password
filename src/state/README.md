@@ -43,6 +43,11 @@ back as untrusted.
   - A stored password is at most 128 characters and its hint at most 640 (a sentence at its 512-character cap, plus
     the number, the padding and the length tag fitting adds, which the password's length bounds). A session or a My
     list entry with a longer one is dropped: every stored password is scored as the page is drawn, on every load.
+- **A batch that stopped the tab is not made again.** While the engine makes a batch, the key of its inputs is in
+  sessionStorage (`elegant-passwords:running:v1`), and removed when the batch is made. A tab that stopped in the
+  middle of one (it crashed, ran out of memory or was closed) finds the mark on its next load and does not make that
+  batch on its own: the Suggestions column says so, with the sentence still in the box and the options as applied.
+  Refresh, or any change, runs the engine as usual.
 
 ## Generation
 

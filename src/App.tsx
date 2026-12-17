@@ -15,12 +15,12 @@ import { presentSuggestions } from './lib/pipeline';
 import { describeFix } from './lib/fitFixes';
 import { capitalise, normalizeSentence } from './lib/text';
 import { PasswordsProvider, usePasswords } from './state/PasswordsProvider';
-import { SESSION_KEY } from './state/sessionStore';
-import { browserStore, removeKey } from './state/storage';
+import { clearSession } from './state/sessionStore';
+import { browserStore } from './state/storage';
 
 /** The error page's way out: forget this tab's stored session (a bad record there would only crash again) and reload. */
 const forgetAndReload = () => {
-  removeKey(browserStore('session'), SESSION_KEY);
+  clearSession(browserStore('session'));
   window.location.reload();
 };
 
