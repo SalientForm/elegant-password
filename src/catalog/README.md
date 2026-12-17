@@ -5,14 +5,16 @@ plain JSON with a zod schema, so a second language or keyboard layout is a secon
 change wherever English or QWERTY is assumed. "Config" already means the user's settings (`tep.yml`, `src/lib/config/`),
 which say *which* preset or swap a user chose; the catalogue says what the presets and swaps *are*.
 
-The data moves in phase by phase (EP-M2.1, `docs/plans/2026-12-17-configuration-library-plan.md`). Today it holds the
-schema, the loader and the three parts: the language's words and lexicons, its grammar, its swap sets, its common
-passwords, its rules-text vocabulary and its messages, the keyboard layout with its typing figures, and the shared presets, scoring tables, measures and limits.
+It holds the schema, the loader and the three parts: the language's words and lexicons, its grammar, its swap sets,
+its common passwords, its rules-text vocabulary and its messages, the keyboard layout with its typing figures, and the
+shared presets, scoring tables, measures and limits. The algorithms that read them stay code, in `src/lib/`; the
+decisions behind this split are in `docs/decisions.md` ("The configuration library").
 
 ## Parts
 
 A catalogue is one of each kind of part, `{ shared, layout, language }`. The bundled one is `shared`, `us-qwerty` and
-`en`.
+`en`; tep and the package carry it with the core's, a configuration's and tep's messages, and the web app adds its
+own three message files (below).
 
 | Folder | Holds | Files today |
 | --- | --- | --- |
@@ -133,8 +135,12 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
   tep (`src/cli/`: help, flags, errors, the wizard, output), the web app (`src/App.tsx`, `src/components/`,
   `src/state/` and the frame guard: every heading, label, button, tooltip, hint and notice), the Scoring page's prose
   and the Fun page's two prompt documents (`src/prompts/`: each heading, paragraph, list item and table heading of
-  the rebuild prompt, `prompts.spec.*`, and of the CLI prompt, `prompts.cli.*`) say, by key (below). `messages/` has one file a front end or area (`MESSAGE_FILES` in `schema.ts`); a file's name in
-  camelCase is its messages' first word (`scoring-page.json`'s are `scoringPage.*`).
+  the rebuild prompt, `prompts.spec.*`, and of the CLI prompt, `prompts.cli.*`) say, by key (below). `messages/` has
+  one file a front end or area (`MESSAGE_FILES` in `schema.ts`); a file's name in camelCase is its messages' first
+  word (`scoring-page.json`'s are `scoringPage.*`).
+  `core`, `config` and `cli` are in every catalogue; `web`, `scoringPage` and `prompts` are the web app's alone and
+  optional in the schema, so tep and the package do not carry them (`web.ts` adds them). The web app needs `cli` too:
+  the Fun page's CLI prompt shows tep's real output.
 
 Seeded draws index into the lists, so their order is part of the data: a word moved changes every password drawn after
 it.
@@ -192,7 +198,7 @@ ease swaps go to the rule listed first.
 ### The rules-text vocabulary
 
 `rule-text.json` holds every word and pattern the reader matches; the reader keeps the order it reads in (the
-language's hooks, spec §5.6). By the time a pattern runs, the text is plain lowercase ASCII, one rule to a line, with
+language's hooks, below). By the time a pattern runs, the text is plain lowercase ASCII, one rule to a line, with
 number words made figures (`language.json`'s `ruleNumberWords`), so the patterns are written for that:
 
 - what normalising rewrites: `abbreviations` whose full stop ends no sentence (`e.g.` reads `eg`), `signs` read as
@@ -246,8 +252,8 @@ the bullets and list markers, and the punctuation that ends a clause.
 Every sentence, label, hint, warning, step and problem the core and tep give is a message: `messages/core.json` maps
 a key (`warning.noSwaps`) to its text, and the code names it by id, the file's name and the key
 (`core.warning.noSwaps`); `config.json` holds `config.*`, `cli.json` `cli.*`, `web.json` `web.*`,
-`scoring-page.json` `scoringPage.*` and `prompts.json` `prompts.*`. tep formats with `plain`: a terminal shows no tags. The web app formats plain
-text (a text node or an attribute) with `plain` too, and text with tags with `<Message>` (`src/components/Message.tsx`),
+`scoring-page.json` `scoringPage.*` and `prompts.json` `prompts.*`. tep formats with `plain`: a terminal shows no
+tags. The web app formats plain text (a text node or an attribute) with `plain` too, and text with tags with `<Message>` (`src/components/Message.tsx`),
 which draws each tag as its element from `msgNodes(id, params)`, the message read into runs of text and tags; a value
 is always text there, never a tag. A layout (help's columns, the review screen, the example config, a page's
 paragraphs, lists and tables, a prompt document's headings, lists and tables) stays code, and takes each paragraph,
@@ -275,9 +281,9 @@ an angle bracket and a backslash (in the JSON file, `"\\{"`). Apostrophes are al
 that starts no known tag is text. A parameter's value is never read as a message, so a user's sentence or password
 can hold anything.
 
-The loader reads every message and refuses one that does not parse, and checks that every id the data names is in a
-message file and takes only the parameters its reader passes (a site's note `{lengths}`, a comfort's hint `{share}`
-and `{dropped}`, a typing mode's and a measure's `{oneHandShiftReach}`).
+The loader reads every message and refuses one that does not parse, and checks that every id the data names (all
+`core.*`) is in a message file of the parts loaded and takes only the parameters its reader passes (a site's note
+`{lengths}`, a comfort's hint `{share}` and `{dropped}`, a typing mode's and a measure's `{oneHandShiftReach}`).
 
 What stays English in the code: an error thrown for a caller's mistake (a `TypeError` or `RangeError` the front ends
 prevent before calling, such as an unknown swap set's id or a password past the longest scored) or for a broken
@@ -292,6 +298,12 @@ catalogue that failed its check), and for `index.html`'s title and description, 
 script runs. Command, flag and key names (`tep g`, `--max-length`, `rules.max-length`, the YAML in help's example
 config) are identifiers, not words, as are class names, element ids and storage keys; notation (a range's `–`, a
 swap's `→`, `<` and `≥`) is not words either.
+
+`coverage.test.ts`, the prose scan, holds this: it parses every file of `src/lib`, `src/cli`, `src/components`,
+`src/state`, `src/prompts`, `src/App.tsx` and `src/frameGuard.ts` and fails on a string, template or JSX text of two
+or more words, except in a test, a type, a `new Error`, `TypeError` or `RangeError`, a class name, a link's `rel` or a
+`tep` command, and the few texts its `ALLOWED` list names with their reasons. A sentence it finds belongs in a message
+file.
 
 ## Files
 
@@ -328,11 +340,16 @@ swap's `→`, `<` and `≥`) is not words either.
     Every message parses, and every message id the data names is in a message file and takes only the parameters
     its reader passes;
   - a failure throws a `CatalogError` naming each problem's file and path (`languages/en/language.json at locale`);
-  - `bundled()` is the English catalogue, built once.
+  - `BUNDLED_PARTS` are the bundled catalogue's files (with the core's, a configuration's and tep's messages), and
+    `bundled()` is the catalogue they make, built once.
+- `web.ts`: the web app's catalogue: `WEB_PARTS`, the bundled files with `web.json`, `scoring-page.json` and
+  `prompts.json` added, and `bundledWeb()`. A module of its own, so tep and the package, which never import it, do
+  not carry the web's words.
 - `load.test.ts`: the bundled catalogue passes; broken ones fail with their file and path, the swap sets', the
   layout's, the grammar's, the presets', the limits', the scoring tables', the rules-text vocabulary's and the
   messages' included.
 - `words.test.ts`: the English word lists hold only lowercase words of 3-8 letters, once each, and a broken list fails.
+- `coverage.test.ts`: the prose scan (above, "What stays English").
 
 ## How it is read
 
@@ -340,12 +357,15 @@ swap's `→`, `<` and `≥`) is not words either.
   - `catalog()` is the installed catalogue, or the bundled one when none was installed;
   - `derived(key, build)` is a table built from it, once for each catalogue;
   - `limits()` is its `limits.json`, read often enough to have an accessor of its own;
-  - its messages are formatted by `src/lib/messages.ts` (`msg`, `plain`, `msgNodes`, `joinList`, `formatNumber`), which reads
-    each message once for each catalogue, when it is first said.
+  - its messages are formatted by `src/lib/messages.ts` (`msg`, `plain`, `msgNodes`, `has`, `joinList`,
+    `formatNumber`), which reads each message once for each catalogue, when it is first said.
 - Each entry point installs the catalogue with `useCatalog` before anything else:
-  - the web app's `src/main.tsx`, which shows the error page when the check fails;
-  - `tep`'s `main` (from `src/cli/bin.ts`), which exits with code 4;
-  - the tests' `src/test.setup.ts`.
+  - the web app's `src/main.tsx` installs `bundledWeb()`, and shows the error page when the check fails;
+  - `tep`'s `main` installs the one `src/cli/bin.ts` passes, `bundled`, and exits with code 4 when it fails (it is
+    loaded inside `main`, so the failure is reported as any other error of tep's);
+  - the tests' `src/test.setup.ts` installs `bundledWeb()`, the superset; a test that runs tep's `main` passes it
+    `bundledWeb` so the web's messages stay installed.
+- The package installs nothing: `catalog()` falls back to `bundled()` for a caller that installs none.
 - A table built from the data is never a module-level constant: a constant is computed when its module is imported,
   before startup installs anything. It goes through `derived`, which also rebuilds it when another catalogue is
   installed.
@@ -363,11 +383,20 @@ swap's `→`, `<` and `≥`) is not words either.
 - only the swap manager, `src/lib/swaps.ts`, reads the swap data;
 - in the browser bundle, `schema.ts` may take `zod`.
 
+## Language hooks
+
+Some English assumptions are algorithms, not data: the two-letter shape (first letter and last consonant, passing
+over the language's vowels) and the order the rules-text reader reads in. They stay code, named by `language.json`'s
+`hooks` id: the shape in `src/lib/language.ts`'s hooks object, the reader in `src/lib/ruleText.ts`'s `READERS` (in
+`language.ts` it would close an import cycle through the sentence code). The schema's `LANGUAGE_HOOKS` lists the ids
+the code has, `en` today, so a language cannot name hooks that do not exist. A language reuses `en`'s hooks with its
+own data, or adds its own: code, reviewed like any other.
+
 ## Adding a language or a layout
 
-Once the data has moved in: copy `languages/en/` (or `layouts/us-qwerty/`) to a folder of its own, translate or
+Copy `languages/en/` (or `layouts/us-qwerty/`) to a folder of its own, translate or
 re-map every file, and load it with `loadCatalog` in place of the bundled part. The schema checks each file; the
-cross-checks in `load.ts` check the parts against each other. A language whose algorithms differ from English (the
-two-letter shape, the order the rules-text reader reads in) needs hooks of its own, named by `hooks`: in
-`src/lib/language.ts`, a rules reader in `src/lib/ruleText.ts`'s `READERS`, and their id in `schema.ts`'s
-`LANGUAGE_HOOKS`.
+cross-checks in `load.ts` check the parts against each other. A language's messages go in its own `messages/` folder,
+the web app's three included (`web.ts` imports the bundled language's). A language whose algorithms differ from
+English needs hooks of its own (above). Picking a language or layout at runtime is not built yet (`docs/TODO.md`,
+EP-29).

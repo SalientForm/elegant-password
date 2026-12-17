@@ -4,8 +4,7 @@
 // part's `language` is languages/<code>/language.json, its `commonPasswords`
 // languages/<code>/common-passwords.json. Every object is strict, so a
 // key the schema does not know is a mistake caught at load, not data the code
-// silently never reads. The schemas grow phase by phase as the data moves in
-// (docs/plans/2026-12-17-configuration-library-plan.md).
+// silently never reads.
 
 import { z } from 'zod';
 
@@ -23,7 +22,8 @@ const range = z.strictObject({ min: whole, max: whole });
 
 /**
  * shared/limits.json: every limit a user can meet, and every work budget
- * (spec §5.7). Cache sizes are implementation tuning and stay code.
+ * (docs/decisions.md, "The configuration library"). Cache sizes are
+ * implementation tuning and stay code.
  */
 export const limitsSchema = z.strictObject({
   /** The shortest a length rule may be. */
@@ -190,8 +190,8 @@ const modeProfile = z.strictObject({ values: profileValues, unused: z.array(z.st
 /**
  * shared/presets.json: the requirement fields' defaults, the presets, the
  * typing modes and their profiles, the choices and their values, the
- * default sentence options, the sort orders and tep's own defaults (spec
- * §5.7). Labels and hints are English until phase 7 makes them message ids.
+ * default sentence options, the sort orders and tep's own defaults. Labels,
+ * hints, notes and headings are message ids.
  */
 export const presetsSchema = z.strictObject({
   /** Every requirement field, in the form's order: its default and how messages name it (and, where it differs, its heading). */
@@ -476,7 +476,7 @@ const letters = z.string().min(1);
 const count = z.number().int().nonnegative();
 
 /**
- * The language hooks the code has (src/lib/language.ts, spec §5.6): the
+ * The language hooks the code has (src/lib/language.ts; src/catalog/README.md, "Language hooks"): the
  * English assumptions that are algorithms, not data. A language names the
  * hooks its algorithms use; a language whose algorithms differ adds its own
  * hook object there, and its id here.

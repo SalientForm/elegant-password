@@ -1,6 +1,6 @@
 # Architecture
 
-Reviewed: 2026-12-08
+Reviewed: 2026-12-17
 
 ## Overview
 
@@ -15,7 +15,8 @@ password dialog), built and packed from `src/lib` but not yet on npm.
 
 | Path | What it holds |
 | --- | --- |
-| `src/lib/` | the shared core: every algorithm, rule, preset, label and reading, in plain TypeScript with no browser, Node or React; `src/lib/index.ts` is the package's API |
+| `src/lib/` | the shared core: every algorithm, in plain TypeScript with no browser, Node or React; `src/lib/index.ts` is the package's API |
+| `src/catalog/` | the configuration library, the catalogue: the data the core reads (word lists, grammar, swaps, the keyboard layout, presets, scoring tables, limits, the rules-text vocabulary and every message), as JSON checked by a zod schema, loaded by each front end at startup |
 | `src/state/`, `src/components/`, `src/App.tsx`, `src/main.tsx` | the web app: the provider that owns state and persistence, and the React UI |
 | `src/cli/` | the command line, `tep` (imports only the core, Node, `yaml`, `zod` and `@clack/prompts`) |
 | `src/prompts/` | the Fun page's two rebuild prompts, the app's and the command line's |
@@ -28,7 +29,7 @@ password dialog), built and packed from `src/lib` but not yet on npm.
 | `.agents/skills/`, `.claude/skills/` | the workspace's skills, and Claude Code's links to them |
 | `.github/workflows/` | `check.yml`, called by `ci.yml` (branches and pull requests) and `pages.yml` (the deploy) |
 
-Each part's README lists its modules: [`src/lib/`](../src/lib/README.md), [`src/components/`](../src/components/README.md),
+Each part's README lists its modules: [`src/lib/`](../src/lib/README.md), [`src/catalog/`](../src/catalog/README.md), [`src/components/`](../src/components/README.md),
 [`src/state/`](../src/state/README.md) and [`src/cli/`](../src/cli/README.md); [`packages/core/`](../packages/core/README.md)
 is the library's API.
 
@@ -57,7 +58,8 @@ its Ref names the roadmap phase that delivers it.
 
 | Item | Status | Note | Ref |
 | --- | --- | --- | --- |
-| zod 4 | current | the config's schema, in the web app too | src/lib/config |
+| zod 4 | current | the config's schema and the catalogue's, in the web app too | src/lib/config |
+| The catalogue | current | the core's data as JSON in `shared/`, `layouts/<id>/` and `languages/<code>/`, checked at startup and read through `src/lib/catalog.ts`; English and US QWERTY bundled | src/catalog/README.md |
 | yaml 2 | current | the config as YAML text | src/lib/config |
 | zxcvbn 4.4.2 | current | the fourth badge, loaded on first use, on its own entry | src/lib/zxcvbnEntry.ts |
 | tsdown 0.23 | current | bundles the CLI, and builds the library (`packages/core/tsdown.config.ts`) to ESM with type declarations | tsdown.config.ts |
@@ -73,7 +75,7 @@ its Ref names the roadmap phase that delivers it.
 
 | Item | Status | Note | Ref |
 | --- | --- | --- | --- |
-| Vitest 5 | current | unit tests, jsdom where a test needs a page | vite.config.ts |
+| Vitest 5 | current | unit tests, jsdom where a test needs a page; the prose scan reads the code with Vite's parser | vite.config.ts |
 | Testing Library | current | React and user-event | |
 | Playwright 1 | current | browser smoke tests against the build and the dev server | playwright.config.ts |
 

@@ -63,7 +63,7 @@ const commandName = (argv: string[]) => commandNamed(argv[0] ?? '')?.label ?? 't
 /**
  * A catalogue that failed its check. Its words are the code's, in English,
  * and it is printed without the catalogue's messages: there is no catalogue
- * to read them from (spec §5.1; src/catalog/README.md, "What stays English").
+ * to read them from (src/catalog/README.md, "What stays English").
  */
 class CatalogueFailure extends CliError {}
 

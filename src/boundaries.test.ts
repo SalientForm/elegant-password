@@ -106,7 +106,7 @@ describe('src/lib, the shared core', () => {
 
 describe('src/catalog, the configuration library', () => {
   it('is a leaf: it imports only itself, its JSON files and zod', () => {
-    // It can become a package of its own without moving (docs/specs/2026-12-17-configuration-library-design.md, decision 1).
+    // It can become a package of its own without moving (docs/decisions.md, "The configuration library").
     const outside = CATALOG.filter((f) => !isTest(f)).flatMap((f) =>
       importsOf(f)
         .filter((i) => i.from !== 'zod' && !(i.from.startsWith('.') && join(f, '..', i.from).startsWith('src/catalog/')))

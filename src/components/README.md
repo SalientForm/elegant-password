@@ -123,7 +123,9 @@
 
 - **Every word is a message.** What the web app says, from the title to a tooltip, is a message of the catalogue
   ([`src/catalog/`](../catalog/README.md#messages)): `web.json` (`web.*`) for the app, `scoring-page.json`
-  (`scoringPage.*`) for the Scoring page's prose. A component names its messages by id; the shape of what it draws
+  (`scoringPage.*`) for the Scoring page's prose, `prompts.json` (`prompts.*`) for the Fun page's prompts. These three
+  are the web app's own: `src/main.tsx` installs `bundledWeb()` (`src/catalog/web.ts`), the bundled catalogue with
+  them added, so tep and the package do not carry them. A component names its messages by id; the shape of what it draws
   (paragraphs, lists, tables, which element holds what) stays in the component, and a figure it quotes is a parameter.
 - **Plain text** (a text node, a `title`, an `aria-label`, a `placeholder`) is `plain(id, params)` from
   `src/lib/messages.ts`.
@@ -133,7 +135,8 @@
   `Message` draws the same markup the JSX it replaced did, text node for text node as `innerHTML` reads it.
 - **What stays in the code.** The error page's words (it is also the page for a catalogue that failed its check, when
   there is no message to read), notation (a range's `–`, the rubric's `<` and `≥`, a swap's `→`, a footnote's number),
-  class names, ids, storage keys and developer errors (`usePasswords` outside its provider).
+  class names, ids, storage keys and developer errors (`usePasswords` outside its provider). The prose scan
+  (`src/catalog/coverage.test.ts`) fails on any other sentence left in the code.
 
 ## Files
 

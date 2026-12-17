@@ -26,7 +26,7 @@
 // The words and patterns it reads with are the language's vocabulary,
 // languages/<code>/rule-text.json, compiled once for each catalogue
 // (`vocabulary`); what is here is the order it reads in, English's rules
-// reader (spec §5.6). Symbols are not vocabulary: the text is plain ASCII
+// reader (src/catalog/README.md, "Language hooks"). Symbols are not vocabulary: the text is plain ASCII
 // by the time they are looked for, and ASCII's symbols are the same in
 // every language, so the character classes of symbol lists stay here.
 
@@ -644,7 +644,7 @@ function finish(l: Lengths, f: Found, v: Vocabulary): ParsedRules {
 
 /**
  * The rules readers, by the language's hooks (language.json's `hooks`):
- * a language hook (spec §5.6) kept beside its code, not in language.ts,
+ * a language hook (src/catalog/README.md, "Language hooks") kept beside its code, not in language.ts,
  * whose hooks the core's sentence code imports: the reader's types reach
  * that code (RuleFields, Requirements), and imports never go round in a
  * circle (src/boundaries.test.ts).

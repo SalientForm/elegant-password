@@ -129,5 +129,6 @@ the last-resort report of a bug, which must not depend on reading one.
 - `uninstall.ts`, `tepLink.ts`: `tep uninstall`, and what a link to a built tep is (shared with `scripts/linkCli.mjs`)
 - `main.ts`, `bin.ts`, `help.ts`, `io.ts`: the command table, the executable, help (`overview()`, `generateHelp()`,
   `configHelp()`, `uninstallHelp()`), and the terminal behind an
-  interface, with wrapping for its boxes (`testing.ts` fakes it). `main` installs the catalogue (`src/catalog/`)
+  interface, with wrapping for its boxes (`testing.ts` fakes it). `main` installs the catalogue (`src/catalog/`; the
+  bundled one, `bundled`, which `bin.ts` passes, with the core's, a configuration's and tep's messages)
   before anything runs; one that fails its check exits with code 4, naming each file and path

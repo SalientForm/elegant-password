@@ -1,7 +1,7 @@
 ---
 path: README.md
 kind: documentation
-lastModified: 2026-12-08
+lastModified: 2026-12-17
 verdict: current
 ---
 
@@ -10,7 +10,7 @@ verdict: current
 None found. Rewritten on 2026-12-06 to be short: what the app is, its features in brief, the command line's install and
 examples, the commands and the layout. The detail it held moved, unchanged in substance, to the READMEs beside the code
 (`src/lib/`, `src/components/`, `src/state/`, `src/cli/`, `e2e/`) and the deploy steps to `docs/SETUP.md`. Verified:
-every path and link it names exists, and the commands under "Use" are root `package.json` scripts.
+every path and link it names exists, and the commands under "Use" are root `package.json` scripts. On 2026-12-17 (EP-M2.1) it points to the catalogue, `src/catalog/`, in How it works, the reading table and the layout.
 
 ## Recommendation
 

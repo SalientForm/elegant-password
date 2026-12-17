@@ -1,4 +1,4 @@
-// A message of the catalogue on screen (docs/specs/2026-12-17-configuration-library-design.md §5.5): its text, and its
+// A message of the catalogue on screen (src/catalog/README.md, "Messages"): its text, and its
 // tags drawn as the elements they name. It draws from the message's parts (msgNodes, src/lib/messages.ts), never
 // from msg()'s string, which cannot tell a tag from a value or an escaped \<code> that only looks like one: a value
 // is always text here, so a password or a pasted rule holding "<em>" shows as typed.

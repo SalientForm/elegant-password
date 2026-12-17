@@ -7,10 +7,11 @@ verdict: current
 
 ## Stale content
 
-None found. Verified: EP-M2.1 (the configuration library) is the one open phase, planned on 2026-12-17, and Sequence
-lists it; EP-M1.1 and EP-M1.2 are under Completed with docs/decisions.md, where their decisions live now that their
-specs are deleted.
+None found. Verified: no phase is open, so Sequence holds the placeholder; EP-M2.1 (the configuration library) shipped
+on 2026-12-17 and is under Completed with EP-M1.1 and EP-M1.2, each pointing to docs/decisions.md, where their
+decisions live now that their specs and plans are deleted. The EP-M2 milestone went with its last phase.
 
 ## Recommendation
 
-Keep it through `assess-audit`: when EP-M2.1 ships, it moves to Completed and the EP-M2 milestone goes.
+Keep it through `assess-audit`: the next spec's phase replaces Sequence's placeholder. A second language (EP-29 in
+`docs/TODO.md`) becomes a phase when one is chosen.

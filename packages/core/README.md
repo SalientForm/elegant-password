@@ -144,13 +144,21 @@ password of more than 128 characters is refused, as `scorePassword` refuses it (
 
 ### The catalogue
 
-The data the core reads (its word lists, presets and texts, moving there phase by phase) is a catalogue: a shared
-part, a keyboard layout and a language. The package reads the bundled one, US QWERTY and English, unless the caller
-installs another, and the constants above describe the bundled one.
+The data the core reads (its word lists, grammar, swaps, keyboard layout, presets, scoring tables, limits, the
+rules-text reader's vocabulary and every sentence it says) is a catalogue: a shared part, a keyboard layout and a
+language, each a folder of JSON files checked by a schema. The package carries the bundled one, US QWERTY and English
+with the core's, a configuration's and `tep`'s messages, and reads it unless the caller installs another.
 
-- `loadCatalog({ shared, layout, language })` checks each part's files and returns the catalogue, frozen. A part is
-  `{ folder, files }`. One that fails throws a `CatalogError` whose `problems` name each file and path.
-- `useCatalog(catalog)` installs it; everything after reads it.
+- `loadCatalog({ shared, layout, language })` checks each part's files (the `CatalogParts` type), then the parts
+  against each other, and returns the `Catalog`, frozen. A part is `{ folder, files }` (`PartFiles`). One that fails
+  throws a `CatalogError` whose `problems` (`CatalogProblem`) name each file and path:
+  `languages/en/language.json at locale`.
+- `useCatalog(catalog)` installs it; everything called after reads it.
+- The constants (`APP_MODES`, `TYPING_MODES`, `SITE_PRESETS`, `STRENGTH_PRESETS`, `FIELDS`, `DEFAULT_CONFIG`) keep
+  their names and values: they describe the bundled catalogue, read when the package loads. The functions read the
+  installed one.
+
+What each file holds, and how to write a language or a layout, is in the repository's `src/catalog/README.md`.
 
 ## Versions
 

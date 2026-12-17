@@ -3,7 +3,10 @@
 `src/lib/` is the engine behind both front ends: the web app and the `tep` command line make and score every password
 through it, so the two never disagree.
 
-- Every algorithm, rule, preset, label and reading lives here once, in plain TypeScript with no browser, Node or React.
+- The algorithms are here, once, in plain TypeScript with no browser, Node or React. The data they read is in the
+  catalogue ([`src/catalog/`](../catalog/README.md)): the word lists, grammar, swaps, keyboard layout, presets,
+  scoring tables, limits, the rules-text vocabulary and every sentence the core says, as JSON a front end loads at
+  startup.
 - Both front ends reach the engine through the same calls (`inputsFor`, `runInputs`, `presentSuggestions`,
   `scoreReadings`).
 - `src/boundaries.test.ts` fails if either front end imports past that line or does a step its own way.
@@ -251,15 +254,18 @@ The core is also the package `@salientform/elegant-passwords`, for other project
 
 ## Files
 
-- `catalog.ts`: the catalogue (`src/catalog/`, the data this core reads) a front end installed at startup, read
-  through `catalog()` (its limits and budgets through `limits()`), and the tables built from it (`derived`), rebuilt
-  when another is installed. The presets, choices, rubric, bands and limits are the catalogue's (`shared/*.json`):
+- `catalog.ts`: the catalogue (`src/catalog/`, the data this core reads) a front end installed at startup with
+  `useCatalog` (the bundled one, `bundled()`, for tep and the package; `bundledWeb()`, with the web app's own
+  messages, for the web app and the tests), read through `catalog()` (its limits and budgets through `limits()`), and
+  the tables built from it (`derived`), rebuilt when another is installed. The presets, choices, rubric, bands and limits are the catalogue's (`shared/*.json`):
   the modules below read them through functions (`defaultRequirements()`, `strengthPresets()`, `rubrics()`), never
   module-level constants
 - `messages.ts`: every sentence the core returns, formatted from the catalogue's messages
-  (`languages/en/messages/core.json`, and `config.json` for `config/`): `msg(id, params)` keeps the tags, `plain` drops them, `msgNodes` reads one into
-  runs of text and tags for the web's `<Message>`, and `joinList`, `commas` and `formatNumber` join and write in the language's way. The syntax is in `src/catalog/README.md`. Only errors
-  thrown for a caller's mistake stay English in the code
+  (`languages/en/messages/core.json`, and `config.json` for `config/`): `msg(id, params)` keeps the tags, `plain`
+  drops them, `msgNodes` reads one into runs of text and tags for the web's `<Message>`, `has` says whether a message
+  exists, and `joinList`, `commas` and `formatNumber` join and write in the language's way. The syntax is in
+  `src/catalog/README.md`. Only errors thrown for a caller's mistake stay English in the code
+  (`src/catalog/coverage.test.ts` holds that)
 - `keyboard.ts`: the keyboard model built from the catalogue's layout (`layouts/us-qwerty/layout.json`): each key's
   place and finger, the pinky stretches and far Shift keys, the rows of letters walks and key rolls run along, typing
   cost (`typing.json`), and the one walk over a text's key moves
@@ -268,7 +274,8 @@ The core is also the package `@salientform/elegant-passwords`, for other project
   (`languages/en/grammar.json`: clauses, phrase starts, number placements and range, slot priorities and labels),
   and comfort-filtered pools of its word lists (`words.json`), cut by the comfort shares (`shared/presets.json`)
 - `language.ts`: the language hooks, the English assumptions that are algorithms rather than data (the two-letter
-  shape), one object per hooks id the catalogue's language names
+  shape), one object per hooks id the catalogue's language names (the rules reader, the other hook, is in
+  `ruleText.ts`'s `READERS`)
 - `lengthModel.ts`: exact counting and uniform sampling under length limits
 - `generate.ts`: drawing a sentence: plan selection, exact counting of the draw
 - `validation.ts`: the shape of a site's requirements and the plain types they are written with, the defaults and

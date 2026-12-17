@@ -227,7 +227,7 @@ accepted or declined; each item's decisions are recorded here.
   fitting a drawn sentence only when it does not fit, which left the
   fitting options doing nothing for a generated sentence.
 - **No sentence fits the rules: the nearest is drawn and fitted**, with a
-  warning (`NEAREST_WARNING`), in the web app, `tep g` and the package.
+  warning (`nearestWarning()`, a message), in the web app, `tep g` and the package.
   Its plan is counted under the rules it was drawn for but judged against
   the target the user set, so it never reads as meeting a target it
   misses; and the kept nearest sentence says the same as the batch that
@@ -326,9 +326,10 @@ merge; where the review left the choice open, the outcome below was taken.
 - **`fitFixes` confirms each fix with a second trial.** Measured, 25 runs
   of min 10, max 12, three each of uppercase, lowercase, digits and
   symbols: one trial offered fixes of which 16 in 84 failed when applied,
-  two trials 4 in 57. The tests that check which fixes are found raise
-  the budget for their own file (`FIT_FIXES_DEFAULTS`), since a loaded
-  machine cut the one-second search short.
+  two trials 4 in 57. The search is bounded by counted work
+  (`fitFixesWork` in the catalogue's `shared/limits.json`, one batch's
+  fitting budget) and a fixed number of trials, never by the clock, so a
+  loaded machine finds the same fixes.
 - **`tep`'s drawing fixes say what they are for**: "To draw a sentence that
   fits exactly, raise the maximum length to 18 or more", since fitting
   makes passwords well short of it ("Raise the maximum length to 11" in
@@ -808,8 +809,9 @@ undone).
 
 - **The web app and `tep` make and score passwords through the same code**
   (2026-10-20, the user's decision), so a change to an algorithm reaches
-  both or neither. `src/lib` holds every algorithm, rule, preset, label and
-  reading in plain TypeScript; `src/state` and `src/components` are the web
+  both or neither. `src/lib` holds every algorithm in plain TypeScript, and
+  the data they read is the catalogue's (`src/catalog`, "The configuration
+  library" below); `src/state` and `src/components` are the web
   app, `src/cli` is `tep`, `src/prompts` the Fun page's prompts.
   `src/boundaries.test.ts` holds three rules: what each directory may
   import (`src/lib` names no browser or Node global, the CLI imports no
@@ -836,10 +838,12 @@ undone).
   its line-numbered messages; the web app reads and writes the JSON form.
   `src/lib/config/` is the only part of `src/lib` that may import a package
   (zod and yaml), besides the package's zxcvbn entry.
-- **A wording helper has one home** (2026-10-22, audit L12): `plural`,
-  `capitalise` and `lowerFirst` are in `text.ts`, which imports nothing,
-  so the validator, the checks, the CLI and the prompts take them without
-  drawing in the scorer (`readings.ts`, the other candidate, imports it);
+- **A wording helper has one home** (2026-10-22, audit L12): `capitalise`,
+  `lowerFirst`, `asSentence`, `asClause`, `withArticle` and `wordList` are
+  in `text.ts`, which imports only the catalogue and the messages, so the
+  validator, the checks, the CLI and the prompts take them without drawing
+  in the scorer (`readings.ts`, the other candidate, imports it); a count
+  in words is a plural message, not a helper (2026-12-17);
   the comfort levels in order are `comforts()` in `grammar.ts`, from the
   catalogue's comfort shares (`shared/presets.json`).
 - **A figure, list or label the core defines is interpolated, never
@@ -881,6 +885,90 @@ undone).
   (accepted 2026-10-22, audit L14). The page is loaded only when opened
   (about 98 KB gzipped with `marked`), never with the first page, and the
   boundaries test keeps those modules free of Node.
+
+## The configuration library
+
+The catalogue, `src/catalog/` (EP-M2.1, built 2026-12-17, the user's request "all configuration separated ... in
+part preparation to easily support different languages"): the data the core reads, apart from the code that reads
+it. What each file holds, the schema, the message syntax and how to add a language or a layout are in
+`src/catalog/README.md`; these are the decisions behind it.
+
+- **Named the catalogue, in `src/catalog/`.** "Config" already means the user's settings (`tep.yml`,
+  `src/lib/config/`), which say *which* preset or swap a user chose; the catalogue says what they *are*, and a
+  configuration names its entries by id. It is a leaf: it imports only itself and `zod`, and names no browser or Node
+  global (`src/boundaries.test.ts`), so it could become a package without moving.
+- **Three kinds of part**: `shared/` (limits, presets, scoring tables, measures: the same in every language),
+  `layouts/<id>/` (a keyboard and its typing figures) and `languages/<code>/` (words, grammar, swaps, common
+  passwords, the rules-text vocabulary, messages). A catalogue is one of each; the bundled one is `shared`,
+  `us-qwerty` and `en`. Algorithms stay code; an English assumption inside one became data where data could carry it
+  (an alphabet, vowels, an article rule, list words, the full stop). Cache sizes are tuning and stay code.
+- **JSON, imported statically and checked at load.** Every file is JSON, so Vite, tsdown, Vitest and the package
+  inline it; not YAML, which the browser bundle may not carry. `loadCatalog` checks each file with a strict zod
+  schema (an unknown key is a mistake), then the files against each other (every word in the alphabet, every swap's
+  characters on the layout, every message id the data names a message taking only the values the code fills in, ids
+  and aliases naming one entry, weights adding up, patterns compiling with the groups the reader takes), and freezes
+  the result. A failure is a `CatalogError` naming each problem's file and path.
+- **Loaded at startup by each front end, read through one accessor.** The web app's `src/main.tsx` installs the
+  catalogue with `useCatalog` before rendering and shows the error page when it fails; the tests' setup file installs
+  it for every test file. `tep` loads it inside `main` (`src/cli/bin.ts` passes the loader), not in `bin.ts`, so a
+  failure exits 4 as a configuration error and a test can pass another catalogue. The package installs nothing:
+  `catalog()` falls back to the bundled one, so a caller who imports one function still works. The core reads only
+  through `catalog()`, `limits()` and `derived()` (`src/lib/catalog.ts`).
+- **A table built from the data is never a module-level constant**: a constant is computed at import, before startup
+  installs anything. It goes through `derived(key, build)`, built once for each catalogue and rebuilt when another
+  is installed; `src/lib/catalog.test.ts` installs other word lists, grammar, presets and vocabulary and checks the
+  tables follow and come back.
+- **Stable ids, never labels** (see "The command line"): every preset, typing mode, choice and swap set has an `id`
+  and `aliases`, each id the slug its label gave, so a translated label renames nothing, `slugOf` is gone and the
+  config format's version did not change.
+- **One generic model for swaps.** Every kind is a swap set, `{ id, kind, label, one, rules }`, kinds `symbol`,
+  `digit`, `spelling`, `custom` (the user's own, no rules) and `ease`; `label` is the set's heading in the swaps
+  panel and `one` how a sentence names one of its swaps, both message ids. `src/lib/swaps.ts` is the one manager
+  (`mappingSettings.ts` folded into it) and the only module that reads the swap data. Rules keep the `from>to`
+  notation with a position written straight after `from` (`s^>z` at the word's end, `c!eiyhk>k` not before those
+  letters): the spec put it after `to` (`c>k!eiyhk`), which collides with symbol swaps such as `l>!`. `from` is
+  letters, so a mark or the first `>` is never part of it. Only the ease set takes positions; the user's own swaps
+  stay `{ from, to }` pairs; a configuration's `swaps.off` keys (`a>@`) are unchanged. Order is data: seeded draws
+  index into the sets.
+- **The rules-text vocabulary is regex sources with named pieces and alternatives** (`patterns.ts`), expanded at
+  load to exactly the patterns the reader ran before. Flags are not data: whether a pattern is global is how the
+  reader uses it, and a `g` on a pattern it tests would make the test remember where it stopped. The loader counts
+  each pattern's capture groups against what the reader takes.
+- **Language hooks for the English assumptions that are algorithms**: the two-letter shape in `src/lib/language.ts`,
+  and the rules reader's order in `src/lib/ruleText.ts`'s `READERS`, not on the hooks object, since `language.ts` is
+  imported by the sentence code and the reader's types reach it: an import cycle. `language.json`'s `hooks` names
+  them; the schema's `LANGUAGE_HOOKS` lists the ids the code has (`en`).
+- **Every sentence is a message, by id.** An id is the message file's name in camelCase and the key
+  (`core.warning.noSwaps`, `scoringPage.difficulty.text`): `core`, `config`, `cli`, `web`, `scoringPage`,
+  `prompts`. The syntax is a small part of ICU MessageFormat (`{name}`, `{n, number}`, `{items, list}`, plurals with
+  `=N`, `#` and the locale's categories, and the tags `<code>`, `<strong>`, `<em>`, `<a href>`), with two departures:
+  apostrophes are always literal, as English text is full of them, and a backslash escapes. `plain` drops tags (tep,
+  attributes, the prompts' Markdown), `msg` and the web's `<Message>` keep them. A label's forms are messages of their
+  own (a lookup's article, a count's plural), never regex surgery on the English; text.ts's `plural` went. A
+  document's shape (help's columns, the Scoring page's tables, a prompt's headings and lists) stays code; each
+  paragraph, cell and comment is a message. Messages are parsed once for each catalogue, when first said, and the
+  locale's `Intl` objects made on first use, so `tep`'s startup did not slow (233-235 ms for `tep g -n 5`, as before).
+- **The web app's messages are its own**: `web`, `scoringPage` and `prompts` are optional in the schema and added by
+  `src/catalog/web.ts` (`bundledWeb()`), which only the web app and the tests install, so `tep` and the package carry
+  only `core`, `config` and `cli`. The web app keeps `cli`: the Fun page's CLI prompt shows tep's real output.
+- **What stays English**: an error thrown for a caller's mistake or a broken invariant (read in a stack trace),
+  identifiers, notation, words quoted from elsewhere (Node's, the YAML reader's, zod's), `index.html`'s title, and
+  three texts that must work without a catalogue: the web app's error page (it also shows a catalogue that failed
+  its check), and `tep`'s report of that failure and its last-resort report of a bug. `src/catalog/coverage.test.ts`
+  scans the core and both front ends for a string or JSX text of two or more words and fails on any outside that
+  list. TypeScript 7's compiler has no in-process parser, so the scan reads the code with Vite's (oxc).
+- **The package's API did not change**: its constants (`APP_MODES`, `TYPING_MODES`, `SITE_PRESETS`,
+  `STRENGTH_PRESETS`, `FIELDS`, `DEFAULT_CONFIG`) keep their names and values, describing the bundled catalogue, built
+  when the package loads; `loadCatalog`, `useCatalog`, `CatalogError` and the catalogue's types were added.
+- **Built one phase at a time, behaviour pinned**: each phase moved one kind of data and ended with a golden master
+  (every password drawn under a seed, reading, rules-text result, configuration error, tep output, prompt and page)
+  unchanged, so English stayed byte for byte the same. Where a phase had to change a prompt document's text (it
+  cited moved code), the comparison took a list of the exact edits. The golden master, a local file, was retired
+  when the work shipped.
+- **Sizes**, against the build before: `dist/` 1,894,563 to 2,075,589 bytes (the first chunk now carries the
+  Scoring page's and the prompts' messages, which the loader checks at startup); `dist-cli/tep.mjs` 894,488 to
+  1,154,117; `packages/core/dist` 381,299 to 654,594. The growth is the data as JSON (the common passwords as an
+  array rather than one string), the schema and the loader, and the messages.
 
 ## The core as a package
 
@@ -1066,7 +1154,7 @@ decisions taken on the recommendation alone, to revisit once it is in use.
   measure:wizard` runs the same walks on fresh caches and takes each
   question's wall time: 750 ms (`QUESTION_BUDGET_MS`) is the target,
   printed beside each time, and the questions over it are named; a
-  question over 2 s (`QUESTION_FAIL_MS`) fails it (the user's decision,
+  question over 2 s (`questionFailMs()`, the catalogue's `slowMs`) fails it (the user's decision,
   2026-10-21). It is run by hand on an idle machine before merging a
   change to `src/cli/constraints.ts`, `src/lib/consistency.ts` or the
   planning in `src/lib/generate.ts` and `src/lib/grammar.ts`, never in

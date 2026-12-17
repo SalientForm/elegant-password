@@ -1,4 +1,4 @@
-// The language hooks (spec §5.6): the English assumptions that are
+// The language hooks (src/catalog/README.md, "Language hooks"): the English assumptions that are
 // algorithms, not data. Data the catalogue can carry it does (the alphabet,
 // the vowels, the small words); what is left is code behind a named hook,
 // one object per set of hooks, picked by the language's `hooks` id
