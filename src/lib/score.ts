@@ -54,9 +54,8 @@ import {
   isListWord,
   isMadeUpNoun,
   MADE_UP_NOUNS,
-  numberPlacements,
   pools,
-  templates,
+  SHAPES,
   twoLetter,
   twoLettersOf,
   type Comfort,
@@ -407,23 +406,19 @@ const EASE_FAMILIES = [false, true] as const;
 function matchTemplate(words: readonly string[], scored: readonly ScoredWord[]): Match | undefined {
   const options = words.map(slotsFor);
   if (options.some((o) => o.length === 0)) return undefined;
-  const hasNumber = options.some((o) => o[0] === 'num');
   let best: Match | undefined;
-  for (const template of templates()) {
-    const shapes = hasNumber ? numberPlacements(template) : [template];
-    for (const shape of shapes) {
-      const slots = shape.slots as Slot[];
-      if (slots.length !== words.length || !slots.every((slot, i) => options[i]!.includes(slot))) continue;
-      for (const eased of EASE_FAMILIES) {
-        const match = measureMatch(words, scored, slots, shapes.length, eased);
-        if (match && (!best || match.bits < best.bits)) best = match;
-      }
+  // A hint with a number fits only shapes with a number placed, and one without only the bare templates: a number fills no other slot.
+  for (const { slots, placements } of SHAPES) {
+    if (slots.length !== words.length || !slots.every((slot, i) => options[i]!.includes(slot))) continue;
+    for (const eased of EASE_FAMILIES) {
+      const match = measureMatch(words, scored, slots, placements, eased);
+      if (match && (!best || match.bits < best.bits)) best = match;
     }
   }
   return best;
 }
 
-function measureMatch(words: readonly string[], scored: readonly ScoredWord[], slots: Slot[], placements: number, eased: boolean): Match | undefined {
+function measureMatch(words: readonly string[], scored: readonly ScoredWord[], slots: readonly Slot[], placements: number, eased: boolean): Match | undefined {
   // The pool word i was drawn from at a comfort level; a number's holds the numbers of as many digits.
   const poolOf = (i: number, comfort: Comfort) => pools(comfort, slots[i] === 'num' ? words[i]!.length : 1, eased)[slots[i]!];
   // The most restrictive comfort level whose pools contain every word.
@@ -447,7 +442,7 @@ function measureMatch(words: readonly string[], scored: readonly ScoredWord[], s
     return pool.length;
   });
   const bits = sizes.reduce((sum, n) => sum + Math.log2(n), 0) + Math.log2(placements);
-  return { template: slots, comfort, sizes, bits };
+  return { template: [...slots], comfort, sizes, bits };
 }
 
 /** Badge colour bands: strength in bits (green from 50, yellow from 40, red below) and memorability out of 100. */

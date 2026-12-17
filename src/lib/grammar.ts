@@ -5,6 +5,7 @@
 //   "sleepy otters gently paint 7 rusty boats near quiet lakes tonight"
 
 import { ADJECTIVES, ADVERBS, ENDINGS, NOUNS, PREPOSITIONS, VERBS, WORD_LENGTH_RANGE } from './words';
+import { Capped } from './cache';
 import { easedText } from './ease';
 import { wordCost } from './keyboard';
 
@@ -53,6 +54,12 @@ export const numberPlacements = ({ slots }: Template): Template[] =>
   });
 /** What a noun phrase follows: nothing, a verb, a preposition or the joiner. */
 const PHRASE_STARTS: readonly (Slot | undefined)[] = [undefined, 'verb', 'prep', 'and'];
+
+/** Every shape a sentence is drawn in: each template bare, then with its number at each place it can take. `placements` is how many places that was: 1 for a bare template. */
+export const SHAPES: readonly (Template & { placements: number })[] = templates().flatMap((bare) => {
+  const placed = numberPlacements(bare);
+  return [{ ...bare, placements: 1 }, ...placed.map((shape) => ({ ...shape, placements: placed.length }))];
+});
 
 /** Small words: these glue onto the next word when gluing is on. */
 export const SMALL_SLOTS: readonly Slot[] = ['prep', 'and'];
@@ -194,7 +201,8 @@ function easiest(words: readonly string[], share: number, typed: (w: string) => 
     .map((x) => x.w);
 }
 
-const poolCache = new Map<string, Record<Slot, readonly string[]>>();
+/** Every set of pools made: one per comfort level, digit count and family, so few that it is never full. */
+const poolCache = new Capped<Record<Slot, readonly string[]>>(Infinity);
 
 /**
  * Word and number pools filtered to the easiest-to-type share for a
@@ -204,14 +212,10 @@ const poolCache = new Map<string, Record<Slot, readonly string[]>>();
  * the words as written, and keep the same sizes.
  */
 export function pools(comfort: Comfort, minDigits = 1, eased = false): Record<Slot, readonly string[]> {
-  const key = `${comfort}:${minDigits}:${eased ? 1 : 0}`;
-  let made = poolCache.get(key);
-  if (!made) {
+  return poolCache.take(`${comfort}:${minDigits}:${eased ? 1 : 0}`, () => {
     const share = COMFORT_SHARE[comfort];
     const words = Object.entries(RAW_POOLS).map(([slot, list]) => [slot, slot === 'and' ? list : easiest(list, share, eased ? easedText : undefined)]);
     // Numbers are ranked like words: close-together digits ("357") beat far-apart ones ("129").
-    made = { num: easiest(numbers(minDigits), share), ...Object.fromEntries(words) } as Record<Slot, readonly string[]>;
-    poolCache.set(key, made);
-  }
-  return made;
+    return { num: easiest(numbers(minDigits), share), ...Object.fromEntries(words) } as Record<Slot, readonly string[]>;
+  });
 }

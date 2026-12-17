@@ -6,7 +6,7 @@
 import { memo } from './cache';
 import type { Difficulty } from './difficulty';
 import { easedText, plainOf } from './ease';
-import { formsOf, initialsOf, isListWord, isMadeUpNoun, MADE_UP_NOUNS, numberPlacements, pools, SLOT_LABELS, SMALL_SLOTS, templates, twoLetter, twoLettersOf, type Form, type Slot, type Template } from './grammar';
+import { formsOf, initialsOf, isListWord, isMadeUpNoun, MADE_UP_NOUNS, numberPlacements, pools, SHAPES, SLOT_LABELS, SMALL_SLOTS, templates, twoLetter, twoLettersOf, type Form, type Slot, type Template } from './grammar';
 import { isFarShift, isPinkyStretch, type TypingProfile } from './keyboard';
 import { LengthModel } from './lengthModel';
 import { cryptoRandom, randomInt, weightedIndex, type RandomSource } from './random';
@@ -544,8 +544,6 @@ export function mappingBlock(m: Pick<Mapping, 'to'>, req: Requirements, separato
   return undefined;
 }
 
-let drawnShapes: ReadonlySet<string> | undefined;
-
 /**
  * Whether some settings draw this sentence: a template's shape, bare or with
  * its number placed; each word as written on its slot's full list, whatever
@@ -556,8 +554,7 @@ let drawnShapes: ReadonlySet<string> | undefined;
  * GeneratedSentence, so grammar.ts never imports validation.ts.
  */
 export function couldBeDrawn(slots: readonly Slot[], words: readonly string[]): boolean {
-  drawnShapes ??= new Set(templates().flatMap((t) => [t, ...numberPlacements(t)].map((shape) => shape.slots.join(' '))));
-  if (words.length !== slots.length || !drawnShapes.has(slots.join(' '))) return false;
+  if (words.length !== slots.length || !SHAPES.some((shape) => String(shape.slots) === String(slots))) return false;
   let realNoun = false;
   return slots.every((slot, i) => {
     const word = words[i]!;
