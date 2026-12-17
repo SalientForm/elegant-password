@@ -69,14 +69,8 @@ export function removeKey(store: KeyValueStore | undefined, key: string): void {
  * tab about another's writes; for any other store this does nothing.
  */
 export function watchKey(store: KeyValueStore | undefined, key: string, onChange: (raw: string | null) => void): () => void {
-  if (!store || typeof window === 'undefined') return () => {};
-  let local: Storage | undefined;
-  try {
-    local = globalThis.localStorage;
-  } catch {
-    return () => {};
-  }
-  if (store !== local) return () => {};
+  const local = typeof window === 'undefined' ? undefined : browserStore('local');
+  if (!store || store !== local) return () => {};
   const listener = (e: StorageEvent) => {
     if (e.storageArea === local && (e.key === key || e.key === null)) onChange(e.key === null ? null : e.newValue);
   };
@@ -88,3 +82,28 @@ export const isRecord = (x: unknown): x is Record<string, unknown> => typeof x =
 export const isString = (x: unknown): x is string => typeof x === 'string';
 export const isFiniteNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 export const isBoolean = (x: unknown): x is boolean => typeof x === 'boolean';
+
+/** A check of one stored value. */
+export type Guard = (x: unknown) => boolean;
+/**
+ * A record whose `strings` are strings, whose `numbers` are finite numbers
+ * and whose `others` each pass their own check: a stored record's shape as
+ * data, so every field a reader will touch is checked before it is trusted.
+ */
+export const shape =
+  (strings: readonly string[], numbers: readonly string[], others: Record<string, Guard> = {}): Guard =>
+  (x) =>
+    isRecord(x) && strings.every((k) => isString(x[k])) && numbers.every((k) => isFiniteNumber(x[k])) && Object.entries(others).every(([k, is]) => is(x[k]));
+export const listOf =
+  (is: Guard): Guard =>
+  (x) =>
+    Array.isArray(x) && x.every(is);
+export const optional =
+  (is: Guard): Guard =>
+  (x) =>
+    x === undefined || is(x);
+/** A string that is one of `o`'s own keys, never a prototype key such as "toString". */
+export const keyOf =
+  (o: object): Guard =>
+  (x) =>
+    isString(x) && Object.hasOwn(o, x);
