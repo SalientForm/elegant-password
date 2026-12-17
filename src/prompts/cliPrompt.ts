@@ -18,7 +18,7 @@ import { code, table, testList } from './markdown';
 import { clipboardTools } from '../cli/clipboardTools';
 import { emptyModel } from '../cli/configModel';
 import { serializeConfig } from '../cli/configText';
-import { CONFIG_VERSION, MAX_CONFIG_BYTES } from '../lib/config/version';
+import { CONFIG_VERSION, MAX_CONFIG_BYTES } from '../lib/config/json';
 import { fieldShape, LOOSEST, noAnswers, QUESTION_BUDGET_MS, type SelectShape } from '../cli/constraints';
 import { CliError, EXIT, EXIT_MEANINGS } from '../cli/errors';
 import { COUNT_AT_TERMINAL, COUNT_PIPED, DEFAULT_SORT_HINT, describeValue, FIELDS, fieldNamed, keyPath, SEPARATOR_NAMES, STRENGTH_INPUTS, type CliField } from '../cli/fields';
@@ -53,9 +53,8 @@ export const SHARED_CORE: readonly { module: string; names: string[]; for: strin
   { module: 'ruleText', names: ['parseRuleText', 'mergeParsedRules'], for: 'rules pasted from a sign-up form, merged in as the web form merges them (never settled: tep reports a contradiction instead)' },
   { module: 'config/names', names: ['APP_MODE_NAMES', 'MODE_NAMES', 'SITE_NAMES', 'lookup', 'closest', 'slugOf'], for: 'app mode, typing mode, site preset and strength names derived from the core\'s labels; "did you mean"' },
   { module: 'config/fields', names: ['FIELDS', 'parseValue', 'formatValue', 'describeValue', 'keyPath'], for: 'every configuration setting\'s key, label, accepted values, parsing and wording' },
-  { module: 'config/model', names: ['emptyModel'], for: 'a configuration\'s contents in the engine\'s terms' },
+  { module: 'config/json', names: ['emptyModel', 'CONFIG_VERSION', 'MAX_CONFIG_BYTES'], for: 'a configuration\'s contents in the engine\'s terms, the format\'s version and the size past which text is not read' },
   { module: 'config/text', names: ['configToText', 'sectionLines'], for: 'writing a configuration as YAML text, the comments in the front end\'s words' },
-  { module: 'config/version', names: ['CONFIG_VERSION', 'MAX_CONFIG_BYTES'], for: 'the format\'s version and the size past which text is not read' },
   { module: 'config/check', names: ['checkConfig'], for: 'a configuration as plain data checked with a strict zod schema and the field table: its model, or every problem at its key path; tep passes its output fields to be checked the same way' },
   { module: 'config/yaml', names: ['configFromYaml'], for: 'reading YAML text: anchors, aliases and tags refused, then checkConfig, each problem given its line; a problem whose wording would name tep (an empty file, a newer version, an anchor, an alias) comes with a code for tep to word' },
   { module: 'mappingSettings', names: ['activeMappings', 'mappingSettingsProblems', 'DEFAULT_MAPPING_SETTINGS'], for: 'which swaps are on, and what is wrong with a list of them' },

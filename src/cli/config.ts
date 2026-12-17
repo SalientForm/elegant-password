@@ -14,8 +14,8 @@ import { configLayer } from '../lib/config/resolve';
 import type { Layer } from './resolve';
 import type { Source } from './sources';
 
-export { CONFIG_VERSION, MAX_CONFIG_BYTES } from '../lib/config/version';
-import { CONFIG_VERSION, MAX_CONFIG_BYTES, VERSIONS_READ } from '../lib/config/version';
+export { CONFIG_VERSION, MAX_CONFIG_BYTES } from '../lib/config/json';
+import { CONFIG_VERSION, MAX_CONFIG_BYTES, VERSIONS_READ } from '../lib/config/json';
 export const DEFAULT_CONFIG_FILE = 'tep.yml';
 
 export { emptyModel, type ConfigModel } from './configModel';

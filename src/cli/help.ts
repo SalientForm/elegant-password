@@ -2,7 +2,7 @@
 // lists exactly the flags tep takes.
 
 import { EXIT_MEANINGS } from './errors';
-import { CONFIG_VERSION } from '../lib/config/version';
+import { CONFIG_VERSION } from '../lib/config/json';
 import { FIELDS, fieldsIn, SEPARATOR_NAMES, type CliField, type FieldGroup } from './fields';
 import { META_FLAGS, SHORT_SETTINGS } from './flagList';
 import { APP_MODE_NAMES, MODE_NAMES } from '../lib/config/names';

@@ -17,7 +17,7 @@ import { mergeParsedRules, parseRuleText, rulesTextLengthProblem } from '../rule
 import { RULE_KEYS, type SitePreset } from '../sitePresets';
 import { lowerFirst } from '../text';
 import { describeValue, fieldsIn, reqField, type ConfigField, type FieldGroup } from './fields';
-import type { ConfigModel } from './model';
+import type { ConfigModel } from './json';
 import { SITE_NAMES, siteName } from './names';
 
 /**

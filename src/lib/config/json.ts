@@ -1,12 +1,44 @@
-// A configuration as plain data, its JSON form: the object a tep.yml
-// describes, in the file's own vocabulary (kebab-case keys, named values),
-// always the current version. What a saved web configuration, a My list
-// entry and a package caller hold. checkConfig (check.ts) reads it back.
+// A configuration: its format's version, its contents in the engine's terms
+// (the model: what a tep.yml, a saved web configuration or a package caller
+// states, and nothing more) and the model as plain data, its JSON form: the
+// object a tep.yml describes, in the file's own vocabulary (kebab-case keys,
+// named values), always the current version. What a saved web
+// configuration, a My list entry and a package caller hold. checkConfig
+// (check.ts) reads it back. Pure: the readers, the writer, tep's wizard and
+// the Fun page's CLI prompt share it.
 
+import type { AppMode } from '../appModes';
+import type { TypingMode } from '../difficulty';
+import type { MappingSettings } from '../mappingSettings';
 import { fieldsIn, formatValue, type FieldGroup } from './fields';
-import type { ConfigModel } from './model';
 import { appModeName, modeName } from './names';
-import { CONFIG_VERSION } from './version';
+
+// The configuration format's version: a configuration says which it is.
+// Version 2 renamed version 1's mode to typing-mode and added app-mode; both
+// are read, and only version 2 is written.
+export const CONFIG_VERSION = 2;
+/** The versions a configuration may state, oldest first. */
+export const READ_VERSIONS: readonly number[] = [1, 2];
+/** The versions read, as a message says them: "versions 1 and 2". */
+export const VERSIONS_READ = READ_VERSIONS.length === 1 ? `version ${READ_VERSIONS[0]}` : `versions ${READ_VERSIONS.slice(0, -1).join(', ')} and ${READ_VERSIONS.at(-1)}`;
+/** A configuration is a few hundred bytes; anything this big is the wrong file. tep checks a file's size before reading it, configFromYaml a text's before parsing it. */
+export const MAX_CONFIG_BYTES = 64 * 1024;
+
+/** A configuration's contents in the engine's terms. Only what it states. */
+export interface ConfigModel {
+  appMode?: AppMode;
+  typingMode?: TypingMode;
+  /** A site preset's name. */
+  site?: string;
+  /** Rule values by field name, over the site preset. */
+  rules: Record<string, unknown>;
+  /** 'preset': the typing mode's preset as it is, now and as it changes. Otherwise option values by field name, over the preset. */
+  options: 'preset' | Record<string, unknown>;
+  sentence: Record<string, unknown>;
+  swaps?: MappingSettings;
+}
+
+export const emptyModel = (): ConfigModel => ({ rules: {}, options: 'preset', sentence: {} });
 
 /** A value as a configuration states it: a name, a number, true or false, or symbols. */
 export type ConfigValue = string | number | boolean;

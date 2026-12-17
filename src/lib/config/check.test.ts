@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkConfig, valueAt, type CheckProblem } from './check';
 import { int } from './fields';
-import { emptyModel } from './model';
+import { emptyModel } from './json';
 
 /** The problems a configuration has, as key path and message (and code, when it has one). */
 function problems(data: unknown): Pick<CheckProblem, 'path' | 'message' | 'code'>[] {

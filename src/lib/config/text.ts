@@ -9,9 +9,8 @@ import { DEFAULT_TYPING_MODE } from '../difficulty';
 import { modeLabel } from '../modeProfiles';
 import { SITE_PRESETS } from '../sitePresets';
 import { fieldsIn, formatValue, type ConfigField } from './fields';
-import type { ConfigModel } from './model';
+import { CONFIG_VERSION, type ConfigModel } from './json';
 import { APP_MODE_NAMES, appModeName, MODE_NAMES, modeName, SITE_NAMES } from './names';
-import { CONFIG_VERSION } from './version';
 
 /** How a front end words the comments, and what it adds. */
 export interface TextWording {
