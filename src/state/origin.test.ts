@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOwnHost, OWN_HOSTS } from './origin';
+import { isOwnHost, OWN_HOSTS } from './storage';
 
 describe('the app\'s own origin', () => {
   it('is a local server, and nothing on a shared host', () => {

@@ -7,10 +7,9 @@ import { MAX_LENGTH } from '../lib/validation';
 import { finishAttempt, nextTarget, pastedTarget, recordChange, recordKey, startRecording, UNNAMED_KEYS, type Attempt, type Recording } from '../lib/typingTest';
 import { usePasswordsOptional } from '../state/PasswordsProvider';
 import { timed } from '../state/slow';
-import { CancelIcon } from './icons';
-import { PasswordText } from './PasswordText';
-import { ScoreBadges } from './SuggestionCard';
-import { useZxcvbn } from './useZxcvbn';
+import { useZxcvbn } from '../state/zxcvbnCheck';
+import { CancelIcon, onEnter, PLAIN_TEXT } from './controls';
+import { PasswordText, ScoreBadges } from './SuggestionCard';
 
 /** What the slow-work notice names when scoring the password under test takes too long. */
 const SCORING = 'Scoring the password under test';
@@ -194,10 +193,7 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
         aria-label="Typing test"
         name="practice-text"
         id="practice-text"
-        autoComplete="off"
-        autoCapitalize="off"
-        autoCorrect="off"
-        spellCheck={false}
+        {...PLAIN_TEXT}
         {...MANAGER_OPT_OUT}
         placeholder="type it here, then Enter"
         value={value}
@@ -235,20 +231,11 @@ export function TypingTest({ now = () => performance.now(), keep = 5 }: Props) {
                 type="text"
                 aria-label="Hint for the password under test"
                 placeholder="none yet: type one to score memorability"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
+                {...PLAIN_TEXT}
                 value={hint ?? ''}
                 maxLength={MAX_HINT_LENGTH}
                 onChange={(e) => setHint(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    input.current?.focus();
-                  }
-                }}
+                onKeyDown={onEnter(() => input.current?.focus())}
               />
             </label>
           ) : (

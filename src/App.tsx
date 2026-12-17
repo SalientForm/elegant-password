@@ -1,22 +1,14 @@
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import { ApplyBar, SlowNotice } from './components/ApplyBar';
 import { usePageFirstWheel } from './components/columnScroll';
-import { MEDIUM, NARROW, PHONE, useMediaQuery } from './components/useMediaQuery';
-import { ApplyBar } from './components/ApplyBar';
-import { Segmented } from './components/NumberField';
-import { SlowNotice } from './components/SlowNotice';
-import { ErrorBoundary } from './components/ErrorBoundary';
+import { CopyButton, DiceIcon, listen, MEDIUM, MenuIcon, NARROW, panelId, PHONE, RefreshIcon, Segmented, tabId, Tabs, useMediaQuery } from './components/controls';
 import { RequirementsForm } from './components/RequirementsForm';
-import { SelectedList } from './components/SelectedList';
-import { SessionControls } from './components/SessionControls';
-import { SiteRules } from './components/SiteRules';
-import { CopyButton } from './components/CopyButton';
-import { FittingOptions, SentenceField, SentenceStrength } from './components/Sentence';
-import { StrengthPanel } from './components/StrengthPanel';
+import { SelectedList, SessionControls } from './components/SelectedList';
+import { FittingOptions, SentenceField } from './components/Sentence';
+import { SiteRules, TypingMode } from './components/SiteRules';
+import { SentenceStrength, StrengthPanel } from './components/StrengthPanel';
 import { SuggestionCard, type CardContext } from './components/SuggestionCard';
-import { DiceIcon, MenuIcon, RefreshIcon } from './components/icons';
-import { panelId, Tabs, tabId } from './components/Tabs';
 import { relevantTo, swapWords, TwistsPanel } from './components/TwistsPanel';
-import { TypingMode } from './components/TypingMode';
 import { TypingTest } from './components/TypingTest';
 import { SORT_CHOICES } from './lib/choices';
 import { presentSuggestions } from './lib/pipeline';
@@ -63,11 +55,7 @@ export function App() {
   const [page, setPage] = useState<Page>(pageFromHash);
   const [column, setColumn] = useState<Column>('suggestions');
   const phone = useMediaQuery(PHONE);
-  useEffect(() => {
-    const onHash = () => setPage(pageFromHash());
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+  useEffect(() => listen(window, 'hashchange', () => setPage(pageFromHash())), []);
 
   return (
     <ErrorBoundary onReset={forgetAndReload}>
@@ -113,6 +101,51 @@ export function App() {
   );
 }
 
+interface BoundaryProps {
+  children: ReactNode;
+  /** What to do when the user asks to start over. Defaults to reloading the page; the app also forgets this tab's stored session, which a reload alone would bring back. */
+  onReset?: () => void;
+}
+
+interface BoundaryState {
+  error?: Error;
+}
+
+/**
+ * Catches a render error anywhere below it and shows the message with a way
+ * out, instead of leaving a blank page.
+ */
+export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
+  override state: BoundaryState = {};
+
+  static getDerivedStateFromError(error: Error): BoundaryState {
+    return { error };
+  }
+
+  override componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error('Elegant Passwords hit an unexpected error', error, info.componentStack);
+  }
+
+  override render() {
+    const { error } = this.state;
+    if (!error) return this.props.children;
+    const reset = this.props.onReset ?? (() => window.location.reload());
+    return (
+      <div className="app" role="alert">
+        <h1>Something went wrong</h1>
+        <p className="error">{error.message || String(error)}</p>
+        <p className="hint">
+          This is a bug in the app, not a problem with your settings. Nothing has been sent anywhere. Starting again forgets
+          the passwords on screen and the sentences in this tab; My list and your settings stay.
+        </p>
+        <button type="button" className="primary" onClick={reset}>
+          {this.props.onReset ? 'Forget this session and reload' : 'Reload the page'}
+        </button>
+      </div>
+    );
+  }
+}
+
 /** The three page links: the desktop nav, and the phone menu behind the hamburger. */
 function PageLinks({ page, onPick }: { page: Page; onPick?: () => void }) {
   return (
@@ -146,12 +179,8 @@ function PhoneBar({ page, column, onColumn }: { page: Page; column: Column; onCo
       if (menu.current?.contains(document.activeElement)) menu.current.querySelector('button')?.focus(); // focus never drops to the body
       setOpen(false);
     };
-    document.addEventListener('pointerdown', onDown);
-    document.addEventListener('keydown', onKey, { capture: true });
-    return () => {
-      document.removeEventListener('pointerdown', onDown);
-      document.removeEventListener('keydown', onKey, { capture: true });
-    };
+    const stops = [listen(document, 'pointerdown', onDown), listen(document, 'keydown', onKey, { capture: true })];
+    return () => stops.forEach((stop) => stop());
   }, [open]);
   useEffect(() => {
     setOpen(false); // choosing a page closes the menu

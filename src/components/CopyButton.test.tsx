@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useRef } from 'react';
-import { CopyButton } from './CopyButton';
+import { CopyButton } from './controls';
 
 afterEach(() => {
   cleanup();

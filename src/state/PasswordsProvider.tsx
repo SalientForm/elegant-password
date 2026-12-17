@@ -22,17 +22,15 @@ import { timed } from './slow';
 import type { SentenceOptions } from '../lib/fromSentence';
 import type { GeneratedSentence, Requirements, Suggestion } from '../lib/generate';
 import { clearReadingCache, checkWithZxcvbn, type ZxcvbnCheck } from './zxcvbnCheck';
-import { isOwnOrigin } from './origin';
 import { activeMappings, type MappingSettings } from '../lib/mappingSettings';
 import type { Config } from '../lib/config/json';
-import { configOf, loadSettings, saveSettings } from './configStore';
+import { configOf, loadSettings, loadSort, resetNotice, saveSettings, saveSort } from './configStore';
 import { withProfile } from '../lib/modeProfiles';
 import { inputsFor } from '../lib/pipeline';
 import { fitFixes, type FitFix } from '../lib/fitFixes';
 import { withListLock, persistListEdits, type ListEdit, loadSelected, SELECTED_KEY, withEntry, withoutEntry, withReading, type SelectedEntry } from './selectedStore';
 import { clearSession, loadSession, saveSession, SESSION_KEY } from './sessionStore';
-import { loadSort, resetNotice, saveSort } from './settingsStore';
-import { browserStore, memoryStore, removeKey, watchKey, type KeyValueStore } from './storage';
+import { browserStore, isOwnOrigin, memoryStore, removeKey, watchKey, type KeyValueStore } from './storage';
 import { ruleProblems } from '../lib/validation';
 
 /**

@@ -1,14 +1,95 @@
-import { Fragment, memo, type ReactNode } from 'react';
+import { Fragment, memo, useEffect, useReducer, useRef, type ReactNode } from 'react';
 import { DEFAULT_TYPING_MODE, type TypingMode } from '../lib/difficulty';
 import { COMFORT_CHOICES, isSymbolSeparator, MUST_CONTAIN, SEPARATOR_KINDS, separatorChoices, separatorNote } from '../lib/choices';
 import { MAX_INITIALS, MAX_MADE_UP, MAX_SHORTHAND, SEPARATOR_EXAMPLE, STRENGTH_PRESETS, type Requirements } from '../lib/generate';
 import { MADE_UP_NOUNS, pools } from '../lib/grammar';
 import { FAR_SHIFT_LETTERS, FAR_SHIFT_SYMBOLS, ONE_HAND_SHIFT_REACH, PINKY_STRETCH_SYMBOLS } from '../lib/keyboard';
-import { MINIMAL_BITS, PROFILE_LABELS, unusedIn, type ProfileKey } from '../lib/modeProfiles';
+import { MINIMAL_BITS, modeLabel, optionValueText, PROFILE_LABELS, profileValues, unusedIn, type ProfileKey } from '../lib/modeProfiles';
 import { ignoredSymbols, MAX_COUNT, MAX_LENGTH, MAX_TARGET_BITS, MIN_COUNT, MIN_LENGTH, ruleProblems, type RuleProblem } from '../lib/validation';
-import { useShownProblems } from './useShownProblems';
-import { ModeChanged } from './ModeChanged';
-import { Check, countOptions, NumberField, presetLabel, Segmented } from './NumberField';
+import { Check, countOptions, listen, NumberField, Segmented, titled } from './controls';
+
+/** How long typing in a number field must pause before a new problem shows. */
+export const SETTLE_MS = 700;
+
+/**
+ * The rule problems to show. A number field commits every valid prefix as it
+ * is typed, so "16" passes through "1" and would flash "minimum above
+ * maximum"; while a number is being typed, new problems wait for a pause or
+ * for the field to lose focus. Problems that are fixed go at once. This only
+ * delays what is shown: submitting still refuses any draft with problems.
+ *
+ * Typing is noted in a ref, not state: a re-render between the browser
+ * changing a controlled input and React's change handler reading it would
+ * put the old value back ("10" typed over "5" became "510").
+ */
+export function useShownProblems(live: RuleProblem[]): RuleProblem[] {
+  const typing = useRef(false);
+  const held = useRef(live);
+  const timer = useRef<number | undefined>(undefined);
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+
+  useEffect(() => {
+    const isNumber = (t: EventTarget | null) => t instanceof HTMLInputElement && t.type === 'number';
+    const settle = () => {
+      window.clearTimeout(timer.current);
+      if (!typing.current) return;
+      typing.current = false;
+      rerender();
+    };
+    const onInput = (e: Event) => {
+      if (!isNumber(e.target)) return;
+      typing.current = true; // read by the render the field's own change handler causes
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(settle, SETTLE_MS);
+    };
+    const onFocusOut = (e: Event) => {
+      if (isNumber(e.target)) settle();
+    };
+    // Capture, so typing is noted before the field's own change handler commits the value.
+    const stops = [listen(document, 'input', onInput, { capture: true }), listen(document, 'focusout', onFocusOut, { capture: true })];
+    return () => {
+      stops.forEach((stop) => stop());
+      window.clearTimeout(timer.current);
+    };
+  }, []);
+
+  if (!typing.current) {
+    held.current = live;
+    return live;
+  }
+  const still = new Set(live.map((p) => p.message));
+  return held.current.filter((p) => still.has(p.message));
+}
+
+interface ModeChangedProps {
+  /** The option this warning sits beside. */
+  option: ProfileKey;
+  req: Requirements;
+  typingMode: TypingMode;
+  onChange: (next: Requirements) => void;
+}
+
+/**
+ * Beside an option whose value differs from the typing mode's own: the
+ * mode's value ("Ten-finger sets this to Moderate") and a button that puts
+ * it back. Nothing while they agree. The mode stays picked, marked as
+ * changed (TypingMode, in SiteRules.tsx); Difficulty is still scored for it.
+ */
+export function ModeChanged({ option, req, typingMode, onChange }: ModeChangedProps) {
+  const own = profileValues(typingMode, req)[option];
+  if (req[option] === own) return null;
+  const mode = modeLabel(typingMode);
+  return (
+    <p className="mode-changed">
+      <span>
+        {mode} sets this to {optionValueText(option, own)}.
+      </span>
+      <button type="button" className="ghost" aria-label={`Put back ${PROFILE_LABELS[option]} to ${mode}'s`} onClick={() => onChange({ ...req, [option]: own })}>
+        Put back
+      </button>
+    </p>
+  );
+}
 
 interface Props {
   value: Requirements;
@@ -31,7 +112,7 @@ const anchorOf = (p: RuleProblem): Anchor => (Object.keys(ANCHORS) as (keyof typ
 
 /** The strength preset that is just the site's rules. */
 const MINIMAL_LABEL = STRENGTH_PRESETS.find((p) => p.bits === MINIMAL_BITS)!.label;
-const STRENGTHS = STRENGTH_PRESETS.map((p) => ({ value: p.bits, hint: p.hint, label: presetLabel(p.label, `${p.bits} bits`) }));
+const STRENGTHS = STRENGTH_PRESETS.map((p) => ({ value: p.bits, hint: p.hint, label: titled(p.label, `${p.bits} bits`) }));
 
 /** The comfort options a typing mode may have no use for, each with what it does. */
 const COMFORT_OPTIONS: { key: 'avoidPinkyStretch' | 'shiftReach' | 'easeSwaps'; hint: ReactNode }[] = [

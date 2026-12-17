@@ -5,7 +5,6 @@ import { fromSentence } from '../lib/fromSentence';
 import { DEFAULT_REQUIREMENTS, type Requirements, type Suggestion } from '../lib/generate';
 import { generate } from '../lib/engine';
 import { seeded } from '../lib/testRandom';
-import { watchedCount } from './resize';
 import { needsStack, SuggestionCard, type CardContext } from './SuggestionCard';
 
 afterEach(cleanup);
@@ -147,6 +146,8 @@ describe('SuggestionCard rows', () => {
   };
   const widths = { text: 0, buttons: 0, row: 0, box: 0 };
   let constructed = 0;
+  /** The elements the shared observer is watching: told to observe and not yet to stop. */
+  const watched = new Set<Element>();
   let notify: ((entries: { target: Element }[]) => void) | undefined;
   beforeAll(() => {
     Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
@@ -165,8 +166,12 @@ describe('SuggestionCard rows', () => {
           constructed++;
           notify = cb;
         }
-        observe() {}
-        unobserve() {}
+        observe(el: Element) {
+          watched.add(el);
+        }
+        unobserve(el: Element) {
+          watched.delete(el);
+        }
         disconnect() {}
       },
     );
@@ -227,11 +232,11 @@ describe('SuggestionCard rows', () => {
     const before = constructed;
     const mounted = [show(s, context, 0), show(s, context, 1), show(s, context, 2)];
     expect(constructed - before).toBeLessThanOrEqual(1); // at most one more, and only if none existed yet
-    expect(watchedCount()).toBe(6); // each card watches its head (to stack) and its password (to know when it is cut)
+    expect(watched.size).toBe(6); // each card watches its head (to stack) and its password (to know when it is cut)
     mounted[0]!.unmount();
-    expect(watchedCount()).toBe(4);
+    expect(watched.size).toBe(4);
     cleanup();
-    expect(watchedCount()).toBe(0);
+    expect(watched.size).toBe(0);
   });
 });
 
