@@ -233,6 +233,8 @@ function run(args: string[], options: RunOptions = {}): Result {
     env: { HOME, PATH: NO_TOOLS, ...options.env },
     input: options.input ?? '',
     encoding: 'utf8',
+    // Room for every problem of a file that has tens of thousands.
+    maxBuffer: 64 * 1024 * 1024,
   });
   if (r.error) throw r.error;
   return { code: r.status, stdout: r.stdout, stderr: r.stderr };
@@ -1751,14 +1753,29 @@ const QUOTE_IT = 'Symbols such as ! & * # { } [ ] , : have a meaning in YAML; pu
 /** A config for a bank: two fingers, a short maximum, three passwords, strongest first. */
 const BANK = text('version: 2', 'typing-mode: two-finger', 'site: short-max-16', 'output:', '  count: 3', '  sort: strength');
 
-/** What tep g says of a config file that is not valid: each problem with its line number, and the line itself under it. */
-function invalid(file: string, content: string, problems: [line: number, problem: string][]): string {
+/** What tep g, or tep config, says of a config file that is not valid: each problem with its line number, and the line itself under it. */
+function invalid(file: string, content: string, problems: [line: number, problem: string][], who = 'tep g'): string {
   const lines = content.split('\n');
   return text(
-    `tep g: error: ${file} is not a valid tep config (${problems.length} problem${problems.length === 1 ? '' : 's'}):`,
+    `${who}: error: ${file} is not a valid tep config (${problems.length} problem${problems.length === 1 ? '' : 's'}):`,
     ...problems.flatMap(([line, problem]) => [`  ${file}:${line}: ${problem}`, `      ${String(line).padStart(3)} | ${lines[line - 1] ?? ''}`]),
   );
 }
+
+/** A tag YAML has for a value that is not plain (a set, an ordered map), as tep refuses it. */
+const noTag = (tag: string, key: string) => `Unresolved tag: tag:yaml.org,2002:${tag}: a value starting with "!" is read as a YAML tag, not as text. ${QUOTE_IT} ${key}: "...".`;
+
+/** Files with a pair that has no key or no value, a key that is no name, or a value that is not plain: the problems of each, by line. */
+const HALF_WRITTEN: [content: string, problems: [line: number, problem: string][]][] = [
+  ['version: 2\n- a\n', [[2, 'Implicit keys need to be on a single line'], [2, 'Unexpected block-seq-ind on same line with key'], [2, 'Implicit map keys need to be followed by map values']]],
+  ['version: 2\noptions:\n  separator: ?\n', [[3, `Nested mappings are not allowed in compact mappings. ${QUOTE_IT} separator: ";".`]]],
+  ['? a\n', [[1, `unknown key "a" in the top level. Did you mean app-mode? ${TOP_LEVEL_KEYS}`]]],
+  ['version: 2\nrules: {max-length}\n', [[2, 'rules.max-length must be a whole number from 1 to 128; found null.']]],
+  ['version: 2\nrules: !!set {a, b}\n', [[2, noTag('set', 'rules')]]],
+  ['version: 2\nswaps:\n  off: [a>@, ? ]\n', [[3, 'swaps.off entry 2 must be a built-in swap written "from>to", such as "a>@"; found a map.']]],
+  ['version: 2\nrules: !!omap [a: 1]\n', [[2, noTag('omap', 'rules')]]],
+  ['version: 2\n[a]: 1\n', [[2, 'a key must be a name, not a list, a map or a tagged value']]],
+];
 
 /** tep g refuses each file with exit code 4, and says exactly these problems of it. */
 function expectInvalid(files: [content: string, problems: [line: number, problem: string][]][]) {
@@ -1956,6 +1973,35 @@ test.describe('tep g: config files', () => {
       ['version: 2\noutput: 3\n', [[2, 'output must be a map of keys; found 3.']]],
       ['version: 2\nrules:\n  max-length: 20\n  max-length: 22\n', [[4, 'a key appears twice in the same section; keep one']]],
     ]);
+  });
+
+  test('a pair with no key or no value, a key that is no name, a set or an ordered map is not valid: each is named with its line', { tag: '@feature:tep-cli' }, () => {
+    expectInvalid(HALF_WRITTEN);
+  });
+
+  test('a file with tens of thousands of problems is refused the same way: exit code 4, each problem listed, a long line quoted cut short', { tag: '@feature:tep-cli' }, () => {
+    const cwd = withFiles(tmp(), { 'lines.yml': `version: 2\nrules: "${'x\n'.repeat(30_000)}"\n`, 'keys.yml': `version: 2\nrules: {${'a,'.repeat(20_000)}}\n` });
+
+    // A problem on each of 30,000 lines.
+    const lines = run(['g', '-c', 'lines.yml'], { cwd });
+    expect({ code: lines.code, stdout: lines.stdout }).toEqual({ code: EXIT.config, stdout: '' });
+    const said = linesOf(lines.stderr);
+    expect(said.slice(0, 5)).toEqual([
+      'tep g: error: lines.yml is not a valid tep config (60001 problems):',
+      `  lines.yml:2: Missing closing "quote. ${QUOTE_IT} rules: "...".`,
+      '        2 | rules: "x',
+      '  lines.yml:3: Implicit map keys need to be followed by map values',
+      '        3 | x',
+    ]);
+    expect(said).toHaveLength(1 + 2 * 60_001);
+
+    // 19,999 problems on one line of 40,000 characters: the line is quoted under each, cut to 200 characters.
+    const keys = run(['g', '-c', 'keys.yml'], { cwd });
+    expect({ code: keys.code, stdout: keys.stdout }).toEqual({ code: EXIT.config, stdout: '' });
+    const [title, ...problems] = linesOf(keys.stderr);
+    expect(title).toBe('tep g: error: keys.yml is not a valid tep config (19999 problems):');
+    expect(problems).toHaveLength(2 * 19_999);
+    expect([...new Set(problems)]).toEqual(['  keys.yml:2: a key appears twice in the same section; keep one', `        2 | rules: {${'a,'.repeat(94)}a...`]);
   });
 
   test('a symbol that YAML reads its own way is explained, with the quotes that fix it', { tag: '@feature:tep-cli' }, () => {
@@ -2222,6 +2268,22 @@ test.describe('tep config', () => {
     });
     expect(fs.readFileSync(path.join(cwd, 'bad.yml'), 'utf8')).toBe(bad);
     expect(fs.readdirSync(cwd).sort()).toEqual(['bad.yml', 'folder']);
+  });
+
+  test('tep config names the same problems and lines in a file with a pair half written or a value that is not plain, and leaves it as it is', { tag: '@feature:tep-cli' }, async () => {
+    test.skip(!PTY, NEEDS_PTY);
+    const cwd = tmp();
+    for (const [i, [content, problems]] of HALF_WRITTEN.entries()) {
+      const file = `config-${i + 1}.yml`;
+      fs.writeFileSync(path.join(cwd, file), content);
+      const t = terminal(['config', file], { cwd });
+      expect({ content, code: await t.exit(), said: t.text() }).toEqual({
+        content,
+        code: EXIT.config,
+        said: `${invalid(file, content, problems, 'tep config')}  tep config does not overwrite a file it cannot read: fix ${file}, or move it aside and run tep config again.\n`,
+      });
+      expect(fs.readFileSync(path.join(cwd, file), 'utf8')).toBe(content);
+    }
   });
 
   test('tep config with every answer as it is offered writes ./tep.yml, and tep g and the library read it', { tag: ['@feature:tep-cli', '@feature:library'] }, async () => {
@@ -3294,6 +3356,10 @@ test.describe('the library', () => {
     expect(lib.configFromYaml('')).toEqual({ ok: false, problems: [{ line: 1, message: 'the configuration is empty. It starts with "version: 2".' }] });
     expect(lib.configFromYaml('version: 3\n')).toEqual({ ok: false, problems: [{ path: 'version', line: 1, message: 'version 3 was written by a newer release; this one reads versions 1 and 2.' }] });
     expect(lib.configFromYaml('version: 2\nrules: [\n')).toEqual({ ok: false, problems: [{ line: 3, message: 'Flow sequence in block collection must be sufficiently indented and end with a ]' }] });
+    // A pair half written, or a value that is not plain, is a problem with its line, as it is for tep.
+    for (const [content, problems] of HALF_WRITTEN) {
+      expect({ content, ...lib.configFromYaml(content) }).toMatchObject({ content, ok: false, problems: problems.map(([line, message]) => ({ line, message: message.replace(TOP_LEVEL_KEYS, LIBRARY_KEYS) })) });
+    }
     // A tep.yml with the command line's output section is not a configuration for the library.
     expect(lib.configFromYaml(BANK)).toEqual({ ok: false, problems: [{ path: 'output', line: 4, message: `unknown key "output" in the top level. ${LIBRARY_KEYS}` }] });
   });

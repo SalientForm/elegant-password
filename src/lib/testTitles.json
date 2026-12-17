@@ -312,6 +312,14 @@
       },
       {
         "kind": "test",
+        "title": "a pair with no key or no value, a key that is no name, a set or an ordered map is not valid: each is named with its line"
+      },
+      {
+        "kind": "test",
+        "title": "a file with tens of thousands of problems is refused the same way: exit code 4, each problem listed, a long line quoted cut short"
+      },
+      {
+        "kind": "test",
         "title": "a symbol that YAML reads its own way is explained, with the quotes that fix it"
       },
       {
@@ -353,6 +361,10 @@
       {
         "kind": "test",
         "title": "tep config stops with exit code 4 at a file it could not write, or could not read back"
+      },
+      {
+        "kind": "test",
+        "title": "tep config names the same problems and lines in a file with a pair half written or a value that is not plain, and leaves it as it is"
       },
       {
         "kind": "test",
@@ -2047,6 +2059,10 @@
       },
       {
         "kind": "test",
+        "title": "a pair with no key or no value, a set, an ordered map: each a config error naming its line, not a crash in the reader or passwords from an empty section"
+      },
+      {
+        "kind": "test",
         "title": "an alias that loops back on its own anchor: both named, nothing thrown while describing them"
       },
       {
@@ -2084,6 +2100,10 @@
       {
         "kind": "test",
         "title": "every problem at once, in line order, each followed by its line"
+      },
+      {
+        "kind": "test",
+        "title": "a file of one long line with a problem at every comma: still a config error listing each, the line quoted cut short"
       },
       {
         "kind": "test",
@@ -4100,6 +4120,22 @@
       },
       {
         "kind": "test",
+        "title": "a pair written without its key or its value is a problem on its line, never a throw"
+      },
+      {
+        "kind": "test",
+        "title": "reads plain values only: a tag for a set, an ordered map, bytes or a date is refused on its line, not taken for an empty section"
+      },
+      {
+        "kind": "test",
+        "title": "reads the same values whatever version of YAML the text says it is: no dates, no yes for true, no merged keys"
+      },
+      {
+        "kind": "test",
+        "title": "a key is the name written, and one that is a list, a map or a tagged value is refused on its line"
+      },
+      {
+        "kind": "test",
         "title": "says a symbol list or separator read as nothing may be an unquoted \"#\""
       },
       {
@@ -5174,6 +5210,10 @@
       {
         "kind": "test",
         "title": "give every problem with its line and key path"
+      },
+      {
+        "kind": "test",
+        "title": "give a problem with its line, never a throw, for a pair with no value, a set or an ordered map"
       },
       {
         "kind": "test",

@@ -1,7 +1,8 @@
 // Reading a configuration from YAML text, as a tep.yml holds it: parsed
-// with the yaml package (a key twice, a tag and anything else it warns
-// about refused, anchors and aliases too), then checked as plain data
-// (check.ts), each problem given the line it is on. The web app never
+// with the yaml package into plain values and nothing else (a key twice, a
+// key that is not a name, a tag for another kind of value and anything else
+// it warns about refused, anchors and aliases too), then checked as plain
+// data (check.ts), each problem given the line it is on. The web app never
 // imports this module, so yaml stays out of its bundle.
 
 import { isAlias, isMap, isPair, isScalar, isSeq, LineCounter, parseDocument, visit, type Document, type Node } from 'yaml';
@@ -50,7 +51,10 @@ export function configFromYaml<G extends string = never>(text: string, extra?: E
     return { ok: false, problems: [{ line: 1, message: `the text is ${Math.round(bytes / 1024)} KB, too big to be a configuration (they are a few hundred bytes).`, code: 'too-big', bytes }] };
   }
   const counter = new LineCounter();
-  const doc = parseDocument(text, { lineCounter: counter, uniqueKeys: true, prettyErrors: false });
+  // Only plain values make a configuration (docs/decisions.md, "Config files"), so only they are read, whatever the
+  // text says of itself: the core schema even under "%YAML 1.1", none of its other tags (a !!set or an !!omap is a Set
+  // or a Map, which the checker would take for a section with no keys), and every key a name.
+  const doc = parseDocument(text, { lineCounter: counter, uniqueKeys: true, prettyErrors: false, schema: 'core', resolveKnownTags: false, stringKeys: true });
   const lineAt = (offset: number | undefined) => (offset === undefined ? 1 : counter.linePos(offset).line);
   const lines = text.split(/\r?\n/);
   const problems: YamlProblem[] = [];
@@ -61,14 +65,18 @@ export function configFromYaml<G extends string = never>(text: string, extra?: E
     const message =
       e.code === 'DUPLICATE_KEY'
         ? 'a key appears twice in the same section; keep one'
-        : e.code === 'TAG_RESOLVE_FAILED'
-          ? `${e.message.split('\n')[0]}: a value starting with "!" is read as a YAML tag, not as text. ${quoteHint(keyOnLine(lines[line - 1]))}`
-          : `${e.message.split('\n')[0]}${YAML_SPECIAL.test(lines[line - 1]?.split(':').slice(1).join(':') ?? '') ? `. ${quoteHint(keyOnLine(lines[line - 1]))}` : ''}`;
+        : e.code === 'NON_STRING_KEY'
+          ? 'a key must be a name, not a list, a map or a tagged value'
+          : e.code === 'TAG_RESOLVE_FAILED'
+            ? `${e.message.split('\n')[0]}: a value starting with "!" is read as a YAML tag, not as text. ${quoteHint(keyOnLine(lines[line - 1]))}`
+            : `${e.message.split('\n')[0]}${YAML_SPECIAL.test(lines[line - 1]?.split(':').slice(1).join(':') ?? '') ? `. ${quoteHint(keyOnLine(lines[line - 1]))}` : ''}`;
     problems.push({ line, message });
   }
   // Anchors (&name) and aliases (*name) only repeat a value elsewhere in the text, which a configuration never needs; an
   // alias to nothing, or one that loops back on itself, would otherwise fail deep inside the YAML reader.
   if (doc.contents) visit(doc, (_key, node) => {
+    // A pair written without its key or its value ("? a", "{max-length}", "separator: ?") has no node there: nothing to look at.
+    if (!node) return;
     // A map's range starts at its first key, a line below its anchor: the anchor is found on the line that has it.
     const anchor = isScalar(node) || isMap(node) || isSeq(node) ? node.anchor : undefined;
     const anchorLine = anchor ? lines.findIndex((l) => l.includes(`&${anchor}`)) + 1 : 0;

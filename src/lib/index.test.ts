@@ -277,6 +277,13 @@ describe('configToYaml and configFromYaml', () => {
     ]);
   });
 
+  it('give a problem with its line, never a throw, for a pair with no value, a set or an ordered map', () => {
+    for (const [text, line] of [['version: 2\n- a\n', 2], ['version: 2\noptions:\n  separator: ?\n', 3], ['? a\n', 1], ['version: 2\nrules: {max-length}\n', 2], ['version: 2\nrules: !!set {a, b}\n', 2], ['version: 2\nswaps:\n  off: [a>@, ? ]\n', 3], ['version: 2\nrules: !!omap [a: 1]\n', 2]] as const) {
+      const r = configFromYaml(text);
+      expect(!r.ok && r.problems[0], text).toMatchObject({ line, message: expect.stringMatching(/\S/) });
+    }
+  });
+
   it('refuse to write a configuration that is not one', () => {
     expect(() => configToYaml({ version: 2, rules: { 'max-length': 999 } })).toThrow(TypeError);
   });

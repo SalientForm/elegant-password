@@ -117,6 +117,24 @@ describe('parseConfig: every way a file can be wrong, each with its line', () =>
     expect(m).toMatch(/^tep\.yml:2: "\*missing" is a YAML alias, and aliases are not supported in a tep config\. Write the value itself\./);
   });
 
+  it('a pair with no key or no value, a set, an ordered map: each a config error naming its line, not a crash in the reader or passwords from an empty section', () => {
+    const cases: [text: string, line: number, said: RegExp][] = [
+      ['version: 2\n- a\n', 2, /^Implicit keys need to be on a single line$/],
+      ['version: 2\noptions:\n  separator: ?\n', 3, /^Nested mappings are not allowed in compact mappings\. Symbols such as .* as in separator: ";"\.$/],
+      ['? a\n', 1, /^unknown key "a" in the top level\. Did you mean app-mode\?/],
+      ['version: 2\nrules: {max-length}\n', 2, /^rules\.max-length must be a whole number from 1 to 128; found null\.$/],
+      ['version: 2\nrules: !!set {a, b}\n', 2, /^Unresolved tag: tag:yaml\.org,2002:set: a value starting with "!" is read as a YAML tag, not as text\./],
+      ['version: 2\nswaps:\n  off: [a>@, ? ]\n', 3, /^swaps\.off entry 2 must be a built-in swap written "from>to", such as "a>@"; found a map\.$/],
+      ['version: 2\nrules: !!omap [a: 1]\n', 2, /^Unresolved tag: tag:yaml\.org,2002:omap: a value starting with "!" is read as a YAML tag, not as text\./],
+      ['version: 2\n[a]: 1\n', 2, /^a key must be a name, not a list, a map or a tagged value$/],
+    ];
+    for (const [text, line, said] of cases) {
+      const [first] = messages(text);
+      expect(first, text).toMatch(new RegExp(`^tep\\.yml:${line}: `));
+      expect(first!.replace(/^tep\.yml:\d+: /, ''), text).toMatch(said);
+    }
+  });
+
   it('an alias that loops back on its own anchor: both named, nothing thrown while describing them', () => {
     expect(messages('version: 1\noptions: &loop\n  separator: *loop\n')).toEqual([
       expect.stringMatching(/^tep\.yml:2: "&loop" is a YAML anchor, and anchors are not supported in a tep config\. Take it out\.$/),
@@ -188,6 +206,18 @@ describe('parseConfig: every way a file can be wrong, each with its line', () =>
       'tep.yml:4: rules.max-length must be from 1 to 128; found 999.',
       '      4 |   max-length: 999',
     ]);
+  });
+
+  it('a file of one long line with a problem at every comma: still a config error listing each, the line quoted cut short', () => {
+    const p = problems(`version: 1\nrules: [${','.repeat(60_000)}]\n`);
+    expect(p.title).toBe('tep.yml is not a valid tep config (60000 problems):');
+    expect(p.details).toHaveLength(120_000);
+    expect(p.details[0]).toMatch(/^tep\.yml:2: Unexpected , in flow sequence\./);
+    expect(p.details[1]).toBe(`      2 | rules: [${','.repeat(189)}...`);
+    // A line as long as a config's own are is quoted whole.
+    const whole = `  symbols: abc ${'#'.repeat(185)}`;
+    expect(whole).toHaveLength(200);
+    expect(problems(`version: 1\nrules:\n${whole}\n`).details[1]).toBe(`      3 | ${whole}`);
   });
 
   it('bad swaps: not a built-in, a malformed entry, a custom swap the core refuses, a copy of a built-in, a duplicate', () => {
