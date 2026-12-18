@@ -12,9 +12,9 @@
 // only in the production build, as the CSP is: preview panes frame the dev
 // server. The notice is plain DOM, so it needs no React and nothing the CSP
 // forbids (no innerHTML, no inline style; the look is .framed-notice in
-// styles.css). Its words are the catalogue's (web.frame.*): it runs before
-// the app mounts, after main.tsx installs the catalogue, and plain() reads
-// the bundled one when none is installed.
+// styles.css). Its words are the catalogue's (shell.frame.*): it runs before
+// the app mounts and before there is a catalogue, so they are among the
+// shell's, which main.tsx has from the start.
 
 import { msgNodes, plain, type MessageNode } from './lib/messages';
 
@@ -30,8 +30,8 @@ export function isFramed(win: Window = window): boolean {
 /** Whether the app should refuse to start here: the production build, framed. */
 export const refusesFrame = (prod: boolean, win: Window = window) => prod && isFramed(win);
 
-/** The notice's message: its heading, why, the link's text (web.frame.*). */
-const said = (key: 'heading' | 'text' | 'link') => plain(`web.frame.${key}`);
+/** The notice's message: its heading, why, the link's text (shell.frame.*). */
+const said = (key: 'heading' | 'text' | 'link') => plain(`shell.frame.${key}`);
 
 /** Replaces `root`'s content with the notice: a heading, why, a link that opens `href` in a new tab, and the address to type. */
 export function showFramedNotice(root: HTMLElement, href: string): void {
@@ -56,7 +56,7 @@ export function showFramedNotice(root: HTMLElement, href: string): void {
   const open = el('p');
   open.append(link);
   const address = el('p');
-  address.append(...nodes(msgNodes('web.frame.address', { address: href })));
+  address.append(...nodes(msgNodes('shell.frame.address', { address: href })));
   const notice = el('div');
   notice.className = 'framed-notice';
   notice.append(el('h1', said('heading')), el('p', said('text')), open, address);

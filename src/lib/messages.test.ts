@@ -3,11 +3,12 @@
 // the characters they stand for, and a message or value that is not there
 // thrown as the code's mistake.
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseMessage } from '../catalog/messageFormat';
 import { BASE_PARTS } from '../catalog/base';
 import { complete, COMPLETE_DOMAINS } from '../catalog/complete';
-import { loadCatalog, useCatalog, type Catalog } from './catalog';
+import { loadCatalog } from '../catalog/load';
+import { useCatalog, type Catalog } from './catalog';
 import { formatNumber, has, joinList, msg, plain } from './messages';
 
 const MESSAGES: Record<string, string> = {
@@ -123,5 +124,22 @@ describe('a message as it is written', () => {
     ['ends with \\', 'a backslash ends the message'],
   ])('refuses %s', (text, problem) => {
     expect(() => parseMessage(text)).toThrow(problem);
+  });
+});
+
+describe('before a catalogue is installed', () => {
+  it('reads the shell\'s messages alone, and the catalogue\'s own once there is one', async () => {
+    vi.resetModules(); // a page just opened: nothing installed
+    const early = await import('./catalog');
+    const { msgNodes, plain: say } = await import('./messages');
+    early.useShellMessages({ 'app.title': 'Early', 'app.brand': 'by <strong>us</strong>' });
+    expect(early.catalogInstalled()).toBe(false);
+    expect(say('shell.app.title')).toBe('Early');
+    expect(msgNodes('shell.app.brand')).toEqual(['by ', { tag: 'strong', children: ['us'] }]);
+    expect(() => say('shell.app.nothing')).toThrow('No message shell.app.nothing in the catalogue.');
+    expect(() => say('web.copy.label')).toThrow('No catalogue is installed');
+    early.useCatalog((await import('../catalog/complete')).complete());
+    expect(say('shell.app.title')).toBe('7he Eleg@nt Pa$$word!');
+    expect(say('web.copy.label')).toBe('Copy');
   });
 });

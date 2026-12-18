@@ -51,7 +51,7 @@ import { parseRuleText, rulesTextLengthProblem } from '../lib/ruleText';
 export const CORE_MODULES = ['random', 'keyboard', 'language', 'ease', 'grammar', 'lengthModel', 'twists', 'swaps', 'generate', 'fromSentence', 'fluff', 'text', 'cache', 'score', 'strength', 'common', 'difficulty', 'typingTest', 'engine', 'validation', 'consistency', 'fitFixes', 'pipeline', 'readings', 'choices', 'explain', 'sitePresets', 'ruleText', 'modeProfiles', 'zxcvbnReading', 'devStats', 'catalog', 'messages'] as const;
 
 /** The web app's state and persistence (src/state), by name; specPrompt.test.ts checks the list against the files. */
-export const STATE_MODULES = ['PasswordsProvider', 'storage', 'configStore', 'sessionStore', 'selectedStore', 'slow', 'zxcvbnCheck'] as const;
+export const STATE_MODULES = ['PasswordsProvider', 'storage', 'keyValue', 'configStore', 'sessionStore', 'selectedStore', 'slow', 'zxcvbnCheck'] as const;
 
 /** How the paste box says a choice of kinds it keeps, and one it cannot: the parser's own words. */
 const choiceExample = () => parseRuleText(say('spec.requirements.choiceKept')).understood[0]!;

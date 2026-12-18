@@ -1,19 +1,20 @@
 // @vitest-environment jsdom
 //
 // Each page's domains (PAGE_NEEDS): what it lists is all it reads, so a page
-// shown first, before any other page's domains are loaded, works; <Needs>
-// waits for them behind the loading notice, mounting the page once, and a
-// domain that fails its check reaches the error page.
+// shown first, before any other page's domains are loaded, works; the app
+// waits for them behind its layout and the loading animation, rendering the
+// page once, and a domain that fails its check reaches the error page.
 
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App, ErrorBoundary, PAGE_NEEDS } from './App';
+import { App } from './App';
 import { BASE_PARTS } from './catalog/base';
 import { complete, COMPLETE_DOMAINS } from './catalog/complete';
-import { Needs } from './components/Needs';
 import { ScoringPage } from './components/ScoringPage';
-import { domainsLoaded, loadCatalog, useCatalog, type CatalogDomains, type DomainName } from './lib/catalog';
+import { loadCatalog } from './catalog/load';
+import { domainsLoaded, useCatalog, type CatalogDomains, type DomainName } from './lib/catalog';
+import { loadPage, PAGE_NEEDS } from './pages';
 import { buildCliPrompt } from './prompts/cliPrompt';
 import { buildSpecPrompt } from './prompts/specPrompt';
 
@@ -43,7 +44,7 @@ const renderAwaited = async (ui: ReactNode) => {
  */
 function onlyLoaded(names: readonly DomainName[], other: (name: DomainName) => Promise<unknown> = () => new Promise(() => {})) {
   const domains: CatalogDomains = {};
-  for (const name of NAMES) domains[name] = name === 'messages.web' || names.includes(name) ? COMPLETE_DOMAINS[name as keyof typeof COMPLETE_DOMAINS] : () => other(name);
+  for (const name of NAMES) domains[name] = name === 'messages.web' || name === 'messages.shell' || names.includes(name) ? COMPLETE_DOMAINS[name as keyof typeof COMPLETE_DOMAINS] : () => other(name);
   const c = loadCatalog(BASE_PARTS, domains);
   useCatalog(c);
   return c;
@@ -75,51 +76,46 @@ describe('each page\'s needs', () => {
   });
 });
 
-describe('<Needs>', () => {
-  it('shows the fallback until its domains load, then its children, rendered once', async () => {
+describe('a page while it loads', () => {
+  const loader = () => document.getElementById('loader')!;
+  beforeEach(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="loader"></div>'); // as index.html has it
+  });
+  afterEach(() => loader().remove());
+
+  it('keeps the layout and the loading animation showing until its domains are in, then shows itself, rendered once', { timeout: 30_000 }, async () => {
+    // Settings under an earlier key move into the configuration in the Passwords page's first render: were it rendered
+    // twice, the second would find them moved and lose the notice of what it reset.
+    window.localStorage.setItem('elegant-passwords:requirements:v1', JSON.stringify({ minLength: 'x' }));
     let resolve!: () => void;
     const ready = new Promise<void>((r) => (resolve = r));
     onlyLoaded([], (name) => ready.then(() => COMPLETE_DOMAINS[name as keyof typeof COMPLETE_DOMAINS]));
-    const mounts = vi.fn();
-    const Child = () => {
-      useState(mounts);
-      return <p>ready</p>;
-    };
-    await renderAwaited(
-      <Needs domains={['commonPasswords', 'messages.scoringPage']} fallback={<p>waiting</p>}>
-        <Child />
-      </Needs>,
-    );
-    expect(screen.getByText('waiting')).toBeTruthy();
+    await renderAwaited(<App />);
+    expect(screen.getByRole('navigation', { name: 'Pages' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Loading…');
+    expect(loader().hidden).toBe(false);
+    expect(screen.queryByLabelText('Sentence')).toBeNull();
     await act(async () => resolve());
-    await screen.findByText('ready');
-    expect(domainsLoaded(['commonPasswords', 'messages.scoringPage'])).toBe(true);
-    // Its children are rendered once, in the render that commits them: a first render with work of its own (the
-    // Passwords page moves earlier settings into the configuration) does it once.
-    expect(mounts).toHaveBeenCalledOnce();
+    await screen.findByLabelText('Sentence', undefined, { timeout: 20_000 });
+    expect(loader().hidden).toBe(true);
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.getByText(/^Some saved settings could not be used/)).toBeTruthy();
   });
 
-  it('renders its children at once when its domains are loaded', () => {
-    render(
-      <Needs domains={['commonPasswords']}>
-        <p>ready</p>
-      </Needs>,
-    );
-    expect(screen.getByText('ready')).toBeTruthy();
+  it('is drawn at once, with no animation, when it was loaded before', { timeout: 30_000 }, async () => {
+    await loadPage('main');
+    render(<App />);
+    expect(screen.getByLabelText('Sentence')).toBeTruthy();
+    expect(loader().hidden).toBe(true);
   });
 
-  it('shows the error page, naming the file and the path, when a domain fails its check', async () => {
+  it('gives way to the error page, naming the file and the path, when a domain fails its check', { timeout: 30_000 }, async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     onlyLoaded([], (name) => Promise.resolve(name === 'commonPasswords' ? { ...COMPLETE_DOMAINS.commonPasswords, passwords: ['a', 'a'] } : COMPLETE_DOMAINS[name as keyof typeof COMPLETE_DOMAINS]));
-    await renderAwaited(
-      <ErrorBoundary>
-        <Needs domains={['commonPasswords']} fallback={<p>waiting</p>}>
-          <p>ready</p>
-        </Needs>
-      </ErrorBoundary>,
-    );
-    const alert = await screen.findByRole('alert');
+    await renderAwaited(<App />);
+    const alert = await screen.findByRole('alert', undefined, { timeout: 20_000 });
     expect(alert.textContent).toContain('languages/en/common-passwords.json at passwords[1]: "a" is on the list twice');
+    expect(loader().hidden).toBe(true);
   });
 });
 

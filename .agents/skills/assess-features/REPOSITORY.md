@@ -33,6 +33,6 @@ A feature and a README section may map one to one; they read differently. The fr
 - Ten features, split as `docs/FEATURES.md` splits them. Three own a route (`passwords` `/`, `scoring` `/scoring`,
   `fun` `/fun`); the library and the tep CLI are features without a route, `live` because their users reach them
   another way.
-- The routes are the hash links of `PAGES` in `src/App.tsx`, read by the hooks file (`#/scoring` is `/scoring`).
+- The routes are the hash links of `PAGES` in `src/pages.ts`, read by the hooks file (`#/scoring` is `/scoring`).
 - `src/lib/testRandom.ts` stays unclaimed: a seeded random helper only tests use.
 - Every Playwright test carries a `@feature:<id>` tag.

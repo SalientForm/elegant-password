@@ -1,7 +1,7 @@
 // The prose scan: every sentence the app and tep show is a message of the
 // catalogue, so none is left in the code. It parses each file of the core
 // and the front ends (src/lib, src/cli, src/components, src/state,
-// src/prompts, src/App.tsx, src/frameGuard.ts) and fails on any string
+// src/prompts, src/App.tsx, src/pages.ts, src/frameGuard.ts) and fails on any string
 // literal, template literal or JSX text of two or more words, apart from
 // what stays English (src/catalog/README.md, "What stays English"):
 //
@@ -27,7 +27,7 @@ import { describe, expect, it } from 'vitest';
 const ROOT = new URL('../..', import.meta.url).pathname;
 
 /** Where the code that says things lives. */
-const SCANNED = ['src/lib', 'src/cli', 'src/components', 'src/state', 'src/prompts', 'src/App.tsx', 'src/frameGuard.ts'];
+const SCANNED = ['src/lib', 'src/cli', 'src/components', 'src/state', 'src/prompts', 'src/App.tsx', 'src/pages.ts', 'src/frameGuard.ts'];
 
 /** Files that are not shown to anyone: tests, and the CLI's test support. */
 const skipped = (file: string) => /\.test\.tsx?$/.test(file) || file === 'src/cli/testing.ts';

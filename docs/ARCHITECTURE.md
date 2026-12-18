@@ -17,7 +17,7 @@ password dialog), built and packed from `src/lib` but not yet on npm.
 | --- | --- |
 | `src/lib/` | the shared core: every algorithm, in plain TypeScript with no browser, Node or React; `src/lib/index.ts` is the package's API |
 | `src/catalog/` | the configuration library, the catalogue: the data the core reads (word lists, grammar, swaps, the keyboard layout, presets, scoring tables, limits, the rules-text vocabulary and every message), as JSON checked by a zod schema, loaded by each front end at startup |
-| `src/state/`, `src/components/`, `src/App.tsx`, `src/main.tsx` | the web app: the provider that owns state and persistence, and the React UI |
+| `src/state/`, `src/components/`, `src/App.tsx`, `src/pages.ts`, `src/main.tsx` | the web app: the provider that owns state and persistence, and the React UI |
 | `src/cli/` | the command line, `tep` (imports only the core, Node, `yaml`, `zod` and `@clack/prompts`) |
 | `src/prompts/` | the Fun page's two rebuild prompts, the app's and the command line's |
 | `packages/core/` | the library's `package.json`, README and tsdown config, built from `src/lib` |

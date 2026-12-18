@@ -1,24 +1,17 @@
-// The web app's catalogue: the base, and the web app's own messages
-// (web.json) with it, as the shell shows them at first paint; every other
-// domain is a loader, a dynamic import() that the bundler puts in a chunk of
-// its own, loaded when a page that needs it is first shown (src/App.tsx,
-// PAGE_NEEDS). Only the web app (src/main.tsx) installs it.
+// The web app's catalogue: the base, with the web app's own messages
+// (shell.json and web.json) as files and every other domain a loader
+// (webDomains.ts). It is a chunk of its own: src/pages.ts loads and installs
+// it beside the first page's code, behind the shell, which shows without it.
 
 import { BASE_PARTS } from './base';
 import webMessages from './languages/en/messages/web.json';
 import { loadCatalog, type CatalogDomains } from './load';
 import type { Catalog } from './schema';
+import { SHELL_MESSAGES } from './shell';
+import { WEB_LOADERS } from './webDomains';
 
 /** The web app's domains: its own messages as files, the rest loaders. */
-export const WEB_DOMAINS: CatalogDomains = {
-  'messages.web': webMessages,
-  commonPasswords: () => import('./languages/en/common-passwords.json').then((m) => m.default),
-  ruleText: () => import('./languages/en/rule-text.json').then((m) => m.default),
-  'messages.config': () => import('./languages/en/messages/config.json').then((m) => m.default),
-  'messages.cli': () => import('./languages/en/messages/cli.json').then((m) => m.default),
-  'messages.scoringPage': () => import('./languages/en/messages/scoring-page.json').then((m) => m.default),
-  'messages.prompts': () => import('./languages/en/messages/prompts.json').then((m) => m.default),
-};
+export const WEB_DOMAINS: CatalogDomains = { 'messages.shell': SHELL_MESSAGES, 'messages.web': webMessages, ...WEB_LOADERS };
 
 let built: Catalog | undefined;
 

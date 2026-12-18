@@ -83,6 +83,23 @@ h2 { font-size: 1.1rem; }
 h3 { font-size: 0.95rem; margin-bottom: 0.5rem; }
 .mono, code { font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
 
+/*
+ * Loading (components/loader.ts): four password dots, pressed one after
+ * another like keys, at the middle of the screen. They appear only after
+ * 200 ms, so a load from the cache shows none of it; each time the element
+ * is shown again the wait starts over.
+ */
+.loader { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; gap: 0.6rem; pointer-events: none; opacity: 0; animation: loader-in 150ms ease-out 200ms forwards; }
+.loader[hidden] { display: none; }
+.loader i { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--accent); animation: loader-press 1.2s ease-in-out infinite; }
+.loader i:nth-child(2) { animation-delay: 0.15s; }
+.loader i:nth-child(3) { animation-delay: 0.3s; }
+.loader i:nth-child(4) { animation-delay: 0.45s; }
+@keyframes loader-in { to { opacity: 1; } }
+@keyframes loader-press { 0%, 60%, 100% { transform: none; opacity: 0.35; } 25% { transform: translateY(-0.35rem) scale(1.15); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .loader i { animation: none; } }
+@media (scripting: none) { .loader { display: none; } }
+
 .app { max-width: 1380px; margin: 0 auto; padding: 0.75rem 1.25rem 0; }
 /* The title starts at the top left of the screen; the credit sits at the right of the same row and scrolls with it. */
 .topbar { margin-bottom: 0.75rem; padding-top: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.25rem 1rem; }

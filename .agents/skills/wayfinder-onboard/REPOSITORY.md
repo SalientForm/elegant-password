@@ -47,7 +47,7 @@ and "Run") and the README's "Use" commands. 4270 is the product's dev server; 14
   kit.
 - **Contents links** on a rendered document miss their headings on the dev server (WW-22, the kit's heading ids
   under React's StrictMode). A built workspace (`pnpm workspace:build`) is not affected.
-- **Hooks file:** `workspace/src/workspace.hooks.mjs` reads `PAGES` and `COLUMNS` from `src/App.tsx` for
+- **Hooks file:** `workspace/src/workspace.hooks.mjs` reads `PAGES` (`src/pages.ts`) and `COLUMNS` (`src/components/columns.ts`) for
   `productRoutes` (hash links as paths: `#/scoring` is `/scoring`) and `navLabels` (the pages, then the columns).
 - **Header links:** none. **Theme:** the kit's (`startTheme()` and `ThemeToggle`); the app has no theme system of its
   own.

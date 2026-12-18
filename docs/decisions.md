@@ -908,8 +908,8 @@ it. What each file holds, the schema, the message syntax and how to add a langua
   characters on the layout, every message id the data names a message taking only the values the code fills in, ids
   and aliases naming one entry, weights adding up, patterns compiling with the groups the reader takes), and freezes
   the result. A failure is a `CatalogError` naming each problem's file and path.
-- **Loaded at startup by each front end, read through one accessor.** The web app's `src/main.tsx` installs the
-  catalogue with `useCatalog` before rendering and shows the error page when it fails; the tests' setup file installs
+- **Loaded at startup by each front end, read through one accessor.** The web app's `src/pages.ts` installs the
+  catalogue with `useCatalog` behind the shell (below) and the error page shows a failure; the tests' setup file installs
   it for every test file. `tep` loads it inside `main` (`src/cli/bin.ts` passes the loader), not in `bin.ts`, so a
   failure exits 4 as a configuration error and a test can pass another catalogue. The package installs nothing: its
   entry names the bundled one the default (`setDefaultCatalog`), so a caller who imports one function still works;
@@ -940,8 +940,8 @@ it. What each file holds, the schema, the message syntax and how to add a langua
   imported by the sentence code and the reader's types reach it: an import cycle. `language.json`'s `hooks` names
   them; the schema's `LANGUAGE_HOOKS` lists the ids the code has (`en`).
 - **Every sentence is a message, by id.** An id is the message file's name in camelCase and the key
-  (`core.warning.noSwaps`, `scoringPage.difficulty.text`): `core`, `config`, `cli`, `web`, `scoringPage`,
-  `prompts`. The syntax is a small part of ICU MessageFormat (`{name}`, `{n, number}`, `{items, list}`, plurals with
+  (`core.warning.noSwaps`, `scoringPage.difficulty.text`): `core`, `config`, `cli`, `shell`, `web`,
+  `scoringPage`, `prompts`. The syntax is a small part of ICU MessageFormat (`{name}`, `{n, number}`, `{items, list}`, plurals with
   `=N`, `#` and the locale's categories, and the tags `<code>`, `<strong>`, `<em>`, `<a href>`), with two departures:
   apostrophes are always literal, as English text is full of them, and a backslash escapes. `plain` drops tags (tep,
   attributes, the prompts' Markdown), `msg` and the web's `<Message>` keep them. A label's forms are messages of their
@@ -969,7 +969,18 @@ it. What each file holds, the schema, the message syntax and how to add a langua
   installs another catalogue reads that one's. The common passwords are a domain although the Passwords page reads
   them at once: they load in parallel with its first render, out of the first chunk. The first chunk went from
   880.6 kB (300.8 kB gzipped) to 633.0 kB (201.8 kB gzipped); the domains' chunks are below ("Sizes").
-- **The web app's messages are its own**: `web`, `scoringPage` and `prompts` are domains only the web app's source
+- **The layout before the app** (user decision, 2026-12-18): with the domains apart, the first file was still the
+  whole Passwords page, the base and zod, 201.8 kB gzipped, and nothing showed until it had arrived. Now the first
+  file is a shell (the header, the navigation, the error page), and each page's code and the catalogue are chunks
+  behind it (`src/pages.ts`): 247 kB, 79 kB gzipped, 70 of them React. The shell's words are a file of their own
+  (`shell.json`), read before there is a catalogue and checked when it arrives. For that the domain store and the
+  names left `load.ts` and `schema.ts` (`store.ts`, `names.ts`), so reading a message takes no zod. A loading
+  animation shows from the HTML on, in one element that React never redraws, so it does not restart when the layout
+  appears; a 200 ms wait, in the stylesheet, keeps it out of cached loads. On a throttled slow 4G (1.6 Mbit/s, 150 ms,
+  a processor at a quarter speed) the layout came at 0.9 s, from 1.7 s; on fast 4G (9 Mbit/s, 60 ms) at 0.36 s, from
+  0.62 s. The first passwords came at about the same time as before (2.7 s from 2.9 s, and 1.5 s both): the page
+  needs the same data as ever. zxcvbn (398 kB gzipped) still loads once the first cards show: it holds nothing up.
+- **The web app's messages are its own**: `shell`, `web`, `scoringPage` and `prompts` are domains only the web app's source
   (`src/catalog/web.ts`) and the tests' offer, so `tep` and the package carry only `core`, `config` and `cli`. The
   web app keeps `cli`: the Fun page's CLI prompt shows tep's real output.
 - **What stays English**: an error thrown for a caller's mistake or a broken invariant (read in a stack trace),

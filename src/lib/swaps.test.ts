@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { parseRule, parseRules } from '../catalog/swapRules';
 import { BASE_PARTS } from '../catalog/base';
 import { complete, COMPLETE_DOMAINS } from '../catalog/complete';
-import { loadCatalog, useCatalog, limits } from './catalog';
+import { loadCatalog } from '../catalog/load';
+import { useCatalog, limits } from './catalog';
 
 import {
   activeMappings,

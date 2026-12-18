@@ -8,9 +8,13 @@
 // web.ts, complete.ts), so a front end carries only the files it reads.
 
 import { messageArgs, parseMessage } from './messageFormat';
+import type { DomainName } from './names';
 import { expandPattern, type Alternatives } from './patterns';
-import { APP_MODE_IDS, CHOICE_KINDS, COMFORTS, DOMAIN_SCHEMAS, LENGTH_TAGS, MESSAGE_ID, PART_SCHEMAS, SHRINK_STYLES, SORT_ORDERS, TYPING_MODE_IDS, WORD_LISTS, type Catalog, type CommonPasswords, type DomainData, type DomainName, type PartName, type RuleText } from './schema';
+import { APP_MODE_IDS, CHOICE_KINDS, COMFORTS, DOMAIN_SCHEMAS, LENGTH_TAGS, MESSAGE_ID, PART_SCHEMAS, SHRINK_STYLES, SORT_ORDERS, TYPING_MODE_IDS, WORD_LISTS, type Catalog, type CommonPasswords, type DomainData, type PartName, type RuleText } from './schema';
+import { CatalogError, holdDomains, type CatalogDomains, type CatalogProblem, type DomainSource } from './store';
 import { hasPosition, parseRule, ruleTokens } from './swapRules';
+
+export { CatalogError, type CatalogDomains, type CatalogProblem, type DomainSource } from './store';
 
 /** One part as read from its folder: the folder, for messages, and each file's contents by its name without ".json". */
 export interface PartFiles {
@@ -21,38 +25,6 @@ export interface PartFiles {
 
 /** The files of a catalogue's three parts: its base. */
 export type CatalogParts = Record<PartName, PartFiles>;
-
-/**
- * A domain's source: its file's contents, checked and installed with the
- * base, or a loader that resolves to them (a dynamic import(), so a bundler
- * puts the file in a chunk of its own), called when the domain is first
- * loaded (`loadDomain`). A loader is the one function; a file's contents
- * never are.
- */
-export type DomainSource = unknown;
-
-/** The domains a catalogue offers, by name. A domain left out is not part of the catalogue: tep has no web messages. */
-export type CatalogDomains = Partial<Record<DomainName, DomainSource>>;
-
-/** A problem in one file: the file, the path within it ("" for the whole file), and what is wrong. */
-export interface CatalogProblem {
-  file: string;
-  path: string;
-  message: string;
-}
-
-/** A catalogue that failed its check. Its message names every problem; `file` and `path` are the first one's. */
-export class CatalogError extends Error {
-  readonly file: string;
-  readonly path: string;
-
-  constructor(readonly problems: readonly CatalogProblem[]) {
-    super(`The configuration library is not valid: ${problems.map((p) => `${p.file}${p.path ? ` at ${p.path}` : ''}: ${p.message}`).join('; ')}.`);
-    this.name = 'CatalogError';
-    this.file = problems[0]?.file ?? '';
-    this.path = problems[0]?.path ?? '';
-  }
-}
 
 /** The file a part's key names: `commonPasswords` is common-passwords.json. */
 const fileOf = (folder: string, key: string) => `${folder}/${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}.json`;
@@ -638,6 +610,7 @@ const DOMAIN_CHECKS: { readonly [N in DomainName]: (data: DomainData[N], file: s
   ruleText: ruleTextProblems,
   'messages.config': messageProblems,
   'messages.cli': messageProblems,
+  'messages.shell': messageProblems,
   'messages.web': messageProblems,
   'messages.scoringPage': messageProblems,
   'messages.prompts': messageProblems,
@@ -660,17 +633,6 @@ function checkDomain(base: Catalog, parts: CatalogParts, name: DomainName, files
   return problems.length ? { problems } : { data: deepFreeze(checked.data), problems };
 }
 
-/** A catalogue's domains: where each comes from, those installed, and each load begun. */
-interface Domains {
-  readonly parts: CatalogParts;
-  readonly sources: CatalogDomains;
-  readonly installed: Map<DomainName, unknown>;
-  readonly loading: Map<DomainName, Promise<void>>;
-}
-
-/** Each catalogue's domains. They belong to the catalogue, so installing another (a test's) leaves this one's alone. */
-const domainsOf = new WeakMap<Catalog, Domains>();
-
 /**
  * A catalogue from its base's files and its domains' sources: each part
  * checked by its schema, then the parts against each other, the result
@@ -690,71 +652,14 @@ export function loadCatalog(parts: CatalogParts, domains: CatalogDomains = {}): 
 
   const unknown = Object.keys(domains).filter((name) => !(name in DOMAIN_SCHEMAS));
   if (unknown.length) throw new CatalogError(unknown.map((name) => ({ file: `(${name})`, path: '', message: `a domain the catalogue does not know: the domains are ${Object.keys(DOMAIN_SCHEMAS).join(', ')}` })));
-  const store: Domains = { parts, sources: { ...domains }, installed: new Map(), loading: new Map() };
   const given = (Object.entries(domains) as [DomainName, DomainSource][]).filter(([, source]) => typeof source !== 'function');
   const results = given.map(([name, files]) => [name, checkDomain(catalog, parts, name, files)] as const);
   const domainProblems = results.flatMap(([, r]) => r.problems);
   if (domainProblems.length) throw new CatalogError(domainProblems);
-  for (const [name, r] of results) store.installed.set(name, r.data);
-  domainsOf.set(catalog, store);
+  holdDomains(catalog, domains, new Map(results.map(([name, r]) => [name, r.data])), (name, files) => {
+    const { data, problems: found } = checkDomain(catalog, parts, name, files);
+    if (found.length) throw new CatalogError(found);
+    return data;
+  });
   return catalog;
-}
-
-/** The catalogue's domains, or an error for one that loadCatalog did not make. */
-function storeOf(catalog: Catalog): Domains {
-  const store = domainsOf.get(catalog);
-  if (!store) throw new Error('This catalogue was not made by loadCatalog, so it has no domains.');
-  return store;
-}
-
-/** Whether the catalogue offers a domain: from its files or a loader. */
-export const offersDomain = (catalog: Catalog, name: DomainName): boolean => storeOf(catalog).sources[name] !== undefined;
-
-/** Whether a domain of the catalogue is installed: checked and ready to read. */
-export const domainLoaded = (catalog: Catalog, name: DomainName): boolean => storeOf(catalog).installed.has(name);
-
-/**
- * A domain's data. Throws, naming the domain, when it is not installed: the
- * code that reads it runs before the page that needs it loaded it, a bug in
- * the code (the page's needs leave it out), never in the data.
- */
-export function domainOf<N extends DomainName>(catalog: Catalog, name: N): DomainData[N] {
-  const store = storeOf(catalog);
-  if (!store.installed.has(name)) {
-    throw new Error(
-      store.sources[name] === undefined
-        ? `The ${name} domain is not part of this catalogue: this front end does not offer it.`
-        : `The ${name} domain was not loaded before use: a page that needs it must load it first (loadDomains).`,
-    );
-  }
-  return store.installed.get(name) as DomainData[N];
-}
-
-/**
- * Load a domain of the catalogue: call its loader, check what it gives and
- * install it. The same promise for every call with the catalogue and the
- * domain, settled at once for a domain already installed; it rejects with
- * the CatalogError of a domain that fails its check (and stays rejected:
- * the files will not change), or an Error for a domain the catalogue does
- * not offer.
- */
-export function loadDomain(catalog: Catalog, name: DomainName): Promise<void> {
-  const store = storeOf(catalog);
-  let loading = store.loading.get(name);
-  if (!loading) {
-    const source = store.sources[name];
-    loading = store.installed.has(name)
-      ? Promise.resolve()
-      : typeof source !== 'function'
-        ? Promise.reject(new Error(`The ${name} domain is not part of this catalogue: this front end does not offer it.`))
-        : Promise.resolve()
-            .then(source as () => Promise<unknown>)
-            .then((files) => {
-              const { data, problems } = checkDomain(catalog, store.parts, name, files);
-              if (problems.length) throw new CatalogError(problems);
-              store.installed.set(name, data);
-            });
-    store.loading.set(name, loading);
-  }
-  return loading;
 }

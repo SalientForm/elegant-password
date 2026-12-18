@@ -16,8 +16,8 @@
 // user typed.
 
 import { parseMessage, type MessagePart, type MessageTag } from '../catalog/messageFormat';
-import { DOMAIN_SCHEMAS } from '../catalog/schema';
-import { catalog, derived, domain, type DomainName } from './catalog';
+import { DOMAIN_NAMES } from '../catalog/names';
+import { catalog, catalogInstalled, derived, domain, shellMessages, type DomainName } from './catalog';
 
 /** The values a message is filled in with: text and numbers, and lists for {name, list}. */
 export type MessageParams = Readonly<Record<string, string | number | readonly string[]>>;
@@ -32,21 +32,24 @@ export type MessageNode = string | { readonly tag: MessageTag; readonly href?: s
 /**
  * A message's text by its full id, from the base's core.json or the domain
  * of its file; undefined when there is no such message. Throws when the
- * file's domain is not loaded.
+ * file's domain is not loaded. Before a catalogue is installed there are the
+ * web app's shell messages alone.
  */
 function textOf(id: string): string | undefined {
   const dot = id.indexOf('.');
   if (dot < 0) return undefined;
   const file = id.slice(0, dot);
   const key = id.slice(dot + 1);
+  const own = (texts: Readonly<Record<string, string>> | undefined) => (texts && Object.hasOwn(texts, key) ? texts[key] : undefined);
+  if (file === 'shell' && !catalogInstalled()) return own(shellMessages());
   const c = catalog();
   const name = `messages.${file}`;
-  const texts: Readonly<Record<string, string>> | undefined = file === 'core' ? c.language.messages.core : Object.hasOwn(DOMAIN_SCHEMAS, name) ? domain(name as DomainName & `messages.${string}`, c) : undefined;
-  return texts && Object.hasOwn(texts, key) ? texts[key] : undefined;
+  const texts: Readonly<Record<string, string>> | undefined = file === 'core' ? c.language.messages.core : (DOMAIN_NAMES as readonly string[]).includes(name) ? domain(name as DomainName & `messages.${string}`, c) : undefined;
+  return own(texts);
 }
 
 /** Messages read so far, by id: each is read once for each catalogue. */
-const readMessages = () => derived('messages.read', () => new Map<string, readonly MessagePart[]>());
+const readMessages = () => (catalogInstalled() ? derived('messages.read', () => new Map<string, readonly MessagePart[]>()) : new Map<string, readonly MessagePart[]>());
 
 // The language's way of writing lists, numbers and plurals, each made on first use: an Intl object costs milliseconds
 // to make (its locale's data is loaded then), which a tep run that writes no number or plural need not pay.

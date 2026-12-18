@@ -4,7 +4,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { BASE_PARTS, bundled, BUNDLED_DOMAINS } from '../catalog/bundled';
-import { catalog, loadCatalog, useCatalog } from '../lib/catalog';
+import { loadCatalog } from '../catalog/load';
+import { catalog, useCatalog } from '../lib/catalog';
 import { EXIT } from './errors';
 import { main } from './main';
 import { fakeIo } from './testing';

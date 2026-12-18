@@ -355,7 +355,7 @@ test.describe('Pages and routing', () => {
     await expect(page).toHaveURL(/#\/fun$/);
   });
 
-  test('the Scoring and Fun pages fetch their code on the first visit only, behind a Loading line', { tag: ['@feature:scoring', '@feature:fun'] }, async ({ page }) => {
+  test('the Scoring and Fun pages fetch their code on the first visit only, behind the loading animation', { tag: ['@feature:scoring', '@feature:fun'] }, async ({ page }) => {
     await start(page);
     await expect(zxcvbnBadge(cards(page).first())).toHaveText(ZXCVBN_WORD); // the zxcvbn library is in: no script is still on its way
     const scripts: string[] = [];
@@ -372,13 +372,15 @@ test.describe('Pages and routing', () => {
       await route.continue();
     });
     await pageLink(page, 'Scoring').click();
-    await expect(page.getByText('Loading…', { exact: true })).toBeVisible();
+    await expect(page.getByText('Loading…', { exact: true })).toHaveCount(1); // for those who cannot see the animation
+    await expect(page.locator('#loader')).toBeVisible();
     await expect(pageLink(page, 'Scoring')).toHaveAttribute('aria-current', 'page');
     await expect(main(page)).toBeHidden();
     expect(scripts.length, 'the Scoring page asks for its code').toBeGreaterThan(0);
     release();
     await showing(page, 'Scoring');
     await expect(page.getByText('Loading…', { exact: true })).toHaveCount(0);
+    await expect(page.locator('#loader')).toBeHidden();
     const afterScoring = scripts.length;
     await visit(page, 'Fun');
     await expect(prose(page)).toBeVisible();
@@ -388,6 +390,66 @@ test.describe('Pages and routing', () => {
     const fetched = scripts.length;
     for (const name of ['Passwords', 'Scoring', 'Fun', 'Scoring'] as const) await visit(page, name);
     expect(scripts.length).toBe(fetched);
+  });
+
+  test.describe('while the app loads', () => {
+    const loader = (page: Page) => page.locator('#loader');
+    const opacity = (page: Page) => loader(page).evaluate((el) => Number(getComputedStyle(el).opacity));
+    /** Holds every script that `which` matches until the returned function is called. */
+    const hold = async (page: Page, which: RegExp) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(which, async (route) => {
+        if (route.request().resourceType() === 'script') await held;
+        await route.continue();
+      });
+      return release;
+    };
+
+    test('the animation shows before any script has run, then goes on unbroken under the layout until the passwords are there', { tag: '@feature:passwords' }, async ({ page }) => {
+      // The passwords' page: its code or its data, a chunk when built, a module in dev. The app's first file is the rest.
+      const releasePage = await hold(page, /\/(PasswordsPage|common-passwords)[-.]/);
+      const releaseApp = await hold(page, /\/(index-[\w-]+\.js|src\/main\.tsx)/);
+      await page.goto('/', { waitUntil: 'commit' });
+      await expect.poll(() => opacity(page)).toBe(1);
+      await expect(page.getByRole('banner')).toHaveCount(0);
+      const before = await loader(page).evaluate((el) => {
+        (el as HTMLElement & { seen?: boolean }).seen = true;
+        return { box: JSON.stringify(el.getBoundingClientRect()), time: Number(el.getAnimations()[0]!.currentTime) };
+      });
+
+      releaseApp();
+      await expect(page.getByRole('banner')).toBeVisible();
+      await expect(pageLink(page, 'Passwords')).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByRole('status').filter({ hasText: 'Loading…' })).toHaveCount(1);
+      const during = await loader(page).evaluate((el) => ({ seen: (el as HTMLElement & { seen?: boolean }).seen, box: JSON.stringify(el.getBoundingClientRect()), time: Number(el.getAnimations()[0]!.currentTime), opacity: getComputedStyle(el).opacity }));
+      expect(during).toMatchObject({ seen: true, box: before.box, opacity: '1' });
+      expect(during.time, 'the same run of the animation, not a new one').toBeGreaterThanOrEqual(before.time);
+      await expect(cards(page)).toHaveCount(0);
+
+      releasePage();
+      await settledPasswords(page);
+      await expect(loader(page)).toBeHidden();
+      await expect(page.getByText('Loading…', { exact: true })).toHaveCount(0);
+      await page.unrouteAll({ behavior: 'wait' });
+    });
+
+    test('the animation waits a moment before it appears, so a quick load shows none of it, and keeps still for those who ask for less motion', { tag: '@feature:passwords' }, async ({ page }) => {
+      await start(page);
+      const look = () => loader(page).evaluate((el) => {
+        (el as HTMLElement).hidden = false;
+        const own = getComputedStyle(el);
+        const dot = getComputedStyle(el.firstElementChild!);
+        const out = { delay: own.animationDelay, opacity: own.opacity, dots: dot.animationName };
+        (el as HTMLElement).hidden = true;
+        return out;
+      });
+      expect(await look()).toEqual({ delay: '0.2s', opacity: '0', dots: 'loader-press' });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      expect(await look()).toEqual({ delay: '0.2s', opacity: '0', dots: 'none' });
+    });
   });
 
   test('each page loads its own part of the configuration library: the Passwords page none of the Scoring or Fun page\'s words, each of those its own on the first visit', { tag: ['@feature:scoring', '@feature:fun'] }, async ({ page }) => {

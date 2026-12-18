@@ -1,6 +1,6 @@
 // The core's one way to its data: the catalogue (src/catalog) a front end
 // installed at startup. The core never loads one on its own: the web app
-// (src/main.tsx) installs the web's (src/catalog/web.ts), tep
+// (src/pages.ts) installs the web's (src/catalog/web.ts), tep
 // (src/cli/main.ts, from bin.ts) the bundled one (src/catalog/bundled.ts),
 // and the tests' setup file (src/test.setup.ts) the complete one
 // (src/catalog/complete.ts), before anything is made. A package user who
@@ -11,7 +11,7 @@
 // the rules-text vocabulary, each message file but core.json), each read
 // through `domain` once it is loaded. tep, the package and the tests are
 // given every domain they offer as files; the web app loads each when the
-// first page that needs it is shown (`loadDomains`, src/App.tsx). Reading
+// first page that needs it is shown (`loadDomains`, src/pages.ts). Reading
 // one not yet loaded throws, naming it.
 //
 // A table built from the data (a key map, a pool, a rank list) goes through
@@ -22,11 +22,13 @@
 // table built from a domain reads it in its build, so it is built only once
 // the domain is there: a build that throws keeps nothing.
 
-import { domainLoaded, domainOf, loadDomain } from '../catalog/load';
-import type { Catalog, DomainData, DomainName } from '../catalog/schema';
+import type { DomainName } from '../catalog/names';
+import type { Catalog, DomainData } from '../catalog/schema';
+import { domainLoaded, domainOf, loadDomain } from '../catalog/store';
 
-export { CatalogError, loadCatalog, type CatalogDomains, type CatalogParts, type CatalogProblem, type DomainSource, type PartFiles } from '../catalog/load';
-export type { Catalog, DomainName } from '../catalog/schema';
+export type { DomainName } from '../catalog/names';
+export type { Catalog } from '../catalog/schema';
+export { CatalogError, type CatalogDomains, type CatalogProblem, type DomainSource } from '../catalog/store';
 
 let installed: Catalog | undefined;
 let fallback: (() => Catalog) | undefined;
@@ -40,6 +42,24 @@ export function useCatalog(c: Catalog): void {
 export function setDefaultCatalog(load: () => Catalog): void {
   fallback = load;
 }
+
+/** Whether there is a catalogue to read: the web app's shell shows before it has one (src/pages.ts installs it). */
+export const catalogInstalled = (): boolean => (installed ?? fallback) !== undefined;
+
+let shell: Readonly<Record<string, string>> = {};
+
+/**
+ * The shell's messages (`shell.*`, src/catalog/shell.ts), read until a
+ * catalogue is installed, which holds the same ones, checked. Only messages
+ * that write no number, list or plural can be shown this early: how those
+ * are written is the catalogue's.
+ */
+export function useShellMessages(texts: Readonly<Record<string, string>>): void {
+  shell = texts;
+}
+
+/** The shell's messages, for src/lib/messages.ts while no catalogue is installed. */
+export const shellMessages = () => shell;
 
 /** The installed catalogue, or the default one when none was installed. */
 export function catalog(): Catalog {

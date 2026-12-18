@@ -10,10 +10,12 @@ import scoringPageMessages from './languages/en/messages/scoring-page.json';
 import webMessages from './languages/en/messages/web.json';
 import { loadCatalog, type CatalogDomains } from './load';
 import type { Catalog } from './schema';
+import { SHELL_MESSAGES } from './shell';
 
 /** Every domain, as files. */
 export const COMPLETE_DOMAINS = {
   ...BUNDLED_DOMAINS,
+  'messages.shell': SHELL_MESSAGES,
   'messages.web': webMessages,
   'messages.scoringPage': scoringPageMessages,
   'messages.prompts': promptsMessages,

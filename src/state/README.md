@@ -63,6 +63,8 @@ back as untrusted.
 - `configStore.ts`: the applied settings as one configuration, checked with the shared schema on load; the suggestion
   order and count beside it; and the earlier keys (the requirements, the sentence options, the typing mode, the
   swaps), read once with their repairs and moved into it
+- `keyValue.ts`: reading and writing the browser's storage, and forgetting the session, with no need of the core, so
+  the error page can offer it whatever has failed to load
 - `storage.ts`, `sessionStore.ts`, `selectedStore.ts`: persistence with untrusted-input parsing; `storage.ts` also
   says whether the page is on the app's own origin, where secrets may be stored
 - `slow.ts`: work over 2 s reported as a failure, which `SlowNotice` shows until dismissed; what was slow is named by a

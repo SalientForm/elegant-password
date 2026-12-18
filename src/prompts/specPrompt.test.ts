@@ -34,6 +34,6 @@ describe('spec prompt', () => {
   });
 
   it('describes the catalogue: where it is, what it holds, how it is loaded and how a rebuild recreates it', () => {
-    for (const s of ['**The catalogue**', '`src/catalog/`', '`shared/`', '`layouts/us-qwerty/`', '`languages/en/`', '`useCatalog`', '`src/main.tsx`', '`derived()`', 'To rebuild it']) expect(prompt, s).toContain(s);
+    for (const s of ['**The catalogue**', '`src/catalog/`', '`shared/`', '`layouts/us-qwerty/`', '`languages/en/`', '`useCatalog`', '`src/main.tsx`', '`src/pages.ts`', '`derived()`', 'To rebuild it']) expect(prompt, s).toContain(s);
   });
 });

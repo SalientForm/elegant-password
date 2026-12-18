@@ -7,9 +7,14 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Passwords that read like a sentence, are fast to type and hard to guess. Generated in your browser; nothing is sent anywhere." />
     <title>Elegant Passwords</title>
+    <!-- Linked here, not imported by the script, so the loading animation is styled before any script has run. -->
+    <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
     <div id="root"></div>
+    <!-- Shown while the app, then a page of it, loads (src/components/loader.ts); outside #root, so it runs on unbroken. -->
+    <div id="loader" class="loader" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <noscript>Elegant Passwords makes its passwords in your browser, so it needs JavaScript.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

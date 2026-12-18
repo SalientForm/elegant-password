@@ -1,7 +1,7 @@
 ---
 path: src/catalog/README.md
 kind: documentation
-lastModified: 2026-12-17
+lastModified: 2026-12-18
 verdict: current
 ---
 

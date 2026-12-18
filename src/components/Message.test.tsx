@@ -7,7 +7,8 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BASE_PARTS } from '../catalog/base';
 import { complete, COMPLETE_DOMAINS } from '../catalog/complete';
-import { loadCatalog, useCatalog, type Catalog } from '../lib/catalog';
+import { loadCatalog } from '../catalog/load';
+import { useCatalog, type Catalog } from '../lib/catalog';
 import { msgNodes } from '../lib/messages';
 import { Message } from './Message';
 

@@ -26,6 +26,9 @@ vi.mock('./components/TwistsPanel', async (original) => renders.counting('Twists
 vi.mock('./components/SiteRules', async (original) => renders.counting('SiteRules', await original()));
 
 import { App } from './App';
+import { loadPage } from './pages';
+
+await loadPage('main'); // its code is loaded, as on any visit but the first, so the app draws it at once
 
 afterEach(cleanup);
 beforeEach(() => {

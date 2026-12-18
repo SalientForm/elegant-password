@@ -1,35 +1,31 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { PAGE_NEEDS, pageFromHash, Startup } from './App';
+import { App } from './App';
+import { SHELL_MESSAGES } from './catalog/shell';
+import { syncLoader } from './components/loader';
 import { installScrollbars } from './components/scrollbars';
 import { refusesFrame, showFramedNotice } from './frameGuard';
-import { webCatalog } from './catalog/web';
-import { loadDomains, useCatalog } from './lib/catalog';
-import './styles.css';
+import { useShellMessages } from './lib/catalog';
+import { loadPage, pageFromHash } from './pages';
 
-// The catalogue first (src/lib/catalog.ts): the core reads its data from it. Its base and the web's messages come with
-// this file; one that fails its check shows the error page, naming the file and the path of the problem, in place of
-// the app. The domains the Passwords page and the page asked for need start loading at once, before the first render,
-// so they arrive while it paints; a page that finds one missing waits for it (<Needs>), and one that fails its check
-// reaches the error page from there.
-let failed: Error | undefined;
-try {
-  useCatalog(webCatalog());
-  for (const page of new Set(['main', pageFromHash()] as const)) loadDomains(PAGE_NEEDS[page]).catch(() => undefined);
-} catch (e) {
-  failed = e instanceof Error ? e : new Error(String(e));
-}
+// The shell's words come with this file; the catalogue the core reads is checked and installed behind it
+// (src/pages.ts), and one that fails its check reaches the error page from the page that needed it.
+useShellMessages(SHELL_MESSAGES);
 
 const root = document.getElementById('root')!;
 
 // Framed by another page, the built app mounts nothing (src/frameGuard.ts).
 if (refusesFrame(import.meta.env.PROD)) {
   showFramedNotice(root, window.location.href);
+  syncLoader();
 } else {
+  // The page asked for and the Passwords page behind it start loading before the first render, so they arrive while it
+  // paints. A failure is met by the page that waits for it (<Needs>).
+  for (const page of new Set([pageFromHash(), 'main'] as const)) loadPage(page).catch(() => undefined);
   installScrollbars();
   createRoot(root).render(
     <StrictMode>
-      <Startup failed={failed} />
+      <App />
     </StrictMode>,
   );
 }

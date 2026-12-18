@@ -77,7 +77,7 @@ export default {
       prose: 'docs/workspace',
     },
   },
-  // The route mirror: the app's three hash pages, read by the hooks file from src/App.tsx.
+  // The route mirror: the app's three hash pages, read by the hooks file from src/pages.ts.
   productRoutes: 'workspace/src/product-routes.json',
   content: {
     readmes: ['README.md', 'src/**/README.md', 'e2e/**/README.md'],

@@ -1,6 +1,6 @@
 # The web app's screens
 
-`src/components/` is the React UI of the web app. It has three pages, which are hash links in `src/App.tsx`:
+`src/components/` is the React UI of the web app. It has three pages, which are hash links in `src/pages.ts`:
 **Passwords** (`#/`), **Scoring** (`#/scoring`) and **Fun** (`#/fun`). The components draw what the shared core
 ([`src/lib/`](../lib/README.md)) works out, and keep nothing themselves: state and storage are in
 [`src/state/`](../state/README.md).
@@ -122,12 +122,12 @@
 ## Words on screen
 
 - **Every word is a message.** What the web app says, from the title to a tooltip, is a message of the catalogue
-  ([`src/catalog/`](../catalog/README.md#messages)): `web.json` (`web.*`) for the app, `scoring-page.json`
-  (`scoringPage.*`) for the Scoring page's prose, `prompts.json` (`prompts.*`) for the Fun page's prompts. These three
-  are the web app's own: `src/main.tsx` installs `webCatalog()` (`src/catalog/web.ts`), whose source offers them as
-  domains, so tep and the package do not carry them. `web.json` comes with the first load; the others, and the other
-  domains a page reads, load when the page is first shown: `PAGE_NEEDS` in `src/App.tsx` lists each page's, and
-  `Needs.tsx` waits for them behind the loading line. A component names its messages by id; the shape of what it draws
+  ([`src/catalog/`](../catalog/README.md#messages)): `shell.json` (`shell.*`) for the header,
+  the navigation and the frame's notice, `web.json` (`web.*`) for the rest of the app, `scoring-page.json`
+  (`scoringPage.*`) for the Scoring page's prose, `prompts.json` (`prompts.*`) for the Fun page's prompts. These four
+  are the web app's own: `src/pages.ts` installs `webCatalog()` (`src/catalog/web.ts`), whose source offers them as
+  domains, so tep and the package do not carry them. `shell.json` comes with the first file, `web.json` with
+  the catalogue, and the others when a page that reads them is first shown ("Loading", below). A component names its messages by id; the shape of what it draws
   (paragraphs, lists, tables, which element holds what) stays in the component, and a figure it quotes is a parameter.
 - **Plain text** (a text node, a `title`, an `aria-label`, a `placeholder`) is `plain(id, params)` from
   `src/lib/messages.ts`.
@@ -140,11 +140,29 @@
   class names, ids, storage keys and developer errors (`usePasswords` outside its provider). The prose scan
   (`src/catalog/coverage.test.ts`) fails on any other sentence left in the code.
 
+## Loading
+
+The app shows something as soon as it can, in three steps:
+
+1. **The animation.** `index.html` holds it (`#loader`, four dots) and links the stylesheet itself, so it shows before
+   any script has run. It is outside React's root and nothing redraws it: `loader.ts` only hides it and shows it
+   again, so it goes on unbroken, in the same place, through the next step. It appears after 200 ms (`styles.css`), so
+   a load from the cache shows none of it, and keeps still under `prefers-reduced-motion`.
+2. **The layout.** The first file is the shell: the header, the navigation and the error page, with `shell.json` for
+   words. `src/boundaries.test.ts` pins every file in it; nothing there may import a page, the engine or the
+   catalogue.
+3. **The page.** `src/pages.ts` lists each page's code and the data it reads (`PAGE_NEEDS`), and `loadPage` asks for
+   the code, the catalogue and the data at once, beginning before the first render. `Needs.tsx` waits for them, the
+   animation still showing and "Loading…" there for a screen reader, then draws the page. A failure reaches the error
+   page. A page loaded before is drawn at once.
+
 ## Files
 
-- `src/App.tsx`: the pages, the header navigation, the three columns and the error page
+- `src/main.tsx` (startup), `src/App.tsx` (the shell: the header, the navigation, the phone bar and the error page),
+  `src/pages.ts` (the pages and what each loads)
 - `src/components/`: the React UI, a module for each part of the page; a test is named `<module>.<component>.test.tsx`
   where the component it covers shares a module
+  - `PasswordsPage.tsx`: the Passwords page, its three columns and the state it owns; `columns.ts`: the columns' names
   - `controls.tsx`: what every card is built from: icon buttons, the number field, rows of toggle buttons, tick boxes,
     tables that stack, tabs, the Copy button and the instant tip
   - `icons.tsx` (the inline SVG icons), `hooks.ts` (listening for events, Enter in a field, the media queries, the
@@ -157,7 +175,7 @@
   - `TypingTest.tsx`, `SelectedList.tsx` (My list and the session card): the Testing column
   - `ApplyBar.tsx`: the two snackbars, unapplied changes and slow work
   - `Message.tsx`: a message of the catalogue with its tags drawn as elements
-  - `Needs.tsx`: its children once the catalogue's domains they read are loaded, suspending until then
+  - `Needs.tsx`: a page once its code and data are loaded, its fallback until then; `loader.ts`: the loading animation
   - `ScoringPage.tsx` (with its rubric and mode tables), `FunPage.tsx`: the other two pages
   - `scrollbars.ts`, `columnScroll.ts`: scroll bars shown while in use, and the page scrolling before its columns
 - `src/prompts/specPrompt.ts`, `cliPrompt.ts`: the Fun page's two prompts, the app's and then the command line's; `markdown.ts`: the Markdown both are written in
