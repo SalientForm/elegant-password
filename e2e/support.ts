@@ -35,6 +35,15 @@ export async function settledPasswords(page: Page): Promise<string[]> {
   return passwords(page);
 }
 
+/**
+ * Opens the app and waits until it has started. Its page mounts after its domains load, which is after the load event
+ * `goto` waits for, and then saves its settings: a test that wrote to the storage before that would be overwritten.
+ */
+export async function openApp(page: Page): Promise<void> {
+  await page.goto('/');
+  await settledPasswords(page);
+}
+
 /** Submits the draft from the bar at the foot of the page, and waits for the batch it makes. */
 export async function submit(page: Page): Promise<string[]> {
   // The pointer rests where it last clicked: on this button, and once the bar has gone, on whatever is drawn under
