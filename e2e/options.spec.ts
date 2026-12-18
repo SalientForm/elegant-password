@@ -5,7 +5,7 @@
 // sentence of its own with the random options off, which is typed one way only.
 
 import type { Locator, Page } from '@playwright/test';
-import { applyBar, cards, CONFIG_KEY, everyCheckMet, expect, openWhy, passwords, savedConfig, settledPasswords, submit, test } from './support';
+import { applyBar, cards, CONFIG_KEY, everyCheckMet, expect, openApp, openWhy, passwords, savedConfig, settledPasswords, submit, test } from './support';
 
 const SENTENCE = 'Sally eats sweets on Sundays';
 /** SENTENCE with nothing required, no number, no swaps and a space between words: the one way it is typed. */
@@ -294,7 +294,7 @@ async function loadWith(page: Page, entries: Record<string, string>) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await openApp(page);
 });
 
 test.describe('typing modes', () => {

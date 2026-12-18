@@ -9,7 +9,7 @@
 // reason); each says so above its title, so that a fix changes it on purpose.
 
 import type { Locator, Page } from '@playwright/test';
-import { applyBar, cards, CONFIG_KEY, CRASH_MESSAGE, CRASH_ROUND, crashOnRender, everyCheckMet, expect, markSessionToCrash, openWhy, passwords, savedConfig, SESSION_KEY, settledPasswords, submit, test } from './support';
+import { applyBar, cards, CONFIG_KEY, CRASH_MESSAGE, CRASH_ROUND, crashOnRender, everyCheckMet, expect, markSessionToCrash, openApp, openWhy, passwords, savedConfig, SESSION_KEY, settledPasswords, submit, test } from './support';
 
 const SENTENCE = 'Sally eats sweets on Sundays';
 const SELECTED_KEY = 'elegant-passwords:selected:v1';
@@ -124,7 +124,7 @@ async function refuseClipboard(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await openApp(page);
 });
 
 test.describe('the sentence card', () => {
