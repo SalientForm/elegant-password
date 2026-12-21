@@ -1,7 +1,7 @@
 # Wayfinder Onboard: Elegant Passwords
 
-The choices of the onboarding run on 2026-11-10, the upgrade to 0.3.0 on 2026-12-06 and the upgrade to 0.6.0 on
-2026-12-15, for the next run to start from.
+The choices of the onboarding run on 2026-11-10, the upgrades to 0.3.0 on 2026-12-06, to 0.6.0 on 2026-12-15 and to
+0.7.0 on 2026-12-21, for the next run to start from.
 
 ## Shape
 
@@ -60,10 +60,11 @@ Installed in `.agents/skills` (the default), with a relative symlink per skill i
 ## The kit
 
 The kit is `@salientform/workspace-wayfinder` (SalientForm's own repository, `workspace-wayfinder`; proprietary),
-installed from the release tarball `workspace/vendor/salientform-workspace-wayfinder-0.6.0.tgz`, committed, as the
+installed from the release tarball `workspace/vendor/salientform-workspace-wayfinder-0.7.0.tgz`, committed, as the
 workspace folder's dependency (rendered by `wayfinder sync`); there is no registry. 0.1.0 was installed on 2026-11-11,
-upgraded to 0.3.0 on 2026-12-06 (0.2.0's theme came with it), to 0.4.0, and to 0.6.0 on 2026-12-15 (0.5.0's own
-install and 0.6.0's one port). To upgrade: the kit README's "Upgrading" (the new tarball into `workspace/vendor/`, the
+upgraded to 0.3.0 on 2026-12-06 (0.2.0's theme came with it), to 0.4.0, to 0.6.0 on 2026-12-15 (0.5.0's own
+install and 0.6.0's one port), and to 0.7.0 on 2026-12-21 (new worktrees leave the workspace out, by a git hook that
+`pnpm workspace:install` puts in place in each clone). To upgrade: the kit README's "Upgrading" (the new tarball into `workspace/vendor/`, the
 old one removed, `wayfinder sync` from the new tarball, `pnpm workspace:install`), its notes for the versions between,
 `node .agents/skills/assess-workspace/scripts/propose.mjs --write`, `pnpm workspace:check`.
 
