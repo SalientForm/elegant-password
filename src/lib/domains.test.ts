@@ -5,7 +5,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE_PARTS } from '../catalog/base';
 import { complete, COMPLETE_DOMAINS } from '../catalog/complete';
-import { CatalogError, catalog, domain, domainsLoaded, loadCatalog, loadDomains, useCatalog, type CatalogDomains } from './catalog';
+import { loadCatalog } from '../catalog/load';
+import { CatalogError, catalog, domain, domainsLoaded, loadDomains, useCatalog, type CatalogDomains } from './catalog';
 import { commonPasswordCount, commonRank } from './common';
 import { has, plain } from './messages';
 import { parseRuleText } from './ruleText';
@@ -68,7 +69,7 @@ describe('loading domains', () => {
   it('finds a message file loaded after the first message was read', async () => {
     const { c } = lazily();
     useCatalog(c);
-    expect(plain('web.app.loading')).toBe('Loading…');
+    expect(plain('web.copy.label')).toBe('Copy');
     expect(plain('core.common.problem', { rank: 1, count: 2 })).toMatch(/common/);
     expect(() => plain('scoringPage.strength.heading')).toThrow('The messages.scoringPage domain was not loaded before use: a page that needs it must load it first (loadDomains).');
     expect(() => has('scoringPage.strength.heading')).toThrow(/not loaded/);

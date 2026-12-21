@@ -32,8 +32,8 @@ const source = (file: string) => readFileSync(join(ROOT, file), 'utf8');
 /** The code with comments taken out, so a comment that mentions localStorage is not a use of it. */
 const code = (file: string) =>
   source(file)
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|\s)\/\/.*$/gm, '$1');
+    .replace(/(^|\s)\/\/.*$/gm, '$1') // first: a line comment can name a path with a /* in it
+    .replace(/\/\*[\s\S]*?\*\//g, '');
 
 interface Import {
   from: string;
@@ -65,7 +65,7 @@ function importsOf(file: string): Import[] {
 const LIB = filesUnder('src/lib');
 const CATALOG = filesUnder('src/catalog');
 const CLI = filesUnder('src/cli');
-const WEB = [...filesUnder('src/components'), ...filesUnder('src/state'), 'src/App.tsx', 'src/main.tsx', 'src/frameGuard.ts'];
+const WEB = [...filesUnder('src/components'), ...filesUnder('src/state'), 'src/App.tsx', 'src/main.tsx', 'src/pages.ts', 'src/frameGuard.ts'];
 
 describe('src/lib, the shared core', () => {
   it('imports only from src/lib and the catalogue, yaml and zod in src/lib/config only, and zxcvbn in the package\'s zxcvbn entry only', () => {
@@ -140,12 +140,18 @@ describe('src/catalog, the configuration library', () => {
   });
 
   it('is reached by the front ends only through the core\'s accessor, src/lib/catalog.ts, but for the source each installs at startup', () => {
-    // A source names the files a front end carries (README.md, "Base and domains"): the web app's (web.ts) and tep's
-    // (bundled.ts, its bin.ts and main.ts) are picked by the front end itself, so neither carries the other's.
-    const source: Record<string, string> = { 'src/main.tsx': './catalog/web', 'src/cli/bin.ts': '../catalog/bundled', 'src/cli/main.ts': '../catalog/bundled' };
+    // A source names the files a front end carries (README.md, "Base and domains"): the web app's (web.ts, with the
+    // loaders and the shell's words it is made of) and tep's (bundled.ts, its bin.ts and main.ts) are picked by the
+    // front end itself, so neither carries the other's.
+    const source: Record<string, readonly string[]> = {
+      'src/main.tsx': ['./catalog/shell'],
+      'src/pages.ts': ['./catalog/web', './catalog/webDomains'],
+      'src/cli/bin.ts': ['../catalog/bundled'],
+      'src/cli/main.ts': ['../catalog/bundled'],
+    };
     const reaching = [...CLI, ...WEB].filter((f) => !isTest(f)).flatMap((f) =>
       importsOf(f)
-        .filter((i) => /(^|\/)catalog\//.test(i.from) && i.from !== source[f])
+        .filter((i) => /(^|\/)catalog\//.test(i.from) && !source[f]?.includes(i.from))
         .map((i) => `${f} imports ${i.from}`),
     );
     expect(reaching).toEqual([]);
@@ -166,7 +172,7 @@ describe('the front ends', () => {
     const allowed = /^(\.\/|\.\.\/lib\/|\.\.\/catalog\/bundled$|node:|yaml$|zod$|@clack\/prompts$|\.\.\/\.\.\/package\.json$|vitest$)/;
     const outside = CLI.flatMap((f) =>
       importsOf(f)
-        .filter((i) => !allowed.test(i.from) && !(isTest(f) && /^\.\.\/\.\.\//.test(i.from)))
+        .filter((i) => !allowed.test(i.from) && !(isTest(f) && (i.from === '../catalog/load' || /^\.\.\/\.\.\//.test(i.from))))
         .map((i) => `${f} imports ${i.from}`),
     );
     expect(outside).toEqual([]);
@@ -196,9 +202,9 @@ describe('the front ends', () => {
   it('the web builds its inputs, orders its suggestions and reads its badges through the same shared calls', () => {
     const names = (file: string, from: string) => importsOf(file).filter((i) => i.from === from).flatMap((i) => i.names);
     expect(names('src/state/PasswordsProvider.tsx', '../lib/pipeline')).toContain('inputsFor');
-    expect(names('src/App.tsx', './lib/pipeline')).toContain('presentSuggestions');
-    expect(importsOf('src/App.tsx').flatMap((i) => i.names)).not.toContain('sortSuggestions');
-    expect(importsOf('src/App.tsx').flatMap((i) => i.names)).not.toContain('difficultyIn');
+    expect(names('src/components/PasswordsPage.tsx', '../lib/pipeline')).toContain('presentSuggestions');
+    expect(importsOf('src/components/PasswordsPage.tsx').flatMap((i) => i.names)).not.toContain('sortSuggestions');
+    expect(importsOf('src/components/PasswordsPage.tsx').flatMap((i) => i.names)).not.toContain('difficultyIn');
     expect(names('src/components/SuggestionCard.tsx', '../lib/readings')).toContain('scoreReadings');
     expect(code('src/state/PasswordsProvider.tsx')).not.toMatch(/mappings:\s*appliedMappings/);
   });
@@ -218,25 +224,26 @@ function resolveImport(from: string, spec: string): string | undefined {
   return undefined;
 }
 
-/** Every source file the browser loads from these entries, following imports that are not type-only. */
-function reachable(entries: string[]): Set<string> {
+/** A dynamic import() in a file, which a bundler splits into a chunk of its own. */
+const dynamicImports = (file: string) => new Set([...code(file).matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]!));
+
+/** Every source file the browser loads from these entries, following imports that are not type-only; `dynamic: false` leaves out what loads later, by import(). */
+function reachable(entries: string[], dynamic = true): Set<string> {
   const seen = new Set<string>();
   const queue = [...entries];
   while (queue.length) {
     const file = queue.pop()!;
     if (seen.has(file)) continue;
     seen.add(file);
+    const lazy = dynamicImports(file);
     for (const i of importsOf(file)) {
-      if (i.typeOnly) continue;
+      if (i.typeOnly || (!dynamic && lazy.has(i.from) && i.names.length === 0)) continue;
       const next = resolveImport(file, i.from);
       if (next) queue.push(next);
     }
   }
   return seen;
 }
-
-/** A dynamic import() in a file, which a bundler splits into a chunk of its own. */
-const dynamicImports = (file: string) => new Set([...code(file).matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]!));
 
 /**
  * The catalogue's JSON files these entries carry: every JSON file a module
@@ -269,10 +276,11 @@ function catalogFilesFrom(entries: string[], dynamic: boolean): string[] {
 describe('the catalogue\'s files each front end carries', () => {
   const BASE = ['languages/en/grammar.json', 'languages/en/language.json', 'languages/en/messages/core.json', 'languages/en/swaps.json', 'languages/en/words.json', 'layouts/us-qwerty/layout.json', 'layouts/us-qwerty/typing.json', 'shared/limits.json', 'shared/measures.json', 'shared/presets.json', 'shared/scoring.json'];
   const TEP = ['languages/en/common-passwords.json', 'languages/en/messages/cli.json', 'languages/en/messages/config.json', 'languages/en/rule-text.json'];
-  const WEB_ONLY = ['languages/en/messages/prompts.json', 'languages/en/messages/scoring-page.json', 'languages/en/messages/web.json'];
+  const WEB_ONLY = ['languages/en/messages/prompts.json', 'languages/en/messages/scoring-page.json', 'languages/en/messages/shell.json', 'languages/en/messages/web.json'];
 
-  it('for the web app, the base and its own messages at first load, and each other domain in a chunk of its own', () => {
-    expect(catalogFilesFrom(['src/main.tsx'], false)).toEqual([...BASE, 'languages/en/messages/web.json'].sort());
+  it('for the web app, the shell\'s words alone at first load, the base and its other messages with the catalogue, and each other domain in a chunk of its own', () => {
+    expect(catalogFilesFrom(['src/main.tsx'], false)).toEqual(['languages/en/messages/shell.json']);
+    expect(catalogFilesFrom(['src/catalog/web.ts'], false)).toEqual([...BASE, 'languages/en/messages/shell.json', 'languages/en/messages/web.json'].sort());
     expect(catalogFilesFrom(['src/main.tsx'], true)).toEqual([...BASE, ...TEP, ...WEB_ONLY].sort());
   });
 
@@ -284,6 +292,32 @@ describe('the catalogue\'s files each front end carries', () => {
 });
 
 describe('the browser bundle', () => {
+  it('begins with the shell alone: no page, no catalogue, no engine and no zod load with the first file', () => {
+    // What the first file carries is what stands between a visitor and the layout. A new line here is a cost to weigh.
+    expect([...reachable(['src/main.tsx'], false)].sort()).toEqual([
+      'src/App.tsx',
+      'src/catalog/messageFormat.ts',
+      'src/catalog/names.ts',
+      'src/catalog/shell.ts',
+      'src/catalog/store.ts',
+      'src/catalog/webDomains.ts',
+      'src/components/Message.tsx',
+      'src/components/Needs.tsx',
+      'src/components/columns.ts',
+      'src/components/controls.tsx',
+      'src/components/hooks.ts',
+      'src/components/icons.tsx',
+      'src/components/loader.ts',
+      'src/components/scrollbars.ts',
+      'src/frameGuard.ts',
+      'src/lib/catalog.ts',
+      'src/lib/messages.ts',
+      'src/main.tsx',
+      'src/pages.ts',
+      'src/state/keyValue.ts',
+    ]);
+  });
+
   it('loads nothing that needs Node or the CLI\'s packages, though the Fun page shows the CLI\'s prompt; zod only to check a configuration or the catalogue, never yaml', () => {
     const files = reachable(['src/main.tsx']);
     expect([...files].some((f) => f.startsWith('src/cli/'))).toBe(true); // the CLI prompt draws on the CLI's pure modules
@@ -352,7 +386,7 @@ describe('this test', () => {
     expect(sample.find((i) => i.from === 'react')?.names).toContain('createContext');
     expect(sample.find((i) => i.from === '../lib/generate')?.names).toEqual(['GeneratedSentence', 'Requirements', 'Suggestion']);
     expect(sample.find((i) => i.from === '../lib/generate')?.typeOnly).toBe(true);
-    expect(resolveImport('src/App.tsx', './lib/pipeline')).toBe('src/lib/pipeline.ts');
+    expect(resolveImport('src/components/PasswordsPage.tsx', '../lib/pipeline')).toBe('src/lib/pipeline.ts');
     expect(resolveImport('src/App.tsx', 'react')).toBeUndefined();
   });
 

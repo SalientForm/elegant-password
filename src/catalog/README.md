@@ -129,14 +129,14 @@ of the language's alphabet (`keyboard.ts`'s `letterRows` and `rollRows`).
   `pnpm common:passwords` (`scripts/commonPasswords.mjs`) from SecLists' `10k-most-common.txt`; never edit it by hand.
 - `rule-text.json`: the vocabulary the rules-text reader (`src/lib/ruleText.ts`) reads a site's pasted rules with
   (below).
-- `messages/core.json`, `messages/config.json`, `messages/cli.json`, `messages/web.json`,
+- `messages/core.json`, `messages/config.json`, `messages/cli.json`, `messages/shell.json`, `messages/web.json`,
   `messages/scoring-page.json`, `messages/prompts.json`: every sentence the core, a configuration (`src/lib/config/`:
   the settings' descriptions, value errors, the checker's and the YAML reader's problems, the YAML text's comments),
-  tep (`src/cli/`: help, flags, errors, the wizard, output), the web app (`src/App.tsx`, `src/components/`,
-  `src/state/` and the frame guard: every heading, label, button, tooltip, hint and notice), the Scoring page's prose
+  tep (`src/cli/`: help, flags, errors, the wizard, output), the web app's shell (`src/App.tsx` and the frame guard:
+  the header, the navigation, the notice in another site's frame), its pages (`src/components/`, `src/state/`: every heading, label, button, tooltip, hint and notice), the Scoring page's prose
   and the Fun page's two prompt documents (`src/prompts/`: each heading, paragraph, list item and table heading of
   the rebuild prompt, `prompts.spec.*`, and of the CLI prompt, `prompts.cli.*`) say, by key (below). `messages/` has
-  one file a front end or area (`MESSAGE_FILES` in `schema.ts`); a file's name in camelCase is its messages' first
+  one file a front end or area (`MESSAGE_FILES` in `names.ts`); a file's name in camelCase is its messages' first
   word (`scoring-page.json`'s are `scoringPage.*`).
   `core.json` is the base's; every other file is a domain, `messages.<file>` (below). tep and the package carry
   `config` and `cli`; `web`, `scoringPage` and `prompts` are the web app's alone. The web app needs `cli` too: the
@@ -251,7 +251,7 @@ the bullets and list markers, and the punctuation that ends a clause.
 
 Every sentence, label, hint, warning, step and problem the core and tep give is a message: `messages/core.json` maps
 a key (`warning.noSwaps`) to its text, and the code names it by id, the file's name and the key
-(`core.warning.noSwaps`); `config.json` holds `config.*`, `cli.json` `cli.*`, `web.json` `web.*`,
+(`core.warning.noSwaps`); `config.json` holds `config.*`, `cli.json` `cli.*`, `shell.json` `shell.*`, `web.json` `web.*`,
 `scoring-page.json` `scoringPage.*` and `prompts.json` `prompts.*`. tep formats with `plain`: a terminal shows no
 tags. The web app formats plain text (a text node or an attribute) with `plain` too, and text with tags with `<Message>` (`src/components/Message.tsx`),
 which draws each tag as its element from `msgNodes(id, params)`, the message read into runs of text and tags; a value
@@ -323,7 +323,8 @@ them is first shown.
   | `ruleText` | `rule-text.json` | the rules-text reader (`src/lib/ruleText.ts`) | every pattern compiles, with the groups the reader takes |
   | `messages.config` | `messages/config.json` | a configuration's checks and texts (`src/lib/config/`) | every message parses |
   | `messages.cli` | `messages/cli.json` | tep, and the Fun page's CLI prompt | every message parses |
-  | `messages.web` | `messages/web.json` | the web app's shell and pages | every message parses |
+  | `messages.shell` | `messages/shell.json` | the web app's shell, before any page or the catalogue has loaded | every message parses |
+  | `messages.web` | `messages/web.json` | the web app's pages | every message parses |
   | `messages.scoringPage` | `messages/scoring-page.json` | the Scoring page | every message parses |
   | `messages.prompts` | `messages/prompts.json` | the Fun page's two prompts | every message parses |
 
@@ -334,31 +335,37 @@ part of that catalogue.
 
 | Source | Front end | Domains as files | Domains as loaders |
 | --- | --- | --- | --- |
-| `bundled.ts`, `bundled()` | tep (`src/cli/bin.ts`), the package (`src/lib/index.ts` names it the default) | `commonPasswords`, `ruleText`, `messages.config`, `messages.cli` | none: the web app's three are left out |
-| `web.ts`, `webCatalog()` | the web app (`src/main.tsx`) | `messages.web` (the shell shows it at first paint) | every other one |
+| `bundled.ts`, `bundled()` | tep (`src/cli/bin.ts`), the package (`src/lib/index.ts` names it the default) | `commonPasswords`, `ruleText`, `messages.config`, `messages.cli` | none: the web app's four are left out |
+| `web.ts`, `webCatalog()` | the web app (`src/pages.ts`) | `messages.shell`, `messages.web` | every other one (`webDomains.ts`) |
 | `complete.ts`, `complete()` | the tests (`src/test.setup.ts`) | every one | none |
 
-The web app loads a domain when a page that reads it is first shown: `PAGE_NEEDS` in `src/App.tsx` lists each
-page's, and `<Needs domains>` (`src/components/Needs.tsx`) waits for them behind the page's loading line, in a
-committed render rather than by suspending, so a page's first render runs once. The
+The web app shows its shell first, with nothing of the catalogue but `shell.json` (`shell.ts`, read through
+`useShellMessages` until there is a catalogue, which holds and checks the same file). The catalogue itself, base and
+all, is a chunk that loads with the first page. `loadPage` (`src/pages.ts`) asks at once for a page's code, the
+catalogue and the domains the page reads (`PAGE_NEEDS`), and `<Needs page>` (`src/components/Needs.tsx`) waits for
+them behind the loading animation, in a committed render rather than by suspending, so a page's first render runs
+once. The
 Passwords page needs `commonPasswords`, `ruleText` and `messages.config`, and stays mounted behind the other pages,
 so these load on every first page; `src/main.tsx` starts loading them, and the needs of the page the address names,
 before the first render. The Scoring page adds `messages.scoringPage`; the Fun page `messages.prompts` and
 `messages.cli`, each fetched with the page's code. A domain that fails its check rejects with its `CatalogError`,
-which reaches the error page as a base's failure does at startup.
+which reaches the error page, as a base's failure does.
 
-To add a domain: give its file a schema in `schema.ts` and add it to `DOMAIN_SCHEMAS` (a message file also to
-`MESSAGE_FILES`); add its checks to `DOMAIN_CHECKS` in `load.ts`; give it to each source that offers it (a file in
-`bundled.ts` or `complete.ts`, a loader in `web.ts`); read it only through `domain(name)` (`src/lib/catalog.ts`), in
+To add a domain: name it in `DOMAIN_NAMES` in `names.ts` (a message file also in `MESSAGE_FILES`); give its file a
+schema in `DOMAIN_SCHEMAS` in `schema.ts`; add its checks to `DOMAIN_CHECKS` in `load.ts`; give it to each source that offers it (a file in
+`bundled.ts` or `complete.ts`, a loader in `webDomains.ts`); read it only through `domain(name)` (`src/lib/catalog.ts`), in
 a `derived` table's build if a table is made from it; and list it in the needs of each page that reads it.
 `src/boundaries.test.ts` checks which files each front end carries.
 
 ## Files
 
-- `schema.ts`: one zod schema per file, grouped by part, the domains' (`DOMAIN_SCHEMAS`, `DomainName`, `DomainData`)
+- `schema.ts`: one zod schema per file, grouped by part, the domains' (`DOMAIN_SCHEMAS`, `DomainData`)
   and the `Catalog` type, the base. Every object is strict: a key the schema does not know is a mistake. A part's key
   is its file's name in camelCase (`words` is `words.json`), and so is a domain's: `commonPasswords` is
   `common-passwords.json`, `messages.scoringPage` `messages/scoring-page.json`.
+- `names.ts`: the message files' and the domains' names, without their schemas, so reading by name loads no zod.
+- `store.ts`: each catalogue's domains, where they come from and which are in, and `CatalogError`. The core's accessor
+  reads through it, so it needs neither `load.ts` nor zod.
 - `swapRules.ts`: the swap notation's reader (`parseRule`, `parseRules`), shared by the loader's check and the swap
   manager (`src/lib/swaps.ts`).
 - `patterns.ts`: how the rules-text vocabulary's patterns are written (`expandPattern`: pieces and alternatives),
@@ -418,8 +425,8 @@ a `derived` table's build if a table is made from it; and list it in the needs o
     `formatNumber`), which reads each message once for each catalogue, when it is first said, from `core.json` or
     from the domain of its file, looked up then, so a message file loaded later is found.
 - Each entry point installs the catalogue with `useCatalog` before anything else:
-  - the web app's `src/main.tsx` installs `webCatalog()`, starts loading its first pages' domains, and shows the
-    error page when the check fails;
+  - the web app's `src/pages.ts` loads and installs `webCatalog()` behind the shell, with its first pages, and a
+    check that fails reaches the error page; until then only the `shell.*` messages can be read;
   - `tep`'s `main` installs the one `src/cli/bin.ts` passes, `bundled`, and exits with code 4 when it fails (it is
     loaded inside `main`, so the failure is reported as any other error of tep's);
   - the tests' `src/test.setup.ts` installs `complete()`, the superset; a test that runs tep's `main` passes it
@@ -438,9 +445,10 @@ a `derived` table's build if a table is made from it; and list it in the needs o
 
 - the catalogue imports only itself (its files and its JSON) and `zod`;
 - it names no browser or Node global;
-- the front ends reach it only through `src/lib/catalog.ts`, but for the source each installs (`web.ts` in
-  `src/main.tsx`, `bundled.ts` in tep's `bin.ts` and `main.ts`);
-- the web app's entry reaches the base and `web.json` by static imports and every other domain only by dynamic ones;
+- the front ends reach it only through `src/lib/catalog.ts`, but for the source each installs (`shell.ts` in
+  `src/main.tsx`, `web.ts` and `webDomains.ts` in `src/pages.ts`, `bundled.ts` in tep's `bin.ts` and `main.ts`);
+- the web app's entry reaches `shell.json` alone by static imports: no page, no other data, no engine and no zod, and
+  the whole list of files it does reach is pinned. Everything else comes by dynamic ones;
   tep and the package reach the base and their four domains, never the web's message files;
 - only the swap manager, `src/lib/swaps.ts`, reads the swap data;
 - in the browser bundle, `schema.ts` may take `zod`.

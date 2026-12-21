@@ -1,0 +1,19 @@
+{
+  "app.title": "7he Eleg@nt Pa$$word!",
+  "app.description": "Passwords that read like a sentence, sit comfortably under your fingers, and are still hard to guess.",
+  "app.brand": "brought to you by <strong>SalientForm</strong>",
+  "app.license": "MIT License",
+  "app.pages": "Pages",
+  "app.loading": "Loading…",
+  "page.main": "Passwords",
+  "page.scoring": "Scoring",
+  "page.fun": "Fun",
+  "column.options": "Options",
+  "column.suggestions": "Suggestions",
+  "column.list": "Testing",
+  "app.sections": "Sections",
+  "frame.heading": "Elegant Passwords opens in its own tab",
+  "frame.text": "This page has put it inside another site's page, where what you type and copy could be watched or covered. It runs only on its own.",
+  "frame.link": "Open Elegant Passwords in a new tab",
+  "frame.address": "Or go to <code>{address}</code>"
+}

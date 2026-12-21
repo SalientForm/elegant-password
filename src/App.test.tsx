@@ -2,6 +2,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { loadPage } from './pages';
+
+await loadPage('main'); // its code is loaded, as on any visit but the first, so the app draws it at once
 import { relevantTo } from './components/TwistsPanel';
 import { dismissSlow, reportSlow } from './state/slow';
 import { CONFIG_KEY, loadSettings, saveSettings } from './state/configStore';

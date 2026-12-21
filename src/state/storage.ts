@@ -1,53 +1,14 @@
 // Tiny storage layer: JSON in and out of localStorage or sessionStorage,
 // tolerant of blocked storage (private mode, quota) and bad data. Every
 // store has a parse function that turns unknown JSON into a known shape or
-// a default, so nothing read from the browser is trusted.
+// a default, so nothing read from the browser is trusted. Reading and
+// writing themselves are in keyValue.ts.
 
 import { maxMadeHintLength } from '../lib/validation';
 import { limits } from '../lib/catalog';
+import { browserStore, type KeyValueStore } from './keyValue';
 
-export interface KeyValueStore {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
-
-/** An in-memory store, for tests and for browsers that block storage. */
-export function memoryStore(): KeyValueStore {
-  const map = new Map<string, string>();
-  return {
-    getItem: (key) => map.get(key) ?? null,
-    setItem: (key, value) => void map.set(key, value),
-    removeItem: (key) => void map.delete(key),
-  };
-}
-
-/** What `work` returns, or `otherwise` when it throws: storage that is blocked or full, JSON that is not. */
-export function attempt<T>(work: () => T, otherwise: T): T {
-  try {
-    return work();
-  } catch {
-    return otherwise;
-  }
-}
-
-/** The browser's localStorage or sessionStorage, or undefined when it cannot be used. */
-export const browserStore = (kind: 'local' | 'session') => attempt<KeyValueStore | undefined>(() => (kind === 'local' ? globalThis.localStorage : globalThis.sessionStorage), undefined);
-
-export const parseJson = (raw: string | null) => attempt<unknown>(() => (raw === null ? undefined : JSON.parse(raw)), undefined);
-
-/** Parsed JSON under `key`, or undefined when missing, malformed or blocked. */
-export const readJson = (store: KeyValueStore | undefined, key: string) => attempt<unknown>(() => store && parseJson(store.getItem(key)), undefined);
-
-/** Write a value as JSON; false when storage is blocked or full. */
-export const writeJson = (store: KeyValueStore | undefined, key: string, value: unknown) =>
-  attempt(() => {
-    store?.setItem(key, JSON.stringify(value));
-    return !!store;
-  }, false);
-
-/** Remove a key; when that fails there is nothing to do, as it will not persist either way. */
-export const removeKey = (store: KeyValueStore | undefined, key: string) => attempt<void>(() => store?.removeItem(key), undefined);
+export * from './keyValue';
 
 /**
  * Call back when another tab changes `key` in this store, with the new raw

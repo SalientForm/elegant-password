@@ -17,8 +17,9 @@ import cliMessages from './languages/en/messages/cli.json';
 import { BASE_PARTS } from './base';
 import { bundled, BUNDLED_DOMAINS } from './bundled';
 import { complete, COMPLETE_DOMAINS } from './complete';
-import { CatalogError, domainLoaded, domainOf, loadCatalog, offersDomain, type CatalogDomains, type CatalogParts } from './load';
-import { DOMAIN_NAMES, type DomainName } from './schema';
+import { CatalogError, loadCatalog, type CatalogDomains, type CatalogParts } from './load';
+import { domainLoaded, domainOf, offersDomain } from './store';
+import { DOMAIN_NAMES, type DomainName } from './names';
 import { webCatalog } from './web';
 
 /** The base's parts (or others) with one file's contents replaced. */
@@ -83,7 +84,7 @@ describe('each front end\'s catalogue', () => {
 
   it('for the web app, offers every domain, its own messages loaded with the base and the rest loaded when a page needs them', () => {
     expect(offered(webCatalog())).toEqual(DOMAIN_NAMES);
-    expect(loaded(webCatalog())).toEqual(['messages.web']);
+    expect(loaded(webCatalog())).toEqual(['messages.shell', 'messages.web']);
     expect(webCatalog()).toBe(webCatalog());
   });
 
@@ -444,9 +445,9 @@ describe('a catalogue that fails its check', () => {
       { file: 'languages/en/grammar.json', path: 'slotLabels.and', message: '"core.slot.and" is not a message of languages/en' },
     ]);
     // The data is the base's, so it names the base's messages only: a page that has not loaded a domain still shows it.
-    const e3 = failure(withFile('shared', 'presets', { ...presets, typingModes: presets.typingModes.map((m, i) => (i ? m : { ...m, label: 'web.page.main' })) }));
+    const e3 = failure(withFile('shared', 'presets', { ...presets, typingModes: presets.typingModes.map((m, i) => (i ? m : { ...m, label: 'shell.page.main' })) }));
     expect(e3.problems).toEqual([
-      { file: 'shared/presets.json', path: 'typingModes[0].label', message: '"web.page.main" is not a message of languages/en/messages/core.json: the data names only the base\'s messages, which every front end loads first' },
+      { file: 'shared/presets.json', path: 'typingModes[0].label', message: '"shell.page.main" is not a message of languages/en/messages/core.json: the data names only the base\'s messages, which every front end loads first' },
     ]);
   });
 

@@ -13,8 +13,9 @@ import { grammar } from '../lib/grammar';
 import { isMappingKind } from '../lib/swaps';
 import { derived } from '../lib/catalog';
 import { isBoolean, isFiniteNumber, isRecord, isStoredHint, isStoredPassword, isString, keyOf, listOf, optional, readJson, removeKey, shape, writeJson, type Guard, type KeyValueStore } from './storage';
+import { RUNNING_KEY, SESSION_KEY } from './keyValue';
 
-export const SESSION_KEY = 'elegant-passwords:session:v1';
+export { clearSession, RUNNING_KEY, SESSION_KEY } from './keyValue';
 
 export interface StoredSession {
   /** inputsKey() of the inputs the outcome was made from. */
@@ -128,16 +129,9 @@ export const saveSession = (store: KeyValueStore | undefined, session: StoredSes
  * middle of that batch (it crashed, ran out of memory or was closed), and
  * making the same batch again may be what stops it, on every reload.
  */
-export const RUNNING_KEY = 'elegant-passwords:running:v1';
 export const markRunning = (store: KeyValueStore | undefined, key: string) => writeJson(store, RUNNING_KEY, key);
 export const clearRunning = (store: KeyValueStore | undefined) => removeKey(store, RUNNING_KEY);
 export function loadRunning(store: KeyValueStore | undefined): string | undefined {
   const raw = readJson(store, RUNNING_KEY);
   return isString(raw) ? raw : undefined;
-}
-
-/** Forget the session: its record, and the mark on a batch it never finished. */
-export function clearSession(store: KeyValueStore | undefined): void {
-  removeKey(store, SESSION_KEY);
-  clearRunning(store);
 }

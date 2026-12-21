@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BASE_PARTS } from '../catalog/base';
 import { bundled } from '../catalog/bundled';
 import { complete, COMPLETE_DOMAINS } from '../catalog/complete';
-import { loadCatalog, useCatalog } from './catalog';
+import { loadCatalog } from '../catalog/load';
+import { useCatalog } from './catalog';
 import { hooks, twoLetter } from './language';
 
 afterEach(() => useCatalog(complete()));

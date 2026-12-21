@@ -43,7 +43,8 @@ export type { Band, Config, ConfigValue, Reading, RequirementCheck };
 // package carries given as files, is read unless the caller installs another; the constants below describe it. It is
 // named the default before they are built.
 setDefaultCatalog(bundled);
-export { CatalogError, loadCatalog, loadDomains, useCatalog, type Catalog, type CatalogDomains, type CatalogParts, type CatalogProblem, type DomainName, type PartFiles } from './catalog';
+export { loadCatalog, type CatalogParts, type PartFiles } from '../catalog/load';
+export { CatalogError, loadDomains, useCatalog, type Catalog, type CatalogDomains, type CatalogProblem, type DomainName } from './catalog';
 
 /** Freeze plain data all the way down: a caller cannot change the package's lists by accident. */
 function frozen<T>(value: T): T {

@@ -8,6 +8,7 @@
 // silently never reads.
 
 import { z } from 'zod';
+import type { DomainName } from './names';
 
 /** An id as a configuration names it: lowercase words joined by hyphens. */
 const id = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'an id is lowercase letters and digits joined by hyphens');
@@ -770,17 +771,6 @@ const messageKey = z.string().regex(/^[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9-]+)*$/, '
 export const messagesFileSchema = z.record(messageKey, z.string());
 
 /**
- * The message files of a language: core.json, the core's (src/lib);
- * config.json, a configuration's (src/lib/config); cli.json, tep's
- * (src/cli); web.json, the web app's (src/App.tsx, src/components,
- * src/state, src/frameGuard.ts); scoring-page.json, the Scoring page's
- * prose; prompts.json, the Fun page's two prompt documents (src/prompts). A
- * file's name in camelCase is its messages' first word:
- * scoring-page.json's are scoringPage.*.
- */
-export const MESSAGE_FILES = ['core', 'config', 'cli', 'web', 'scoringPage', 'prompts'] as const;
-
-/**
  * A language's base: the files every front end reads from its first page,
  * loaded with the catalogue. Its common passwords, its rules-text vocabulary
  * and its message files other than core.json are domains (below), loaded
@@ -808,16 +798,11 @@ export const DOMAIN_SCHEMAS = {
   ruleText: ruleTextFileSchema,
   'messages.config': messagesFileSchema,
   'messages.cli': messagesFileSchema,
+  'messages.shell': messagesFileSchema,
   'messages.web': messagesFileSchema,
   'messages.scoringPage': messagesFileSchema,
   'messages.prompts': messagesFileSchema,
-} as const satisfies Record<string, z.ZodType> & Record<`messages.${Exclude<(typeof MESSAGE_FILES)[number], 'core'>}`, z.ZodType>;
-
-/** A domain's name: `commonPasswords`, `messages.web`. */
-export type DomainName = keyof typeof DOMAIN_SCHEMAS;
-
-/** Every domain's name. */
-export const DOMAIN_NAMES = Object.keys(DOMAIN_SCHEMAS) as DomainName[];
+} as const satisfies Record<DomainName, z.ZodType>;
 
 // ---------------------------------------------------------------- the catalogue
 

@@ -1019,7 +1019,19 @@
       },
       {
         "kind": "test",
-        "title": "the Scoring and Fun pages fetch their code on the first visit only, behind a Loading line"
+        "title": "the Scoring and Fun pages fetch their code on the first visit only, behind the loading animation"
+      },
+      {
+        "kind": "group",
+        "title": "while the app loads"
+      },
+      {
+        "kind": "test",
+        "title": "the animation shows before any script has run, then goes on unbroken under the layout until the passwords are there"
+      },
+      {
+        "kind": "test",
+        "title": "the animation waits a moment before it appears, so a quick load shows none of it, and keeps still for those who ask for less motion"
       },
       {
         "kind": "test",
@@ -1743,10 +1755,6 @@
       {
         "kind": "test",
         "title": "renders children when nothing throws"
-      },
-      {
-        "kind": "test",
-        "title": "shows the error page in place of the app when the catalogue failed its check at startup"
       }
     ]
   },
@@ -1775,19 +1783,19 @@
       },
       {
         "kind": "group",
-        "title": "<Needs>"
+        "title": "a page while it loads"
       },
       {
         "kind": "test",
-        "title": "shows the fallback until its domains load, then its children, rendered once"
+        "title": "keeps the layout and the loading animation showing until its domains are in, then shows itself, rendered once"
       },
       {
         "kind": "test",
-        "title": "renders its children at once when its domains are loaded"
+        "title": "is drawn at once, with no animation, when it was loaded before"
       },
       {
         "kind": "test",
-        "title": "shows the error page, naming the file and the path, when a domain fails its check"
+        "title": "gives way to the error page, naming the file and the path, when a domain fails its check"
       },
       {
         "kind": "group",
@@ -2078,7 +2086,7 @@
       },
       {
         "kind": "test",
-        "title": "for the web app, the base and its own messages at first load, and each other domain in a chunk of its own"
+        "title": "for the web app, the shell's words alone at first load, the base and its other messages with the catalogue, and each other domain in a chunk of its own"
       },
       {
         "kind": "test",
@@ -2087,6 +2095,10 @@
       {
         "kind": "group",
         "title": "the browser bundle"
+      },
+      {
+        "kind": "test",
+        "title": "begins with the shell alone: no page, no catalogue, no engine and no zod load with the first file"
       },
       {
         "kind": "test",
@@ -6091,6 +6103,14 @@
       {
         "kind": "test",
         "title": "refuses %s"
+      },
+      {
+        "kind": "group",
+        "title": "before a catalogue is installed"
+      },
+      {
+        "kind": "test",
+        "title": "reads the shell's messages alone, and the catalogue's own once there is one"
       }
     ]
   },
