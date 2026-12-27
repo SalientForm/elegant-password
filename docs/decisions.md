@@ -764,6 +764,23 @@ undone).
   14.8 ms. Paired with the old build on a busier run when built, the 6×
   figure with 20 in My list went from 32.8-35.8 ms to 18.2-22.2 ms. The
   rows had cost about 0.2 ms each in jsdom on every change.
+- **Dark mode is the `dark` class on `<html>`, set from the OS**
+  (2026-12-27, the owner's O3 for every project on Lean, in Zirlyn's CSS
+  architecture guide). No class means light, `class="dark"` dark, and
+  `src/styles.css` has no `prefers-color-scheme` query: its dark tokens
+  and styles are under `:root.dark` (or `.dark …`), and `color-scheme`
+  follows the class. The app has no theme switch and gets none; it still
+  follows the visitor's OS setting, as before. `public/color-scheme.js`,
+  a classic script in `index.html`'s head (so before first paint; a file
+  of its own, since the CSP allows no inline script), sets the class from
+  `matchMedia('(prefers-color-scheme: dark)')` and keeps it in step when
+  that changes. The `color-scheme` meta tag stays `light dark`, so the
+  canvas before the stylesheet arrives matches the OS too. Without
+  JavaScript the class is never set and the page is light, with no
+  fallback: the app cannot run without JavaScript, and what such a
+  visitor sees is the one `<noscript>` sentence, which a second copy of
+  the dark tokens under `@media (scripting: none)` would only tint.
+  `e2e/pages.spec.ts` checks the class at load and when the OS changes.
 
 ## Wording and presentation
 

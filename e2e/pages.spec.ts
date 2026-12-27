@@ -297,6 +297,38 @@ test.describe('Header and document', () => {
       await expect(page).toHaveTitle('Elegant Passwords');
     }
   });
+
+  test('dark mode is the dark class on the root, set from the OS setting before the body is parsed and kept in step with it', { tag: '@feature:passwords' }, async ({ page }) => {
+    // The class as it stood when <body> arrived: set by then, it was set before anything was painted.
+    await page.addInitScript(() => {
+      new MutationObserver((_, observer) => {
+        if (!document.body) return;
+        (window as unknown as { classAtBody: string }).classAtBody = document.documentElement.className;
+        observer.disconnect();
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const root = page.locator('html');
+    const look = () => page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      return { scheme: style.colorScheme, bg: style.getPropertyValue('--bg').trim() };
+    });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/');
+    expect(await page.evaluate(() => (window as unknown as { classAtBody: string }).classAtBody)).toBe('dark');
+    await expect(root).toHaveClass('dark');
+    expect(await look()).toEqual({ scheme: 'dark', bg: '#15171a' });
+    // The OS changes while the page is open: the page follows, with nothing to press.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(root).not.toHaveClass(/dark/);
+    expect(await look()).toEqual({ scheme: 'light', bg: '#f6f4ef' });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(root).toHaveClass('dark');
+    // And a light OS loads light: no class at all.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.reload();
+    expect(await page.evaluate(() => (window as unknown as { classAtBody: string }).classAtBody)).toBe('');
+    await expect(root).not.toHaveClass(/dark/);
+  });
 });
 
 test.describe('Pages and routing', () => {

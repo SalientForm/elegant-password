@@ -20,7 +20,7 @@
   --key: #efece6;
   --heat-rgb: 47 111 94;
   --radius: 10px;
-  color-scheme: light dark;
+  color-scheme: light;
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--ink);
   min-height: 100%;
@@ -28,27 +28,28 @@
   line-height: 1.5;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15171a;
-    --panel: #1d2024;
-    --ink: #e7e5e0;
-    --muted: #9aa0a8;
-    --line: #2e3238;
-    --accent: #6cc2a8;
-    --accent-soft: #1f3530;
-    --warn: #e8b35a;
-    --warn-soft: #3a2f1c;
-    --bad: #f08a83;
-    --bad-soft: #3d2322;
-    --key: #262a2f;
-    --heat-rgb: 108 194 168;
-    /* Raised surfaces are lighter in the dark, so the header and bar step up from the panel colour rather than from the gradient (--bar is then unused). */
-    --phone-bar-bg: color-mix(in srgb, var(--panel), white 5%); /* a little lighter than the cards it runs above */
-    --header-bg: color-mix(in srgb, var(--panel), white 8%); /* lighter again: the header is drawn over the bar, as in light mode */
-    --line-dark: color-mix(in srgb, var(--line), white 18%); /* toward white: a darker line would vanish into the dark panels */
-    --toggle: color-mix(in srgb, var(--panel), white 4%); /* an unselected toggle sits a step above its darker pill, not sunk into it */
-  }
+/* Dark is the `dark` class on <html> (O3), set before first paint from the visitor's OS setting and kept in step with it
+ * (public/color-scheme.js): there is no switch to press. */
+:root.dark {
+  color-scheme: dark;
+  --bg: #15171a;
+  --panel: #1d2024;
+  --ink: #e7e5e0;
+  --muted: #9aa0a8;
+  --line: #2e3238;
+  --accent: #6cc2a8;
+  --accent-soft: #1f3530;
+  --warn: #e8b35a;
+  --warn-soft: #3a2f1c;
+  --bad: #f08a83;
+  --bad-soft: #3d2322;
+  --key: #262a2f;
+  --heat-rgb: 108 194 168;
+  /* Raised surfaces are lighter in the dark, so the header and bar step up from the panel colour rather than from the gradient (--bar is then unused). */
+  --phone-bar-bg: color-mix(in srgb, var(--panel), white 5%); /* a little lighter than the cards it runs above */
+  --header-bg: color-mix(in srgb, var(--panel), white 8%); /* lighter again: the header is drawn over the bar, as in light mode */
+  --line-dark: color-mix(in srgb, var(--line), white 18%); /* toward white: a darker line would vanish into the dark panels */
+  --toggle: color-mix(in srgb, var(--panel), white 4%); /* an unselected toggle sits a step above its darker pill, not sunk into it */
 }
 
 * { box-sizing: border-box; }
@@ -62,7 +63,7 @@
  * the page's bar from the body's styles.
  */
 :root { --scroll-thumb: rgb(0 0 0 / 0.32); --scroll-thumb-hover: rgb(0 0 0 / 0.5); }
-@media (prefers-color-scheme: dark) { :root { --scroll-thumb: rgb(255 255 255 / 0.3); --scroll-thumb-hover: rgb(255 255 255 / 0.5); } }
+:root.dark { --scroll-thumb: rgb(255 255 255 / 0.3); --scroll-thumb-hover: rgb(255 255 255 / 0.5); }
 .classic-scrollbars ::-webkit-scrollbar, .classic-scrollbars::-webkit-scrollbar { width: 11px; height: 11px; background: transparent; }
 .classic-scrollbars ::-webkit-scrollbar-button, .classic-scrollbars::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .classic-scrollbars ::-webkit-scrollbar-track, .classic-scrollbars::-webkit-scrollbar-track,
@@ -444,7 +445,7 @@ textarea.sentence-text { display: block; font-family: inherit; color: var(--ink)
 .app-header { position: relative; z-index: 1; isolation: isolate; overflow: clip; margin: -0.75rem calc(50% - 50vw) var(--header-gap); padding-top: 0.75rem; background: var(--header-bg); border-bottom: 1px solid var(--line-dark); box-shadow: 0 2px 10px rgb(0 0 0 / 0.1); }
 /* A faint line-art backdrop, its detail on the right away from the title. Drawn at a fixed size (it doesn't rescale with the window; narrower screens just show less of its left side), its left edge faded so it has no seam on wide screens, and its top edge 3rem above the header's. Multiplied so the image's own off-white drops out and only the lines tint the header; inverted and screened in the dark. */
 .app-header::before { content: ''; position: absolute; inset: 0 0 0 auto; width: 1440px; z-index: -1; pointer-events: none; background: url('./assets/header-bg.webp') center -3rem / 100% auto no-repeat; mask-image: linear-gradient(to right, transparent, #000 25%); mix-blend-mode: multiply; opacity: 0.65; }
-@media (prefers-color-scheme: dark) { .app-header::before { filter: invert(1); mix-blend-mode: screen; } }
+.dark .app-header::before { filter: invert(1); mix-blend-mode: screen; }
 .app-header .header-inner { max-width: 1380px; margin: 0 auto; padding: 0 1.25rem; }
 /* On a phone the bar below meets the header with no gap, drawn over the header's shadow. */
 @media (max-width: 600px) { .app-header { margin-bottom: 0; } }

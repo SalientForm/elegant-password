@@ -998,6 +998,10 @@
         "title": "the document has its title, language and meta tags, and the title is the same on every page"
       },
       {
+        "kind": "test",
+        "title": "dark mode is the dark class on the root, set from the OS setting before the body is parsed and kept in step with it"
+      },
+      {
         "kind": "group",
         "title": "Pages and routing"
       },
