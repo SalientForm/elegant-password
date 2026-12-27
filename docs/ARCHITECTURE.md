@@ -22,6 +22,7 @@ password dialog), built and packed from `src/lib` but not yet on npm.
 | `src/prompts/` | the Fun page's two rebuild prompts, the app's and the command line's |
 | `packages/core/` | the library's `package.json`, README and tsdown config, built from `src/lib` |
 | `build/` | the Content-Security-Policy added at build time |
+| `public/` | files the build copies as they are: `color-scheme.js`, which sets the `dark` class on `<html>` from the OS setting before first paint (dark mode is that class, never a media query; `docs/decisions.md`, Rendering) |
 | `e2e/` | the browser smoke tests (Playwright) |
 | `scripts/` | `pnpm link:cli`, the development statistics, the common-password list and the test titles |
 | `docs/` | the algorithm flow, the design decisions, the document set, specs and plans while they are worked on, and the reviews |
