@@ -3,6 +3,7 @@ title: tep CLI
 status: live
 summary: tep makes the same passwords in a terminal through the same core, as a table, the passwords alone or JSON, and writes a config file from a few questions.
 sources: ['src/cli/**', src/catalog/languages/en/messages/cli.json, src/lib/choices.ts, scripts/linkCli.mjs, tsdown.config.ts]
+readmes: [src/cli/README.md]
 tests: [scripts/linkCli.test.mjs]
 ---
 

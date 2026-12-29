@@ -1,19 +1,15 @@
 ---
 path: docs/FEATURES.md
 kind: documentation
-lastModified: 2026-12-17
+lastModified: 2026-12-29
 verdict: current
-tracked: [EP-M1.1]
 ---
 
 ## Stale content
 
-None found. Verified: each feature is in the README's Features or Command line, and every path it names exists. On 2026-12-17 (EP-M2.1) the swaps' Where names the swap manager and the catalogue's `swaps.json`.
-
-## Future content
-
-The core as a package is partly built.
+None found. Verified: a table of the ten files of `docs/features/`, each linked, since 2026-12-29. Until then it told each
+feature in a section of its own, a second catalogue; what those held is in the feature files and the READMEs beside the code.
 
 ## Recommendation
 
-Keep it through `document-repo`, adding a section when the README gains a feature.
+Keep it through `document-repo`, adding a row when the catalogue gains a feature.

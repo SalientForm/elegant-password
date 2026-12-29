@@ -4,6 +4,8 @@ status: live
 summary: A full rebuild-the-app prompt for the app and then for the command line, generated from the code, to read or download.
 routes: [/fun]
 sources: [src/components/FunPage.tsx, 'src/prompts/**', 'src/catalog/languages/*/messages/prompts.json', 'src/lib/devStats*', src/lib/testTitles.json]
+readmes: [src/components/README.md]
+platformDoc: docs/platform/40-fun.md
 tests: [src/lib/testTitles.test.ts]
 ---
 

@@ -3,6 +3,7 @@ title: My list and the typing test
 status: live
 summary: The Testing column, where chosen suggestions are kept with their hint and readings, and any password can be practised in a typing test that measures how it types.
 sources: [src/components/SelectedList.tsx, src/components/TypingTest.tsx, 'src/lib/typingTest.*', 'src/state/selectedStore.*']
+readmes: [src/components/README.md, src/state/README.md]
 ---
 
 Trying a password with your own hands before committing to it, and keeping the ones you choose.

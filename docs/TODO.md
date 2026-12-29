@@ -3,11 +3,12 @@
 Reviewed: 2026-12-29
 Prefix: EP
 Areas: app, core, cli, docs, repo
-Sources: idea, user, dossier, audit, issues
+Sources: idea, user, dossier, audit, issues, feature-audit:
 
-Ideas, tasks and small items that are not yet planned. Each entry keeps its id (`EP-<n>`) for life; ids are
-never reused. Planning or finishing an entry deletes it from this file. Order is priority, highest first. Maintained by the
-`todo` skill.
+Ideas, tasks, small items and known problems (kind `bug`, with a workaround where there is one) that are not on the
+[roadmap](ROADMAP.md). Each entry keeps its id for life, and ids are never reused: a counted one (`EP-<n>`) is from before
+2026-12-29, a new one is random (`EP-X-<guid>`). An entry that is finished, promoted or dropped leaves this file for a row in
+[COMPLETED.md](COMPLETED.md). Order is priority, highest first. Maintained by the `todo` skill.
 
 ## EP-2 Two modes: Sentences and Keyboard patterns
 

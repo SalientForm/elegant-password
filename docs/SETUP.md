@@ -1,6 +1,6 @@
 # Setup
 
-Reviewed: 2026-12-08
+Reviewed: 2026-12-29
 
 How to get Elegant Passwords running from a fresh clone, and how a version is released.
 
@@ -8,7 +8,7 @@ How to get Elegant Passwords running from a fresh clone, and how a version is re
 
 - **Node 24** or later (`engines` in `package.json`).
 - **pnpm 11.5.0**, the version `packageManager` names; `corepack enable pnpm` provides it.
-- **Linux, macOS or WSL** for `tep` (its clipboard tools and `~/.local/bin` link) and for `pnpm skills:install`, which
+- **Linux, macOS or WSL** for `tep` (its clipboard tools and `~/.local/bin` link) and for `pnpm workspace:sync`, which
   writes symlinks.
 - **Chromium for Playwright**, once, for the browser smoke tests: `pnpm exec playwright install chromium-headless-shell`.
 - No database, server or Docker: the app runs in the browser.
@@ -33,6 +33,8 @@ alone, `pnpm link:cli` installs, builds and links it in one step ([`src/cli/`](.
 - **`.env.development`**: `VITE_OWN_HOSTS`, the hosts besides `localhost` and `127.0.0.1` where the dev server is the
   app's own origin, so My list may be stored (`src/state/storage.ts`).
 - **The deploy**: the repository variable `PAGES_DOMAIN` gives the app a domain of its own ("Deploy", below).
+- **`.env`**: `WAYFINDER_GH_USER`, the GitHub account this checkout uses, which the workspace's skills read GitHub as. It is
+  yours and git ignores it; nothing else needs the file.
 - **`tep`**: `./tep.yml`, written by `tep config` ([`src/cli/`](../src/cli/README.md)).
 
 ## Run
@@ -103,5 +105,7 @@ the checks pass ("Deploy", below). `tep` is not published: a checkout installs i
 To upgrade Workspace Wayfinder: download the new release's tarball into `workspace/vendor/`, `git rm` the old one, then
 `pnpm dlx --package="$PWD/workspace/vendor/salientform-workspace-wayfinder-<new>.tgz" wayfinder sync` (the folder's
 install files, the workspace app and the kit's skills as the new version ships them), `pnpm workspace:install` and
-`pnpm workspace:check`, review the diff and commit them together (the kit's README, "Upgrading"). The workspace app's
+`pnpm workspace:check`, review the diff and commit them together (the kit's README, "Upgrading", which also says what each
+release needs beyond this). Do it in the main checkout, or in a worktree made with `WAYFINDER_KEEP_WORKSPACE=1`: other new
+worktrees leave the workspace out. The workspace app's
 files are rendered by `workspace:sync`: change the config, not them.

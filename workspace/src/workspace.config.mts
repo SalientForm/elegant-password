@@ -45,6 +45,28 @@ export default {
       roadmap: 'docs/ROADMAP.md',
       todo: 'docs/TODO.md',
       architecture: 'docs/ARCHITECTURE.md',
+      specDirs: ['docs/specs', 'docs/plans'],
+      // The dead-code sweep: the core and its two front ends. The entries are the kit's defaults and the files a build,
+      // a test runner or the package loads by name.
+      unusedExports: {
+        roots: ['src'],
+        entries: [
+          '**/main.{ts,tsx,js,jsx}',
+          '**/index.html',
+          '**/vite.config.{ts,mts,js,mjs}',
+          '**/vitest.setup.ts',
+          '**/test-setup.ts',
+          '**/playwright.config.ts',
+          '**/eslint.config.{js,mjs}',
+          'src/cli/bin.ts',
+          'src/lib/zxcvbnEntry.ts',
+          'src/styles.css',
+          'src/test.setup.ts',
+        ],
+        // The sweep misses the use of changedOptions in src/lib/index.ts, and would report it each time.
+        ignore: ['src/lib/config/resolve.ts'],
+      },
+      featureAudit: 'workspace/src/feature-audit.json',
     },
     features: {
       directory: 'docs/features',
@@ -116,6 +138,8 @@ export default {
     reviews: ['docs/reviews/**/*.md', 'docs/reviews/.agents/**/*.md'],
     // The feature catalogue and the route mirror.
     features: ['docs/features/*.md', 'workspace/src/product-routes.json'],
+    // The feature audit.
+    audit: ['workspace/src/feature-audit.json'],
     sources: ['workspace/src/about-manifest.ts'],
   },
 } as const satisfies WorkspaceSettings;

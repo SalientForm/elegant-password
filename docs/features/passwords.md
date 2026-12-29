@@ -5,6 +5,8 @@ summary: The app's main page, in three columns (Options, Suggestions, Testing), 
 routes: [/]
 tests: [src/App.renders.test.tsx, src/App.domains.test.tsx]
 sources: [index.html, src/App.tsx, src/main.tsx, src/pages.ts, src/frameGuard.ts, src/styles.css, 'src/assets/**', 'src/state/{PasswordsProvider,sessionStore,configStore,storage,keyValue,slow}.*', 'src/components/{ApplyBar,controls,hooks,icons,loader,columns,PasswordsPage,Message,Needs,SuggestionCard,SelectedList.SessionControls,columnScroll,scrollbars}.*', 'src/catalog/languages/*/messages/{shell,web}.json', 'src/catalog/{shell,web,webDomains}.ts', 'src/App.ErrorBoundary.*', 'src/lib/{pipeline,cache,sort}.*', src/lib/choices.ts, src/components/README.md, src/state/README.md]
+readmes: [src/components/README.md, src/state/README.md]
+platformDoc: docs/platform/20-passwords.md
 ---
 
 The page a person lands on, and where the whole job is done: tell it about the site, pick a password, try it, keep it.
