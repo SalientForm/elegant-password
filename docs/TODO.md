@@ -1,7 +1,9 @@
 # TODO
 
-Reviewed: 2026-12-17
-Next ID: 42
+Reviewed: 2026-12-29
+Prefix: EP
+Areas: app, core, cli, docs, repo
+Sources: idea, user, dossier, audit, issues
 
 Ideas, tasks and small items that are not yet planned. Each entry keeps its id (`EP-<n>`) for life; ids are
 never reused. Planning or finishing an entry deletes it from this file. Order is priority, highest first. Maintained by the
@@ -9,6 +11,7 @@ never reused. Planning or finishing an entry deletes it from this file. Order is
 
 ## EP-2 Two modes: Sentences and Keyboard patterns
 
+- **Kind:** feature
 - **Area:** app
 - **Source:** user
 - **Added:** 2026-11-18
@@ -37,6 +40,7 @@ before building:
 
 ## EP-3 zxcvbn-ts merged into our code, and research into a scoring algorithm of our own
 
+- **Kind:** feature
 - **Area:** core
 - **Source:** user
 - **Added:** 2026-11-18
@@ -66,6 +70,7 @@ a dictionary is the user's decision.
 
 ## EP-4 Register the `salientform` organisation on npm
 
+- **Kind:** infrastructure
 - **Area:** repo
 - **Source:** user
 - **Added:** 2026-11-18
@@ -78,6 +83,7 @@ separate decision (`docs/decisions.md`, "The core as a package").
 
 ## EP-5 `options: preset` follows the profile
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-10-20
@@ -93,6 +99,7 @@ changing. Freezing the values at save time is the alternative.
 
 ## EP-6 `--typing-mode` replaces a config's own options
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-10-20
@@ -108,6 +115,7 @@ difficulty is scored for.
 
 ## EP-7 Count 5 at a terminal, 1 when piped
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-10-20
@@ -122,6 +130,7 @@ where it goes can surprise; a fixed default is the alternative.
 
 ## EP-8 Hint printed under each password by default
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-10-20
@@ -137,6 +146,7 @@ only with `--explain` is the alternative.
 
 ## EP-9 Sentence mode reads stdin or a hidden prompt only
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-10-20
@@ -151,6 +161,7 @@ text. Check it is not too awkward to use.
 
 ## EP-10 `./tep.yml` only
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-10-20
@@ -165,6 +176,7 @@ No parent-directory search, no global
 
 ## EP-11 Unused options warn, not fail
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-10-20
@@ -178,6 +190,7 @@ built. Examine each once `tep` is in use, most uncertain first.
 
 ## EP-12 No `key=value` arguments
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-10-20
@@ -192,6 +205,7 @@ The request's own example was
 
 ## EP-13 `quick` and `minimal-quick` both accepted
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-10-20
@@ -206,6 +220,7 @@ everywhere.
 
 ## EP-14 Arrow-key menus
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-10-20
@@ -220,6 +235,7 @@ review screen. Two input styles in one wizard.
 
 ## EP-15 No clipboard clearing
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-10-20
@@ -234,6 +250,7 @@ after a copy".
 
 ## EP-16 `tep` is not on npm; `pnpm link:cli` links a checkout's build
 
+- **Kind:** infrastructure
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-11-03
@@ -250,6 +267,7 @@ a separate choice, for once the package is out.
 
 ## EP-17 Commands left out of v1
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** docs/decisions.md
 - **Added:** 2026-10-20
@@ -264,6 +282,7 @@ built. Examine each once `tep` is in use, most uncertain first.
 
 ## EP-18 Clear the clipboard after a copy
 
+- **Kind:** feature
 - **Area:** cli
 - **Source:** audit
 - **Added:** 2026-10-22
@@ -294,6 +313,7 @@ and leave the web app as it is, with the reason recorded.
 
 ## EP-19 What knowing the app is worth
 
+- **Kind:** feature
 - **Area:** app
 - **Source:** user
 - **Added:** 2026-10-20
@@ -310,6 +330,7 @@ figure, never be saved, and never feed a score.
 
 ## EP-20 Strength below a card's bits
 
+- **Kind:** feature
 - **Area:** core
 - **Source:** audit
 - **Added:** 2026-10-22
@@ -337,6 +358,7 @@ the user to decide:
 
 ## EP-21 Deliberate swaps for more words
 
+- **Kind:** feature
 - **Area:** core
 - **Source:** idea
 - **Added:** 2026-11-03
@@ -353,6 +375,7 @@ filter.
 
 ## EP-22 A CLI with no dependencies
 
+- **Kind:** infrastructure
 - **Area:** cli
 - **Source:** idea
 - **Added:** 2026-10-20
@@ -369,6 +392,7 @@ so they can be swapped out without touching `src/lib`.
 
 ## EP-23 Keyboard layouts, and phones
 
+- **Kind:** feature
 - **Area:** core
 - **Source:** audit
 - **Added:** 2026-10-15
@@ -387,6 +411,7 @@ reliable; test on real Android and iOS keyboards before building a model
 
 ## EP-24 Protect the saved list
 
+- **Kind:** feature
 - **Area:** app
 - **Source:** idea
 - **Added:** 2026-10-15
@@ -411,6 +436,7 @@ start-up check in `src/frameGuard.ts` can go (audit L7, 2026-10-22;
 
 ## EP-25 A worker again, once everything works without one
 
+- **Kind:** infrastructure
 - **Area:** app
 - **Source:** user
 - **Added:** 2026-10-21
@@ -435,6 +461,7 @@ chunks (L10).
 
 ## EP-26 Recall practice
 
+- **Kind:** feature
 - **Area:** app
 - **Source:** idea
 - **Added:** 2026-10-15
@@ -448,6 +475,7 @@ at the real failure: forgetting the password, not mistyping it.
 
 ## EP-27 Offline and installable
 
+- **Kind:** feature
 - **Area:** app
 - **Source:** idea
 - **Added:** 2026-10-15
@@ -460,6 +488,7 @@ promise into something a user can check by switching the network off.
 
 ## EP-28 Browser extension
 
+- **Kind:** feature
 - **Area:** app
 - **Source:** idea
 - **Added:** 2026-10-15
@@ -473,6 +502,7 @@ needs no changes to run there.
 
 ## EP-29 Other languages
 
+- **Kind:** feature
 - **Area:** core
 - **Source:** idea
 - **Added:** 2026-10-15
@@ -493,6 +523,7 @@ is the language's data and a way to pick it (a picker, a `--language` flag).
 
 ## EP-30 Master password mode
 
+- **Kind:** feature
 - **Area:** app
 - **Source:** idea
 - **Added:** 2026-10-15
@@ -505,6 +536,7 @@ since this is the password people actually forget.
 
 ## EP-31 Keep splitting the large modules
 
+- **Kind:** infrastructure
 - **Area:** core
 - **Source:** audit
 - **Added:** 2026-10-20
@@ -521,6 +553,7 @@ them.
 
 ## EP-32 Say why the sentence box is empty when the die finds nothing
 
+- **Kind:** bug
 - **Area:** app
 - **Source:** audit
 - **Added:** 2026-12-17
@@ -529,6 +562,7 @@ When the die finds no sentence that fits, the sentence box is left empty with no
 
 ## EP-33 Clear the paste-rules status after Discard
 
+- **Kind:** bug
 - **Area:** app
 - **Source:** audit
 - **Added:** 2026-12-17
@@ -537,6 +571,7 @@ After Discard, the paste-rules box still says "Filled in: …". After a refused 
 
 ## EP-34 Let a second symbol replace the first in the separator box
 
+- **Kind:** bug
 - **Area:** app
 - **Source:** audit
 - **Added:** 2026-12-17
@@ -545,6 +580,7 @@ The separator symbol box has `maxLength=1`, so its handler's "take the last char
 
 ## EP-35 Make the first Discard click work while a number field is focused
 
+- **Kind:** bug
 - **Area:** app
 - **Source:** audit
 - **Added:** 2026-12-17
@@ -553,6 +589,7 @@ When a number field holding a typed value has focus, the first synthetic click o
 
 ## EP-36 Give a site preset the right length advice in the wizard
 
+- **Kind:** bug
 - **Area:** cli
 - **Source:** audit
 - **Added:** 2026-12-17
@@ -561,6 +598,7 @@ For a site preset, the wizard's strength warning offers "A maximum length of 22 
 
 ## EP-37 Bound what loads from storage
 
+- **Kind:** bug
 - **Area:** app
 - **Source:** audit
 - **Added:** 2026-12-17
@@ -569,6 +607,7 @@ Some stored data has no size limit when it loads. A list of 1,000 entries makes 
 
 ## EP-38 Give deeply nested YAML a worded error
 
+- **Kind:** bug
 - **Area:** cli
 - **Source:** audit
 - **Added:** 2026-12-17
@@ -577,6 +616,7 @@ A deeply nested config exits with code 4 and points to the right line, but its m
 
 ## EP-39 Match the order in help's `--sort` description to its value list
 
+- **Kind:** bug
 - **Area:** cli
 - **Source:** audit
 - **Added:** 2026-12-17
@@ -585,6 +625,7 @@ The description lists difficulty first, while the value list `<memorability|diff
 
 ## EP-40 Treat a separator symbol as a separator in the hint's text reading
 
+- **Kind:** bug
 - **Area:** core
 - **Source:** audit
 - **Added:** 2026-12-17
@@ -593,8 +634,79 @@ The description lists difficulty first, while the value list `<memorability|diff
 
 ## EP-41 Name the re-exports of `generate.ts`
 
+- **Kind:** infrastructure
 - **Area:** core
 - **Source:** audit
 - **Added:** 2026-12-17
 
 `src/lib/generate.ts` still has `export * from './validation'`. Name the exports, as `src/cli/fields.ts` now does, so the public surface stays deliberate.
+
+## EP-X-kmxs5nj A copied password stays on the clipboard
+
+- **Kind:** bug
+- **Area:** app
+- **Source:** issues
+- **Added:** 2026-10-22
+- **Workaround:** copy something else, or clear the clipboard by hand, after pasting the password.
+
+Neither the Copy buttons nor `tep --copy` clears the clipboard (accepted 2026-10-22, audit L16), so the password stays
+there until something replaces it: clipboard history and sync can keep it, any program can read it, and it can be
+pasted by mistake later. `docs/decisions.md`, "Input and persistence", has why the web app cannot clear it reliably.
+
+What would fix it: EP-18
+
+Its area was given as: app, cli
+
+## EP-X-wedtexk My list is not kept on the shared GitHub Pages address
+
+- **Kind:** bug
+- **Area:** app
+- **Source:** issues
+- **Added:** 2026-10-20
+- **Workaround:** run the app on its own origin (`pnpm dev`, or a deploy with `PAGES_DOMAIN` set), where the list is stored.
+
+`salientform.github.io` is an origin the organisation's other Pages sites share, so there the app keeps My list and
+the current batch in memory for the visit only (`src/state/storage.ts`). On its own origin the list is kept in
+localStorage in plain text.
+
+What would fix it: the app's own domain (`PAGES_DOMAIN`, `docs/SETUP.md`, "Deploy"), then EP-24
+
+## EP-X-5e5z91z Framing is refused by a script, not a header
+
+- **Kind:** bug
+- **Area:** app
+- **Source:** issues
+- **Added:** 2026-10-22
+
+GitHub Pages sends no headers the app can set, so its Content-Security-Policy is a meta tag, which cannot refuse
+framing. The built app, put in a frame, mounts nothing and shows a notice with a link instead (`src/frameGuard.ts`,
+audit L7); a host that sends `frame-ancestors 'none'` would refuse it before any script runs.
+
+What would fix it: EP-24
+
+## EP-X-sjn4faf Difficulty is scored for a physical QWERTY keyboard only
+
+- **Kind:** bug
+- **Area:** core
+- **Source:** issues
+- **Added:** 2026-10-20
+- **Workaround:** read Difficulty as a desktop QWERTY figure; on another layout or a phone it does not apply.
+
+The typing model assumes QWERTY on a physical keyboard. The typing test reads a soft keyboard's typing, but Difficulty
+is not claimed to be reliable for phones, nor for Dvorak, Colemak, AZERTY or QWERTZ.
+
+What would fix it: EP-23
+
+## EP-X-vnk1h50 Strength can read below a card's bits
+
+- **Kind:** bug
+- **Area:** core
+- **Source:** issues
+- **Added:** 2026-10-22
+
+Strength is worked out from the password alone and the bits from this tool exactly, so the two can disagree: with
+Shortest on, a card's bits ignore the length window and can read well above the plan's exact figure, and made-up nouns
+with a vowel still read as English letters (16.5 % of ten-finger cards with two made-up nouns read below their bits).
+The figures are in `docs/decisions.md`, Scoring.
+
+What would fix it: EP-20
