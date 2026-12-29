@@ -16,10 +16,10 @@
  * (`<app>/src/workspace.config.mts`), as the onboarding lays it out.
  *
  * Vite is the workspace folder's, from its own install (an install from before 0.5.0 has it at the root). It drives
- * Chromium through a Playwright (`playwright` or `@playwright/test`), which the kit does not install: the repository's
- * own, else the workspace folder's, else the kit's (its checkout, or a hosted workspace's). Where the repository's has
- * no browser downloaded, another one's Chromium is tried with it, then each Chromium in Playwright's browsers folder
- * (the kit's `check/chromium.mjs`); a browser given by hand comes first:
+ * Chromium through a Playwright: the repository's own, else the workspace folder's, else the kit's, whose
+ * `playwright-core` every install brings, without a browser. Where the first has no browser downloaded, another one's
+ * Chromium is tried with it, then each Chromium in Playwright's browsers folder (the kit's `check/chromium.mjs`); a
+ * browser given by hand comes first:
  *
  *   node <skillsDir>/wayfinder-onboard/scripts/walk-pages.mjs <url> --browser <path to chrome>   (or WAYFINDER_CHROMIUM)
  *
@@ -27,13 +27,11 @@
  * the URL): then it lists the pages to open by hand.
  */
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { kit } from './kit.mjs';
 
 const { readRepo, repoRoot } = await kit('check/index.mjs');
-const { KIT_ROOT, launchChromium } = await kit('check/chromium.mjs');
+const { findPlaywrights, KIT_ROOT, launchChromium, packageFrom } = await kit('check/chromium.mjs');
 
 const args = process.argv.slice(2);
 const at = args.indexOf('--browser');
@@ -50,14 +48,6 @@ const ONE_OFF_MIN = 11001;
 if (builtAt >= 0 && !(Number.isInteger(builtPort) && builtPort >= ONE_OFF_MIN && builtPort <= 65535)) {
   console.error(`--built ${args[builtAt + 1] ?? ''}: a one-off port from ${ONE_OFF_MIN} to 65535, above 11000 (the repository's block shifted by 10000), recorded nowhere`);
   process.exit(2);
-}
-/** The copy of `name` that `dir` resolves (its node_modules, then each folder above), imported, or undefined. */
-async function packageFrom(dir, name) {
-  try {
-    return await import(pathToFileURL(createRequire(path.join(dir, 'package.json')).resolve(name)).href);
-  } catch {
-    return undefined;
-  }
 }
 /** The workspace folder: `<app>/src/workspace.config.mts` gives `<app>`. */
 function appFolder() {
@@ -122,30 +112,13 @@ if (builtAt >= 0) {
 }
 const root = base.endsWith('/') ? base : `${base}/`;
 const urls = (await workspacePaths()).map((p) => new URL(p.replace(/^\//, ''), root).href);
-/** The Playwright `dir` resolves (`playwright`, else `@playwright/test`), or undefined. */
-async function playwrightFrom(dir) {
-  // Either package's CommonJS module arrives as `default` when imported.
-  for (const name of ['playwright', '@playwright/test']) {
-    const m = await packageFrom(dir, name);
-    const module = m?.chromium ? m : m?.default;
-    if (module?.chromium) return module;
-  }
-  return undefined;
-}
-const playwrights = [];
-for (const [from, dir] of [['the repository', repoRoot], ['the workspace folder', appFolder()], ['the kit', KIT_ROOT]]) {
-  const module = await playwrightFrom(dir);
-  if (module && !playwrights.some((p) => p.module === module)) playwrights.push({ from, module });
-}
+const playwrights = await findPlaywrights([['the repository', repoRoot], ['the workspace folder', appFolder()], ['the kit', KIT_ROOT]]);
 
 let browser;
 try {
   ({ browser } = await launchChromium(playwrights, { executablePath }));
 } catch (error) {
-  unwalked(
-    `Chromium did not start (${error.message}); \`npx playwright install chromium\` installs the repository's, or pass --browser <path to chrome>`,
-    urls,
-  );
+  unwalked(error.message, urls);
 }
 const page = await browser.newPage();
 const problems = [];

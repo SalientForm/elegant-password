@@ -16,9 +16,10 @@ export default {
   // default) and registered wherever the repository registers its ports. wayfinder() serves on it. It may be the name
   // of a variable in the files `env` lists, where the repository keeps its ports in its environment (the onboarding skill, §1).
   ports: { dev: __PORT__ },
-  // Areas in header order: all six, always. An area the repository cannot support yet is a placeholder that says why
-  // and what would fill it (see the onboarding skill, §2): make each reason true here, or replace the placeholder with
-  // the area's settings.
+  // Areas in header order. One the repository could fill and has not yet is a placeholder that says why and what would
+  // fill it (see the onboarding skill, §2): make each reason true here, or replace the placeholder with the area's
+  // settings. API or Platform Docs, where it does not apply, is not here but in `absentAreas`, a setting beside
+  // this one, with the reason: absentAreas: { api: 'This is a library: it serves no API.' }.
   areas: {
     readme: {
       collection: 'readmes',
@@ -30,14 +31,9 @@ export default {
       // The folder of the review files and their index.
       reviews: 'docs/reviews',
       // The roadmap, the TODO list and the architecture document, all required, in the kit's formats (the document-repo
-      // skill writes them), with the values a phase's Kind and a TODO entry's Area take and the TODO Source values that
-      // are not paths. Every roadmap and TODO id carries the prefix: __ID_PREFIX__-M1.2, __ID_PREFIX__-X3, __ID_PREFIX__-4.
-      idPrefix: '__ID_PREFIX__',
+      // skill writes them). The first two say in their headers which prefix, kinds, areas and sources they use.
       roadmap: 'docs/ROADMAP.md',
-      phaseKinds: ['feature', 'infrastructure', 'migration'],
       todo: 'docs/TODO.md',
-      todoAreas: ['app', 'docs', 'repo'],
-      todoSources: ['idea'],
       architecture: 'docs/ARCHITECTURE.md',
     },
     features: {
@@ -58,6 +54,16 @@ export default {
         toFill: 'Write the first page, or run assess-platform-docs to draft one per item of the product\'s navigation.',
       },
     },
+    // The kit's advice for the repository, by topic. Style is a placeholder until assess-css runs; styling is optional,
+    // so a repository that is not to be assessed keeps it (see the onboarding skill, §4).
+    prescriptions: {
+      style: {
+        placeholder: {
+          reason: 'The CSS and HTML user interface have not been assessed against the CSS standard.',
+          toFill: 'Run assess-css, which writes the style register and sets areas.prescriptions.style; or leave this, since styling is optional.',
+        },
+      },
+    },
     about: {
       manifest: '__WS__/src/about-manifest.ts',
       prose: '__WS__/prose',
@@ -73,9 +79,9 @@ export default {
     // The skills directory's real files: Vite's glob does not follow the agent directories' links. And the two
     // package.json files About reads the check script from: the root's runs the workspace folder's.
     skills: [
-      '.agents/skills/{assess-*,document-repo,todo,wayfinder-onboard}/SKILL.md',
-      '.agents/skills/{assess-*,document-repo,todo,wayfinder-onboard}/scripts/*.mjs',
-      '.agents/skills/{assess-*,document-repo,todo,wayfinder-onboard}/REPOSITORY.md',
+      '.agents/skills/{assess-*,document-repo,roadmap,spec-and-plan,todo,wayfinder-onboard}/SKILL.md',
+      '.agents/skills/{assess-*,document-repo,roadmap,spec-and-plan,todo,wayfinder-onboard}/scripts/*.mjs',
+      '.agents/skills/{assess-*,document-repo,roadmap,spec-and-plan,todo,wayfinder-onboard}/REPOSITORY.md',
       'package.json',
       '__WS__/package.json',
     ],

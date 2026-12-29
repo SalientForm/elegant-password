@@ -8,7 +8,8 @@
  * The product's routes (absolute paths, `:param` for parameters) and its navigation's paths, read from its router: the
  * assess-features skill builds the route mirror (settings.productRoutes) from them, and the check keeps the two equal.
  * `source` and `sidebarSource` name where they were read. A TanStack Router `createRoute` tree reads with the kit's
- * reader; another router needs a reader of the repository's own.
+ * `tanstackRoutes`, React Router's route objects with its `reactRouterRoutes`; another router needs a reader of the
+ * repository's own.
  */
 // import { tanstackRoutes } from '@salientform/workspace-wayfinder/check/route-readers.mjs';
 // export function productRoutes({ readRepo }) {
@@ -26,8 +27,8 @@
 // }
 
 /**
- * More problems for a check, keyed by its name (about, audit, feature-audit, features, api, platform-docs). Only the
- * running check's key is read (ctx.check names it); give each key a function of the context, so a check computes no
+ * More problems for a check, keyed by its name (about, audit, feature-audit, features, api, platform-docs,
+ * prescriptions). Only the running check's key is read (ctx.check names it); give each key a function of the context, so a check computes no
  * other check's rules. Export each rule's own function too, and prove it in workspace.hooks.spec.mjs beside this file
  * (node --test, run by the folder's check): the rule must name its problem on input broken on purpose.
  */

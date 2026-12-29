@@ -1,5 +1,13 @@
 import { createWorkspaceRouter, createWorkspaceRoutes } from '@salientform/workspace-wayfinder';
-import { ABOUT_AREA, API_AREA, AUDIT_AREA, FEATURES_AREA, PLATFORM_DOCS_AREA, README_AREA, workspace } from './workspace';
+import {
+  README_AREA,
+  AUDIT_AREA,
+  FEATURES_AREA,
+  PLATFORM_DOCS_AREA,
+  PRESCRIPTIONS_AREA,
+  ABOUT_AREA,
+  workspace,
+} from './workspace';
 
 const { rootRoute, areaRoute } = createWorkspaceRoutes<object>(workspace);
 
@@ -7,16 +15,16 @@ const { rootRoute, areaRoute } = createWorkspaceRoutes<object>(workspace);
 const readmeRoute = areaRoute(README_AREA);
 const auditRoute = areaRoute(AUDIT_AREA);
 const featuresRoute = areaRoute(FEATURES_AREA);
-const apiRoute = areaRoute(API_AREA);
 const platformDocsRoute = areaRoute(PLATFORM_DOCS_AREA);
+const prescriptionsRoute = areaRoute(PRESCRIPTIONS_AREA);
 const aboutRoute = areaRoute(ABOUT_AREA);
 
 export const routeTree = rootRoute.addChildren([
   readmeRoute.addChildren(README_AREA.routes(readmeRoute)),
   auditRoute.addChildren(AUDIT_AREA.routes(auditRoute)),
   featuresRoute.addChildren(FEATURES_AREA.routes(featuresRoute)),
-  apiRoute.addChildren(API_AREA.routes(apiRoute)),
   platformDocsRoute.addChildren(PLATFORM_DOCS_AREA.routes(platformDocsRoute)),
+  prescriptionsRoute.addChildren(PRESCRIPTIONS_AREA.routes(prescriptionsRoute)),
   aboutRoute.addChildren(ABOUT_AREA.routes(aboutRoute)),
 ]);
 
