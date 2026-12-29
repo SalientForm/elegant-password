@@ -42,6 +42,14 @@ product's dev server; 14272 and 14273 its Playwright targets.
 Installed in `.agents/skills` (the default), with a relative symlink per skill in `.claude/skills` (the default
 `skillLinks`), both committed; `.gitignore` ignores only `.claude/settings.local.json`.
 
+### The kit
+
+The kit is `@salientform/workspace-wayfinder` (SalientForm's own repository, `workspace-wayfinder`; proprietary), installed
+from the release tarball in `workspace/vendor/`, committed, as the workspace folder's dependency (rendered by `wayfinder
+sync`); there is no registry. Since 0.6.0 nothing of it is in the root's dependencies: the kit, `@tanstack/react-router` and
+the root `pnpm-workspace.yaml`, which only left the kit out of pnpm's release-age check, went from the root then. To
+upgrade: the kit README's "Upgrading" and its notes for the versions between, as `docs/SETUP.md` says.
+
 ### CI
 
 `check.yml`, which `ci.yml` and `pages.yml` call, runs `pnpm workspace:install` and `pnpm workspace:check` after the
