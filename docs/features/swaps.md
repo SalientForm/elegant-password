@@ -3,6 +3,7 @@ title: Swaps
 status: live
 summary: Built-in symbol swaps, number swaps and misspellings, each switchable, plus the user's own and swaps that ease awkward words; their strength is counted exactly.
 sources: ['src/lib/{swaps,twists,ease}.*', 'src/catalog/languages/*/swaps.json', src/catalog/swapRules.ts, src/components/TwistsPanel.tsx, 'src/state/configStore.mappings.*']
+readmes: [src/lib/README.md, src/catalog/README.md]
 ---
 
 The substitutions that turn letters into the digits and symbols a site demands.

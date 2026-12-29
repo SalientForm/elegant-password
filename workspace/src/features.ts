@@ -19,5 +19,5 @@ export const FEATURES_AREA = createFeaturesArea({
   coverageReport,
   // A spec opens in Audit's full-document view, a roadmap id on its Roadmap row.
   documentLink: (path) => AUDIT_AREA.module.documentRoute(path),
-  roadmapLink: (id) => AUDIT_AREA.module.implementation.roadmapAnchor(id),
+  roadmapLink: (id) => AUDIT_AREA.module.implementation.itemAnchor(id),
 });

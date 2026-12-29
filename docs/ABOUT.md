@@ -1,6 +1,6 @@
 # About Elegant Passwords
 
-Reviewed: 2026-12-08
+Reviewed: 2026-12-29
 
 Elegant Passwords generates passwords that are hard to guess, easy to remember and fast to type: given a site's rules,
 it suggests passwords that read as a sentence, each with an explanation of its strength, difficulty and memorability.
@@ -23,10 +23,10 @@ Each name links its document; a placeholder file says so in its row.
 | [SKILLS.md](SKILLS.md) | the agent skills this repository keeps |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | how it is built: layout, stack, running it, deployment, planned migrations |
 | [ROADMAP.md](ROADMAP.md) | planned work: milestones, phases and their order |
-| [FEATURES.md](FEATURES.md) | what it does, one section per feature |
-| [TODO.md](TODO.md) | ideas and small items not yet planned |
+| [FEATURES.md](FEATURES.md) | what it does: a table of the feature catalogue, `docs/features/` |
+| [TODO.md](TODO.md) | ideas, small items and known problems, with their workarounds |
+| [COMPLETED.md](COMPLETED.md) | every item that was completed, promoted or dropped |
 | [SETUP.md](SETUP.md) | how to install, configure, run, test, build and release it |
-| [ISSUES.md](ISSUES.md) | known problems and limits, with workarounds and what would fix them |
 
 ## Elsewhere
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Reviewed: 2026-12-17
+Reviewed: 2026-12-29
 
 ## Overview
 
@@ -84,7 +84,7 @@ its Ref names the roadmap phase that delivers it.
 
 | Item | Status | Note | Ref |
 | --- | --- | --- | --- |
-| Workspace Wayfinder 0.6 | current | the workspace folder's own install, from the tarball in `workspace/vendor/` | workspace/src/workspace.config.mts |
+| Workspace Wayfinder 0.8 | current | the workspace folder's own install, from the tarball in `workspace/vendor/` | workspace/src/workspace.config.mts |
 | TanStack Router 1 | current | the workspace's router | workspace/src/router.tsx |
 
 ### Deployment
@@ -109,7 +109,7 @@ The ports are the project's block, 4270-4279, bound to `127.0.0.1`.
 | `pnpm link:cli` | builds `tep` and links `~/.local/bin/tep` to it | |
 | `pnpm build:package`, `pnpm pack:package` | the library, into `packages/core/dist/`, and its tarball | |
 | `pnpm workspace:dev` | the engineering workspace's dev server | 4274 |
-| `pnpm workspace:check` | the workspace's checks: reviews, the document set, the skills, the feature catalogue, the Platform pages and the API placeholder | |
+| `pnpm workspace:check` | the workspace's checks: reviews, the document set, the skills, the feature catalogue, the feature audit and the Platform pages | |
 
 ## Deployment
 

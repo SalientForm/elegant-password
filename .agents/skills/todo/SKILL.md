@@ -1,99 +1,118 @@
 ---
 name: todo
-description: 'Use when asked to add, list, reprioritise, execute, plan, or drop an entry in the repository''s TODO list (TODO.md) — "add a todo", "what''s on the todo list", "execute TODO 4, no spec, just go", "create a spec and plan for TODO 5", "drop TODO #7".'
+description: 'Use when asked to add, list, reprioritise, execute, plan, promote or drop an entry in the repository''s TODO list (TODO.md), or to record a bug or a known problem — "add a todo", "what''s on the todo list", "execute ACME-X-r8d3wnv, no spec, just go", "create a spec and plan for TODO 5", "drop TODO #7".'
 ---
 
 # TODO list
 
-Read `REPOSITORY.md` beside this file first, if it exists: it holds this repository's own rules for this skill, and they take precedence over the examples here.
+`TODO.md` holds what is accepted and is not on the roadmap: ideas, small items, and known problems with their workaround, highest priority first. It is markdown that people and agents edit by hand; `scripts/check-process.mjs`, beside this file, says whether it holds together. It needs Node and git, nothing else.
 
-**GitHub first.** Before this skill writes or changes any file, run `wayfinder github` from the workspace folder's install: `pnpm --dir <folder> exec wayfinder github` at the repository's root, where `<folder>` is the workspace folder, which holds the config `wayfinder.config` names (in the kit's own repository `node bin/wayfinder.mjs github`; in a workspace the kit hosts, `node ../../bin/wayfinder.mjs github` from its folder). It checks that the GitHub CLI (gh) is installed, that `WAYFINDER_GH_USER` (in the environment, else the repository's `.env`) names the GitHub account this repository uses, that gh has a login for it, and that the account can read the repository. Which account a repository uses is never assumed. When the check fails, stop and show the user what it printed: ask them to fix it, or to say to skip it. Go on without it only when the user says to skip, and for this run only; a skip is never assumed, and never carried to another run. Read GitHub only through gh as that account (`GH_TOKEN="$(gh auth token --user <login>)" gh …`, the login the check printed; `ghRun` in the kit's `check/github.mjs` for a script), never with gh's default login, a token already in the environment, or another client.
+**Where things are.** `node <this skill>/scripts/check-process.mjs --paths` prints where this repository keeps its TODO list, roadmap, log, specs and plans (`docs/` without other settings). `TODO.md`, `ROADMAP.md` and `COMPLETED.md` below mean those files. The repository's own rules, in `AGENTS.md` or `CLAUDE.md`, win over this file. With no TODO list yet, `document-repo` writes the first one.
 
-The TODO list holds ideas, tasks and small items that are **not yet planned**. It is the source for the
-Engineering Workspace Todo page (`/audit/implementation/todo`, the kit's Audit implementation module) and is
-parsed by the kit's `check/audit-markdown.mjs` — a malformed file breaks the workspace build and the check script
-(`areas.about.checkScript`, default `workspace:check`).
-
-**The TODO list is required in the Audit area** (`areas.audit.todo`, with `todoAreas`), and the `document-repo` skill
-writes it first. An empty list holds a placeholder that says why; adding the first entry removes the placeholder (the
-audit check refuses one beside an entry).
-
-Where it lives and what its fields may say come from the workspace config (the file the root `package.json`
-`wayfinder.config` names), `areas.audit`:
-
-| Setting | Means |
-| --- | --- |
-| `todo` | the file; this skill calls it `TODO.md` below |
-| `idPrefix` | the prefix every id carries: an entry's id is `<P>-<n>` (`ACME-4` with `ACME`); this skill writes `<P>` for it |
-| `todoAreas` | the values `Area:` may take; anything else fails the parser |
-| `todoSources` | `Source:` values that are not repository paths (a trailing `:` is a prefix); any other value must be a path that exists |
-| `roadmap` | where milestone-sized work goes instead, when configured; this skill calls it `ROADMAP.md` |
-
-**An entry exists only while the work is unplanned.** Executing it or planning it deletes it. Milestone-sized work
-belongs in `ROADMAP.md` (owned by `assess-audit`), not here.
+**An entry stays until its work is done, or somebody drops it.** It may get a spec and a plan and still be an entry. When it closes it leaves this file and gets a row in `COMPLETED.md`, the log. Work that takes several steps, each worth shipping on its own, belongs in `ROADMAP.md` (the `roadmap` skill).
 
 ## Format
 
-The normative format is "The TODO list" in the kit's `docs/formats.md` (installed:
-`<workspace folder>/node_modules/@salientform/workspace-wayfinder/docs/formats.md`).
+```markdown
+# TODO
 
-    # TODO
+Reviewed: 2026-11-18
+Prefix: ACME
+Areas: app, docs, repo
+Sources: idea, user, audit
 
-    Reviewed: YYYY-MM-DD
-    Next ID: 12
+What belongs here, in a sentence or two.
 
-    <intro paragraph>
+## ACME-X-r8d3wnv Short imperative title
 
-    ## <P>-11 Short imperative title
+- **Kind:** bug
+- **Area:** app
+- **Source:** idea
+- **Added:** 2026-11-18
+- **Workaround:** Reload the page.
 
-    - **Area:** one of areas.audit.todoAreas
-    - **Source:** <repo-relative path> | one of areas.audit.todoSources (e.g. idea)
-    - **Added:** YYYY-MM-DD
+What, why and where, in free markdown. May be empty.
+```
 
-    Free markdown body: what, why, where. May be empty.
+The **header**, the paragraph of the `Reviewed:` line, says what the ids and fields may be:
 
-- An entry's id is the prefix and its number (`<P>-11`). Numbers come from `Next ID`; after using it, increment it.
-  **Never reuse or renumber an ID** — people and commits refer to `<P>-4`. Gaps are normal.
-- An entry is asked for by its id or its number: "ACME-4", "TODO 4" and "TODO #4" all name `<P>-4` of this
-  repository (prefix `ACME`). An id with another repository's prefix names that repository's entry, not one here.
-- File order is priority order, highest first. Moving an entry does not change its ID.
-- Every edit sets `Reviewed:` to the day it is made.
+| Line | Means |
+| --- | --- |
+| `Reviewed:` | the day the file last changed |
+| `Prefix:` | what every id starts with, `<P>` below. The roadmap has the same one |
+| `Areas:` | the values `Area` may take, here and on the roadmap. A new one is added here on purpose, when the user agrees, never to make an entry pass |
+| `Sources:` | the values `Source` may take beside a path that exists: `idea`, `user` (they asked for it), `audit`. One that ends in `:` is a prefix |
+
+An entry's **fields**, in this order; the ones in italics may be left out:
+
+| Field | Holds |
+| --- | --- |
+| `Kind` | one of the roadmap's `Kinds:`. A problem in what exists today is a `bug` |
+| `Area` | one of `Areas:` |
+| *`Feature`* | the id of the feature it is about, where the repository has a feature catalogue |
+| `Source` | where it came from |
+| `Added` | the day it was added |
+| *`Workaround`* | what to do until a bug is fixed |
+| *`Blocked by`* | what must be done first: ids, or a condition in words, separated by commas |
+| *`Spec`*, *`Plan`* | its open spec and plan. One document that holds both is named in both |
+
+- **No state is written.** An entry is specified once its spec is `approved`, planned once its plan is, and blocked while something it is `Blocked by` is not completed.
+- **An id is made by the script:** `node <this skill>/scripts/check-process.mjs --new-id todo` prints a new one, `<P>-X-<guid>`. Never make one up or copy one, and never reuse or change one. An entry from before keeps the id it has, `<P>-11`.
+- **An id says nothing on its own,** so show the title beside it. Someone may ask for an entry by its id, its title, or the first characters of its guid; when two match, ask which. "TODO 4" is `<P>-4`. An id with another repository's prefix is that repository's entry.
+- **File order is priority order,** highest first. Moving an entry does not change its id.
 
 ## Operations
 
 | Request | Do |
 | --- | --- |
-| **add** | Check it is not already an entry, a `ROADMAP.md` phase, or an open spec or plan (one with an active `state` in its front matter). Write the entry with the next ID, bump `Next ID`, place it by priority (end of file if unstated); remove the empty list's placeholder, if it has one. |
-| **list** | Read the file; answer `<P>-<n> title (area)` in file order. Do not edit. |
-| **execute `<P>-<n>`** ("no spec", "just go") | Read the entry and its Source. Implement directly with the normal workflow (tests first, verification before claiming done). Delete the entry. Commit with `<P>-<n>` in the message. If it turns out not to be a bounded change, stop and say so instead of growing it. |
-| **spec / plan `<P>-<n>`** | Use the entry as the brief for brainstorming → a spec in the specs directory of `areas.audit.specDirs` (default `docs/specs` and `docs/plans`: specs in the first, plans in the second) → writing-plans → a plan. With a roadmap, before writing the spec, pick its id: the `ROADMAP.md` phase it serves, or — when none fits — allocate `<P>-X<n>` from `Next X` under "Outside the roadmap" (bump the counter, add the row); both documents start with `**Milestone:** <id>`. Without one, they carry no Milestone line. Delete the entry. Give each its front matter (`state`, `summary`, and `spec` on a plan) and, for each, a review file under `areas.audit.reviews` (see `assess-audit`). If the work is milestone-sized or changes the architecture and there is a roadmap, add a `ROADMAP.md` phase per `assess-audit` step "Update the roadmap". |
-| **drop `<P>-<n>`** | Delete the entry; the commit message says who declined it and why. |
-| **reprioritise** | Move entries; IDs unchanged. |
+| **add** | Check it is not already an entry, a phase, or an open spec or plan. Write the entry with a new id, placed by priority (end of file if unstated); remove the empty list's placeholder, if it has one. |
+| **list** | Read the file; answer id, title, kind and area in file order, and say which are blocked. Do not edit. |
+| **execute** ("no spec", "just go") | Read the entry, its Source and what it is blocked by. Implement it with the normal workflow (tests first, verification before claiming done). Close it as `completed`, below, in the same branch. Commit with its id in the message. If it turns out not to be a bounded change, stop and say so instead of growing it. |
+| **spec / plan** | Use the entry as the brief, and write the document with the `spec-and-plan` skill. The entry stays, and names it. |
+| **promote** | When it turns out to need phases, ask the user first. Then `roadmap` makes the milestone or the phase, with a new id; close the entry as `promoted`. |
+| **drop** | Close it as `dropped`. |
+| **reprioritise** | Move entries; ids unchanged. |
 
 **"No spec, just go" is an instruction, not a shortcut you take.** When the user says to execute an entry without a
 spec or plan, that explicit request overrides the brainstorming / spec / plan workflow for that entry: state in
 one or two sentences what you are about to change, then do it. Without those words, an "execute" request for
 anything that is not obviously bounded gets the normal design-first treatment.
 
+## Closing an entry
+
+In one commit of the branch that does the work:
+
+1. Take the entry out of `TODO.md`.
+2. Add its row at the end of the table in `COMPLETED.md`: `ID`, `Title`, `Outcome`, `Date` (today), `Reference`, `Note`.
+
+| Outcome | When | Reference | Note |
+| --- | --- | --- | --- |
+| `completed` | the work is in this branch | its spec and plan, if any | only where the title is not enough |
+| `promoted` | it became another item | the id it became | — |
+| `dropped` | it will not be done | its spec and plan, if any | who decided, and why |
+
+3. Settle its spec and plan, if it has any: the check refuses an open one under a closed entry.
+   - `completed`: both `implemented`, with `evidence` (`spec-and-plan`).
+   - `dropped`: both `superseded`, with a line in the text saying the entry was dropped. One that is `implemented` stays so.
+   - `promoted`: they go with the work. Put the new item's id on their `**Item:**` line and name them on it, or, where it became a milestone, the id of the phase each serves; where they no longer fit it, `superseded`.
+4. Look for what it held up: `git grep -n '<id>' -- '*.md'`. A `completed` entry stops blocking by itself; for a `dropped` one, settle each `Blocked by` that names it.
+
+**Two branches that both add a row conflict there.** Keep both rows, unless they are for the same item: then one stays, `completed` where its work was merged.
+
 ## After any change
 
-1. If the deleted entry's id (`<P>-<n>`) appears in a review's `tracked` list (a file under `areas.audit.reviews`), replace it
-   with what the work became (a phase id or spec path) — or remove the review's `## Future content` if the document no
-   longer carries future work.
-2. If the entry's Source was a prefix value naming a feature-audit finding (`feature-audit:<slug>`), the finding with
-   that slug in the feature audit (`areas.audit.featureAudit`) must be deleted or resolved in the same change
-   (`assess-feature-audit`).
-3. Run the check script (`areas.about.checkScript`, default `workspace:check`) and fix every line it prints.
+1. Set `Reviewed:` to today, in the log too when it got a row.
+2. Run `node <this skill>/scripts/check-process.mjs` and fix every line it prints until it says OK. A `note:` is not a failure.
+3. Where the repository runs Workspace Wayfinder, its pages and reviews are refreshed after the merge, by its own skills. Nothing here waits for that, and a worktree may leave the workspace out.
 
 ## Common mistakes
 
 | Mistake | Fix |
 | --- | --- |
-| Renumbering to close gaps | Never. IDs are permanent. |
-| Writing an entry's id without the prefix (`## #4 …`, `#4` in `tracked`) | The parser and the check refuse it: `<P>-4`. |
-| Forgetting to bump `Next ID` | The parser rejects `Next ID` ≤ the highest id. |
-| Inventing an area | Use one of `areas.audit.todoAreas`; a new one is a config change, not an entry edit. |
-| Marking an entry "done" in place | There is no done state — delete it; git is the record. |
-| Putting a multi-week outcome here | That is a roadmap phase; use `assess-audit`. |
-| Leaving a dangling `<P>-<n>` in `tracked` | The check script names the row; repoint it. |
-| Adding, renaming or removing a registry or setting without telling About | Run `assess-workspace`, whose `propose.mjs --write` rebuilds the About manifest from the config |
+| Making up an id, or counting on from the last one | `--new-id todo` |
+| Copying an entry with its id | The check refuses the second one: give the copy an id of its own |
+| Marking an entry "done" in place, or deleting it without a row | Close it: off this list, and a row in the log |
+| Writing `Status:` on an entry | Its spec, its plan and `Blocked by` say it |
+| A problem written with no way around it, where there is one | `Workaround` |
+| Putting a multi-week outcome here | That is a milestone; use `roadmap` |
+| The check says the list is from before 0.8.0 | `document-repo`, "Moving older lists" |

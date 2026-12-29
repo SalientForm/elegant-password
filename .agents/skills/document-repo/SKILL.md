@@ -1,41 +1,40 @@
 ---
 name: document-repo
-description: Use when asked to document a repository, to write or refresh its document set — ABOUT, SKILLS, ARCHITECTURE, ROADMAP, FEATURES, TODO, SETUP and ISSUES in docs/ — or when one of those documents is missing, out of date or still a placeholder, or a skill is added to or removed from the repository.
+description: Use when asked to document a repository, to write or refresh its document set — ABOUT, SKILLS, ARCHITECTURE, ROADMAP, FEATURES, TODO, COMPLETED and SETUP in docs/ — or when one of those documents is missing, out of date, in the format from before 0.8.0 or still a placeholder, or a skill is added to or removed from the repository.
 ---
 
 # Document the repository
 
-Read `REPOSITORY.md` beside this file first, if it exists: it holds this repository's own rules for this skill, and they take precedence over the examples here.
-
-**GitHub first.** Before this skill writes or changes any file, run `wayfinder github` from the workspace folder's install: `pnpm --dir <folder> exec wayfinder github` at the repository's root, where `<folder>` is the workspace folder, which holds the config `wayfinder.config` names (in the kit's own repository `node bin/wayfinder.mjs github`; in a workspace the kit hosts, `node ../../bin/wayfinder.mjs github` from its folder). It checks that the GitHub CLI (gh) is installed, that `WAYFINDER_GH_USER` (in the environment, else the repository's `.env`) names the GitHub account this repository uses, that gh has a login for it, and that the account can read the repository. Which account a repository uses is never assumed. When the check fails, stop and show the user what it printed: ask them to fix it, or to say to skip it. Go on without it only when the user says to skip, and for this run only; a skip is never assumed, and never carried to another run. Read GitHub only through gh as that account (`GH_TOKEN="$(gh auth token --user <login>)" gh …`, the login the check printed; `ghRun` in the kit's `check/github.mjs` for a script), never with gh's default login, a token already in the environment, or another client.
-
-This skill writes and refreshes a repository's **document set**: eight markdown documents in `docs/`, each in the kit's
-format (`docs/formats.md`, "The document set"; installed at
-`<workspace folder>/node_modules/@salientform/workspace-wayfinder/docs/formats.md`, and in the kit's own repository at
-`docs/formats.md`). Every document is written from what the repository already says about itself — its files, its
+This skill writes and refreshes a repository's **document set**: eight markdown documents in `docs/`. Every document is written from what the repository already says about itself — its files, its
 manifests, its configs, its README and docs, its git history — never from invention. A document the repository has nothing for yet is still written: as a **placeholder file** that says why, and
 what would fill it. A section with nothing to say is a placeholder too, beside sections that have content.
 
-The skill works the same in every repository, the kit's own included, and needs no workspace config. Where the root
-`package.json` names one (`wayfinder.config`), the Audit area's `roadmap`, `todo` and `architecture` settings (all
-required there) say where those three live, `areas.audit.idPrefix` the prefix every roadmap and TODO id carries, and
-`areas.about.skillsDir` where the kit's skills are installed. The onboarding (`wayfinder-onboard`, §3 step 7) runs this skill to write the whole set on its first run.
+It works the same in every repository, with Workspace Wayfinder or without, and in a worktree that leaves the workspace out. Its scripts, beside this file in `scripts/`, need Node and git, nothing else:
+
+| Script | Does |
+| --- | --- |
+| `check-process.mjs` | checks the document set, the roadmap, the TODO list, the log and every spec and plan; `--paths` prints where each document is (`docs/`, unless the repository's settings name another place), `--new-id` makes an id, and `--move` brings older lists into the format (below) |
+| `list-skills.mjs` | lists the skills `SKILLS.md` must name |
+| `find-voice-signs.mjs` | lists the plain signs of a feature told in the wrong voice |
+| `add-id-prefix.mjs` | gives bare ids their prefix |
+
+The repository's own rules, in `AGENTS.md` or `CLAUDE.md`, win over this file.
 
 | Document | Holds | Owned after the first run by |
 | --- | --- | --- |
 | `ABOUT.md` | what the repository is, who it is for, its state, and where each other document is | this skill |
 | `SKILLS.md` | the skills the repository keeps (below) | this skill |
-| `ARCHITECTURE.md` | layout, stack summary, running it, deployment, planned migrations | `assess-audit` where the Audit area reads it, otherwise this skill |
-| `ROADMAP.md` | planned work: milestones, phases, their order | `assess-audit` where the Audit area reads it, otherwise this skill |
-| `FEATURES.md` | what the product does, one section per feature | this skill; with the Features area, a list of its catalogue |
-| `TODO.md` | unplanned ideas and small items | the `todo` skill where the Audit area reads it, otherwise this skill |
+| `ARCHITECTURE.md` | layout, stack summary, running it, deployment, planned migrations | this skill |
+| `ROADMAP.md` | planned work: milestones, phases, their order | the `roadmap` skill |
+| `FEATURES.md` | what the product does, one section per feature | this skill; with a feature catalogue, a list of its files |
+| `TODO.md` | ideas, small items and known problems | the `todo` skill |
+| `COMPLETED.md` | the log: every item that was completed, promoted or dropped | the `roadmap` and `todo` skills |
 | `SETUP.md` | requirements, install, configure, run, test, build, release | this skill |
-| `ISSUES.md` | known problems and limits, each with its workaround and what would fix it | this skill |
 
 The templates beside this file (`templates/`) give each document's shape, all eight but `PLACEHOLDER.md`'s (a
 placeholder file's). `__TODAY__` is today (`YYYY-MM-DD`), `__PRODUCT__` the product's name as its users know
-it, `__ID_PREFIX__` the id prefix (`areas.audit.idPrefix`; without a workspace config, the initials of the repository's
-name in capitals, as the onboarding suggests them, `workspace-wayfinder` → `WW`), and every other `__NAME__` the text it
+it, `__ID_PREFIX__` the id prefix (the `Prefix:` line an existing roadmap or TODO list has in its header; the one the
+onboarding settled; else the initials of the repository's name in capitals, `workspace-wayfinder` → `WW`), and every other `__NAME__` the text it
 names; none may remain (`grep -n '__[A-Z_]*__' docs/*.md`). A template's
 example row or section is replaced by the real ones, or by a placeholder.
 
@@ -60,33 +59,56 @@ Plain CommonMark, two labelled lines in one blockquote, exactly:
 
 ## Workflow
 
-1. **Inventory.** `node <skillsDir>/document-repo/scripts/check-documents.mjs` (in the kit's own repository
-   `node skills/document-repo/scripts/check-documents.mjs`) lists what is missing and malformed;
+1. **Inventory.** `node <this skill>/scripts/check-process.mjs` lists what is missing and malformed;
    `.../list-skills.mjs` lists the skills `SKILLS.md` must name. Read each existing document, wherever it is: a
    document of the same kind elsewhere (a root `TODO.md`, `ROADMAP.md`, `SETUP.md` or `CONTRIBUTING.md`, a README
    section "Roadmap", "Known issues", "Getting started") is the source for its document.
 2. **Move, then rewrite.** An existing document of the set in another place moves into `docs/` with `git mv`, so its
    history follows (git keeps it while the file stays similar; the rewrite below may change it past that, which is expected), and every mention of it is updated: links and prose in markdown, and comments and strings in code (`git grep -n '<old path>'`). A document in
-   another shape is rewritten into the format, keeping its wording and its numbers (a TODO entry's, a phase's), each id given the prefix: `#4` becomes
-   `<P>-4`, `M2.1` becomes `<P>-M2.1`, and every mention of them in the repository's markdown follows. A document already in the format but with bare ids keeps its place; `assess-audit`'s `scripts/add-id-prefix.mjs` adds the prefix wherever the checks read an id, in it and in every spec, plan and review. A list with no
-   numbers is numbered in its own order; an entry's `Added` is the day it first appeared in git (`git log -S`), or today;
+   another shape is rewritten into the format, keeping its wording. An item that has a number keeps it, with the prefix: `#4` becomes
+   `<P>-4`, `M2.1` becomes `<P>-M2.1`, and every mention of them in the repository's markdown follows. A document already in the format but with bare ids keeps its place; `scripts/add-id-prefix.mjs --prefix <P>` adds the prefix wherever the checks read an id, in it and in every spec, plan and review. It only prints what it would change until it has `--write`; it never rewrites prose, and `--prose` lists what reads like a bare id there, for you to judge. An item with no
+   number gets an id from `check-process.mjs --new-id`. Numbers that were kept go no further: `COMPLETED.md` names the last of them on its `Old ids end at:` line
+   (the highest TODO entry's, and the highest phase's of each open milestone), and each open milestone with a number has a `Guid:` line under its heading, whose guid
+   is the last part of a `--new-id milestone`. An entry's `Added` is the day it first appeared in git (`git log -S`), or today;
    its `Source` is where it came from as the list says, for an entry or its group (a group's heading, `Asked for by X`,
    gives `x`), else `idea`; a group's introduction is copied into the body of each of its entries, so each reads on its
    own. An entry's `Area` is the part of the repository it touches, named after its top-level folders (`app`, `cli`,
-   `docs`); the audit check fails on any not in the config's `todoAreas` until `assess-audit`'s first run proposes the
-   list from the entries (`wayfinder-onboard` §3 step 7). An item that already has a spec, a plan or both is not a TODO
-   entry: it becomes a roadmap phase (its `Status` from them: a spec alone is `specified`, a plan `planned`, work
-   begun `in progress`) and leaves the TODO list.
-   A document already in the format is refreshed, not rewritten.
+   `docs`), and so is a phase's; write each one used in the TODO list's `Areas:` line, each `Kind` used in the roadmap's
+   `Kinds:` (a known problem is a `bug`), and each `Source` that is not a path in `Sources:` since the check
+   fails on any other. An item names its open spec and plan, and where the user
+   has settled one of them its state is `approved`: ask, never guess. An item that is done is a row of `COMPLETED.md`.
+   A document already in the format is refreshed, not rewritten: a section as an earlier run of this skill wrote it is
+   written afresh, and in every other the format is brought to a person's words, whose facts stay
+   (`documents.json` in the workspace folder lists the sections this skill
+   wrote; where it is not in the checkout, every section is a person's). Commit the documents before writing any, so git holds what they said.
 3. **Write each document** from its sources (below), in the order of the table: `ABOUT.md` last in practice, since it
    summarises the others.
-4. **Check.** Run `check-documents.mjs` until it prints its OK line. Its placeholders print after it: read each one,
+4. **Check.** Run `check-process.mjs` until it prints its OK line. Its placeholders print after it: read each one,
    and make sure it is true — that the repository really has nothing for it.
 5. **Links.** Every link in the documents resolves: a relative link from `docs/` to a repository path that exists
-   (`../README.md`, `specs/<file>.md`). Where the Audit area runs, its check resolves them too; run the check script
-   (`areas.about.checkScript`, default `workspace:check`), and give each new document its review (`assess-audit`).
+   (`../README.md`, `specs/<file>.md`). Look at each one: no script here does.
 6. **Reviewed.** Every document written or changed gets today in its `Reviewed:` line; one left as it was keeps its
    date.
+7. **Record.** Only where the workspace folder is in the checkout, `pnpm --dir <workspace folder> exec wayfinder documents --wrote
+   <file>…` (in the kit's own repository `node bin/wayfinder.mjs documents --wrote <file>…`), paths from the
+   repository's root, with `ABOUT.md`, `SKILLS.md`, `ARCHITECTURE.md`, `FEATURES.md` and `SETUP.md` as far as this run wrote
+   them. It records which sections are this skill's, so that a later run may write them afresh. The roadmap, the TODO list
+   and the log are never recorded: they hold what people decided. Leave out a document whose words you moved from another
+   that is now gone: they are people's.
+
+## Moving older lists
+
+A roadmap and a TODO list from before 0.8.0 have a `Status` on each phase, a `Next ID`, and a "Completed" table in the roadmap; the check refuses them and names this. The script moves them, keeps every id, and writes nothing until it has every answer:
+
+1. Commit the documents.
+2. `node <this skill>/scripts/check-process.mjs --move > questions.json`, outside the repository's folders. The questions are what the documents do not say: each phase's area, each TODO's kind, which open specs and plans the user has approved, what became of a retired number whose words do not say, and the like. It stops, saying so, where an item names several plans: each further one becomes an item of its own, or is `superseded`, first.
+3. Answer from what the documents and the user say. Ask the user which specs and plans they have approved, unless a document says it.
+   When there is nothing to ask, it prints what it would write instead: leave `--answers` out from here on. An answer can lead to another question; add that one to the file.
+4. `--move --answers questions.json` prints what it would write. Read it, then run it again with `--write`.
+5. Do what it lists as left to do: introductions that tell of the older format, and mentions of `ISSUES.md`. What it had no place for is in `docs/to-review/moved-lists.md`; show it to the user.
+6. Run the check, and commit the move alone.
+
+`ISSUES.md` goes: each issue becomes a TODO entry of kind `bug` with its workaround, and a new id. What "Completed", "Outside the roadmap" and "Retired numbers" said is in `COMPLETED.md`.
 
 **Over an existing workspace** (`wayfinder-onboard`'s section of that name): update each document of the set that exists, as on any later run, and write only the missing ones; move into the format only what is not in it yet.
 
@@ -114,7 +136,7 @@ own repository, `skills/`.
   skill at all, `SKILLS.md` is a placeholder file. The check fails while the lists and the repository differ.
 
 **`ARCHITECTURE.md`** (`templates/ARCHITECTURE.md`): the kit's format requires `Reviewed:` and these six sections, in
-this order, each from its sources. The audit check fails on a missing or empty one; a placeholder is content:
+this order, each from its sources. The check fails on a missing or empty one; a placeholder is content:
 
 | Section | Holds | Read from |
 | --- | --- | --- |
@@ -125,35 +147,59 @@ this order, each from its sources. The audit check fails on a missing or empty o
 | `## Deployment` | where it is deployed or published, and what does it | CI workflows, container and platform files |
 | `## Planned migrations` | a bullet per open roadmap phase that changes the architecture | the roadmap |
 
+**The stack summary** says what runs, short and concrete: versions, names, one line each.
+
+```markdown
+### Data
+
+| Item | Status | Note | Ref |
+| --- | --- | --- | --- |
+| PostgreSQL 17 | current | | compose.yaml |
+| Kysely | planned | Replaces the hand-written queries | ACME-M2.5 |
+```
+
+- `Status` is `current` or `planned`; `planned` is a decided replacement or addition, never a wish, and its `Ref` is an open phase (or its milestone) in `ROADMAP.md`.
+- `Note` is for a caveat, or what replaces the row. Write a literal pipe as `\|`.
+- `Ref` is `§<n>` (a section of the same file), a roadmap id, a path that exists, or empty.
+- When a migration lands, the old row goes, the new one is `current`, and its `Ref` names the completed phase or a path.
+
+**Planned migrations** name the open phases that change the architecture, a bullet each, with a link and nothing more: goal, scope and order are in `ROADMAP.md`. The bullet goes when the phase ships. A phase that changes no architecture is not listed.
+
+```markdown
+- **ACME-M2.5 Typed queries** — [ROADMAP.md](ROADMAP.md#acme-m25-typed-queries)
+```
+
 **`ROADMAP.md`** (`templates/ROADMAP.md`): open phases from specs and plans in an active
-state (`draft`, `under-review`, `blocked`), from a README or docs section listing planned work, and from a roadmap in
-another shape (a wish with no spec, plan or recorded decision to build it is a TODO entry, not a phase), moved into the format, each phase's `Goal` in the repository's own words and its `Status` by the
-documents it has; Completed from specs and plans already `implemented`, with their dates. Nothing found: no milestone,
-and the template's placeholder under Sequence, its reason saying where you looked; the audit check fails a roadmap
+state (`draft`, `under-review`, `approved`), from a README or docs section listing planned work, and from a roadmap in
+another shape (a wish with no spec, plan or recorded decision to build it is a TODO entry, not a phase), moved into the format, each phase's `Goal` in the repository's own words, its spec and plan named. Nothing found: no milestone,
+and the template's placeholder under Sequence, its reason saying where you looked; the check fails a roadmap
 with no open milestone and no such placeholder, and a placeholder beside a Sequence that lists phases. Repository
-files only: no issue tracker or other outside source. Where the Audit area reads it, `assess-audit` owns it from
-then on.
+files only: no issue tracker or other outside source. The `roadmap` skill has the format, and owns it from then on.
 
 **`FEATURES.md`** (`templates/FEATURES.md`): what the product does for the people who use it, one `## <Feature>`
 section each with a paragraph, `Where` (the paths that implement it) and `Status` (`shipped`, `partial`, or a
 roadmap id when it is planned). Read the routes, the entry points, the exports, the commands and the README's own
-list, then write each paragraph in the feature's voice (the kit's `docs/formats.md`, "The document set", Each document
-in its own voice): why it exists and what using it is like, from the side of the people who use it, with no paths,
+list, then write each paragraph in the feature's voice: why it exists and what using it is like, from the side of the people who use it, with no paths,
 code names, storage, formats or exit codes in the prose. Those belong in the README; `Where` holds the paths. Run
-`node <skillsDir>/assess-feature-audit/scripts/find-voice-signs.mjs` and fix what it flags in what you wrote.
+`scripts/find-voice-signs.mjs` and fix what it flags in what you wrote.
 
 **The README is technical.** This skill does not write it, but reads it for every document: how the product works,
 runs, builds and is tested. Where a README section tells features from the user's side, as a pitch, or retells the
-catalogue, say so in your report (and, with a feature audit, `assess-feature-audit` records it as a `voice`
-finding); the README's owner rewrites it. **With the Features area**, the catalogue is the source of truth: `FEATURES.md` is a table of its files (each
+catalogue, say so in your report; the README's owner rewrites it. **With a feature catalogue** (one markdown file per feature, which Workspace Wayfinder's Features area keeps), the catalogue is the source of truth: `FEATURES.md` is a table of its files (each
 feature's title, its summary and a link to its catalogue file), never a second catalogue. A library's features are
 what a consumer can do with it; a tool's, its commands.
 
 **`TODO.md`** (`templates/TODO.md`): from an existing TODO file or a README section of that
 kind, moved into the format with its wording and its numbers, each entry's id the prefix and its number (`<P>-4`),
-by step 2's rules (an item with a spec or plan is a roadmap phase instead). `TODO` and `FIXME` comments in code are not copied in.
+by step 2's rules, and from known problems and limits in what exists today: the README's caveats, issue notes in docs, failing or
+skipped checks, and limits stated in code comments. Each of those is an entry of kind `bug` with its `Workaround`, saying what goes wrong and
+when. `TODO` and `FIXME` comments in code are not copied in.
 Nothing found: the template as it is, its header and its placeholder, the reason saying where you looked; with
-entries, no placeholder (the audit check refuses one beside an entry). Where the Audit area reads it, the `todo` skill owns it from then on.
+entries, no placeholder (the check refuses one beside an entry). The `todo` skill has the format, and owns it from then on.
+
+**`COMPLETED.md`** (`templates/COMPLETED.md`): the log. A row for each spec or plan already `implemented` that has an item, with its
+date, and for each item an older list says is done or dropped, in the order they were closed. Nothing found: the template as it is, its table
+empty. It needs no placeholder: an empty log says that nothing is closed.
 
 **`SETUP.md`** (`templates/SETUP.md`): **Requirements** (runtime and its version from `engines`, `.nvmrc` or
 `.tool-versions`; the package manager from `packageManager`; services such as a database or Docker; the platform
@@ -161,22 +207,25 @@ where it matters), **Install**, **Configure** (environment files and their varia
 ports), **Run**, **Test**, **Build**, **Release** (how a version is cut and published or deployed). Each command
 exactly as the repository runs it. Where the README already gives a step in full, link it rather than copy it.
 
-**`ISSUES.md`** (`templates/ISSUES.md`): known problems and limits in what exists today, from the README's caveats,
-issue notes in docs, failing or skipped checks, and limits stated in code comments. Each is a `## <Title>` with
-`Area`, `Found` (a date), `Workaround` (or `—`) and `Fix` (a TODO entry, a roadmap phase, or `—`), then what goes
-wrong and when. An issue is deleted when it is fixed. Ideas are not issues: they belong in `TODO.md`.
+## Instructions for agents
+
+They are not in the set, but the set is only used when they point to it. `AGENTS.md`, at the root, holds them: what the repository is in a line, links to the documents, and the rules that differ from the skills' own. A `CLAUDE.md` holds one line, `@AGENTS.md`. Where a repository has both with text of their own, or a `REPOSITORY.md` beside this skill, `todo`, `roadmap` or `spec-and-plan`, say so and propose the move; make it when the user agrees.
+
+A check of Workspace Wayfinder's own (`workspace:check`) is not added to a repository's CI unless its owner asks.
 
 ## Common Mistakes
 
 | Mistake | Fix |
 |---|---|
-| Inventing a feature, a phase or a known issue to fill a document | A placeholder that says what was looked for |
+| Inventing a feature, a phase or a known problem to fill a document | A placeholder that says what was looked for |
 | A placeholder beside real content for the same section | Replace the placeholder with the content |
 | Copying the README into `SETUP.md` or `ABOUT.md` | Summarise and link the README's section |
 | Copying each skill's `description` into `SKILLS.md` | One short sentence on what it does, written fresh |
 | Listing the kit's installed skills as the repository's own | Under "Wayfinder skills collection", apart — except in the kit's own repository |
 | Listing a vendor's or the user's skills | Leave them out; `list-skills.mjs` names them |
-| A second feature catalogue in `FEATURES.md` beside the Features area | A table of the catalogue's files |
+| A second feature catalogue in `FEATURES.md` beside a feature catalogue | A table of the catalogue's files |
 | A `FEATURES.md` section in the code's voice (paths, function names, storage, exit codes in its paragraph) | Write it from the user's side; the paths go in `Where`, the detail in the README |
+| Rewriting older lists by hand | `check-process.mjs --move`: it loses no id and no text |
 | Moving a document with a plain copy | `git mv`, then update every link to it |
+| Goal, scope or order under Planned migrations | A bullet that names and links the phase |
 | Bumping `Reviewed:` on a document that did not change | Only a document written or changed gets today |

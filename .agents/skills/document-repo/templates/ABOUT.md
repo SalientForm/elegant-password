@@ -20,9 +20,9 @@ Each name links its document; a placeholder file says so in its row.
 | `ARCHITECTURE.md` | how it is built: layout, stack, running it, deployment, planned migrations |
 | `ROADMAP.md` | planned work: milestones, phases and their order |
 | `FEATURES.md` | what it does, one section per feature |
-| `TODO.md` | ideas and small items not yet planned |
+| `TODO.md` | ideas, small items and known problems, with their workarounds |
+| `COMPLETED.md` | every item that was completed, promoted or dropped |
 | `SETUP.md` | how to install, configure, run, test, build and release it |
-| `ISSUES.md` | known problems and limits, with workarounds and what would fix them |
 
 ## Elsewhere
 

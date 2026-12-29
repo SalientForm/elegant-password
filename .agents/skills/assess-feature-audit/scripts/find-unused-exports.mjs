@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Lists (a) exported names with no non-test, non-barrel reference anywhere under areas.audit.unusedExports.roots,
- * and (b) orphan files nothing imports by relative path. The rules are the kit's (check/unused-exports.mjs); the
+ * and (b) orphan files nothing imports by relative path; types used nowhere, and files of types alone, are listed
+ * apart. The rules are the kit's (check/unused-exports.mjs); the
  * roots, entry files and ignored paths are settings.
  *
  * Usage (from the repository root):

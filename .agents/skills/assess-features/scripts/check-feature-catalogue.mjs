@@ -6,13 +6,14 @@
  *
  * Fails when:
  *  - a feature file is malformed, or a route belongs to no feature or to two
- *  - a sources, tests or tests.include glob matches no file, or a platformDoc, spec or roadmap id does not resolve
+ *  - a sources, tests or tests.include glob matches no file, or a README, platformDoc, spec or roadmap id does not resolve
  *  - a test belongs to no feature and is not infrastructure, or an @feature: tag names no feature
  *  - the mirror's routes or sidebar differ from the product's (the hooks file's productRoutes)
  *  - an API registry row lists a page whose feature does not claim the row's handler in its sources
  *  - areas.features.reviewedAt fails the date rule
  *
- * It prints the area's placeholders after its OK line: the whole area's, or its test listing's and coverage's. Placeholders never fail it; --strict fails on each.
+ * Before the OK line it prints each unclaimed source file and each README a feature lacks (`no README`, `unnamed README`);
+ * neither fails it. It prints the area's placeholders after its OK line: the whole area's, or its test listing's and coverage's. Placeholders never fail it; --strict fails on each.
  *
  * Usage (from the repository root): node .agents/skills/assess-features/scripts/check-feature-catalogue.mjs [--strict]
  */
