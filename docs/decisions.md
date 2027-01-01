@@ -1263,8 +1263,10 @@ decisions taken on the recommendation alone, to revisit once it is in use.
   and `id-token: write` for the deploy. The callers own the triggers and
   the concurrency; in the checks list the job reads `check / check`. A
   workflow cannot run locally, so `src/workflows.test.ts` holds that shape.
-  Since 2026-11-11 the checks include `pnpm workspace:check` (Workspace
-  Wayfinder's registries), which its committed tarball lets CI install.
+  From 2026-11-11 to 2026-12-31 the checks included Workspace Wayfinder's
+  (`pnpm workspace:check`), which its committed tarball let CI install.
+  The workspace is a private repository of its own since, which CI cannot
+  read without a token, so its checks run where its folder is.
 - **The Content-Security-Policy is a meta tag** added to the built page
   only, since the dev server needs inline scripts. GitHub Pages sends no
   headers the app can set, a custom domain included.

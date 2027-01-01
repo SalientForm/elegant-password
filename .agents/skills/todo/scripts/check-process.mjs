@@ -17,6 +17,8 @@
  *   --renumber <phase id> [--to <n>]        the phase under the milestone it stands in, everywhere it is named
  *   --move [--answers <file>]               the lists from before 0.8.0 in the format since; what the documents do not say
  *                                           it prints as questions first, for <file> to give back with every answer filled in
+ *   --hook <event>                          what the git hooks run (hook.mjs): the planning documents as they are committed
+ *   --pointer                               the pointer of a workspace that is a submodule, set to what its repository has pushed
  * --renumber and --move only say what they would write; with --write they write it.
  */
 
@@ -37,14 +39,14 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
  * THIS SOFTWARE.
  */
-import { existsSync, readFileSync, realpathSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync, renameSync, mkdtempSync, symlinkSync } from "node:fs";
-import path from "node:path";
+import { existsSync, readFileSync, realpathSync, readdirSync, statSync, writeFileSync, mkdtempSync, mkdirSync, symlinkSync, rmSync, renameSync } from "node:fs";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import path from "node:path";
 import require$$0 from "process";
 import require$$0$1 from "buffer";
-import { randomUUID } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
+import { randomUUID } from "node:crypto";
 function localDate(date) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -419,7 +421,7 @@ function requireDirectives() {
       return tag[0] === "!" ? tag : `!<${tag}>`;
     }
     toString(doc) {
-      const lines = this.yaml.explicit ? [`%YAML ${this.yaml.version || "1.2"}`] : [];
+      const lines2 = this.yaml.explicit ? [`%YAML ${this.yaml.version || "1.2"}`] : [];
       const tagEntries = Object.entries(this.tags);
       let tagNames;
       if (doc && tagEntries.length > 0 && identity2.isNode(doc.contents)) {
@@ -435,9 +437,9 @@ function requireDirectives() {
         if (handle === "!!" && prefix === "tag:yaml.org,2002:")
           continue;
         if (!doc || tagNames.some((tn) => tn.startsWith(prefix)))
-          lines.push(`%TAG ${handle} ${prefix}`);
+          lines2.push(`%TAG ${handle} ${prefix}`);
       }
-      return lines.join("\n");
+      return lines2.join("\n");
     }
   }
   Directives.defaultYaml = { explicit: false, version: "1.2" };
@@ -1902,22 +1904,22 @@ function requireStringifyCollection() {
     const { indent, options: { commentString } } = ctx;
     const itemCtx = Object.assign({}, ctx, { indent: itemIndent, type: null });
     let chompKeep = false;
-    const lines = [];
+    const lines2 = [];
     for (let i = 0; i < items.length; ++i) {
       const item = items[i];
       let comment2 = null;
       if (identity2.isNode(item)) {
         if (!chompKeep && item.spaceBefore)
-          lines.push("");
-        addCommentBefore(ctx, lines, item.commentBefore, chompKeep);
+          lines2.push("");
+        addCommentBefore(ctx, lines2, item.commentBefore, chompKeep);
         if (item.comment)
           comment2 = item.comment;
       } else if (identity2.isPair(item)) {
         const ik = identity2.isNode(item.key) ? item.key : null;
         if (ik) {
           if (!chompKeep && ik.spaceBefore)
-            lines.push("");
-          addCommentBefore(ctx, lines, ik.commentBefore, chompKeep);
+            lines2.push("");
+          addCommentBefore(ctx, lines2, ik.commentBefore, chompKeep);
         }
       }
       chompKeep = false;
@@ -1926,15 +1928,15 @@ function requireStringifyCollection() {
         str2 += stringifyComment2.lineComment(str2, itemIndent, commentString(comment2));
       if (chompKeep && comment2)
         chompKeep = false;
-      lines.push(blockItemPrefix + str2);
+      lines2.push(blockItemPrefix + str2);
     }
     let str;
-    if (lines.length === 0) {
+    if (lines2.length === 0) {
       str = flowChars.start + flowChars.end;
     } else {
-      str = lines[0];
-      for (let i = 1; i < lines.length; ++i) {
-        const line = lines[i];
+      str = lines2[0];
+      for (let i = 1; i < lines2.length; ++i) {
+        const line = lines2[i];
         str += line ? `
 ${indent}${line}` : "\n";
       }
@@ -1957,22 +1959,22 @@ ${indent}${line}` : "\n";
     });
     let reqNewline = false;
     let linesAtValue = 0;
-    const lines = [];
+    const lines2 = [];
     for (let i = 0; i < items.length; ++i) {
       const item = items[i];
       let comment = null;
       if (identity2.isNode(item)) {
         if (item.spaceBefore)
-          lines.push("");
-        addCommentBefore(ctx, lines, item.commentBefore, false);
+          lines2.push("");
+        addCommentBefore(ctx, lines2, item.commentBefore, false);
         if (item.comment)
           comment = item.comment;
       } else if (identity2.isPair(item)) {
         const ik = identity2.isNode(item.key) ? item.key : null;
         if (ik) {
           if (ik.spaceBefore)
-            lines.push("");
-          addCommentBefore(ctx, lines, ik.commentBefore, false);
+            lines2.push("");
+          addCommentBefore(ctx, lines2, ik.commentBefore, false);
           if (ik.comment)
             reqNewline = true;
         }
@@ -1989,12 +1991,12 @@ ${indent}${line}` : "\n";
       if (comment)
         reqNewline = true;
       let str = stringify2.stringify(item, itemCtx, () => comment = null);
-      reqNewline || (reqNewline = lines.length > linesAtValue || str.includes("\n"));
+      reqNewline || (reqNewline = lines2.length > linesAtValue || str.includes("\n"));
       if (i < items.length - 1) {
         str += ",";
       } else if (ctx.options.trailingComma) {
         if (ctx.options.lineWidth > 0) {
-          reqNewline || (reqNewline = lines.reduce((sum, line) => sum + line.length + 2, 2) + (str.length + 2) > ctx.options.lineWidth);
+          reqNewline || (reqNewline = lines2.reduce((sum, line) => sum + line.length + 2, 2) + (str.length + 2) > ctx.options.lineWidth);
         }
         if (reqNewline) {
           str += ",";
@@ -2002,35 +2004,35 @@ ${indent}${line}` : "\n";
       }
       if (comment)
         str += stringifyComment2.lineComment(str, itemIndent, commentString(comment));
-      lines.push(str);
-      linesAtValue = lines.length;
+      lines2.push(str);
+      linesAtValue = lines2.length;
     }
     const { start, end } = flowChars;
-    if (lines.length === 0) {
+    if (lines2.length === 0) {
       return start + end;
     } else {
       if (!reqNewline) {
-        const len = lines.reduce((sum, line) => sum + line.length + 2, 2);
+        const len = lines2.reduce((sum, line) => sum + line.length + 2, 2);
         reqNewline = ctx.options.lineWidth > 0 && len > ctx.options.lineWidth;
       }
       if (reqNewline) {
         let str = start;
-        for (const line of lines)
+        for (const line of lines2)
           str += line ? `
 ${indentStep}${indent}${line}` : "\n";
         return `${str}
 ${indent}${end}`;
       } else {
-        return `${start}${fcPadding}${lines.join(" ")}${fcPadding}${end}`;
+        return `${start}${fcPadding}${lines2.join(" ")}${fcPadding}${end}`;
       }
     }
   }
-  function addCommentBefore({ indent, options: { commentString } }, lines, comment, chompKeep) {
+  function addCommentBefore({ indent, options: { commentString } }, lines2, comment, chompKeep) {
     if (comment && chompKeep)
       comment = comment.replace(/^\n+/, "");
     if (comment) {
       const ic = stringifyComment2.indentComment(commentString(comment), indent);
-      lines.push(ic.trimStart());
+      lines2.push(ic.trimStart());
     }
   }
   stringifyCollection.stringifyCollection = stringifyCollection$1;
@@ -2667,11 +2669,11 @@ function requireBinary() {
       if (type !== Scalar2.Scalar.QUOTE_DOUBLE) {
         const lineWidth = Math.max(ctx.options.lineWidth - ctx.indent.length, ctx.options.minContentWidth);
         const n = Math.ceil(str.length / lineWidth);
-        const lines = new Array(n);
+        const lines2 = new Array(n);
         for (let i = 0, o = 0; i < n; ++i, o += lineWidth) {
-          lines[i] = str.substr(o, lineWidth);
+          lines2[i] = str.substr(o, lineWidth);
         }
-        str = lines.join(type === Scalar2.Scalar.BLOCK_LITERAL ? "\n" : " ");
+        str = lines2.join(type === Scalar2.Scalar.BLOCK_LITERAL ? "\n" : " ");
       }
       return stringifyString2.stringifyString({ comment, type, value: str }, ctx, onComment, onChompKeep);
     }
@@ -3349,35 +3351,35 @@ function requireStringifyDocument() {
   var stringify2 = requireStringify();
   var stringifyComment2 = requireStringifyComment();
   function stringifyDocument$1(doc, options) {
-    const lines = [];
+    const lines2 = [];
     let hasDirectives = options.directives === true;
     if (options.directives !== false && doc.directives) {
       const dir = doc.directives.toString(doc);
       if (dir) {
-        lines.push(dir);
+        lines2.push(dir);
         hasDirectives = true;
       } else if (doc.directives.docStart)
         hasDirectives = true;
     }
     if (hasDirectives)
-      lines.push("---");
+      lines2.push("---");
     const ctx = stringify2.createStringifyContext(doc, options);
     const { commentString } = ctx.options;
     if (doc.commentBefore) {
-      if (lines.length !== 1)
-        lines.unshift("");
+      if (lines2.length !== 1)
+        lines2.unshift("");
       const cs = commentString(doc.commentBefore);
-      lines.unshift(stringifyComment2.indentComment(cs, ""));
+      lines2.unshift(stringifyComment2.indentComment(cs, ""));
     }
     let chompKeep = false;
     let contentComment = null;
     if (doc.contents) {
       if (identity2.isNode(doc.contents)) {
         if (doc.contents.spaceBefore && hasDirectives)
-          lines.push("");
+          lines2.push("");
         if (doc.contents.commentBefore) {
           const cs = commentString(doc.contents.commentBefore);
-          lines.push(stringifyComment2.indentComment(cs, ""));
+          lines2.push(stringifyComment2.indentComment(cs, ""));
         }
         ctx.forceBlockIndent = !!doc.comment;
         contentComment = doc.contents.comment;
@@ -3386,36 +3388,36 @@ function requireStringifyDocument() {
       let body = stringify2.stringify(doc.contents, ctx, () => contentComment = null, onChompKeep);
       if (contentComment)
         body += stringifyComment2.lineComment(body, "", commentString(contentComment));
-      if ((body[0] === "|" || body[0] === ">") && lines[lines.length - 1] === "---") {
-        lines[lines.length - 1] = `--- ${body}`;
+      if ((body[0] === "|" || body[0] === ">") && lines2[lines2.length - 1] === "---") {
+        lines2[lines2.length - 1] = `--- ${body}`;
       } else
-        lines.push(body);
+        lines2.push(body);
     } else {
-      lines.push(stringify2.stringify(doc.contents, ctx));
+      lines2.push(stringify2.stringify(doc.contents, ctx));
     }
     if (doc.directives?.docEnd) {
       if (doc.comment) {
         const cs = commentString(doc.comment);
         if (cs.includes("\n")) {
-          lines.push("...");
-          lines.push(stringifyComment2.indentComment(cs, ""));
+          lines2.push("...");
+          lines2.push(stringifyComment2.indentComment(cs, ""));
         } else {
-          lines.push(`... ${cs}`);
+          lines2.push(`... ${cs}`);
         }
       } else {
-        lines.push("...");
+        lines2.push("...");
       }
     } else {
       let dc = doc.comment;
       if (dc && chompKeep)
         dc = dc.replace(/^\n+/, "");
       if (dc) {
-        if ((!chompKeep || contentComment) && lines[lines.length - 1] !== "")
-          lines.push("");
-        lines.push(stringifyComment2.indentComment(commentString(dc), ""));
+        if ((!chompKeep || contentComment) && lines2[lines2.length - 1] !== "")
+          lines2.push("");
+        lines2.push(stringifyComment2.indentComment(commentString(dc), ""));
       }
     }
-    return lines.join("\n") + "\n";
+    return lines2.join("\n") + "\n";
   }
   stringifyDocument.stringifyDocument = stringifyDocument$1;
   return stringifyDocument;
@@ -3779,11 +3781,11 @@ function requireErrors() {
       if (end?.line === line && end.col > col) {
         count = Math.max(1, Math.min(end.col - col, 80 - ci));
       }
-      const pointer = " ".repeat(ci) + "^".repeat(count);
+      const pointer2 = " ".repeat(ci) + "^".repeat(count);
       error.message += `:
 
 ${lineStr}
-${pointer}
+${pointer2}
 `;
     }
   };
@@ -4479,17 +4481,17 @@ function requireResolveBlockScalar() {
     if (!header)
       return { value: "", type: null, comment: "", range: [start, start, start] };
     const type = header.mode === ">" ? Scalar2.Scalar.BLOCK_FOLDED : Scalar2.Scalar.BLOCK_LITERAL;
-    const lines = scalar.source ? splitLines(scalar.source) : [];
-    let chompStart = lines.length;
-    for (let i = lines.length - 1; i >= 0; --i) {
-      const content = lines[i][1];
+    const lines2 = scalar.source ? splitLines(scalar.source) : [];
+    let chompStart = lines2.length;
+    for (let i = lines2.length - 1; i >= 0; --i) {
+      const content = lines2[i][1];
       if (content === "" || content === "\r")
         chompStart = i;
       else
         break;
     }
     if (chompStart === 0) {
-      const value3 = header.chomp === "+" && lines.length > 0 ? "\n".repeat(Math.max(1, lines.length - 1)) : "";
+      const value3 = header.chomp === "+" && lines2.length > 0 ? "\n".repeat(Math.max(1, lines2.length - 1)) : "";
       let end2 = start + header.length;
       if (scalar.source)
         end2 += scalar.source.length;
@@ -4499,7 +4501,7 @@ function requireResolveBlockScalar() {
     let offset = scalar.offset + header.length;
     let contentStart = 0;
     for (let i = 0; i < chompStart; ++i) {
-      const [indent, content] = lines[i];
+      const [indent, content] = lines2[i];
       if (content === "" || content === "\r") {
         if (header.indent === 0 && indent.length > trimIndent)
           trimIndent = indent.length;
@@ -4519,17 +4521,17 @@ function requireResolveBlockScalar() {
       }
       offset += indent.length + content.length + 1;
     }
-    for (let i = lines.length - 1; i >= chompStart; --i) {
-      if (lines[i][0].length > trimIndent)
+    for (let i = lines2.length - 1; i >= chompStart; --i) {
+      if (lines2[i][0].length > trimIndent)
         chompStart = i + 1;
     }
     let value2 = "";
     let sep = "";
     let prevMoreIndented = false;
     for (let i = 0; i < contentStart; ++i)
-      value2 += lines[i][0].slice(trimIndent) + "\n";
+      value2 += lines2[i][0].slice(trimIndent) + "\n";
     for (let i = contentStart; i < chompStart; ++i) {
-      let [indent, content] = lines[i];
+      let [indent, content] = lines2[i];
       offset += indent.length + content.length + 1;
       const crlf = content[content.length - 1] === "\r";
       if (crlf)
@@ -4566,8 +4568,8 @@ function requireResolveBlockScalar() {
       case "-":
         break;
       case "+":
-        for (let i = chompStart; i < lines.length; ++i)
-          value2 += "\n" + lines[i][0].slice(trimIndent);
+        for (let i = chompStart; i < lines2.length; ++i)
+          value2 += "\n" + lines2[i][0].slice(trimIndent);
         if (value2[value2.length - 1] !== "\n")
           value2 += "\n";
         break;
@@ -4642,10 +4644,10 @@ function requireResolveBlockScalar() {
     const first = split[0];
     const m = first.match(/^( *)/);
     const line0 = m?.[1] ? [m[1], first.slice(m[1].length)] : ["", first];
-    const lines = [line0];
+    const lines2 = [line0];
     for (let i = 1; i < split.length; i += 2)
-      lines.push([split[i], split[i + 1]]);
-    return lines;
+      lines2.push([split[i], split[i + 1]]);
+    return lines2;
   }
   resolveBlockScalar.resolveBlockScalar = resolveBlockScalar$1;
   return resolveBlockScalar;
@@ -7388,7 +7390,7 @@ function requireDist() {
   return dist;
 }
 var distExports = requireDist();
-const BLOCK = /^---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;
+const BLOCK = /^\uFEFF?---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;
 const isMapping = (value2) => typeof value2 === "object" && value2 !== null && !Array.isArray(value2);
 function parseFrontMatter(markdown, file) {
   const match = BLOCK.exec(markdown);
@@ -7404,18 +7406,97 @@ function parseFrontMatter(markdown, file) {
   return { data, body: markdown.slice(match[0].length) };
 }
 const KIT_NAME = "@salientform/workspace-wayfinder";
-const PROCESS_SKILLS = ["document-repo", "roadmap", "spec-and-plan", "todo"];
+const PROCESS_SKILLS = ["assess-ui-gaps", "document-repo", "roadmap", "spec-and-plan", "todo"];
 const WORKSPACE_SKILLS = [
   "assess-api",
   "assess-audit",
+  "assess-cli",
   "assess-css",
   "assess-feature-audit",
   "assess-features",
   "assess-platform-docs",
   "assess-workspace",
-  "wayfinder-onboard"
+  "wayfinder-onboard",
+  "wayfinder-refresh"
 ];
 const KIT_SKILL_NAMES = [...PROCESS_SKILLS, ...WORKSPACE_SKILLS].sort();
+function textFrom(line, at, column) {
+  while (line[at] === " " || line[at] === "	") {
+    column += line[at] === "	" ? 4 - column % 4 : 1;
+    at++;
+  }
+  return { at, column, text: line.slice(at) };
+}
+const RULE = /^(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
+const MARKER = /^(?:[-*+]|(\d{1,9})[.)])(?=[ \t]|$)/;
+const FENCE = /^(`{3,}|~{3,})(.*)$/;
+function fences() {
+  let open;
+  let items = [];
+  let paragraph = false;
+  let bare = false;
+  function read(line) {
+    let here = textFrom(line, 0, 0);
+    const within = items.filter((column) => here.column >= column);
+    let left = within.at(-1) ?? 0;
+    const same = within.length === items.length;
+    let started = false;
+    const start = (isParagraph) => {
+      items = within;
+      paragraph = isParagraph;
+    };
+    while (here.column - left < 4) {
+      const continues = paragraph && same && !started;
+      if (continues && /^(?:=+|-+)$/.test(here.text)) return start(false);
+      if (RULE.test(here.text)) return start(false);
+      const marker = MARKER.exec(here.text);
+      const after2 = marker && textFrom(line, here.at + marker[0].length, here.column + marker[0].length);
+      if (!marker || continues && (after2.text === "" || marker[1] !== void 0 && Number(marker[1]) !== 1)) break;
+      const beside = here.column + marker[0].length;
+      started = true;
+      left = after2.text === "" || after2.column - beside > 4 ? beside + 1 : after2.column;
+      within.push(left);
+      if (after2.text === "") {
+        start(false);
+        bare = true;
+        return;
+      }
+      here = after2;
+    }
+    if (here.column - left >= 4) {
+      if (!paragraph || started) start(false);
+      return;
+    }
+    const [, marks, info] = FENCE.exec(here.text) ?? [];
+    if (marks && !(marks[0] === "`" && info.includes("`"))) {
+      start(false);
+      open = { marks, left };
+      return;
+    }
+    if (/^(?:#{1,6}(?:[ \t]|$)|>)/.test(here.text)) start(here.text[0] === ">");
+    else if (!paragraph || started) start(true);
+  }
+  return (text) => {
+    const line = text.replace(/[ \t\r\n]+$/, "");
+    if (line === "") {
+      if (bare) items.pop();
+      bare = paragraph = false;
+      return open !== void 0;
+    }
+    bare = false;
+    if (open) {
+      const { column, text: rest } = textFrom(line, 0, 0);
+      if (column >= open.left) {
+        const [, marks, info] = FENCE.exec(rest) ?? [];
+        if (marks && info === "" && marks[0] === open.marks[0] && marks.length >= open.marks.length && column - open.left < 4) open = void 0;
+        return true;
+      }
+      open = void 0;
+    }
+    read(line);
+    return open !== void 0;
+  };
+}
 const ID_PREFIX = /^[A-Z][A-Z0-9]*$/;
 const PREFIX_RULE = "upper-case letters and digits starting with a letter (ACME, ABA)";
 const GUID_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
@@ -7450,7 +7531,10 @@ function parseId(id) {
   return { prefix, kind: letter === "M" ? "milestone" : "todo", older: true, number: Number(n), ...letter === "X" ? { outside: true } : {} };
 }
 const itemKey = (id) => parseId(id)?.guid ?? id;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+function isDay(value2) {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(value2) ? /* @__PURE__ */ new Date(`${value2}T00:00:00Z`) : void 0;
+  return day !== void 0 && !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value2);
+}
 const FIELD = /^- \*\*([^:*]+):\*\* ?(.*)$/;
 const EMPTY = /* @__PURE__ */ new Set(["", "—", "-"]);
 const DEFAULT_SOURCES = ["idea"];
@@ -7462,16 +7546,16 @@ const SETTINGS = {
 };
 function readSettings(markdown) {
   const scanned = scan(markdown);
-  const lines = scanned.map((l) => l.text);
+  const lines2 = scanned.map((l) => l.text);
   const reviewed = reviewedLine(scanned);
   const found = { at: reviewed === -1 ? void 0 : reviewed + 1, problems: [] };
   if (reviewed === -1) return found;
-  const ends = (i) => lines[i].trim() === "" || scanned[i].fenced || /^#{1,6}\s/.test(lines[i]);
+  const ends = (i) => lines2[i].trim() === "" || scanned[i].fenced || /^#{1,6}\s/.test(lines2[i]);
   let first = reviewed;
   while (first > 0 && !ends(first - 1)) first--;
   const seen = /* @__PURE__ */ new Set();
-  for (let i = first; i < lines.length && !ends(i); i++) {
-    const m = /^(Prefix|Kinds|Areas|Sources):(.*)$/.exec(lines[i]);
+  for (let i = first; i < lines2.length && !ends(i); i++) {
+    const m = /^(Prefix|Kinds|Areas|Sources):(.*)$/.exec(lines2[i]);
     if (!m) continue;
     const add = (message) => found.problems.push({ line: i + 1, message });
     const [name, text] = [m[1].toLowerCase(), m[2].trim()];
@@ -7499,13 +7583,13 @@ function readSettings(markdown) {
 function withSetting(markdown, name, value2) {
   const { at } = readSettings(markdown);
   if (at === void 0) return void 0;
-  const lines = markdown.split(/(?<=\n)/);
-  const eol = /\r?\n$/.exec(lines[at - 1])?.[0] ?? "\n";
+  const lines2 = markdown.split(/(?<=\n)/);
+  const eol = /\r?\n$/.exec(lines2[at - 1])?.[0] ?? "\n";
   let after2 = at;
-  while (/^(Prefix|Kinds|Areas|Sources):/.test(lines[after2] ?? "")) after2++;
-  if (!lines[after2 - 1].endsWith("\n")) lines[after2 - 1] += eol;
-  lines.splice(after2, 0, `${name}: ${value2}${eol}`);
-  return lines.join("");
+  while (/^(Prefix|Kinds|Areas|Sources):/.test(lines2[after2] ?? "")) after2++;
+  if (!lines2[after2 - 1].endsWith("\n")) lines2[after2 - 1] += eol;
+  lines2.splice(after2, 0, `${name}: ${value2}${eol}`);
+  return lines2.join("");
 }
 function settingsOf(markdown, names, bad) {
   const found = readSettings(markdown);
@@ -7537,36 +7621,23 @@ function collector(file) {
 function isTodoPath(source, sources = DEFAULT_SOURCES) {
   return !sources.some((tag) => tag.endsWith(":") ? source.startsWith(tag) : source === tag);
 }
-function fences() {
-  let open = null;
-  return (text) => {
-    const [, marks, rest] = /^\s*(`{3,}|~{3,})(.*)$/.exec(text.trimEnd()) ?? [];
-    if (open) {
-      if (marks && rest === "" && marks[0] === open[0] && marks.length >= open.length) open = null;
-      return true;
-    }
-    if (!marks || marks[0] === "`" && rest.includes("`")) return false;
-    open = marks;
-    return true;
-  };
-}
 function scan(markdown) {
   const fenced = fences();
   return markdown.split(/\r?\n/).map((text, i) => ({ text, n: i + 1, fenced: fenced(text) }));
 }
-function reviewedLine(lines) {
-  for (const [i, l] of lines.entries()) {
+function reviewedLine(lines2) {
+  for (const [i, l] of lines2.entries()) {
     if (l.fenced) continue;
     if (l.text.startsWith("## ")) break;
     if (/^Reviewed: ./.test(l.text)) return i;
   }
   return -1;
 }
-function headerDate(lines, bad) {
-  const line = lines[reviewedLine(lines)];
+function headerDate(lines2, bad) {
+  const line = lines2[reviewedLine(lines2)];
   if (line) {
     const date = line.text.slice("Reviewed: ".length);
-    if (!ISO_DATE.test(date)) bad.add(line.n, `Reviewed date "${date}" is not YYYY-MM-DD`);
+    if (!isDay(date)) bad.add(line.n, `Reviewed date "${date}" is not a day, as YYYY-MM-DD`);
     return date;
   }
   bad.add(1, 'missing "Reviewed: YYYY-MM-DD" line before the first section');
@@ -7583,8 +7654,8 @@ function tableCells(text) {
   if (cells.every((c) => /^:?-{3,}:?$/.test(c))) return null;
   return cells;
 }
-function trimBlank(lines) {
-  const out = [...lines];
+function trimBlank(lines2) {
+  const out = [...lines2];
   while (out.length && out[0].trim() === "") out.shift();
   while (out.length && out[out.length - 1].trim() === "") out.pop();
   return out.join("\n");
@@ -7602,13 +7673,13 @@ const ITEM_FIELDS = {
   Spec: ["spec"],
   Plan: ["plan"]
 };
-const PHASE_FIELDS = ["Kind", "Area", "Feature", "Goal", "Not in scope", "Blocked by", "Spec", "Plan"];
+const PHASE_FIELDS = ["Kind", "Area", "Feature", "Added", "Goal", "Not in scope", "Blocked by", "Spec", "Plan"];
 const TODO_FIELDS = ["Kind", "Area", "Feature", "Source", "Added", "Workaround", "Blocked by", "Spec", "Plan"];
 const GONE_FIELDS = {
   Status: "no state is written on an item: its spec and its plan give it",
   "Depends on": 'it is "Blocked by" now'
 };
-function itemFields(id, lines, names, bad, keep = []) {
+function itemFields(id, lines2, names, bad, keep = []) {
   const values = { blockedBy: [] };
   const rest = [];
   const seen = /* @__PURE__ */ new Set();
@@ -7616,7 +7687,7 @@ function itemFields(id, lines, names, bad, keep = []) {
   let done = false;
   let current;
   const texts = /* @__PURE__ */ new Map();
-  for (const l of lines) {
+  for (const l of lines2) {
     if (!done && l.text.trim() === "") {
       done = reading;
       current = void 0;
@@ -7643,7 +7714,7 @@ function itemFields(id, lines, names, bad, keep = []) {
     const v = value(text);
     if (v === void 0) continue;
     values[key] = read ? read(v) : v;
-    if (name === "Added" && !ISO_DATE.test(v)) bad.add(n, `${id} Added "${v}" is not YYYY-MM-DD`);
+    if (name === "Added" && !isDay(v)) bad.add(n, `${id} Added "${v}" is not a day, as YYYY-MM-DD`);
     if (name === "Plan" && v.includes(",")) bad.add(n, `${id} names more than one plan: an item has one at a time, so give each other its own item`);
   }
   return { values, body: trimBlank(rest) };
@@ -7678,10 +7749,10 @@ function refuseOlder(markdown, bad) {
   bad.stop();
 }
 function parseRoadmap(markdown, { file = "ROADMAP.md" } = {}) {
-  const lines = scan(markdown);
+  const lines2 = scan(markdown);
   const bad = collector(file);
   refuseOlder(markdown, bad);
-  const reviewedAt = headerDate(lines, bad);
+  const reviewedAt = headerDate(lines2, bad);
   const { prefix, kinds } = settingsOf(markdown, ["prefix", "kinds"], bad);
   const ids = idPatterns(prefix);
   const forms = idForms(prefix);
@@ -7694,7 +7765,7 @@ function parseRoadmap(markdown, { file = "ROADMAP.md" } = {}) {
     into = [];
     texts.set(item, into);
   };
-  for (const l of lines) {
+  for (const l of lines2) {
     const h2 = !l.fenced && /^## (.+?)\s*$/.exec(l.text);
     const h3 = !l.fenced && /^### (.+?)\s*$/.exec(l.text);
     if (h2) {
@@ -7740,16 +7811,16 @@ function parseRoadmap(markdown, { file = "ROADMAP.md" } = {}) {
   bad.done(validateRoadmap$1(roadmap));
   return roadmap;
 }
-function summaryOf(milestone, lines, bad) {
-  const first = lines.findIndex((l) => l.text.trim() !== "");
-  const own = first === -1 || lines[first].fenced ? null : /^Guid: *(\S*)\s*$/.exec(lines[first].text);
+function summaryOf(milestone, lines2, bad) {
+  const first = lines2.findIndex((l) => l.text.trim() !== "");
+  const own = first === -1 || lines2[first].fenced ? null : /^Guid: *(\S*)\s*$/.exec(lines2[first].text);
   if (own) {
-    if (milestone.guid) bad.add(lines[first].n, `${milestone.id} has its guid in its id: delete its "Guid:" line`);
-    else if (!isGuid(own[1])) bad.add(lines[first].n, `${milestone.id} Guid "${own[1]}" is not one --new-id makes`);
+    if (milestone.guid) bad.add(lines2[first].n, `${milestone.id} has its guid in its id: delete its "Guid:" line`);
+    else if (!isGuid(own[1])) bad.add(lines2[first].n, `${milestone.id} Guid "${own[1]}" is not one --new-id makes`);
     else milestone.guid = own[1];
-    lines = lines.slice(first + 1);
+    lines2 = lines2.slice(first + 1);
   }
-  return trimBlank(lines.map((l) => l.text));
+  return trimBlank(lines2.map((l) => l.text));
 }
 function validateRoadmap$1(roadmap) {
   const problems = [];
@@ -7775,16 +7846,16 @@ function validateRoadmap$1(roadmap) {
   return problems;
 }
 function parseTodos(markdown, { file = "TODO.md" } = {}) {
-  const lines = scan(markdown);
+  const lines2 = scan(markdown);
   const bad = collector(file);
   refuseOlder(markdown, bad);
-  const reviewedAt = headerDate(lines, bad);
+  const reviewedAt = headerDate(lines2, bad);
   const { prefix, areas, sources } = settingsOf(markdown, ["prefix", "areas", "sources"], bad);
   const ids = idPatterns(prefix);
   const list = { reviewedAt, prefix, areas, sources, todos: [] };
   const texts = [];
   let into = null;
-  for (const l of lines) {
+  for (const l of lines2) {
     const h2 = !l.fenced && /^## (.+?)\s*$/.exec(l.text);
     if (!h2) {
       into?.push(l);
@@ -7814,11 +7885,11 @@ const OUTCOMES = ["completed", "promoted", "dropped"];
 const LOG_COLUMNS = ["ID", "Title", "Outcome", "Date", "Reference", "Note"];
 function parseLog(markdown, { file = "COMPLETED.md", prefix } = {}) {
   const ids = idPatterns(prefix);
-  const lines = scan(markdown);
+  const lines2 = scan(markdown);
   const bad = collector(file);
-  const log2 = { reviewedAt: headerDate(lines, bad), oldIds: [], rows: [] };
+  const log2 = { reviewedAt: headerDate(lines2, bad), oldIds: [], rows: [] };
   let sawHeader = false;
-  for (const l of lines) {
+  for (const l of lines2) {
     if (l.fenced) continue;
     const old = /^Old ids end at:(.*)$/.exec(l.text);
     if (old) {
@@ -7850,7 +7921,7 @@ function logRow([id, title, outcome, date, reference, note], ids, add) {
   if (!ids.any.test(id)) add(`"${id}" is not an id of ${ids.prefix}`);
   if (value(title) === void 0) add(`${id} has no title`);
   if (!OUTCOMES.includes(outcome)) add(`${id} outcome "${outcome}" is not one of ${OUTCOMES.join(" | ")}`);
-  if (!ISO_DATE.test(date)) add(`${id} date "${date}" is not YYYY-MM-DD`);
+  if (!isDay(date)) add(`${id} date "${date}" is not a day, as YYYY-MM-DD`);
   const named = (value(reference) ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const became = named.filter((n) => ids.any.test(n));
   if (outcome === "promoted" && became.length !== 1) add(`${id} is promoted: its Reference names the one id it became`);
@@ -7864,21 +7935,21 @@ function logRow([id, title, outcome, date, reference, note], ids, add) {
   return row;
 }
 function sectionText(markdown, title) {
-  const lines = sectionLines(scan(markdown), title);
-  return lines === null ? null : lines.map((l) => l.text).join("\n");
+  const lines2 = sectionLines(scan(markdown), title);
+  return lines2 === null ? null : lines2.map((l) => l.text).join("\n");
 }
-function sectionLines(lines, title) {
-  const start = lines.findIndex((l) => !l.fenced && new RegExp(`^## (?:\\d+\\. )?${title}\\s*$`).test(l.text));
+function sectionLines(lines2, title) {
+  const start = lines2.findIndex((l) => !l.fenced && new RegExp(`^## (?:\\d+\\. )?${title}\\s*$`).test(l.text));
   if (start === -1) return null;
-  const rest = lines.slice(start + 1);
+  const rest = lines2.slice(start + 1);
   const end = rest.findIndex((l) => !l.fenced && l.text.startsWith("## "));
   return end === -1 ? rest : rest.slice(0, end);
 }
 function parseStackSummary(markdown, { file: ARCH_FILE = "ARCHITECTURE.md" } = {}) {
-  const lines = scan(markdown);
+  const lines2 = scan(markdown);
   const bad = collector(ARCH_FILE);
-  const summary = { reviewedAt: headerDate(lines, bad), areas: [], items: [] };
-  const section = sectionLines(lines, "Stack summary");
+  const summary = { reviewedAt: headerDate(lines2, bad), areas: [], items: [] };
+  const section = sectionLines(lines2, "Stack summary");
   if (!section) {
     bad.add(1, 'missing "## Stack summary" section');
     bad.done();
@@ -7886,7 +7957,8 @@ function parseStackSummary(markdown, { file: ARCH_FILE = "ARCHITECTURE.md" } = {
   let area = null;
   let sawHeader = false;
   for (const l of section) {
-    const h3 = !l.fenced && /^### (.+?)\s*$/.exec(l.text);
+    if (l.fenced) continue;
+    const h3 = /^### (.+?)\s*$/.exec(l.text);
     if (h3) {
       area = h3[1];
       sawHeader = false;
@@ -7929,7 +8001,7 @@ function parsePlannedMigrations(markdown, { file: ARCH_FILE = "ARCHITECTURE.md",
   }
   const ids = [];
   for (const l of section) {
-    if (!l.text.startsWith("- ")) continue;
+    if (l.fenced || !l.text.startsWith("- ")) continue;
     const m = /^- \*\*(\S+) /.exec(l.text);
     if (m && phase.test(m[1])) ids.push(m[1]);
     else bad.add(l.n, `Planned migrations bullets must start "- **${idForms(prefix).phase} Title**"`);
@@ -7959,11 +8031,11 @@ function documentPaths(settings) {
   return DOCUMENTS.map((doc) => ({ ...doc, path: doc.audit && audit[doc.audit] || `${DOCUMENTS_DIR}/${doc.file}` }));
 }
 function parsePlaceholders(markdown, label = "document") {
-  const lines = markdown.split("\n");
+  const lines2 = markdown.split("\n");
   const placeholders = [];
   const problems = [];
   let fence;
-  lines.forEach((text, i) => {
+  lines2.forEach((text, i) => {
     const marker = /^ {0,3}(`{3,}|~{3,})/.exec(text)?.[1];
     if (marker && (!fence || marker[0] === fence[0] && marker.length >= fence.length)) {
       fence = fence ? void 0 : marker;
@@ -7972,13 +8044,13 @@ function parsePlaceholders(markdown, label = "document") {
     if (fence) return;
     if (text.startsWith(PLACEHOLDER_REASON)) {
       const reason = text.slice(PLACEHOLDER_REASON.length).trim();
-      const next = lines[i + 1] ?? "";
+      const next = lines2[i + 1] ?? "";
       const toFill = next.startsWith(PLACEHOLDER_TO_FILL) ? next.slice(PLACEHOLDER_TO_FILL.length).trim() : "";
       if (!reason) problems.push(`${label}:${i + 1}: a placeholder with no reason after "Not generated yet."`);
       if (!next.startsWith(PLACEHOLDER_TO_FILL)) problems.push(`${label}:${i + 1}: a placeholder with no "To fill:" line after its reason`);
       else if (!toFill) problems.push(`${label}:${i + 2}: a placeholder whose "To fill:" line is empty`);
       placeholders.push({ line: i + 1, reason, toFill });
-    } else if (text.startsWith(PLACEHOLDER_TO_FILL) && !(lines[i - 1] ?? "").startsWith(PLACEHOLDER_REASON))
+    } else if (text.startsWith(PLACEHOLDER_TO_FILL) && !(lines2[i - 1] ?? "").startsWith(PLACEHOLDER_REASON))
       problems.push(`${label}:${i + 1}: a "To fill:" line with no "Not generated yet." line before it`);
   });
   return { placeholders, problems };
@@ -8025,6 +8097,12 @@ function isPlaceholderArea(area, at) {
   if (problems.length > 0) throw new Error(`wayfinder: ${problems.join("; ")}`);
   return true;
 }
+function configFolder(config) {
+  if (typeof config !== "string") return void 0;
+  const parts = config.split("/").filter((p) => p !== "" && p !== ".");
+  return parts.length >= 3 && parts[parts.length - 2] === "src" ? parts.slice(0, -2).join("/") : void 0;
+}
+const quoted = (text) => /^[\w./@-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`;
 const AGENT_SKILL_DIRS = [".agents/skills", ".claude/skills", ".opencode/skills"];
 const KIT_SOURCE_SKILLS = "skills";
 const REPOSITORY_SKILLS_HEADING = "## Repository skills";
@@ -8032,11 +8110,11 @@ const COLLECTION_HEADING = "## Wayfinder skills collection";
 function headerProblems(markdown, label, today2, { reviewed: dated2 = true } = {}) {
   const problems = [];
   const body = bodyOf(markdown, label, problems);
-  const lines = body.split("\n");
-  const first = lines.findIndex((l) => l.trim() !== "");
-  if (first === -1 || !/^# \S/.test(lines[first])) problems.push(`${label}: does not open with a "# " title`);
+  const lines2 = body.split("\n");
+  const first = lines2.findIndex((l) => l.trim() !== "");
+  if (first === -1 || !/^# \S/.test(lines2[first])) problems.push(`${label}: does not open with a "# " title`);
   if (!dated2) return problems;
-  const reviewed = reviewedIn(lines);
+  const reviewed = reviewedIn(lines2);
   if (!reviewed) problems.push(`${label}: no "Reviewed:" line before its first section`);
   else {
     const value2 = reviewed[1].trim();
@@ -8045,15 +8123,15 @@ function headerProblems(markdown, label, today2, { reviewed: dated2 = true } = {
   }
   return problems;
 }
-function reviewedIn(lines) {
-  const sectionAt = lines.findIndex((l) => l.startsWith("## "));
-  const header = sectionAt === -1 ? lines : lines.slice(0, sectionAt);
+function reviewedIn(lines2) {
+  const sectionAt = lines2.findIndex((l) => l.startsWith("## "));
+  const header = sectionAt === -1 ? lines2 : lines2.slice(0, sectionAt);
   return header.map((l) => /^Reviewed:\s*(.*)$/.exec(l)).find(Boolean);
 }
 function inFormat(markdown) {
-  const lines = markdown.split("\n");
-  const sectionAt = lines.findIndex((l) => l.startsWith("## "));
-  return lines.slice(0, sectionAt === -1 ? void 0 : sectionAt).some((l) => /^(Reviewed|Prefix):/.test(l));
+  const lines2 = markdown.split("\n");
+  const sectionAt = lines2.findIndex((l) => l.startsWith("## "));
+  return lines2.slice(0, sectionAt === -1 ? void 0 : sectionAt).some((l) => /^(Reviewed|Prefix):/.test(l));
 }
 function bodyOf(markdown, label, problems) {
   try {
@@ -8076,11 +8154,11 @@ function isPlaceholderFile(markdown) {
   return !body.split("\n").some((l) => l.startsWith("## "));
 }
 function listedSkills(markdown, heading2) {
-  const lines = markdown.split("\n");
-  const start = lines.findIndex((l) => l.trim() === heading2);
+  const lines2 = markdown.split("\n");
+  const start = lines2.findIndex((l) => l.trim() === heading2);
   if (start === -1) return void 0;
   const names = [];
-  for (const line of lines.slice(start + 1)) {
+  for (const line of lines2.slice(start + 1)) {
     if (line.startsWith("## ")) break;
     const m = /^\|\s*`([^`]+)`\s*\|/.exec(line);
     if (m) names.push(m[1]);
@@ -8088,11 +8166,11 @@ function listedSkills(markdown, heading2) {
   return names;
 }
 function sectionRows(markdown, heading2) {
-  const lines = markdown.split("\n");
-  const start = lines.findIndex((l) => l.trim() === heading2);
+  const lines2 = markdown.split("\n");
+  const start = lines2.findIndex((l) => l.trim() === heading2);
   if (start === -1) return [];
   const rows2 = [];
-  for (const line of lines.slice(start + 1)) {
+  for (const line of lines2.slice(start + 1)) {
     if (line.startsWith("## ")) break;
     const m = /^\|\s*`([^`]+)`\s*\|/.exec(line);
     if (!m) continue;
@@ -8459,9 +8537,9 @@ function prefixMilestoneLine(markdown, prefix) {
   }
   return finish(state);
 }
-function frontMatterEnd(lines) {
-  if (lines[0]?.trim() !== "---") return 0;
-  const end = lines.findIndex((l, i) => i > 0 && l.trim() === "---");
+function frontMatterEnd(lines2) {
+  if (lines2[0]?.trim() !== "---") return 0;
+  const end = lines2.findIndex((l, i) => i > 0 && l.trim() === "---");
   return end === -1 ? 0 : end + 1;
 }
 function prefixFrontMatterList(markdown, prefix, key, kinds, where) {
@@ -8533,14 +8611,14 @@ function planIdPrefix({ audit, prefix, featuresDir, files, read }) {
   }
   const specDirs = audit.specDirs ?? AUDIT_DEFAULTS.specDirs;
   const reviews = audit.reviews ?? AUDIT_DEFAULTS.reviews;
-  const under = (dir, file) => file.startsWith(`${dir.replace(/\/$/, "")}/`);
+  const under2 = (dir, file) => file.startsWith(`${dir.replace(/\/$/, "")}/`);
   const rewriterOf = (file) => {
     if (file === roadmap) return prefixRoadmap;
     if (file === todo) return prefixTodos;
     if (file === architecture) return prefixArchitecture;
-    if (under(reviews, file)) return file.endsWith(".review.md") ? prefixReview : null;
-    if (specDirs.some((dir) => under(dir, file))) return prefixMilestoneLine;
-    if (featuresDir && under(featuresDir, file)) return prefixFeature;
+    if (under2(reviews, file)) return file.endsWith(".review.md") ? prefixReview : null;
+    if (specDirs.some((dir) => under2(dir, file))) return prefixMilestoneLine;
+    if (featuresDir && under2(featuresDir, file)) return prefixFeature;
     return null;
   };
   const results = /* @__PURE__ */ new Map();
@@ -8575,7 +8653,7 @@ function describeIdPrefix(plan, { written = false, listProse = false } = {}) {
   const lineCount = (f) => new Set(f.changes.filter((c) => c.where !== "setting").map((c) => c.line)).size;
   const ids = changed.reduce((n, f) => n + f.changes.filter(isId).length, 0);
   const anchors2 = changed.reduce((n, f) => n + f.changes.filter((c) => c.where === "anchor").length, 0);
-  const lines = changed.reduce((n, f) => n + lineCount(f), 0);
+  const lines2 = changed.reduce((n, f) => n + lineCount(f), 0);
   const out = [`add-id-prefix ${plan.prefix} — ${written ? "rewrote" : "would rewrite (dry run; --write rewrites)"}`, ""];
   for (const f of changed) {
     const own = f.changes.filter(isId).length;
@@ -8584,7 +8662,7 @@ function describeIdPrefix(plan, { written = false, listProse = false } = {}) {
     out.push(`  ${f.file}: ${own} id${own === 1 ? "" : "s"}${followed ? `, ${followed} anchor${followed === 1 ? "" : "s"}` : ""} on ${lineCount(f)} line${lineCount(f) === 1 ? "" : "s"}${setting}`);
   }
   if (changed.length > 0) out.push("");
-  out.push(`total: ${ids} ids and ${anchors2} anchors on ${lines} lines in ${changed.length} files`);
+  out.push(`total: ${ids} ids and ${anchors2} anchors on ${lines2} lines in ${changed.length} files`);
   const notes = plan.files.flatMap((f) => f.notes.map((n) => `  ${f.file}:${n.line}: ${n.note}`));
   if (notes.length > 0) out.push("", `left for a person (${notes.length}):`, ...notes);
   const proseFiles = new Set(plan.prose.map((p) => p.file));
@@ -8622,16 +8700,16 @@ const BARE_FILE = new RegExp(`(?<![\\w/.-])[a-z_][\\w-]*\\.(?:${CODE_EXTENSIONS}
 const BARE_PATH = new RegExp(`(?<![\\w/.:-])\\.{0,2}/?[\\w.-]+/(?:[\\w.-]+/)+[\\w.-]*|(?<![\\w/.:-])[\\w.-]+/[\\w-]+\\.(?:${CODE_EXTENSIONS})(?![\\w-])`, "g");
 const EXIT_CODE = /\bexit (?:code|status)(?:e?s)?\b|\bexits? (?:with )?\d+\b/gi;
 function proseRows(text) {
-  const lines = text.split("\n");
+  const lines2 = text.split("\n");
   let start = 0;
-  if (lines[0] === "---") {
-    const end = lines.indexOf("---", 1);
+  if (lines2[0] === "---") {
+    const end = lines2.indexOf("---", 1);
     if (end > 0) start = end + 1;
   }
   const rows2 = [];
   let fence;
-  for (let i = start; i < lines.length; i += 1) {
-    const line = lines[i];
+  for (let i = start; i < lines2.length; i += 1) {
+    const line = lines2[i];
     const opener = /^\s*(`{3,}|~{3,})/.exec(line);
     if (fence) {
       if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length) fence = void 0;
@@ -8749,13 +8827,13 @@ function findVoiceSigns(settings, root) {
   return { kind, files, signs };
 }
 function voiceSignLines({ kind, files, signs }) {
-  const lines = signs.map(({ file, line, sign, text }) => `voice: ${file}:${line} — ${sign}: ${text}`);
+  const lines2 = signs.map(({ file, line, sign, text }) => `voice: ${file}:${line} — ${sign}: ${text}`);
   const flagged = new Set(signs.map((s) => s.file)).size;
   const what = kind === "features" ? "feature files" : "FEATURES.md";
-  lines.push(
+  lines2.push(
     files.length === 0 ? `voice signs: none — no ${kind === "features" ? "feature file" : "FEATURES.md"} to read` : `voice signs: ${signs.length} in ${flagged} of ${files.length} ${kind === "features" ? what : `file (${what})`}`
   );
-  return lines;
+  return lines2;
 }
 function itemsOf({ roadmap, todos, log: log2, stateOf = () => void 0 }) {
   const milestones = roadmap?.milestones ?? [];
@@ -9136,6 +9214,564 @@ function readSpecs({ specDirs, specDocs, older: older2 = false }) {
   const top = { specStatus: specRowsOf(specDirs, specDocs, add, older2) };
   return { specStatus: unique(rows(top, "specStatus", older2 ? OLDER_SPEC_ROW : SPEC_ROW, add, (row) => row.path), "specStatus", "path", add), problems };
 }
+const SPEC_LINE = /^\*\*Spec:\*\*\s.*?((?:[\w@.-]+\/)*[\w@.-]+\.md)/m;
+const inSpecDirs = (files, specDirs) => files.filter((f) => f.endsWith(".md") && specDirs.some((dir) => path.posix.dirname(f) === dir.replace(/\/$/, "")));
+const noState = (file) => `item: ${file} has no front matter with a state`;
+const keptSpecDirs = ({ settings, specDirs, holdsSpecs }) => specDirs.filter((dir) => settings !== void 0 || holdsSpecs(dir));
+function documentProblems({ lists, paths, repo }) {
+  const { specDirs, read, exists, held } = repo;
+  const kept = keptSpecDirs(repo);
+  const files = kept.length > 0 ? held(...kept).filter((f) => f.endsWith(".md")) : [];
+  const { specStatus: specRows, problems: malformed } = readSpecs({ specDirs, specDocs: files.map((file) => ({ path: file, markdown: read(file) })) });
+  const readable = inSpecDirs(files, kept).filter((file) => !malformed.some((p) => p.startsWith(`${file} `) || p.startsWith(`${file}:`)));
+  const { prefix } = lists;
+  const items = lists.roadmap && lists.todos && lists.log ? lists.items : null;
+  return [
+    ...malformed.map((p) => `malformed: ${p}`),
+    ...itemProblems({ items: lists.items, fileOf: (kind) => kind === "todo" ? paths.todo : paths.roadmap, specRows, specDirs, exists }),
+    // Without a list there is no id to carry; without a prefix none can be read, which the lists' problems say. A state each has.
+    ...prefix ? specProblems({ files: readable, specRows, items, logFile: paths.completed, prefix, read }) : readable.filter((file) => !specRows.some((row) => row.path === file)).map(noState)
+  ];
+}
+function itemProblems({ items, fileOf, specRows, specDirs, exists }) {
+  const problems = [];
+  for (const { kind: of, item } of items?.items ?? [])
+    for (const [label, kind, file] of [["Spec", "spec", item.spec], ["Plan", "plan", item.plan]]) {
+      if (!file || !exists(file)) continue;
+      const row = specRows.find((s) => s.path === file && (s.kind === kind || kind === "plan" && file === item.spec));
+      const at = `${fileOf(of)} ${item.id}`;
+      if (!row) problems.push(`stale: ${at} ${label} ${file} has no front matter with a state as a ${kind} (in ${specDirs.join(" or ")})`);
+      else if (!ACTIVE_SPEC_STATES.includes(row.state))
+        problems.push(`stale: ${at} is open but ${file} has state ${row.state} — close the item with a row in the log, or fix the document's front matter`);
+      if (row?.item && itemKey(row.item) !== itemKey(item.id) && !sameMilestone(row.item, item.id, items))
+        problems.push(`item: ${at} names ${file} as its ${label}, whose Item line says ${row.item}: a document belongs to one item, or to phases of one milestone`);
+    }
+  return problems;
+}
+function specProblems({ files, specRows, items, logFile, prefix, read }) {
+  const problems = [];
+  const ids = idPatterns(prefix);
+  const active = ({ state }) => ACTIVE_SPEC_STATES.includes(state);
+  const live = /* @__PURE__ */ new Map();
+  const named = new Set((items?.items ?? []).flatMap(({ item }) => [item.spec, item.plan]));
+  for (const file of files) {
+    let body;
+    try {
+      body = parseFrontMatter(read(file), file).body;
+    } catch {
+      continue;
+    }
+    const row = specRows.find((s) => s.path === file);
+    if (!row) {
+      problems.push(noState(file));
+      continue;
+    }
+    const found = documentIds(body);
+    if (found.length !== 1) {
+      problems.push(`item: ${file} needs exactly one "**Item:** <id>" line before its first section (found ${found.length})`);
+      continue;
+    }
+    const [id] = found;
+    if (!ids.any.test(id)) {
+      const forms = idForms(prefix);
+      problems.push(`item: ${file} id "${id}" is not ${forms.todo}, ${forms.phase} or an older id of ${prefix}`);
+      continue;
+    }
+    if (active(row)) {
+      const same = `${row.kind} ${itemKey(id)}`;
+      if (live.has(same)) problems.push(`item: ${file} and ${live.get(same)} are both an open ${row.kind} of ${id}: an item has one, so mark the other superseded`);
+      else live.set(same, file);
+    }
+    if (!items) continue;
+    const at = items.find(id);
+    if (ids.milestone.test(id)) {
+      if (!at && !items.numbered.has(id)) problems.push(`item: ${file} names ${id}, which is no milestone here`);
+      if (!CLOSED_SPEC_STATES.includes(row.state)) problems.push(`item: ${file} is ${row.state} but names the milestone ${id} — an open spec or plan needs a phase or a TODO`);
+    } else if (!at) problems.push(`item: ${file} names ${id}, which is on no list and not in ${logFile}`);
+    else if (at.open && active(row) && at.item.spec !== file && at.item.plan !== file)
+      problems.push(`item: ${file} is ${row.state} under ${id} but ${id} names neither it as Spec nor as Plan`);
+    else if (!at.open && active(row) && !named.has(file)) problems.push(`item: ${file} is ${row.state} but ${id} is ${at.row.outcome} in ${logFile} — close the document too`);
+  }
+  for (const row of specRows) {
+    if (!row.specPath) continue;
+    const line = SPEC_LINE.exec(parseFrontMatter(read(row.path), row.path).body);
+    if (line && line[1] !== row.specPath) problems.push(`stale: ${row.path} front matter spec is ${row.specPath} but its **Spec:** line names ${line[1]}`);
+  }
+  for (const row of specRows) {
+    if (!row.specPath || !row.item) continue;
+    const spec = specRows.find((s) => s.kind === "spec" && s.path === row.specPath);
+    if (spec?.item && itemKey(spec.item) !== itemKey(row.item) && !sameMilestone(spec.item, row.item, items))
+      problems.push(`item: ${row.path} carries ${row.item} but its spec ${spec.path} carries ${spec.item} (another milestone)`);
+  }
+  return problems;
+}
+function sameMilestone(a, b, items) {
+  [a, b] = [a, b].map((id) => items?.find(id)?.id ?? id);
+  const [one, other] = [a, b].map(parseId);
+  if (one?.kind !== "phase" || other?.kind !== "phase") return false;
+  if (one.milestone === other.milestone) return true;
+  return items ? [...items.numbered.values()].some((ids) => ids.includes(a) && ids.includes(b)) : false;
+}
+function featureIds({ settings, held }) {
+  const directory = settings?.areas?.features?.directory;
+  if (typeof directory !== "string") return void 0;
+  return held(directory).filter((f) => f.endsWith(".md") && path.posix.dirname(f) === directory.replace(/\/$/, "")).map((f) => path.posix.basename(f, ".md"));
+}
+function checkPlanning(repo, { had } = {}) {
+  const required = repo.settings !== void 0;
+  const paths = Object.fromEntries(
+    Object.entries(repo.paths).filter(([key, file]) => had?.has(key) || (repo.exists(file) ? required || inFormat(repo.read(file)) : had !== void 0 && required))
+  );
+  const lists = checkLists({ paths, repo, features: featureIds(repo) });
+  const titles = had ? Object.values(paths).filter(repo.exists).flatMap((file) => headerProblems(repo.read(file), file, void 0, { reviewed: false })) : [];
+  const gone = Object.keys(paths).filter((key) => had?.has(key) && !repo.exists(paths[key])).map((key) => `missing: ${paths[key]} does not exist`);
+  const documents = documentProblems({ lists, paths, repo: { ...repo, holdsSpecs: (dir) => had?.has(dir) || repo.holdsSpecs(dir) } });
+  return { problems: [.../* @__PURE__ */ new Set([...lists.problems, ...gone, ...titles, ...documents])], notes: lists.notes, lists };
+}
+const COMPANION_BRANCH = "main";
+const isGit = (dir) => existsSync(path.join(dir, ".git"));
+const under = (file, folder) => file === folder || file.startsWith(`${folder}/`);
+function companionGitEnv(env = process.env) {
+  const own = /* @__PURE__ */ new Set(["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_IMPLICIT_WORK_TREE"]);
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !own.has(name)));
+}
+function workspaceFolder(root) {
+  try {
+    return configFolder(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).wayfinder?.config?.replace(/^\.\//, ""));
+  } catch {
+    return void 0;
+  }
+}
+function hostRoot(top) {
+  const own = path.resolve(top);
+  for (let dir = path.dirname(own); path.dirname(dir) !== dir; dir = path.dirname(dir)) {
+    if (!isGit(dir)) continue;
+    const folder = workspaceFolder(dir);
+    return folder !== void 0 && path.resolve(dir, folder) === own ? dir : top;
+  }
+  return top;
+}
+function submoduleUrl(text, folder) {
+  if (!/submodule/i.test(text ?? "")) return void 0;
+  let listed;
+  try {
+    listed = execFileSync("git", ["config", "--file", "-", "--list", "-z"], { input: text, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] });
+  } catch {
+    return void 0;
+  }
+  const values = new Map(listed.split("\0").filter(Boolean).map((row) => [row.split("\n", 1)[0], row.slice(row.indexOf("\n") + 1)]));
+  for (const [key, value2] of values) if (/^submodule\..*\.path$/s.test(key) && value2 === folder) return values.get(`${key.slice(0, -"path".length)}url`) ?? "";
+  return void 0;
+}
+function companionOf(root) {
+  const folder = workspaceFolder(root);
+  if (folder === void 0) return void 0;
+  const at = path.join(root, folder);
+  if (isGit(at)) return { folder, root: at, checkedOut: true };
+  const modules = path.join(root, ".gitmodules");
+  const isNamed = existsSync(modules) && submoduleUrl(readFileSync(modules, "utf8"), folder) !== void 0;
+  return isNamed || hasPointerAlone(root, folder) ? { folder, root: at, checkedOut: false } : void 0;
+}
+function hasPointerAlone(root, folder) {
+  if (!isGit(root) || existsSync(path.join(root, folder)) && readdirSync(path.join(root, folder)).length > 0) return false;
+  try {
+    return execFileSync("git", ["--literal-pathspecs", "ls-files", "--stage", "--", folder], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).startsWith("160000 ");
+  } catch {
+    return false;
+  }
+}
+function withCompanionFiles(root, listed, flags, dirs = []) {
+  const companion = companionOf(root);
+  if (!companion) return listed;
+  const host = listed.filter((file) => file !== companion.folder);
+  if (!companion.checkedOut) return host;
+  const own = execFileSync("git", ["ls-files", "-z", ...flags], { cwd: companion.root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024, env: companionGitEnv() });
+  const all = own.split("\0").filter(Boolean).map((file) => `${companion.folder}/${file}`);
+  return [...host, ...dirs.length === 0 ? all : all.filter((file) => dirs.some((dir) => under(file, dir.replace(/\/$/, ""))))];
+}
+function mainCheckout(root) {
+  const git2 = (...args) => {
+    try {
+      return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    } catch {
+      return void 0;
+    }
+  };
+  const common = git2("rev-parse", "--path-format=absolute", "--git-common-dir");
+  if (!common) return void 0;
+  const worktree = git2("config", "--file", path.join(common, "config"), "core.worktree");
+  if (worktree) return path.resolve(common, worktree);
+  return path.basename(common) === ".git" ? path.dirname(common) : void 0;
+}
+const EXPORTED = "generated";
+function exportFolder(config) {
+  const ws = configFolder(config);
+  return ws === void 0 ? void 0 : `${ws}/${EXPORTED}`;
+}
+function rootOf(from) {
+  for (let dir = path.resolve(from); ; dir = path.dirname(dir)) {
+    if (existsSync(path.join(dir, ".git"))) return hostRoot(dir);
+    if (path.dirname(dir) === dir) throw new Error(`${from} is not in a git repository`);
+  }
+}
+const git = (root, args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+function tryGit(root, args) {
+  try {
+    return git(root, args);
+  } catch {
+    return void 0;
+  }
+}
+function snapshotOf(root, at) {
+  const listed = tryGit(root, at === "" ? ["ls-files", "-z", "--cached"] : ["ls-tree", "-r", "-z", "--name-only", "--full-tree", at]);
+  if (listed === void 0) throw new Error(`git cannot list ${at === "" ? "its index" : at}`);
+  const files = [...new Set(listed.split("\0"))].filter(Boolean).sort();
+  const known = new Set(files);
+  for (const file of files) for (let dir = path.posix.dirname(file); dir !== "." && !known.has(dir); dir = path.posix.dirname(dir)) known.add(dir);
+  const texts = /* @__PURE__ */ new Map();
+  const load2 = (wanted) => {
+    const names = wanted.filter((file) => known.has(file) && !texts.has(file) && !file.includes("\n"));
+    if (names.length === 0) return;
+    const out = execFileSync("git", ["cat-file", "--batch"], { cwd: root, input: names.map((file) => `${at}:${file}
+`).join(""), stdio: ["pipe", "pipe", "ignore"], maxBuffer: 256 * 1024 * 1024 });
+    let from = 0;
+    for (const file of names) {
+      const end = out.indexOf("\n", from);
+      const size = /^[0-9a-f]+ blob (\d+)$/.exec(out.toString("utf8", from, end))?.[1];
+      from = end + 1;
+      if (size === void 0) continue;
+      texts.set(file, out.toString("utf8", from, from + Number(size)));
+      from += Number(size) + 1;
+    }
+  };
+  const read = (file) => {
+    if (!texts.has(file)) texts.set(file, git(root, ["show", `${at}:${file}`]));
+    return texts.get(file);
+  };
+  return { files, exists: (file) => known.has(file.replace(/\/$/, "")), read, load: load2 };
+}
+function walk(root, dir = "") {
+  return readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
+    if (e.name === "node_modules" || e.name === ".git") return [];
+    const at = dir ? `${dir}/${e.name}` : e.name;
+    return e.isDirectory() ? walk(root, at) : [at];
+  });
+}
+async function load(file) {
+  const settings = (await import(pathToFileURL(file).href)).default;
+  if (!settings || typeof settings.areas !== "object") throw new Error("it has no default export with areas");
+  return settings;
+}
+const RELATIVE_IMPORT = /\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
+async function settingsAt(root, pointer2, snapshot) {
+  const config = path.posix.normalize(pointer2);
+  const texts = /* @__PURE__ */ new Map();
+  const wanted = [config];
+  let leftOut = false;
+  for (const file of wanted) {
+    if (file.startsWith("../")) continue;
+    const onDisk = existsSync(path.join(root, file)) ? readFileSync(path.join(root, file), "utf8") : void 0;
+    const text = snapshot ? snapshot.exists(file) ? snapshot.read(file) : void 0 : onDisk ?? tryGit(root, ["show", `HEAD:./${file}`]);
+    if (text !== onDisk) leftOut = true;
+    if (text === void 0) continue;
+    texts.set(file, text);
+    for (const [, from] of text.matchAll(RELATIVE_IMPORT)) {
+      const target = path.posix.join(path.posix.dirname(file), from.replace(/[?#].*$/, ""));
+      if (!wanted.includes(target)) wanted.push(target);
+    }
+  }
+  if (!texts.has(config)) throw new Error(`${pointer2} (package.json wayfinder.config) is ${snapshot ? "not in the commit" : "neither in this checkout nor in its last commit"}`);
+  if (!leftOut) {
+    try {
+      return await load(path.join(root, config));
+    } catch (error) {
+      throw new Error(`${pointer2} (package.json wayfinder.config) did not load: ${error.message}`);
+    }
+  }
+  const folder = mkdtempSync(path.join(tmpdir(), "wayfinder-config-"));
+  try {
+    for (const [file, text] of texts) {
+      mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
+      writeFileSync(path.join(folder, file), text);
+      for (let dir = path.posix.dirname(file); ; dir = path.posix.dirname(dir)) {
+        const [from, to] = [path.join(root, dir, "node_modules"), path.join(folder, dir, "node_modules")];
+        if (existsSync(from) && !existsSync(to)) symlinkSync(from, to, "junction");
+        if (dir === ".") break;
+      }
+    }
+    return await load(path.join(folder, config));
+  } catch (error) {
+    if (snapshot) throw new Error(`${pointer2} (package.json wayfinder.config) did not load as the commit has it: ${error.message.split("\n")[0]}`);
+    throw new Error(
+      `${pointer2} (package.json wayfinder.config), or a file it imports, is left out of this checkout, and its committed copy did not load without the workspace's install (${error.message.split("\n")[0]}): run this in the main checkout, or have the config import only types and files of the repository`
+    );
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+async function openRepository({ cwd = process.cwd(), env = process.env, at, workspace = true } = {}) {
+  let root = rootOf(cwd);
+  const hostedAt = env.WAYFINDER_WORKSPACE && path.join(root, ".workspaces", env.WAYFINDER_WORKSPACE);
+  if (hostedAt && existsSync(hostedAt)) root = hostedAt;
+  const snapshot = at === void 0 ? void 0 : snapshotOf(root, at);
+  const onDisk = (file) => existsSync(path.join(root, file));
+  let left;
+  const leftOut = () => left ??= snapshot ? [] : leftOutOf(root);
+  const committed = snapshot?.exists ?? ((file) => onDisk(file) || leftOut().some((f) => f === file || f.startsWith(`${file.replace(/\/$/, "")}/`)));
+  const committedText = snapshot?.read ?? ((file) => onDisk(file) ? readFileSync(path.join(root, file), "utf8") : git(root, ["show", `:./${file}`]));
+  const pointer2 = workspace && committed("package.json") ? JSON.parse(committedText("package.json")).wayfinder?.config : void 0;
+  const hosted = committed(".wayfinder-hosted.json");
+  const config = typeof pointer2 === "string" ? path.posix.normalize(pointer2) : void 0;
+  const companion = config && !hosted ? companionIn(root, { config, snapshot, exists: committed, read: committedText }) : void 0;
+  const inCompanion = (file) => companion && under(file, companion.folder);
+  const exists = (file) => inCompanion(file) ? companion.base === void 0 || existsSync(path.join(companion.base, file)) : committed(file);
+  const read = (file) => inCompanion(file) && companion.base ? readFileSync(path.join(companion.base, file), "utf8") : committedText(file);
+  const pages = config && exportFolder(config);
+  const exported = (f) => pages !== void 0 && f.startsWith(`${pages}/`);
+  const files = (...dirs) => {
+    if (snapshot) return snapshot.files.filter((f) => !exported(f)).filter((f) => dirs.length === 0 || dirs.some((d) => f.startsWith(`${d.replace(/\/$/, "")}/`)));
+    const listed = tryGit(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...dirs]);
+    const all = listed === void 0 ? walk(root).filter((f) => dirs.length === 0 || dirs.some((d) => f.startsWith(`${d}/`))) : withCompanionFiles(root, listed.split("\0"), ["--cached", "--others", "--exclude-standard"], dirs);
+    return [...new Set(all)].filter((f) => f !== "" && !exported(f) && onDisk(f)).sort();
+  };
+  const held = (...dirs) => [.../* @__PURE__ */ new Set([...files(...dirs), ...leftOut().filter((f) => dirs.some((d) => f.startsWith(`${d.replace(/\/$/, "")}/`)))])].sort();
+  const unwritten = companion?.base && !exists(config) && neverWritten(companion, config) ? pointer2 : void 0;
+  if (companion?.base && !unwritten && !exists(config))
+    throw new Error(`${pointer2} (package.json wayfinder.config) is not in ${companion.folder} as it is checked out: run git submodule update --init ${companion.folder}, or correct the name`);
+  const settings = config === void 0 || unwritten || companion && !companion.base ? void 0 : await settingsAt(companion?.base ?? root, pointer2, companion ? void 0 : snapshot);
+  const placed2 = (file) => settings === void 0 && !exists(file) && exists(path.posix.basename(file)) ? path.posix.basename(file) : file;
+  const documents = documentPaths(settings).map((doc) => ({ ...doc, path: placed2(doc.path) }));
+  const pathOf = (key) => documents.find((doc) => doc.key === key).path;
+  const holdsSpecs = (dir) => held(dir).some((f) => f.endsWith(".md") && path.posix.dirname(f) === dir && hasState(read(f)));
+  const specDirs = (settings?.areas?.audit?.specDirs ?? AUDIT_DEFAULTS.specDirs).map((dir) => {
+    const own = placed2(dir);
+    return own === dir || holdsSpecs(own) ? own : dir;
+  });
+  return {
+    root,
+    settings,
+    unwritten,
+    unread: companion && !companion.base ? companion.folder : void 0,
+    hosted,
+    paths: { roadmap: pathOf("roadmap"), todo: pathOf("todo"), completed: pathOf("completed"), architecture: pathOf("architecture") },
+    documents,
+    specDirs,
+    holdsSpecs,
+    read,
+    exists,
+    files,
+    held,
+    leftOut,
+    load: snapshot?.load ?? (() => void 0),
+    git: (args) => tryGit(root, args)
+  };
+}
+function companionIn(root, { config, snapshot, exists, read }) {
+  const folder = configFolder(config);
+  if (folder === void 0) return void 0;
+  const listed = exists(".gitmodules") && submoduleUrl(read(".gitmodules"), folder) !== void 0;
+  if (!listed && (snapshot || !companionOf(root))) return void 0;
+  const hasIt = (at) => at !== void 0 && existsSync(path.join(at, folder, ".git"));
+  return { folder, base: hasIt(root) ? root : [mainCheckout(root)].find(hasIt) };
+}
+function neverWritten({ folder, base }, config) {
+  const cwd = path.join(base, folder);
+  const answer = (args) => {
+    try {
+      return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: companionGitEnv() }).trim();
+    } catch {
+      return void 0;
+    }
+  };
+  const src = path.join(base, path.posix.dirname(config));
+  if (existsSync(src) && readdirSync(src).length > 0) return false;
+  return answer(["rev-parse", "--is-shallow-repository"]) === "false" && answer(["log", "--all", "--full-history", "-1", "--format=%h", "--", path.posix.relative(folder, config)]) === "";
+}
+function hasState(markdown) {
+  try {
+    return parseFrontMatter(markdown).data.state !== void 0;
+  } catch {
+    return /^---\r?\n(?:(?!---)[^\n]*\r?\n)*?state:/.test(markdown);
+  }
+}
+function leftOutOf(root) {
+  const listed = tryGit(root, ["ls-files", "-z", "-t"]) ?? "";
+  return listed.split("\0").filter((row) => row.startsWith("S ")).map((row) => row.slice(2)).filter((file) => !existsSync(path.join(root, file)));
+}
+const REFUSED = 20;
+const lines = (text) => (text ?? "").split("\n").filter(Boolean);
+const commit = (repo, ...names) => {
+  for (const name of names) {
+    const sha = name && repo.git(["rev-parse", "-q", "--verify", `${name}^{commit}`])?.trim();
+    if (sha) return sha;
+  }
+  return void 0;
+};
+const gitFile = (repo, name) => {
+  const at = repo.git(["rev-parse", "--git-path", name])?.trim();
+  return at && existsSync(path.resolve(repo.root, at)) ? readFileSync(path.resolve(repo.root, at), "utf8") : void 0;
+};
+const EVENTS = {
+  "pre-commit": {
+    stops: true,
+    at: "",
+    parents: (repo) => [{ name: "the last commit", commit: commit(repo, "HEAD") }, ...lines(gitFile(repo, "MERGE_HEAD")).map((sha) => ({ name: "the merged branch", commit: sha }))],
+    what: "this commit"
+  },
+  "pre-merge-commit": {
+    stops: true,
+    at: "",
+    parents: (repo, env) => [
+      { name: "the last commit", commit: commit(repo, "HEAD") },
+      ...Object.keys(env).flatMap((name) => /^GITHEAD_([0-9a-f]{40,64})$/.exec(name) ? [{ name: "the merged branch", commit: name.slice("GITHEAD_".length) }] : [])
+    ],
+    what: "this merge"
+  },
+  "post-merge": {
+    at: "HEAD",
+    // MERGE_HEAD is there for a merge made here. A fast-forward has none: what a merge it brings in left out was settled there.
+    parents: (repo) => [{ name: "your branch before it", commit: commit(repo, "ORIG_HEAD") }, ...lines(gitFile(repo, "MERGE_HEAD")).map((sha) => ({ name: "the merged branch", commit: sha }))],
+    what: "what this merge or pull brought in"
+  },
+  "post-rewrite": {
+    at: "HEAD",
+    // The first commit of a rebase by `git am` (`--apply`) is all that says what it was put on.
+    parents: (repo) => [
+      { name: "your branch before it", commit: commit(repo, gitFile(repo, "rebase-merge/orig-head")?.trim(), "ORIG_HEAD") },
+      { name: "what it was put on", commit: commit(repo, gitFile(repo, "rebase-merge/onto")?.trim(), firstNew(gitFile(repo, "rebase-apply/rewritten"))) }
+    ],
+    what: "the result of this rebase"
+  }
+};
+const firstNew = (rewritten) => {
+  const [, sha] = lines(rewritten)[0]?.split(" ") ?? [];
+  return sha && `${sha}^`;
+};
+const placesOf = ({ paths, specDirs }) => [...Object.values(paths), ...specDirs];
+function changedSince(repo, at, { commit: parent, before }) {
+  if (before && placesOf(before).join("\n") !== placesOf(repo).join("\n")) return true;
+  const places = placesOf(repo).map((place) => `:(top,literal)${place}`);
+  const diff = ["diff", "--name-only", "--no-renames", "--no-ext-diff", ...at === "" ? ["--cached", parent] : [parent, at], "--", ...places];
+  return lines(repo.git(diff)).some((file) => file.endsWith(".md") || file.endsWith('.md"'));
+}
+const formatted = ({ paths, exists, read }) => Object.keys(paths).filter((key) => exists(paths[key]) && inFormat(read(paths[key])));
+function everyItem(repo, prefix) {
+  const { paths, read } = repo;
+  const text = Object.fromEntries(formatted(repo).map((key) => [key, read(paths[key])]));
+  if ([text.roadmap, text.todo].some((list) => list !== void 0 && readSettings(list).prefix !== prefix)) return [];
+  try {
+    const { milestones } = text.roadmap === void 0 ? { milestones: [] } : parseRoadmap(text.roadmap, { file: paths.roadmap });
+    const { todos } = text.todo === void 0 ? { todos: [] } : parseTodos(text.todo, { file: paths.todo });
+    const { rows: rows2 } = text.completed === void 0 ? { rows: [] } : parseLog(text.completed, { file: paths.completed, prefix });
+    return [...milestones, ...milestones.flatMap((m) => m.phases), ...todos, ...rows2];
+  } catch {
+    return [];
+  }
+}
+function lostItems(repo, { lists, had, parents }) {
+  const { items, prefix } = lists;
+  const unread = { roadmap: !lists.roadmap, todo: !lists.todos, completed: !lists.log };
+  if ([...had, ...formatted(repo)].some((key) => unread[key])) return [];
+  const lost = /* @__PURE__ */ new Map();
+  for (const { name, commit: at, before } of parents) {
+    for (const { id, title } of before ? everyItem(before, prefix) : [])
+      if (!items.find(id) && !lost.has(itemKey(id)))
+        lost.set(itemKey(id), `lost: ${id} "${title}" of ${name} (${at.slice(0, 7)}) is now on no list and not in ${repo.paths.completed}: put it back, or give it a row there (dropped, where it is not wanted)`);
+  }
+  return [...lost.values()];
+}
+async function runHook(event, { cwd = process.cwd(), env = process.env } = {}) {
+  const kind = EVENTS[event];
+  if (kind === void 0) throw new Error(`--hook needs one of ${Object.keys(EVENTS).join(", ")}`);
+  const repo = await openRepository({ cwd, env: {}, at: kind.at });
+  const parents = kind.parents(repo, env).filter((p) => p.commit !== void 0);
+  for (const parent of parents) parent.before = await openRepository({ cwd: repo.root, env: {}, at: parent.commit }).catch(() => void 0);
+  if (parents.length > 0 && !parents.some((p) => changedSince(repo, kind.at, p))) return { refused: false, lines: [] };
+  repo.load([...Object.values(repo.paths), ...repo.held(...repo.specDirs).filter((f) => f.endsWith(".md"))]);
+  const had = /* @__PURE__ */ new Set();
+  for (const { before } of parents.filter((p) => p.before)) {
+    before.load([...Object.values(before.paths), ...before.held(...before.specDirs).filter((f) => f.endsWith(".md"))]);
+    for (const key of formatted(before)) had.add(key);
+    before.specDirs.forEach((dir, i) => before.holdsSpecs(dir) && had.add(repo.specDirs[i]));
+  }
+  const { problems, notes, lists } = checkPlanning(repo, { had });
+  problems.push(...lostItems(repo, { lists, had, parents }));
+  if (problems.length === 0) return { refused: false, lines: notes };
+  const count = `${problems.length} problem${problems.length === 1 ? "" : "s"}`;
+  return {
+    refused: kind.stops === true,
+    lines: [
+      kind.stops ? `wayfinder: ${kind.what} was stopped: the planning documents it holds have ${count}` : `wayfinder: ${kind.what} leaves the planning documents with ${count}. Nothing was stopped: repair them before another change to them`,
+      ...problems,
+      ...notes,
+      "Repair them with the skill that keeps each: todo (the TODO list and the log), roadmap, spec-and-plan, document-repo (the architecture document).",
+      ...kind.stops ? ["It read what is staged, not the files on disk: stage the repair, then commit again."] : []
+    ]
+  };
+}
+const short = (sha) => sha.slice(0, 9);
+function resolveUrl(url, origin) {
+  if (!/^\.\.?\//.test(url)) return url;
+  let base = origin.replace(/\/+$/, "");
+  let rest = url;
+  let between = "/";
+  for (; ; ) {
+    if (rest.startsWith("./")) rest = rest.slice(2);
+    else if (rest.startsWith("../")) {
+      rest = rest.slice(3);
+      const cut = Math.max(base.lastIndexOf("/"), base.lastIndexOf(":"));
+      between = base[cut] === ":" ? ":" : "/";
+      base = base.slice(0, Math.max(cut, 0));
+    } else return `${base}${between}${rest}`;
+  }
+}
+function companionAddress(root, folder) {
+  const git2 = (...args) => {
+    const { status, stdout } = spawnSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    return status === 0 ? stdout : void 0;
+  };
+  const modules = git2("show", ":.gitmodules");
+  if (modules === void 0) return { problem: ".gitmodules is not in git's index, or two sides of a merge clash there: settle it, and git add .gitmodules" };
+  const url = submoduleUrl(modules, folder);
+  if (!url) return { problem: `.gitmodules, as git's index has it, gives no address for ${folder}` };
+  const origin = git2("remote", "get-url", "origin")?.trim();
+  if (!origin && /^\.\.?\//.test(url)) return { problem: `.gitmodules gives ${folder} an address beside the repository's origin (${url}), and this checkout has no remote of that name: git remote add origin <the repository's address>` };
+  return { url: resolveUrl(url, origin) };
+}
+function movePointer({ root }) {
+  const companion = companionOf(root);
+  if (!companion) return { code: 0, lines: ["no pointer to move: this repository has no workspace in a companion repository"] };
+  const { folder } = companion;
+  const git2 = (args, cwd = root, env = process.env) => {
+    const result = spawnSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env });
+    return { ok: result.status === 0, out: (result.stdout ?? "").trim(), why: (result.stderr || result.error?.message || "").trim().split("\n")[0] };
+  };
+  const fail = (line) => ({ code: 1, lines: [`wayfinder: ${line}`] });
+  const listed = git2(["--literal-pathspecs", "ls-files", "--stage", "--", folder]).out;
+  const rows2 = [...listed.matchAll(/^160000 ([0-9a-f]+) (\d)\t/gm)].map((m) => ({ sha: m[1], stage: m[2] }));
+  if (rows2.length === 0) return fail(`${folder} is not a submodule of this repository yet: git add ${quoted(folder)}, once the companion is pushed`);
+  const settled = rows2.find((row) => row.stage === "0")?.sha;
+  const { url, problem } = companionAddress(root, folder);
+  if (problem) return fail(problem);
+  const stays = settled ? `the pointer of ${folder} stays at ${short(settled)}` : `the pointer of ${folder} is as it was`;
+  const asked = git2(["ls-remote", "--", url, `refs/heads/${COMPANION_BRANCH}`]);
+  if (!asked.ok) return fail(`the companion could not be read (${asked.why}): ${stays}`);
+  const sha = /^[0-9a-f]+/.exec(asked.out)?.[0];
+  if (!sha) return fail(`the companion has no branch ${COMPANION_BRANCH} yet: ${stays}`);
+  const lines2 = [];
+  const branch = git2(["branch", "--show-current"]).out;
+  if (sha === settled) lines2.push(`the pointer of ${folder} is at the companion's ${COMPANION_BRANCH} already (${short(sha)})`);
+  else {
+    const moved = git2(["update-index", "--cacheinfo", `160000,${sha},${folder}`]);
+    if (!moved.ok) return fail(`git could not move the pointer (${moved.why}): ${stays}`);
+    lines2.push(`moved the pointer of ${folder} ${settled ? `from ${short(settled)} ` : ""}to ${short(sha)}, the companion's ${COMPANION_BRANCH}. It is staged: the next commit${branch ? ` on ${branch}` : ""} has it`);
+  }
+  if (branch && git2(["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]).out === `origin/${branch}`)
+    lines2.push(`${branch} is the repository's own branch: the pointer goes along with the next pull request, so commit it on a branch, or take it out again with git reset -- ${quoted(folder)}`);
+  const here = companion.checkedOut ? git2(["rev-parse", "--verify", "--quiet", "HEAD"], companion.root, companionGitEnv()).out : "";
+  if (here && here !== sha) lines2.push(`${folder} is checked out at another commit here (${short(here)}): commit without -a, which would put that one in the pointer`);
+  return { code: 0, lines: lines2 };
+}
 const PHASE_STATUSES = ["not started", "specified", "planned", "in progress"];
 function olderIdPatterns(prefix) {
   if (typeof prefix !== "string" || !ID_PREFIX.test(prefix))
@@ -9166,9 +9802,9 @@ function olderSettingsOf(markdown, names, bad, older2) {
 }
 const UI_FIELDS = /* @__PURE__ */ new Set(["Status", "Kind", "Depends on", "Spec", "Plan"]);
 function parseOlderRoadmap(markdown, { file = "ROADMAP.md", older: older2 } = {}) {
-  const lines = scan(markdown);
+  const lines2 = scan(markdown);
   const bad = collector(file);
-  const reviewedAt = headerDate(lines, bad);
+  const reviewedAt = headerDate(lines2, bad);
   const { prefix: P, kinds } = olderSettingsOf(markdown, ["prefix", "kinds"], bad, older2);
   const ids = olderIdPatterns(P);
   const roadmap = { reviewedAt, prefix: P, kinds, sequence: [], milestones: [], completed: [], nextX: NaN, outside: [], retired: [] };
@@ -9196,7 +9832,7 @@ function parseOlderRoadmap(markdown, { file = "ROADMAP.md", older: older2 } = {}
     summary = [];
     milestone = null;
   };
-  for (const l of lines) {
+  for (const l of lines2) {
     const h2 = !l.fenced && /^## (.+?)\s*$/.exec(l.text);
     const h3 = !l.fenced && /^### (.+?)\s*$/.exec(l.text);
     if (h2) {
@@ -9251,7 +9887,7 @@ function parseOlderRoadmap(markdown, { file = "ROADMAP.md", older: older2 } = {}
         bad.add(l.n, "Completed rows need 4 cells: ID, Title, Shipped, Spec / plan");
         continue;
       }
-      if (!ISO_DATE.test(cells[2])) bad.add(l.n, `Shipped date "${cells[2]}" is not YYYY-MM-DD`);
+      if (!isDay(cells[2])) bad.add(l.n, `Shipped date "${cells[2]}" is not a day, as YYYY-MM-DD`);
       const row = { id: cells[0], title: cells[1], shipped: cells[2] };
       if (value(cells[3])) row.ref = value(cells[3]);
       roadmap.completed.push(row);
@@ -9353,9 +9989,9 @@ function validateRoadmap(roadmap) {
   return problems;
 }
 function parseOlderTodos(markdown, { file = "TODO.md", older: older2 } = {}) {
-  const lines = scan(markdown);
+  const lines2 = scan(markdown);
   const bad = collector(file);
-  const reviewedAt = headerDate(lines, bad);
+  const reviewedAt = headerDate(lines2, bad);
   const { prefix, areas, sources } = olderSettingsOf(markdown, ["prefix", "areas", "sources"], bad, older2);
   const ids = olderIdPatterns(prefix);
   const list = { reviewedAt, prefix, areas, sources, nextId: NaN, todos: [] };
@@ -9367,7 +10003,7 @@ function parseOlderTodos(markdown, { file = "TODO.md", older: older2 } = {}) {
     body = [];
     todo = null;
   };
-  for (const l of lines) {
+  for (const l of lines2) {
     const h2 = !l.fenced && /^## (.+?)\s*$/.exec(l.text);
     if (h2) {
       close();
@@ -9392,7 +10028,7 @@ function parseOlderTodos(markdown, { file = "TODO.md", older: older2 } = {}) {
       todo.area = f[2].trim();
     } else if (f && f[1] === "Source") todo.source = f[2].trim();
     else if (f && f[1] === "Added") {
-      if (!ISO_DATE.test(f[2].trim())) bad.add(l.n, `${todo.id} Added "${f[2].trim()}" is not YYYY-MM-DD`);
+      if (!isDay(f[2].trim())) bad.add(l.n, `${todo.id} Added "${f[2].trim()}" is not a day, as YYYY-MM-DD`);
       todo.added = f[2].trim();
     } else body.push(l.text);
   }
@@ -9535,7 +10171,7 @@ function planMove({ repo, issues, answers = /* @__PURE__ */ new Map(), today: to
       plan: row.plan,
       body: row.body
     })),
-    ...(issueList?.issues ?? []).map((issue) => ({ ...issue, id: `${roadmap.prefix}-X-${guid()}`, kind: BUG, source: ISSUE_SOURCE, added: ISO_DATE.test(issue.added ?? "") ? issue.added : today2 }))
+    ...(issueList?.issues ?? []).map((issue) => ({ ...issue, id: `${roadmap.prefix}-X-${guid()}`, kind: BUG, source: ISSUE_SOURCE, added: isDay(issue.added ?? "") ? issue.added : today2 }))
   ];
   const sources = issueList?.issues.length && !todos.sources.includes(ISSUE_SOURCE) ? [...todos.sources, ISSUE_SOURCE] : void 0;
   files.set(paths.todo, dated(moveTodos(texts.get(paths.todo), { kind, entries, sources }), today2));
@@ -9563,16 +10199,16 @@ ${text}
 }
 const dated = (markdown, day) => markdown.replace(/^Reviewed: .*$/m, `Reviewed: ${day}`);
 function introOf(markdown) {
-  const lines = scan(markdown);
-  const end = lines.findIndex((l) => !l.fenced && l.text.startsWith("## "));
-  return (end === -1 ? lines : lines.slice(0, end)).filter((l) => !l.fenced && !/^(?:Reviewed|Prefix|Kinds|Areas|Sources):/.test(l.text));
+  const lines2 = scan(markdown);
+  const end = lines2.findIndex((l) => !l.fenced && l.text.startsWith("## "));
+  return (end === -1 ? lines2 : lines2.slice(0, end)).filter((l) => !l.fenced && !/^(?:Reviewed|Prefix|Kinds|Areas|Sources):/.test(l.text));
 }
 function withState(markdown, state) {
   const [, block] = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---/.exec(markdown);
-  const lines = block.split("\n");
+  const lines2 = block.split("\n");
   const out = [];
   let dropping = false;
-  for (const line of lines) {
+  for (const line of lines2) {
     if (/^\S/.test(line)) dropping = /^blockedOn:/.test(line);
     if (!dropping) out.push(line.replace(/^state:.*?(\r?)$/, `state: ${state}$1`));
   }
@@ -9635,15 +10271,15 @@ function moveRoadmap(markdown, { roadmap, kinds, area, waits, guid }) {
   }
   const text = `${trimBlank(out)}
 `.replace(/^Kinds:.*$/m, `Kinds: ${kinds.join(", ")}`);
-  return { text, left: [...left].map(([title, lines]) => ({ from: `ROADMAP.md, "${title}"`, text: trimBlank(lines) })).filter((l) => l.text !== "") };
+  return { text, left: [...left].map(([title, lines2]) => ({ from: `ROADMAP.md, "${title}"`, text: trimBlank(lines2) })).filter((l) => l.text !== "") };
 }
 function moveTodos(markdown, { kind, entries, sources }) {
   const out = [];
   let todo = null;
   let named = false;
-  const lines = scan(markdown);
-  const placeholder = entries.length > 0 && lines.some((l) => !l.fenced && l.text.startsWith("> **Not generated yet.**"));
-  for (const { text, fenced } of lines) {
+  const lines2 = scan(markdown);
+  const placeholder = entries.length > 0 && lines2.some((l) => !l.fenced && l.text.startsWith("> **Not generated yet.**"));
+  for (const { text, fenced } of lines2) {
     if (!fenced && !todo && /^Next ID: \d+\s*$/.test(text)) continue;
     if (!fenced && placeholder && /^> \*\*(?:Not generated yet\.|To fill:)\*\*/.test(text)) continue;
     const h2 = !fenced && /^## (\S+) /.exec(text);
@@ -9697,9 +10333,9 @@ function readIssues(markdown) {
   const own = trimBlank(intro).split(/\n\s*\n/).filter((p) => !/^Known problems and limits in what exists today\./.test(p.trim())).join("\n\n").trim();
   return {
     intro: own || void 0,
-    issues: issues.map(({ title, lines, values }) => {
+    issues: issues.map(({ title, lines: lines2, values }) => {
       const fix = value(values.Fix ?? "");
-      return { title, area: values.Area, added: values.Found, workaround: value(values.Workaround ?? ""), body: [trimBlank(lines), fix && `What would fix it: ${fix}`].filter(Boolean).join("\n\n") };
+      return { title, area: values.Area, added: values.Found, workaround: value(values.Workaround ?? ""), body: [trimBlank(lines2), fix && `What would fix it: ${fix}`].filter(Boolean).join("\n\n") };
     })
   };
 }
@@ -9717,11 +10353,11 @@ const NO_TITLE = "(title not recorded)";
 const GIVEN_UP = /\b(?:drop|cancel|abandon|withdr[ae]w|reject|scrap|give[ns]? up|gave up|never (?:built|started|done|made)|not (?:needed|wanted|built|done)|no longer (?:needed|wanted))/i;
 const NOT_GIVEN_UP = /(?:\b(?:not|never|nor)|n['’]t)\s+(?:\w+\s+)?(?:drop|cancel|abandon|withdr[ae]w|reject|scrap|give[ns]? up)|(?<!\b(?:not|never) )\b(?:shipped|completed|delivered|released|finished)\b/i;
 function retiredText(markdown) {
-  const lines = introOf(markdown).map((l) => l.text);
-  const start = lines.findIndex((l) => /^Retired numbers\b/.test(l));
+  const lines2 = introOf(markdown).map((l) => l.text);
+  const start = lines2.findIndex((l) => /^Retired numbers\b/.test(l));
   if (start === -1) return void 0;
-  const end = lines.findIndex((l, i) => i > start && l.trim() === "");
-  return lines.slice(start, end === -1 ? void 0 : end).join(" ").replace(/^Retired numbers[^:]*:?\s*/, "");
+  const end = lines2.findIndex((l, i) => i > start && l.trim() === "");
+  return lines2.slice(start, end === -1 ? void 0 : end).join(" ").replace(/^Retired numbers[^:]*:?\s*/, "");
 }
 function retiredRows({ markdown, prefix, known = /* @__PURE__ */ new Set(), history, today: today2, settle = () => void 0 }) {
   const text = retiredText(markdown) ?? "";
@@ -9802,104 +10438,6 @@ function mentionsOf(name, { markdown, read, exists, except }) {
       if (text.includes(name)) found.push(`${file}:${i + 1}: names ${name}, which is gone: ${text.trim().slice(0, 120)}`);
     });
   return found;
-}
-const SPEC_LINE = /^\*\*Spec:\*\*\s.*?((?:[\w@.-]+\/)*[\w@.-]+\.md)/m;
-const inSpecDirs = (files, specDirs) => files.filter((f) => f.endsWith(".md") && specDirs.some((dir) => path.posix.dirname(f) === dir.replace(/\/$/, "")));
-const noState = (file) => `item: ${file} has no front matter with a state`;
-const keptSpecDirs = ({ settings, specDirs, holdsSpecs }) => specDirs.filter((dir) => settings !== void 0 || holdsSpecs(dir));
-function documentProblems({ lists, paths, repo }) {
-  const { specDirs, read, exists, held } = repo;
-  const kept = keptSpecDirs(repo);
-  const files = kept.length > 0 ? held(...kept).filter((f) => f.endsWith(".md")) : [];
-  const { specStatus: specRows, problems: malformed } = readSpecs({ specDirs, specDocs: files.map((file) => ({ path: file, markdown: read(file) })) });
-  const readable = inSpecDirs(files, kept).filter((file) => !malformed.some((p) => p.startsWith(`${file} `) || p.startsWith(`${file}:`)));
-  const { prefix } = lists;
-  const items = lists.roadmap && lists.todos && lists.log ? lists.items : null;
-  return [
-    ...malformed.map((p) => `malformed: ${p}`),
-    ...itemProblems({ items: lists.items, fileOf: (kind) => kind === "todo" ? paths.todo : paths.roadmap, specRows, specDirs, exists }),
-    // Without a list there is no id to carry; without a prefix none can be read, which the lists' problems say. A state each has.
-    ...prefix ? specProblems({ files: readable, specRows, items, logFile: paths.completed, prefix, read }) : readable.filter((file) => !specRows.some((row) => row.path === file)).map(noState)
-  ];
-}
-function itemProblems({ items, fileOf, specRows, specDirs, exists }) {
-  const problems = [];
-  for (const { kind: of, item } of items?.items ?? [])
-    for (const [label, kind, file] of [["Spec", "spec", item.spec], ["Plan", "plan", item.plan]]) {
-      if (!file || !exists(file)) continue;
-      const row = specRows.find((s) => s.path === file && (s.kind === kind || kind === "plan" && file === item.spec));
-      const at = `${fileOf(of)} ${item.id}`;
-      if (!row) problems.push(`stale: ${at} ${label} ${file} has no front matter with a state as a ${kind} (in ${specDirs.join(" or ")})`);
-      else if (!ACTIVE_SPEC_STATES.includes(row.state))
-        problems.push(`stale: ${at} is open but ${file} has state ${row.state} — close the item with a row in the log, or fix the document's front matter`);
-      if (row?.item && itemKey(row.item) !== itemKey(item.id) && !sameMilestone(row.item, item.id, items))
-        problems.push(`item: ${at} names ${file} as its ${label}, whose Item line says ${row.item}: a document belongs to one item, or to phases of one milestone`);
-    }
-  return problems;
-}
-function specProblems({ files, specRows, items, logFile, prefix, read }) {
-  const problems = [];
-  const ids = idPatterns(prefix);
-  const active = ({ state }) => ACTIVE_SPEC_STATES.includes(state);
-  const live = /* @__PURE__ */ new Map();
-  const named = new Set((items?.items ?? []).flatMap(({ item }) => [item.spec, item.plan]));
-  for (const file of files) {
-    let body;
-    try {
-      body = parseFrontMatter(read(file), file).body;
-    } catch {
-      continue;
-    }
-    const row = specRows.find((s) => s.path === file);
-    if (!row) {
-      problems.push(noState(file));
-      continue;
-    }
-    const found = documentIds(body);
-    if (found.length !== 1) {
-      problems.push(`item: ${file} needs exactly one "**Item:** <id>" line before its first section (found ${found.length})`);
-      continue;
-    }
-    const [id] = found;
-    if (!ids.any.test(id)) {
-      const forms = idForms(prefix);
-      problems.push(`item: ${file} id "${id}" is not ${forms.todo}, ${forms.phase} or an older id of ${prefix}`);
-      continue;
-    }
-    if (active(row)) {
-      const same = `${row.kind} ${itemKey(id)}`;
-      if (live.has(same)) problems.push(`item: ${file} and ${live.get(same)} are both an open ${row.kind} of ${id}: an item has one, so mark the other superseded`);
-      else live.set(same, file);
-    }
-    if (!items) continue;
-    const at = items.find(id);
-    if (ids.milestone.test(id)) {
-      if (!at && !items.numbered.has(id)) problems.push(`item: ${file} names ${id}, which is no milestone here`);
-      if (!CLOSED_SPEC_STATES.includes(row.state)) problems.push(`item: ${file} is ${row.state} but names the milestone ${id} — an open spec or plan needs a phase or a TODO`);
-    } else if (!at) problems.push(`item: ${file} names ${id}, which is on no list and not in ${logFile}`);
-    else if (at.open && active(row) && at.item.spec !== file && at.item.plan !== file)
-      problems.push(`item: ${file} is ${row.state} under ${id} but ${id} names neither it as Spec nor as Plan`);
-    else if (!at.open && active(row) && !named.has(file)) problems.push(`item: ${file} is ${row.state} but ${id} is ${at.row.outcome} in ${logFile} — close the document too`);
-  }
-  for (const row of specRows) {
-    if (!row.specPath) continue;
-    const line = SPEC_LINE.exec(parseFrontMatter(read(row.path), row.path).body);
-    if (line && line[1] !== row.specPath) problems.push(`stale: ${row.path} front matter spec is ${row.specPath} but its **Spec:** line names ${line[1]}`);
-  }
-  for (const row of specRows) {
-    if (!row.specPath || !row.item) continue;
-    const spec = specRows.find((s) => s.kind === "spec" && s.path === row.specPath);
-    if (spec?.item && itemKey(spec.item) !== itemKey(row.item) && !sameMilestone(spec.item, row.item, items))
-      problems.push(`item: ${row.path} carries ${row.item} but its spec ${spec.path} carries ${spec.item} (another milestone)`);
-  }
-  return problems;
-}
-function sameMilestone(a, b, items) {
-  [a, b] = [a, b].map((id) => items?.find(id)?.id ?? id);
-  const [one, other] = [a, b].map(parseId);
-  if (one?.kind !== "phase" || other?.kind !== "phase") return false;
-  if (one.milestone === other.milestone) return true;
-  return items ? [...items.numbered.values()].some((ids) => ids.includes(a) && ids.includes(b)) : false;
 }
 function guidsTaken(repo) {
   const all = repo.files().filter((f) => f.endsWith(".md")).map(repo.read).join("\n");
@@ -10055,157 +10593,31 @@ ${broken.join("\n")}`);
     ...[...lists.problems, ...documents, ...lists.notes, ...notes].map((line) => `left to do: ${line}`)
   ].join("\n");
 }
-function rootOf(from) {
-  for (let dir = path.resolve(from); ; dir = path.dirname(dir)) {
-    if (existsSync(path.join(dir, ".git"))) return dir;
-    if (path.dirname(dir) === dir) throw new Error(`${from} is not in a git repository`);
-  }
-}
-const git = (root, args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
-function tryGit(root, args) {
-  try {
-    return git(root, args);
-  } catch {
-    return void 0;
-  }
-}
-function walk(root, dir = "") {
-  return readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
-    if (e.name === "node_modules" || e.name === ".git") return [];
-    const at = dir ? `${dir}/${e.name}` : e.name;
-    return e.isDirectory() ? walk(root, at) : [at];
-  });
-}
-async function load(file) {
-  const settings = (await import(pathToFileURL(file).href)).default;
-  if (!settings || typeof settings.areas !== "object") throw new Error("it has no default export with areas");
-  return settings;
-}
-const RELATIVE_IMPORT = /\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
-async function settingsAt(root, pointer) {
-  const config = path.posix.normalize(pointer);
-  const texts = /* @__PURE__ */ new Map();
-  const wanted = [config];
-  let leftOut = false;
-  for (const file of wanted) {
-    if (file.startsWith("../")) continue;
-    const onDisk = existsSync(path.join(root, file));
-    const text = onDisk ? readFileSync(path.join(root, file), "utf8") : tryGit(root, ["show", `HEAD:./${file}`]);
-    if (text === void 0) continue;
-    if (!onDisk) leftOut = true;
-    texts.set(file, text);
-    for (const [, from] of text.matchAll(RELATIVE_IMPORT)) {
-      const target = path.posix.join(path.posix.dirname(file), from);
-      if (!wanted.includes(target)) wanted.push(target);
-    }
-  }
-  if (!texts.has(config)) throw new Error(`${pointer} (package.json wayfinder.config) is neither in this checkout nor in its last commit`);
-  if (!leftOut) {
-    try {
-      return await load(path.join(root, config));
-    } catch (error) {
-      throw new Error(`${pointer} (package.json wayfinder.config) did not load: ${error.message}`);
-    }
-  }
-  const folder = mkdtempSync(path.join(tmpdir(), "wayfinder-config-"));
-  try {
-    for (const [file, text] of texts) {
-      mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
-      writeFileSync(path.join(folder, file), text);
-      for (let dir = path.posix.dirname(file); ; dir = path.posix.dirname(dir)) {
-        const [from, to] = [path.join(root, dir, "node_modules"), path.join(folder, dir, "node_modules")];
-        if (existsSync(from) && !existsSync(to)) symlinkSync(from, to, "junction");
-        if (dir === ".") break;
-      }
-    }
-    return await load(path.join(folder, config));
-  } catch (error) {
-    throw new Error(
-      `${pointer} (package.json wayfinder.config), or a file it imports, is left out of this checkout, and its committed copy did not load without the workspace's install (${error.message.split("\n")[0]}): run this in the main checkout, or have the config import only types and files of the repository`
-    );
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
-async function openRepository({ cwd = process.cwd(), env = process.env } = {}) {
-  let root = rootOf(cwd);
-  const hostedAt = env.WAYFINDER_WORKSPACE && path.join(root, ".workspaces", env.WAYFINDER_WORKSPACE);
-  if (hostedAt && existsSync(hostedAt)) root = hostedAt;
-  const onDisk = (file) => existsSync(path.join(root, file));
-  let left;
-  const leftOut = () => left ??= leftOutOf(root);
-  const exists = (file) => onDisk(file) || leftOut().some((f) => f === file || f.startsWith(`${file.replace(/\/$/, "")}/`));
-  const read = (file) => onDisk(file) ? readFileSync(path.join(root, file), "utf8") : git(root, ["show", `:./${file}`]);
-  const files = (...dirs) => {
-    const listed = tryGit(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...dirs]);
-    const all = listed === void 0 ? walk(root).filter((f) => dirs.length === 0 || dirs.some((d) => f.startsWith(`${d}/`))) : listed.split("\0");
-    return [...new Set(all)].filter((f) => f !== "" && onDisk(f)).sort();
-  };
-  const held = (...dirs) => [.../* @__PURE__ */ new Set([...files(...dirs), ...leftOut().filter((f) => dirs.some((d) => f.startsWith(`${d.replace(/\/$/, "")}/`)))])].sort();
-  const pointer = exists("package.json") ? JSON.parse(read("package.json")).wayfinder?.config : void 0;
-  const settings = typeof pointer === "string" ? await settingsAt(root, pointer) : void 0;
-  const placed2 = (file) => settings === void 0 && !exists(file) && exists(path.posix.basename(file)) ? path.posix.basename(file) : file;
-  const documents = documentPaths(settings).map((doc) => ({ ...doc, path: placed2(doc.path) }));
-  const pathOf = (key) => documents.find((doc) => doc.key === key).path;
-  const holdsSpecs = (dir) => held(dir).some((f) => f.endsWith(".md") && path.posix.dirname(f) === dir && hasState(read(f)));
-  const specDirs = (settings?.areas?.audit?.specDirs ?? AUDIT_DEFAULTS.specDirs).map((dir) => {
-    const own = placed2(dir);
-    return own === dir || holdsSpecs(own) ? own : dir;
-  });
-  return {
-    root,
-    settings,
-    hosted: exists(".wayfinder-hosted.json"),
-    paths: { roadmap: pathOf("roadmap"), todo: pathOf("todo"), completed: pathOf("completed"), architecture: pathOf("architecture") },
-    documents,
-    specDirs,
-    holdsSpecs,
-    read,
-    exists,
-    files,
-    held,
-    leftOut,
-    git: (args) => tryGit(root, args)
-  };
-}
-function hasState(markdown) {
-  try {
-    return parseFrontMatter(markdown).data.state !== void 0;
-  } catch {
-    return /^---\r?\n(?:(?!---)[^\n]*\r?\n)*?state:/.test(markdown);
-  }
-}
-function leftOutOf(root) {
-  const listed = tryGit(root, ["ls-files", "-z", "-t"]) ?? "";
-  return listed.split("\0").filter((row) => row.startsWith("S ")).map((row) => row.slice(2)).filter((file) => !existsSync(path.join(root, file)));
-}
-function featureIds({ settings, held }) {
-  const directory = settings?.areas?.features?.directory;
-  if (typeof directory !== "string") return void 0;
-  return held(directory).filter((f) => f.endsWith(".md") && path.posix.dirname(f) === directory.replace(/\/$/, "")).map((f) => path.posix.basename(f, ".md"));
-}
 function checkProcess(repo) {
   const { root, settings, documents, specDirs, read, exists, held } = repo;
   const required = settings !== void 0;
   const set2 = checkDocuments({ root, settings, today, paths: documents, required, dated: Object.keys(repo.paths), leftOut: repo.leftOut(), exists, read });
-  const paths = Object.fromEntries(Object.entries(repo.paths).filter(([, file]) => exists(file) && (required || inFormat(read(file)))));
-  const lists = checkLists({ paths, repo, features: featureIds(repo) });
-  const problems = [...set2.problems, ...lists.problems];
-  const notes = [...set2.notes, ...lists.notes];
+  const planning = checkPlanning(repo);
+  const problems = [...set2.problems, ...planning.problems];
+  const notes = [...set2.notes, ...planning.notes];
+  if (repo.unwritten) notes.unshift(`note: ${repo.unwritten} (package.json wayfinder.config) is not written yet: read as a repository without the workspace, until wayfinder-onboard writes it`);
+  if (repo.unread) notes.unshift(`note: ${repo.unread} is checked out neither here nor in the main checkout, so its config was not read: the documents are taken to be in docs/`);
   const kept = keptSpecDirs(repo);
   for (const dir of specDirs.filter((d) => !kept.includes(d) && inSpecDirs(held(d), [d]).length > 0))
     notes.push(`note: not checked: ${dir} holds no document with a state in its front matter (spec-and-plan writes them)`);
-  problems.push(...documentProblems({ lists, paths, repo }));
   const direct = kept.length > 0 ? inSpecDirs(held(...kept), kept) : [];
-  return { problems, notes, placeholders: set2.placeholders, summary: `${lists.summary}; ${direct.length} specs and plans; ${set2.summary}` };
+  return { problems, notes, placeholders: set2.placeholders, summary: `${planning.lists.summary}; ${direct.length} specs and plans; ${set2.summary}` };
 }
-async function run(print) {
+async function run(print, options) {
   try {
-    console.log(await print(await openRepository(), process.argv.slice(2)));
+    console.log(await print(await openRepository(options), process.argv.slice(2)));
   } catch (error) {
-    console.error(error.message.startsWith("wayfinder: ") ? error.message : `wayfinder: ${error.message}`);
-    process.exitCode = 1;
+    stopped(error);
   }
+}
+function stopped(error) {
+  console.error(error.message.startsWith("wayfinder: ") ? error.message : `wayfinder: ${error.message}`);
+  process.exitCode = 1;
 }
 const listSkills = () => run(({ root, settings, leftOut }) => describeInventory(skillInventory({ root, settings, leftOut: leftOut() })));
 const findSigns = () => run(({ root, settings }) => voiceSignLines(findVoiceSigns(settings, root)).join("\n"));
@@ -10215,7 +10627,21 @@ function describePaths({ documents, specDirs, exists }) {
   const rows2 = [...documents.map((doc) => [doc.key, doc.path]), ["specs", specs], ...plans.map((dir) => ["plans", dir])];
   return rows2.map(([name, at]) => `${name}: ${at}${exists(at) ? "" : " (not there yet)"}`).join("\n");
 }
-const COMMANDS = { "--paths": describePaths, "--new-id": printNewId, "--renumber": runRenumber, "--move": runMove };
+async function hook(event) {
+  try {
+    const { refused, lines: lines2 } = await runHook(event);
+    for (const line of lines2) console.error(line);
+    if (refused) process.exitCode = REFUSED;
+  } catch (error) {
+    stopped(error);
+  }
+}
+function pointer({ root }) {
+  const { code, lines: lines2 } = movePointer({ root });
+  if (code !== 0) throw new Error(lines2.join("\n"));
+  return lines2.join("\n");
+}
+const COMMANDS = { "--pointer": pointer, "--paths": describePaths, "--new-id": printNewId, "--renumber": runRenumber, "--move": runMove };
 const check = () => run((repo, argv) => {
   const command = Object.keys(COMMANDS).find((name) => argv.includes(name));
   if (command) return COMMANDS[command](repo, argv);
@@ -10226,8 +10652,9 @@ const check = () => run((repo, argv) => {
   if (problems.length > 0) throw new Error(`the process documents have ${problems.length} problem(s)
 ${problems.join("\n")}`);
   return [`process OK — ${summary}`, ...waiting].join("\n");
-});
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await check();
+}, { workspace: !process.argv.includes("--pointer") });
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
+  await (process.argv[2] === "--hook" ? hook(process.argv[3]) : check());
 export {
   addIdPrefix,
   checkProcess,

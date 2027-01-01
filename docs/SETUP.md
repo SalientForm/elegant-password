@@ -1,6 +1,6 @@
 # Setup
 
-Reviewed: 2026-12-29
+Reviewed: 2026-12-31
 
 How to get Elegant Passwords running from a fresh clone, and how a version is released.
 
@@ -8,8 +8,8 @@ How to get Elegant Passwords running from a fresh clone, and how a version is re
 
 - **Node 24** or later (`engines` in `package.json`).
 - **pnpm 11.5.0**, the version `packageManager` names; `corepack enable pnpm` provides it.
-- **Linux, macOS or WSL** for `tep` (its clipboard tools and `~/.local/bin` link) and for `pnpm workspace:sync`, which
-  writes symlinks.
+- **Linux, macOS or WSL** for `tep` (its clipboard tools and `~/.local/bin` link) and for `pnpm -C workspace sync`,
+  which writes symlinks.
 - **Chromium for Playwright**, once, for the browser smoke tests: `pnpm exec playwright install chromium-headless-shell`.
 - No database, server or Docker: the app runs in the browser.
 
@@ -20,9 +20,20 @@ git clone https://github.com/SalientForm/elegant-password.git && cd elegant-pass
 pnpm install
 ```
 
-The engineering workspace is an install of its own: run `pnpm workspace:install` once after cloning. Its Workspace
-Wayfinder tarball is committed under `workspace/vendor/`, so neither install needs a token. For the command line
-alone, `pnpm link:cli` installs, builds and links it in one step ([`src/cli/`](../src/cli/README.md), "Install").
+For the command line alone, `pnpm link:cli` installs, builds and links it in one step ([`src/cli/`](../src/cli/README.md),
+"Install").
+
+The engineering workspace is a repository of its own, `SalientForm/elegant-password-ww`, checked out at `workspace/` as a
+git submodule. It is private: without access to it the folder stays empty, and the app, `tep`, the library and every
+check of theirs work all the same. With access, once after cloning:
+
+```bash
+git submodule update --init workspace
+git -C workspace switch --no-overwrite-ignore main
+pnpm -C workspace install
+```
+
+Its Workspace Wayfinder tarball is committed under `workspace/vendor/`, so the install needs no registry token.
 
 ## Configure
 
@@ -42,7 +53,7 @@ alone, `pnpm link:cli` installs, builds and links it in one step ([`src/cli/`](.
 ```bash
 pnpm dev                                    # http://127.0.0.1:4270
 pnpm build:cli && pnpm tep g                # the command line
-pnpm workspace:dev                          # the engineering workspace: http://127.0.0.1:4274
+pnpm -C workspace dev                       # the engineering workspace: http://127.0.0.1:4274
 ```
 
 To try a worktree's changes, serve that checkout on the same port through the workspace hub, then put `main` back:
@@ -58,7 +69,7 @@ pnpm -C ~/projects/salientform/zirlyn hub start elegant-passwords web --checkout
 pnpm typecheck          # tsc -b
 pnpm test               # the unit tests (Vitest)
 pnpm test:e2e           # the browser smoke tests, against the build on 14272 and the dev server on 14273
-pnpm workspace:check    # the workspace's checks, its typecheck and its own tests
+pnpm -C workspace check # the workspace's checks, its typecheck and its own tests; CI does not run them
 pnpm measure:wizard     # times every tep config question against its 750 ms target
 ```
 
@@ -68,7 +79,7 @@ pnpm measure:wizard     # times every tep config question against its 750 ms tar
 pnpm build              # the web app, into dist/
 pnpm build:cli          # the command line, dist-cli/tep.mjs (one file, needs only Node 24)
 pnpm build:package      # the library, into packages/core/dist/ (pnpm pack:package also packs its tarball)
-pnpm workspace:build    # the workspace, into workspace/dist/
+pnpm -C workspace build # the workspace, into workspace/dist/
 ```
 
 ## Release
@@ -81,8 +92,8 @@ the checks pass ("Deploy", below). `tep` is not published: a checkout installs i
 ### Deploy
 
 - **On every push to `main`**, merges included, `.github/workflows/pages.yml` runs:
-  1. the checks in `check.yml` (types, unit tests, the workspace's registries, both builds and the browser smoke
-     tests; the same workflow `ci.yml` runs on every branch push and pull request);
+  1. the checks in `check.yml` (types, unit tests, both builds and the browser smoke tests; the same workflow
+     `ci.yml` runs on every branch push and pull request);
   2. a build under `/elegant-password/` (`BASE_PATH`), published to GitHub Pages at
      https://salientform.github.io/elegant-password/.
 - **Framing.** GitHub Pages sends no headers the app can set, so its Content-Security-Policy is a meta tag, which
@@ -100,12 +111,23 @@ the checks pass ("Deploy", below). `tep` is not published: a checkout installs i
 - **Another dev host.** For a dev server reached through another host, name it in `.env.development`
   (`VITE_OWN_HOSTS`).
 
+### The workspace's own commits
+
+What is in `workspace/` is committed there, on its `main`, and not here; this repository holds only which commit of it goes
+with its own. After a change in the folder:
+
+1. commit and push this repository's own files first, on a branch;
+2. commit in the folder (`git -C workspace add <files>`, `git -C workspace commit`), then
+   `pnpm --dir workspace exec wayfinder push --refreshed`, which runs every check and pushes it;
+3. `pnpm --dir workspace exec wayfinder pointer`, which moves the pointer, and commit that here.
+
 ### Upgrading Workspace Wayfinder
 
-To upgrade Workspace Wayfinder: download the new release's tarball into `workspace/vendor/`, `git rm` the old one, then
+`pnpm -C workspace exec wayfinder latest` says whether a newer release is out. To upgrade: download its tarball into
+`workspace/vendor/`, `git -C workspace rm` the old one, then
 `pnpm dlx --package="$PWD/workspace/vendor/salientform-workspace-wayfinder-<new>.tgz" wayfinder sync` (the folder's
-install files, the workspace app and the kit's skills as the new version ships them), `pnpm workspace:install` and
-`pnpm workspace:check`, review the diff and commit them together (the kit's README, "Upgrading", which also says what each
-release needs beyond this). Do it in the main checkout, or in a worktree made with `WAYFINDER_KEEP_WORKSPACE=1`: other new
-worktrees leave the workspace out. The workspace app's
-files are rendered by `workspace:sync`: change the config, not them.
+install files, the workspace app and the kit's skills as the new version ships them), `pnpm -C workspace install` and
+`pnpm -C workspace check`. Review the diff and commit it as above: the skills here, the rest in the folder (the kit's README,
+"Upgrading", which also says what each release needs beyond this). Do it in the main checkout, or in a worktree made with
+`WAYFINDER_KEEP_WORKSPACE=1` and its submodule checked out as in "Install": other new worktrees leave the workspace out.
+The workspace app's files are rendered by `pnpm -C workspace sync`: change the config, not them.

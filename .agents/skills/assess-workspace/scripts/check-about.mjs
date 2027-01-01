@@ -6,7 +6,7 @@
  *
  * Fails when:
  *  - a configured area (other than About) has no prose file
- *  - a prose file is neither an area nor overview, shell or skills, or one of those three is missing
+ *  - a prose file is neither an area nor one of About's own pages (overview, requirements, shell, skills), or one of those is missing
  *  - a prose file has no front-matter `title:` or `summary:`
  *  - a script the check script (areas.about.checkScript) runs belongs to a skill that is not in ABOUT_SKILLS
  *  - an ABOUT_SKILLS skill has no SKILL.md under areas.about.skillsDir, or one of its scripts does not exist

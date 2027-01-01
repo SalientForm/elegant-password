@@ -1,6 +1,6 @@
 # About Elegant Passwords
 
-Reviewed: 2026-12-29
+Reviewed: 2026-12-31
 
 Elegant Passwords generates passwords that are hard to guess, easy to remember and fast to type: given a site's rules,
 it suggests passwords that read as a sentence, each with an explanation of its strength, difficulty and memorability.

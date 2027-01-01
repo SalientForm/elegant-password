@@ -1,6 +1,6 @@
 # Features
 
-Reviewed: 2026-12-29
+Reviewed: 2026-12-31
 
 What Elegant Passwords does for the people who use it. Each feature has a file of its own in [docs/features/](features/),
 which the workspace's Features area shows with its tests and its code; this is the list of them. How each works is in the

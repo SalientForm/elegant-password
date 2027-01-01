@@ -2,6 +2,7 @@
 title: Config
 order: 30
 summary: tep config writes a config file through a few questions; the file can also be written by hand.
+command: tep config
 ---
 
 ```sh
@@ -60,7 +61,7 @@ A version 1 file, which names the typing mode `mode`, still reads; `tep config` 
 
 ## Errors in a file
 
-A file that cannot be read, does not exist (when named by `-c`), is a directory, is far too large, or is not a valid
+A file that cannot be read, does not exist (when named by `tep g -c`), is a directory, is far too large, or is not a valid
 config is exit 4. An invalid file lists every problem with its line number and the line quoted (a very long line cut
 short), and every message about a setting names the file and line it came from (`tep.yml line 7 (rules.max-length)`).
 

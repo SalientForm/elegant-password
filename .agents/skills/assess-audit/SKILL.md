@@ -9,6 +9,8 @@ Read `REPOSITORY.md` beside this file first, if it exists: it holds this reposit
 
 **GitHub first.** Before this skill writes or changes any file, run `wayfinder github` from the workspace folder's install: `pnpm --dir <folder> exec wayfinder github` at the repository's root, where `<folder>` is the workspace folder, which holds the config `wayfinder.config` names (in the kit's own repository `node bin/wayfinder.mjs github`; in a workspace the kit hosts, `node ../../bin/wayfinder.mjs github` from its folder). It checks that the GitHub CLI (gh) is installed, that `WAYFINDER_GH_USER` (in the environment, else the repository's `.env`) names the GitHub account this repository uses, that gh has a login for it, and that the account can read the repository. Which account a repository uses is never assumed. When the check fails, stop and show the user what it printed: ask them to fix it, or to say to skip it. Go on without it only when the user says to skip, and for this run only; a skip is never assumed, and never carried to another run. Read GitHub only through gh as that account (`GH_TOKEN="$(gh auth token --user <login>)" gh …`, the login the check printed; `ghRun` in the kit's `check/github.mjs` for a script), never with gh's default login, a token already in the environment, or another client.
 
+**Where it runs.** Where the workspace folder is checked out: the main checkout, and not a worktree, whose folder is empty. The folder is a repository of its own (an install from before 0.9.0 has it as a plain folder): commit what this run writes in it there, on its `main` branch, and push it with `pnpm -C <workspace folder> exec wayfinder push`. That checks the changed files first and forces nothing; where it names files that both sides changed, the user says which stands. What this run writes in the repository's own files goes on a branch of the repository, and `pnpm -C <workspace folder> exec wayfinder pointer`, run on that branch, takes the folder's new commit along. In both, commit it apart from other work, with `Wayfinder-Skill: assess-audit` as a line of its own at the end of the message: About's Installed page lists what each skill changed in the repository from those lines.
+
 ## Overview
 
 Keep the Engineering Workspace's **Audit** area accurate. This skill owns the reviews folder and its index, and compares every document with the repository. The documents the area reads belong to the process skills, which work without the workspace: this skill uses them for each change it makes there.
@@ -17,7 +19,11 @@ Keep the Engineering Workspace's **Audit** area accurate. This skill owns the re
 | --- | --- | --- | --- | --- |
 | `/audit/ledger/*`, `/audit/document/*` | the reviews folder (`reviews`, default `docs/reviews`) and each spec's and plan's front matter (`specDirs`) | `<reviews>/index.md`'s `kinds` (the All markdowns sections), one review file per reviewed document, and the state of every spec and plan in its own front matter | the index's `reviewedAt` | this skill; a spec's or plan's front matter, `spec-and-plan` |
 | `/audit/documentation/:doc` | `<reviews>/index.md`'s `documents` | the Documentation list | the index's `reviewedAt` | this skill |
+| `/audit/implementation/needs-a-human` | the roadmap, the TODO list, each spec's and plan's front matter, and the marks `**Open question:**` in any document | the specs and plans to approve, the items that wait for something no other item brings about, the open questions | none of its own | `spec-and-plan`, `roadmap`, `todo` |
+| `/audit/implementation/understanding` | the exported page `generated/changed-since-review.md` in the workspace folder, and the feature files | the documents whose code changed since they were reviewed, and the features whose page says nothing | the day of the record | `wayfinder export --history`; a feature file, `assess-features` |
+| `/audit/implementation/trail/<id>` | the exported page `generated/trail.md` in the workspace folder, the lists, the ledger and the feature files | for one item: its spec and plan, the features about it, and the pull requests, branches and commits that carried it | the day of the record | `wayfinder export --trail`; a feature's `roadmap`, `assess-features` |
 | `/audit/implementation/features` | the feature audit (`featureAudit`), JSON | dead code and other findings | its `reviewedAt` | `assess-feature-audit` |
+| `/audit/implementation/ui-gaps` | the register of UI gaps (`uiGaps`, default `docs/UI-GAPS.md`), when there is one | product UI built by hand that a shared component should replace | its `Reviewed:` line | `assess-ui-gaps` |
 | `/audit/implementation/architecture` | the architecture document (`architecture`) | "Stack summary" tables and the "Planned migrations" list | its `Reviewed:` line | `document-repo` |
 | `/audit/implementation/roadmap` | the roadmap (`roadmap`) | milestones, phases, Sequence, Completed | its `Reviewed:` line | `roadmap` |
 | `/audit/implementation/todo` | the TODO list (`todo`) | numbered unplanned items | its `Reviewed:` line | `todo` |
@@ -40,6 +46,8 @@ This skill uses the names `ROADMAP.md`, `TODO.md`, `COMPLETED.md` and `ARCHITECT
 What their ids and fields may be, the roadmap and the TODO list say in their own headers (`Prefix:`, `Kinds:`, `Areas:`, `Sources:`); the `roadmap` and `todo` skills have the formats. The log, `COMPLETED.md`, has every item that is closed. Every id carries the prefix: `<P>-M-<guid>` a milestone, `<P>-M-<n>-<guid>-<guid>` a phase, `<P>-X-<guid>` a TODO entry; an item from before 0.8.0 keeps its counted id (`<P>-M4`, `<P>-M4.2`, `<P>-X7`, `<P>-12`). No state is written on an item: it follows from its spec, its plan and what blocks it.
 
 The markdown files are parsed by the kit's `check/audit-markdown.mjs`; the reviews folder and the specs' and plans' front matter are read by the kit's `check/audit-registries.mjs` (`readAuditMarkdown`), which the workspace app, its search index and the check scripts all share. **A malformed file, front matter or review, or a kind or area the header does not list, breaks the workspace build** (the readers name the file, e.g. `docs/specs/x.md state "shiped" is not one of …`), so keep to the formats below and run the drift check after every edit. Format reference: the kit's `docs/formats.md`, "The spec ledger and reviews" (installed: `node_modules/@salientform/workspace-wayfinder/docs/formats.md`).
+
+**A question a document leaves open** for a person gets the mark `**Open question:**` in front of it (`docs/formats.md`, "Open questions"), so that Needs a human lists it. When a review finds one without the mark, or one that a person has answered since, have it corrected through the skill that owns the document (`roadmap`, `todo`, `spec-and-plan`); in any other document set the mark, or their answer, yourself. Never answer one in their place.
 
 **The ledger is the files.** A review finding goes in its review file (`<reviews>/<reviewed path without .md>.review.md`, one per reviewed document) and a spec's or plan's state in its own front matter; there is no separate report and no JSON. Recommendations stay recommendations — this skill does not move or delete the reviewed documents, and corrects one only through the skill that owns it.
 
@@ -112,8 +120,6 @@ After every run that writes a review or the architecture document, record it: `p
 wayfinder documents --wrote <file>…` (in the kit's own repository `node bin/wayfinder.mjs documents --wrote <file>…`),
 paths from the repository's root. Commit the ones people changed before a run starts.
 
-**Over an existing workspace** (`wayfinder-onboard`'s section of that name, after `wayfinder init --over`): the registry an older install left is kept, and this skill runs its Workflow over it instead of the first run, keeping each entry's judgement and adding, removing or correcting what the repository now says. Settings the first run derives that the config lacks come from `propose.mjs`, run without `--write`. Where this skill's check cannot read the registry at all (a shape older than the kit reads), the first run rebuilds it, and each old entry's judgement is carried across by hand; name in `REPOSITORY.md` each one that could not be placed.
-
 ## Workflow
 
 ### 1. Run the drift check first
@@ -131,6 +137,8 @@ git ls-files '*.md' | grep -v node_modules
 git log -1 --format=%ad --date=short -- <path>        # when the file last changed: read it, then date the review yourself
 git status --short --ignored <dir>                     # untracked / ignored stragglers (agent and tool scratch directories)
 ```
+
+Where the workspace folder is a submodule, git answers for each repository apart: run the first command in the folder too (`git -C <folder> …`), and the other two there for a path in it, given from the folder.
 
 Ignore the paths under `areas.audit.ignore` and generated test reports.
 
@@ -201,16 +209,23 @@ The Unimplemented page shows a plan's card in place of its spec's when the plan 
 
 ### 8. Update the documents (the index's `documents`)
 
-Add a document (`id`, `title`, `path`, `description`, optional `anchor`) to `<reviews>/index.md`'s `documents` for any new top-level doc or current spec that people need to read in-app; remove entries whose files were archived or deleted. The `id` is lowercase kebab, unique, and the `/audit/documentation/<id>` URL segment; the order is the nav order. The kit reads each `path` through the content manifest at load and throws for one no collection covers (the config's `content` — extend the markdown collection if the file lives outside the directories it covers). Keep `path` equal to the reviewed file's path (its review's `path`) so the badge cross-reference works. A relative link to a listed document from any rendered markdown lands on its Documentation page.
+The Documentation list is what somebody new to the repository reads, in the order to read it, usually five to ten documents:
+
+- **On it:** the README, the architecture and the roadmap, then the few guides on running, changing, deploying and releasing the product, and any one document that everybody here is expected to know.
+- **Not on it:** what has a place of its own in the workspace (specs and plans, the READMEs of parts, Platform Docs, commands, features), instructions for agents, handoffs, and anything archived.
+
+A document that is not on the list is not lost: its All markdowns row opens it, a link to it opens it, and search finds it, wherever a content collection covers it.
+
+Add a document (`id`, `title`, `path`, `description`, optional `anchor`) to `<reviews>/index.md`'s `documents` for any new one of the first kind; remove entries whose files were archived or deleted, or that belong to the second. The `id` is lowercase kebab, unique, and the `/audit/documentation/<id>` URL segment; the order is the nav order. The kit reads each `path` through the content manifest at load and throws for one no collection covers (the config's `content` — extend the markdown collection if the file lives outside the directories it covers). Keep `path` equal to the reviewed file's path (its review's `path`) so the badge cross-reference works. A relative link to a listed document from any rendered markdown lands on its Documentation page.
 
 ### 9. Finish
 
 - Bump the index's `reviewedAt` when any review or front matter changed.
 - Re-run the drift check.
-- Run the check script (`areas.about.checkScript`, default `workspace:check`) and whichever of lint, typecheck and tests the repository has (its root `package.json` scripts; a `REPOSITORY.md` beside this skill may add others) — a malformed registry or an uncovered document path throws when the workspace loads, so lint and typecheck alone are not enough.
+- Run the workspace's check (`pnpm -C <workspace folder> check`) and whichever of lint, typecheck and tests the repository has (its root `package.json` scripts; a `REPOSITORY.md` beside this skill may add others) — a malformed registry or an uncovered document path throws when the workspace loads, so lint and typecheck alone are not enough.
 - Then open the area on the workspace dev server and click through `/audit/ledger/doc-review` (menu label "All markdowns"), `/audit/ledger/implemented`, `/audit/ledger/unimplemented` (the area landing), `/audit/implementation/architecture`, `/audit/implementation/roadmap`, `/audit/implementation/todo`, and `/audit/documentation/:doc` for at least one doc. Confirm the verdict filter works, the todo area filter, that a stack row's roadmap Ref lands on its phase, and that the search palette finds a phase, a TODO and a stack row by title.
 
-**Date rule:** every "last modified" date — the owning date of a registry (the index's `reviewedAt`, the feature audit's `reviewedAt`, or the `Reviewed: YYYY-MM-DD` line of a markdown registry) and each review's `lastModified` — is the date the file was actually last modified: a valid ISO date, not after today. It is not tied to git: set it on the day you make the change, and leave it alone when the change is committed, rebased or merged on a later day. Only the owning skill writes a registry date; whoever edits a reviewed document sets its `lastModified`.
+**Date rule:** every "last modified" date — the owning date of a registry (the index's `reviewedAt`, the feature audit's `reviewedAt`, or the `Reviewed: YYYY-MM-DD` line of a markdown registry) and each review's `lastModified` — is the date the file was actually last modified: a valid ISO date, not after today. It is not tied to git: set it on the day you make the change, and leave it alone when the change is committed, rebased or merged on a later day. The architecture document's `Reviewed:` line is also set by whoever read it whole against the code and found it right. Only the owning skill writes a registry date; whoever edits a reviewed document sets its `lastModified`.
 
 ## Common Mistakes
 

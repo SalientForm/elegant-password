@@ -57,5 +57,9 @@
   },
   "bin": {
     "tep": "dist-cli/tep.mjs"
+  },
+  "wayfinder": {
+    "config": "workspace/src/workspace.config.mts",
+    "hooks": "workspace/src/workspace.hooks.mjs"
   }
 }

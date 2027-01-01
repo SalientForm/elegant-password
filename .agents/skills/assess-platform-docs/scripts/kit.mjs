@@ -39,10 +39,12 @@ export function kitRoot(from = path.dirname(fileURLToPath(import.meta.url))) {
         try {
           return path.dirname(createRequire(path.join(ws, 'package.json')).resolve(`${KIT_NAME}/package.json`));
         } catch {
-          // A worktree leaves the folder out but for its launcher (the worktree hook, WW-M2.1): no install helps there.
-          if (existsSync(path.join(ws, 'run.mjs')) && !existsSync(path.join(ws, 'package.json')))
-            throw new Error('this worktree leaves the workspace out: run this in the main checkout, or bring the workspace back (node <workspace folder>/run.mjs dev says how)');
-          throw new Error('the workspace is not installed: run pnpm workspace:install');
+          const folder = path.relative(dir, ws);
+          const named = /^[\w./-]+$/.test(folder) ? folder : `'${folder.replaceAll("'", "'\\''")}'`;
+          // The folder is a repository of its own, which git leaves empty in a worktree and a new clone (WW-M4.2).
+          if (!existsSync(path.join(ws, 'package.json')))
+            throw new Error(`the workspace is not in this checkout: run this in the main checkout. In a new clone, run git submodule update --init ${named}, git -C ${named} switch --no-overwrite-ignore main, then pnpm -C ${named} install`);
+          throw new Error(`the workspace is not installed: run pnpm -C ${named} install`);
         }
       }
     }

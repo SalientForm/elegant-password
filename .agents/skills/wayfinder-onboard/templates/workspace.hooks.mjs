@@ -1,19 +1,18 @@
 /**
  * The hooks of __PRODUCT__ for the Workspace Wayfinder checks, named by the root package.json `wayfinder.hooks`: what the
  * checks cannot read for themselves from the product's code, and any checks of its own. Every export is optional; each
- * hook receives { settings, repoRoot, readRepo, exists }. Delete the hooks you do not need.
+ * hook receives { settings, repoRoot, readRepo, exists, filesUnder }. Delete the hooks you do not need.
  */
 
 /**
  * The product's routes (absolute paths, `:param` for parameters) and its navigation's paths, read from its router: the
  * assess-features skill builds the route mirror (settings.productRoutes) from them, and the check keeps the two equal.
- * `source` and `sidebarSource` name where they were read. A TanStack Router `createRoute` tree reads with the kit's
- * `tanstackRoutes`, React Router's route objects with its `reactRouterRoutes`; another router needs a reader of the
- * repository's own.
+ * `source` and `sidebarSource` name where they were read. The kit reads React Router, TanStack Router, Next.js and Angular:
+ * `propose.mjs` of assess-features prints the lines for this product's. Another router needs a reader of the repository's own.
  */
-// import { tanstackRoutes } from '@salientform/workspace-wayfinder/check/route-readers.mjs';
-// export function productRoutes({ readRepo }) {
-//   return { routes: tanstackRoutes(readRepo('src/router.tsx')), sidebar: [], source: 'src/router.tsx', sidebarSource: 'src/nav.tsx' };
+// import { reactRouterRoutes } from '@salientform/workspace-wayfinder/check/route-readers.mjs';
+// export function productRoutes(ctx) {
+//   return { routes: reactRouterRoutes(ctx, 'src/router.tsx'), sidebar: [], source: 'src/router.tsx', sidebarSource: 'src/nav.tsx' };
 // }
 
 /** The product's navigation labels, which some Platform Docs page should mention. */
@@ -27,7 +26,16 @@
 // }
 
 /**
- * More problems for a check, keyed by its name (about, audit, feature-audit, features, api, platform-docs,
+ * The help of each command people type, which the pages of the CLI area are compared with: the check fails on a command without a
+ * page, and on an option that only one of the two has. `helpOf` runs a command with `--help`, so name only commands that know it.
+ */
+// import { helpOf } from '@salientform/workspace-wayfinder/check/cli/help.mjs';
+// export function cliHelp() {
+//   return ['sync', 'push'].map((name) => ({ command: `acme ${name}`, help: helpOf(['node', 'bin/acme.mjs', name]) }));
+// }
+
+/**
+ * More problems for a check, keyed by its name (about, audit, feature-audit, features, api, cli, platform-docs,
  * prescriptions). Only the running check's key is read (ctx.check names it); give each key a function of the context, so a check computes no
  * other check's rules. Export each rule's own function too, and prove it in workspace.hooks.spec.mjs beside this file
  * (node --test, run by the folder's check): the rule must name its problem on input broken on purpose.

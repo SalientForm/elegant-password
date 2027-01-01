@@ -2,6 +2,7 @@
 title: Uninstall
 order: 40
 summary: tep uninstall removes the links that put tep on your PATH, after asking.
+command: tep uninstall
 ---
 
 ```sh

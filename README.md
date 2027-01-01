@@ -98,8 +98,8 @@ Needs Node 24 and pnpm (`corepack enable pnpm`). Then `pnpm install`, and:
 | `pnpm test:e2e` | browser smoke tests (Playwright); see [`e2e/`](e2e/README.md) |
 | `pnpm build:cli` | the command line, `dist-cli/tep.mjs`; `pnpm tep g` runs it |
 | `pnpm build:package`, `pnpm pack:package` | the library, into `packages/core/dist/`, and its tarball |
-| `pnpm workspace:dev` | the engineering workspace (Workspace Wayfinder): http://127.0.0.1:4274 |
-| `pnpm workspace:check` | the workspace's checks: reviews, the document set, features, skills |
+| `pnpm -C workspace dev` | the engineering workspace (Workspace Wayfinder), where you have it: http://127.0.0.1:4274 |
+| `pnpm -C workspace check` | the workspace's checks: reviews, the document set, features, the CLI pages, skills |
 
 [`docs/SETUP.md`](docs/SETUP.md) has the full setup, every command and the ports.
 
@@ -123,8 +123,8 @@ own. Both are in [`docs/SETUP.md`](docs/SETUP.md#deploy).
 | `.github/workflows/` | `check.yml`, the checks, called by `ci.yml` (branches and pull requests) and `pages.yml` (the deploy) |
 | `docs/` | the algorithm flow, the design decisions, the roadmap and TODO list (`EP-` ids), and the document set |
 | `docs/features/`, `docs/cli/`, `docs/platform/` | the feature catalogue, the CLI pages and the plain-language guide the workspace renders |
-| `workspace/`, `.agents/skills/` | the engineering workspace (Workspace Wayfinder, an install of its own with its kit's tarball in `workspace/vendor/`) and its skills |
-| `docs/reviews/` | a review of every markdown file, which the workspace's Audit area reads |
+| `workspace/` | the engineering workspace (Workspace Wayfinder), a git submodule: a private repository of SalientForm's. The folder is empty in a clone without it, and nothing else here needs it |
+| `.agents/skills/` | the workspace's skills |
 
 ## License
 

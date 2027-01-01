@@ -9,7 +9,7 @@
 
 ## Last run
 
-2026-12-29, the first feature audit here (the workspace had a placeholder before).
+2026-12-31, built afresh for 0.9.0-rc.1, with the same result as the first feature audit here, of 2026-12-29.
 
 | Setting | Value | From |
 | --- | --- | --- |

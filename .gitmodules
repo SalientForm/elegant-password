@@ -1,0 +1,4 @@
+[submodule "workspace"]
+	path = workspace
+	url = ../elegant-password-ww.git
+	branch = main

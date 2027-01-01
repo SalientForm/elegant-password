@@ -31,7 +31,7 @@ A feature and a README section may map one to one; they read differently. The fr
 
 ## Last run
 
-2026-12-29, the fresh install of 0.8.0. The settings, as judged:
+2026-12-31, the fresh install of 0.9.0-rc.1: the settings of 2026-12-29, as judged then, and the route mirror written again.
 
 | Setting | Value | Why |
 | --- | --- | --- |
@@ -41,6 +41,6 @@ A feature and a README section may map one to one; they read differently. The fr
 | `coverage` | unset | no test config writes a `json-summary` report |
 | `productRoutes` | `workspace/src/product-routes.json` | the mirror, written by `propose.mjs --write` from the hooks file |
 
-- The ten feature files were kept as they were, but for two new keys: `readmes`, the READMEs beside each feature's code
+- On 2026-12-29 the ten feature files were kept as they were, but for two new keys: `readmes`, the READMEs beside each feature's code
   (every feature has one), and `platformDoc`, on the three features that have a page of their own.
 - `docs/FEATURES.md` is now a table of the catalogue.

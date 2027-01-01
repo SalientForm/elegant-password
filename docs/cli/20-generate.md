@@ -2,6 +2,7 @@
 title: Generate
 order: 20
 summary: tep g makes passwords from the defaults, a config file and its flags, and prints them as a table, plain text or JSON.
+command: tep g
 ---
 
 ```sh

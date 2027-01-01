@@ -57,6 +57,7 @@ An entry's **fields**, in this order; the ones in italics may be left out:
 | *`Spec`*, *`Plan`* | its open spec and plan. One document that holds both is named in both |
 
 - **No state is written.** An entry is specified once its spec is `approved`, planned once its plan is, and blocked while something it is `Blocked by` is not completed.
+- **A question only a person can settle** is marked in the entry's text: `**Open question:** <the question>`. A workspace lists it on its page Needs a human. The answer goes beside it, and the word "Open" out of the mark. Work that waits for the answer says so in its `Blocked by`.
 - **An id is made by the script:** `node <this skill>/scripts/check-process.mjs --new-id todo` prints a new one, `<P>-X-<guid>`. Never make one up or copy one, and never reuse or change one. An entry from before keeps the id it has, `<P>-11`.
 - **An id says nothing on its own,** so show the title beside it. Someone may ask for an entry by its id, its title, or the first characters of its guid; when two match, ask which. "TODO 4" is `<P>-4`. An id with another repository's prefix is that repository's entry.
 - **File order is priority order,** highest first. Moving an entry does not change its id.
@@ -67,7 +68,7 @@ An entry's **fields**, in this order; the ones in italics may be left out:
 | --- | --- |
 | **add** | Check it is not already an entry, a phase, or an open spec or plan. Write the entry with a new id, placed by priority (end of file if unstated); remove the empty list's placeholder, if it has one. |
 | **list** | Read the file; answer id, title, kind and area in file order, and say which are blocked. Do not edit. |
-| **execute** ("no spec", "just go") | Read the entry, its Source and what it is blocked by. Implement it with the normal workflow (tests first, verification before claiming done). Close it as `completed`, below, in the same branch. Commit with its id in the message. If it turns out not to be a bounded change, stop and say so instead of growing it. |
+| **execute** ("no spec", "just go") | Read the entry, its Source and what it is blocked by. Implement it with the normal workflow (tests first, verification before claiming done). Close it as `completed`, below, in the same branch. Put its id in the name of the branch, and in the subject of each commit or the title of the pull request: that is how the work is found from the entry later. If it turns out not to be a bounded change, stop and say so instead of growing it. |
 | **spec / plan** | Use the entry as the brief, and write the document with the `spec-and-plan` skill. The entry stays, and names it. |
 | **promote** | When it turns out to need phases, ask the user first. Then `roadmap` makes the milestone or the phase, with a new id; close the entry as `promoted`. |
 | **drop** | Close it as `dropped`. |
@@ -96,6 +97,7 @@ In one commit of the branch that does the work:
    - `dropped`: both `superseded`, with a line in the text saying the entry was dropped. One that is `implemented` stays so.
    - `promoted`: they go with the work. Put the new item's id on their `**Item:**` line and name them on it, or, where it became a milestone, the id of the phase each serves; where they no longer fit it, `superseded`.
 4. Look for what it held up: `git grep -n '<id>' -- '*.md'`. A `completed` entry stops blocking by itself; for a `dropped` one, settle each `Blocked by` that names it.
+5. Where the repository's workspace is a submodule (`.gitmodules` names its folder), run `node <this skill>/scripts/check-process.mjs --pointer`: it stages the commit that the workspace's own repository has pushed, so this branch takes it along. It needs no workspace in this checkout, and says so where there is nothing to move. Where that repository cannot be read, go on without it.
 
 **Two branches that both add a row conflict there.** Keep both rows, unless they are for the same item: then one stays, `completed` where its work was merged.
 
@@ -103,7 +105,8 @@ In one commit of the branch that does the work:
 
 1. Set `Reviewed:` to today, in the log too when it got a row.
 2. Run `node <this skill>/scripts/check-process.mjs` and fix every line it prints until it says OK. A `note:` is not a failure.
-3. Where the repository runs Workspace Wayfinder, its pages and reviews are refreshed after the merge, by its own skills. Nothing here waits for that, and a worktree may leave the workspace out.
+3. Commit what this skill wrote apart from other work, with `Wayfinder-Skill: todo` as a line of its own at the end of the message: where the repository runs Workspace Wayfinder, its Installed page lists the change from that. Git checks these documents again there as they are committed, merged and pulled. **When a commit or a merge is stopped,** repair what each line names in its document, with the skill that keeps it, stage it and commit again; never go past it with `--no-verify`. An item it calls `lost:` goes back on its list, or gets its row in the log. What a pull or a rebase is told of, repair before any other change to these documents.
+4. Where the repository runs Workspace Wayfinder, its pages and reviews are brought up to date after the merge, with its `wayfinder-refresh` skill. Nothing here waits for that, and a worktree may leave the workspace out.
 
 ## Common mistakes
 

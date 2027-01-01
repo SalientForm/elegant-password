@@ -13,10 +13,11 @@ It works the same in every repository, with Workspace Wayfinder or without, and 
 
 | Script | Does |
 | --- | --- |
-| `check-process.mjs` | checks the document set, the roadmap, the TODO list, the log and every spec and plan; `--paths` prints where each document is (`docs/`, unless the repository's settings name another place), `--new-id` makes an id, and `--move` brings older lists into the format (below) |
+| `check-process.mjs` | checks the document set, the roadmap, the TODO list, the log and every spec and plan; `--paths` prints where each document is (`docs/`, unless the repository's settings name another place), `--new-id` makes an id, `--pointer` takes the workspace's last pushed commit along where the workspace is a submodule (`todo`, "Closing an entry"), and `--move` brings older lists into the format (below) |
 | `list-skills.mjs` | lists the skills `SKILLS.md` must name |
 | `find-voice-signs.mjs` | lists the plain signs of a feature told in the wrong voice |
 | `add-id-prefix.mjs` | gives bare ids their prefix |
+| `draft-packages.mjs` | drafts the diagram of the repository's packages and what each may import, for `ARCHITECTURE.md` |
 
 The repository's own rules, in `AGENTS.md` or `CLAUDE.md`, win over this file.
 
@@ -83,18 +84,19 @@ Plain CommonMark, two labelled lines in one blockquote, exactly:
    wrote; where it is not in the checkout, every section is a person's). Commit the documents before writing any, so git holds what they said.
 3. **Write each document** from its sources (below), in the order of the table: `ABOUT.md` last in practice, since it
    summarises the others.
-4. **Check.** Run `check-process.mjs` until it prints its OK line. Its placeholders print after it: read each one,
+4. **Check.** Run `check-process.mjs` until it prints its OK line. **When git stops the commit or the merge,** as the hooks of Workspace Wayfinder do, the `todo` skill says what to do ("After any change"). Its placeholders print after it: read each one,
    and make sure it is true — that the repository really has nothing for it.
 5. **Links.** Every link in the documents resolves: a relative link from `docs/` to a repository path that exists
    (`../README.md`, `specs/<file>.md`). Look at each one: no script here does.
-6. **Reviewed.** Every document written or changed gets today in its `Reviewed:` line; one left as it was keeps its
-   date.
+6. **Reviewed.** Every document written or changed gets today in its `Reviewed:` line, and so does one that was read whole
+   against the repository and found right; one that nobody read keeps its date.
 7. **Record.** Only where the workspace folder is in the checkout, `pnpm --dir <workspace folder> exec wayfinder documents --wrote
    <file>…` (in the kit's own repository `node bin/wayfinder.mjs documents --wrote <file>…`), paths from the
    repository's root, with `ABOUT.md`, `SKILLS.md`, `ARCHITECTURE.md`, `FEATURES.md` and `SETUP.md` as far as this run wrote
    them. It records which sections are this skill's, so that a later run may write them afresh. The roadmap, the TODO list
    and the log are never recorded: they hold what people decided. Leave out a document whose words you moved from another
    that is now gone: they are people's.
+8. **Commit,** unless another skill runs this one, as `wayfinder-onboard` does: that one says when, and whether, to commit. Commit what this skill wrote apart from other work, with `Wayfinder-Skill: document-repo` as a line of its own at the end of the message: where the repository runs Workspace Wayfinder, its Installed page lists the change from that.
 
 ## Moving older lists
 
@@ -109,8 +111,6 @@ A roadmap and a TODO list from before 0.8.0 have a `Status` on each phase, a `Ne
 6. Run the check, and commit the move alone.
 
 `ISSUES.md` goes: each issue becomes a TODO entry of kind `bug` with its workaround, and a new id. What "Completed", "Outside the roadmap" and "Retired numbers" said is in `COMPLETED.md`.
-
-**Over an existing workspace** (`wayfinder-onboard`'s section of that name): update each document of the set that exists, as on any later run, and write only the missing ones; move into the format only what is not in it yet.
 
 ## Each document
 
@@ -146,6 +146,17 @@ this order, each from its sources. The check fails on a missing or empty one; a 
 | `## Running it` | each command that starts, tests and builds it, with its port, one line each; the steps in full are `SETUP.md`'s | `package.json` scripts, the repository's port rules |
 | `## Deployment` | where it is deployed or published, and what does it | CI workflows, container and platform files |
 | `## Planned migrations` | a bullet per open roadmap phase that changes the architecture | the roadmap |
+
+**The diagram.** A repository with more than one package gets one, under `## Repository layout`, above the table: which packages there are, and what each
+may import. `node <this skill>/scripts/draft-packages.mjs` prints it as a `mermaid` block, read from the package manager's workspace and the
+manifests, or says why there is none.
+
+- Correct its arrows by the repository's own rule, where a lint rule or a document says what may import what: that rule wins over the manifests.
+- Where it says there are too many packages for one diagram, draw their folders, one box each.
+- For projects without manifests, as Nx has them, draw them by the rule that sets their boundaries.
+- Write one sentence above it on what an arrow means. On a refresh, run the script again and carry over what changed; a diagram somebody drew
+  by hand stays theirs.
+- One package: no diagram, and no placeholder for it.
 
 **The stack summary** says what runs, short and concrete: versions, names, one line each.
 
@@ -228,4 +239,4 @@ A check of Workspace Wayfinder's own (`workspace:check`) is not added to a repos
 | Rewriting older lists by hand | `check-process.mjs --move`: it loses no id and no text |
 | Moving a document with a plain copy | `git mv`, then update every link to it |
 | Goal, scope or order under Planned migrations | A bullet that names and links the phase |
-| Bumping `Reviewed:` on a document that did not change | Only a document written or changed gets today |
+| Bumping `Reviewed:` on a document that nobody read | Only a document written, changed, or read whole against the repository gets today |

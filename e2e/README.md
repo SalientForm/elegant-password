@@ -38,5 +38,5 @@ writing a test (`pnpm build` first, for the built one).
 
 - Tag every test with the feature it covers, `{ tag: '@feature:<id>' }`, where the id is a file name in
   [`docs/features/`](../docs/features/). The workspace's Features area maps tests to features by the tag, and
-  `pnpm workspace:check` fails on a test with none.
+  `pnpm -C workspace check` fails on a test with none.
 - A title is a present-tense sentence about behaviour, unique in its file.

@@ -1,6 +1,6 @@
 # Architecture
 
-Reviewed: 2026-12-29
+Reviewed: 2026-12-31
 
 ## Overview
 
@@ -25,8 +25,8 @@ password dialog), built and packed from `src/lib` but not yet on npm.
 | `public/` | files the build copies as they are: `color-scheme.js`, which sets the `dark` class on `<html>` from the OS setting before first paint (dark mode is that class, never a media query; `docs/decisions.md`, Rendering) |
 | `e2e/` | the browser smoke tests (Playwright) |
 | `scripts/` | `pnpm link:cli`, the development statistics, the common-password list and the test titles |
-| `docs/` | the algorithm flow, the design decisions, the document set, specs and plans while they are worked on, and the reviews |
-| `workspace/` | the engineering workspace (Workspace Wayfinder), a development tool outside the app's build and dependencies |
+| `docs/` | the algorithm flow, the design decisions, the document set, and specs and plans while they are worked on |
+| `workspace/` | the engineering workspace (Workspace Wayfinder), a development tool outside the app's build and dependencies: a git submodule, the private repository `SalientForm/elegant-password-ww`, which also holds the reviews of the markdown files |
 | `.agents/skills/`, `.claude/skills/` | the workspace's skills, and Claude Code's links to them |
 | `.github/workflows/` | `check.yml`, called by `ci.yml` (branches and pull requests) and `pages.yml` (the deploy) |
 
@@ -84,8 +84,8 @@ its Ref names the roadmap phase that delivers it.
 
 | Item | Status | Note | Ref |
 | --- | --- | --- | --- |
-| Workspace Wayfinder 0.8 | current | the workspace folder's own install, from the tarball in `workspace/vendor/` | workspace/src/workspace.config.mts |
-| TanStack Router 1 | current | the workspace's router | workspace/src/router.tsx |
+| Workspace Wayfinder 0.9 | current | the submodule's own install, from the tarball in `workspace/vendor/` | .gitmodules |
+| TanStack Router 1 | current | the workspace's router | .gitmodules |
 
 ### Deployment
 
@@ -108,13 +108,13 @@ The ports are the project's block, 4270-4279, bound to `127.0.0.1`.
 | `pnpm build:cli`, `pnpm tep g` | the command line, `dist-cli/tep.mjs`, and a run of it | |
 | `pnpm link:cli` | builds `tep` and links `~/.local/bin/tep` to it | |
 | `pnpm build:package`, `pnpm pack:package` | the library, into `packages/core/dist/`, and its tarball | |
-| `pnpm workspace:dev` | the engineering workspace's dev server | 4274 |
-| `pnpm workspace:check` | the workspace's checks: reviews, the document set, the skills, the feature catalogue, the feature audit and the Platform pages | |
+| `pnpm -C workspace dev` | the engineering workspace's dev server | 4274 |
+| `pnpm -C workspace check` | the workspace's checks: reviews, the document set, the skills, the feature catalogue, the feature audit, the CLI pages and the Platform pages; not run by CI | |
 
 ## Deployment
 
-Every push to `main` runs `.github/workflows/pages.yml`: the checks in `check.yml` (types, the unit tests, the
-workspace's checks, both builds and the browser smoke tests), then a build under `/elegant-password/` published to
+Every push to `main` runs `.github/workflows/pages.yml`: the checks in `check.yml` (types, the unit tests,
+both builds and the browser smoke tests), then a build under `/elegant-password/` published to
 GitHub Pages at https://salientform.github.io/elegant-password/. With the repository variable `PAGES_DOMAIN` set, it
 builds at `/` for a domain of the app's own and writes `dist/CNAME`. `ci.yml` runs the same checks on every branch
 push and pull request. The command line is not published: `pnpm link:cli` installs it from a checkout. The workspace is
