@@ -122,9 +122,11 @@ What is in `workspace/` is committed there, on its `main`, and not here; this re
 with its own. After a change in the folder:
 
 1. commit and push this repository's own files first, on a branch;
-2. commit in the folder (`git -C workspace add <files>`, `git -C workspace commit`), then
-   `pnpm --dir workspace exec wayfinder push --refreshed`, which runs every check and pushes it;
-3. `pnpm --dir workspace exec wayfinder pointer`, which moves the pointer, and commit that here.
+2. run `pnpm -C workspace check`, which has every check, the typecheck and the workspace's own tests;
+3. commit in the folder (`git -C workspace add <files>`, `git -C workspace commit`), then
+   `pnpm --dir workspace exec wayfinder push --refreshed`, which looks at what changed by each area's own check, without the
+   typecheck and the tests, and pushes it;
+4. `pnpm --dir workspace exec wayfinder pointer`, which moves the pointer, and commit that here.
 
 ### Upgrading Workspace Wayfinder
 

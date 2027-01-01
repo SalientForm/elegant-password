@@ -1,6 +1,6 @@
 # Architecture
 
-Reviewed: 2026-12-31
+Reviewed: 2027-01-01
 
 ## Overview
 
@@ -85,7 +85,7 @@ its Ref names the roadmap phase that delivers it.
 | Item | Status | Note | Ref |
 | --- | --- | --- | --- |
 | Workspace Wayfinder 0.9 | current | the submodule's own install, from the tarball in `workspace/vendor/` | .gitmodules |
-| TanStack Router 1 | current | the workspace's router | .gitmodules |
+| TanStack Router 1 | current | the workspace's router (`workspace/src/router.tsx`, in the submodule) | .gitmodules |
 
 ### Deployment
 
