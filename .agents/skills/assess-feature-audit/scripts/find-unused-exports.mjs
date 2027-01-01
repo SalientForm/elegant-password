@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Lists (a) exported names with no non-test, non-barrel reference anywhere under areas.audit.unusedExports.roots,
- * and (b) orphan files nothing imports by relative path; types used nowhere, and files of types alone, are listed
- * apart. The rules are the kit's (check/unused-exports.mjs); the
- * roots, entry files and ignored paths are settings.
+ * Lists (a) exported names with no reference under areas.audit.unusedExports.roots, outside tests and what an index
+ * file only passes on, and (b) orphan files nothing imports by relative path; types used nowhere, and files of types
+ * alone, are listed apart. The rules are the kit's (check/unused-exports.mjs); the roots, entry files and ignored paths
+ * are settings.
  *
  * Usage (from the repository root):
  *   node .agents/skills/assess-feature-audit/scripts/find-unused-exports.mjs [pathPrefix] [--exclude=dir,dir]

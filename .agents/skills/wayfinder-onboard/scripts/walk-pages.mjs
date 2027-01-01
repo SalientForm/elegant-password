@@ -7,7 +7,7 @@
  *   node <skillsDir>/wayfinder-onboard/scripts/walk-pages.mjs http://127.0.0.1:<port>/   (the base path included)
  *   node <skillsDir>/wayfinder-onboard/scripts/walk-pages.mjs --built <one-off port>
  *
- * The workspace has one port, its dev server's (0.6.0). `--built` serves the folder's build (`workspace:build` first)
+ * The workspace has one port, its dev server's (0.6.0). `--built` serves the folder's build (its own `build` first)
  * through Vite's preview on a one-off port above 11000 (the repository's block shifted by 10000, which no config, env
  * file or port ledger records), walks it at the build's base, and stops it: nothing is left running.
  *
@@ -26,11 +26,14 @@
  * Exits 0 when every page is clean, 1 on a problem, and 2 when it cannot walk (no Playwright, no browser, no server at
  * the URL): then it lists the pages to open by hand.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { kit } from './kit.mjs';
 
 const { readRepo, repoRoot } = await kit('check/index.mjs');
+const { findHosted } = await kit('check/hosted.mjs');
+const { folderCommand } = await kit('check/render-app.mjs');
 const { findPlaywrights, KIT_ROOT, launchChromium, packageFrom } = await kit('check/chromium.mjs');
 
 const args = process.argv.slice(2);
@@ -56,24 +59,40 @@ function appFolder() {
   return path.join(repoRoot, path.dirname(path.dirname(config)));
 }
 
-/** The workspace's valid paths, from its app through a Vite server that serves nothing. */
+/** What to run for the workspace folder's `command`: a hosted folder has no install of its own, and the kit's root runs it. */
+function toRun(command) {
+  // The kit's own folder, and that of an install from before 0.5.0, is installed with the root.
+  if (command === 'install' && !existsSync(path.join(appFolder(), 'package.json')) && !findHosted(repoRoot)) return 'pnpm install';
+  if (!findHosted(repoRoot)) return folderCommand(JSON.parse(readRepo('package.json')), path.relative(repoRoot, appFolder()), command);
+  return command === 'install' ? 'pnpm install in the kit\'s checkout' : `WAYFINDER_WORKSPACE=${path.basename(repoRoot)} pnpm workspace:${command} in the kit's checkout`;
+}
+
+/**
+ * The workspace's valid paths, from its app through a Vite server that serves nothing. The server has a cache of its own:
+ * in the folder's, it would write over the packages the running dev server serves, and after `--built`, which puts this
+ * process in production mode, every page there would then fail.
+ */
 async function workspacePaths() {
   const app = appFolder();
   const vite = await packageFrom(app, 'vite');
-  if (!vite) throw new Error(`${path.relative(repoRoot, app)} resolves no vite: run pnpm workspace:install`);
-  const server = await vite.createServer({
-    configFile: path.join(app, 'vite.config.ts'),
-    server: { middlewareMode: true, hmr: false, ws: false },
-    appType: 'custom',
-    // The kit's modules import the `virtual:` ones its plugins serve: Vite has to transform them, not node load them.
-    ssr: { noExternal: ['@salientform/workspace-wayfinder'] },
-    logLevel: 'error',
-  });
+  if (!vite) throw new Error(`${path.relative(repoRoot, app)} resolves no vite: run ${toRun('install')}`);
+  const cacheDir = mkdtempSync(path.resolve(tmpdir(), 'wayfinder-walk-'));
+  let server;
   try {
+    server = await vite.createServer({
+      configFile: path.join(app, 'vite.config.ts'),
+      cacheDir,
+      server: { middlewareMode: true, hmr: false, ws: false },
+      appType: 'custom',
+      // The kit's modules import the `virtual:` ones its plugins serve: Vite has to transform them, not node load them.
+      ssr: { noExternal: ['@salientform/workspace-wayfinder'] },
+      logLevel: 'error',
+    });
     const { workspace } = await server.ssrLoadModule('/src/workspace.tsx');
     return [...workspace.validPaths].sort();
   } finally {
-    await server.close();
+    await server?.close();
+    rmSync(cacheDir, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
@@ -90,12 +109,12 @@ let built;
 if (builtAt >= 0) {
   const app = appFolder();
   if (!existsSync(path.join(app, 'dist', 'index.html'))) {
-    console.error(`not walked: ${path.relative(repoRoot, app)}/dist has no build: run workspace:build first`);
+    console.error(`not walked: ${path.relative(repoRoot, app)}/dist has no build: run ${toRun('build')} first`);
     process.exit(2);
   }
   const vite = await packageFrom(app, 'vite');
   if (!vite) {
-    console.error(`not walked: ${path.relative(repoRoot, app)} resolves no vite: run pnpm workspace:install`);
+    console.error(`not walked: ${path.relative(repoRoot, app)} resolves no vite: run ${toRun('install')}`);
     process.exit(2);
   }
   try {

@@ -53,7 +53,7 @@ Write them into `areas.audit`, and add this skill's check to the check script. J
 ### 2. Sweep for the signals
 
 1. **Zero-importer packages** — for each workspace package name, grep imports outside its own package (exclude `node_modules`, `dist`, `out-tsc`, the workspace app). Report workspace usage separately.
-2. **Unused exports** — run `node .agents/skills/assess-feature-audit/scripts/find-unused-exports.mjs [pathPrefix]`, a wrapper over the kit's `check/unused-exports.mjs` that sweeps `areas.audit.unusedExports.roots`. It lists exports with no non-test, non-barrel reference, and types used nowhere in a section of their own: file one only where a reading shows it misleads. Pass already-dead roots as `--exclude=dir,dir` so their usage doesn't keep other code alive (transitive death). The workspace registries never count as users — they *describe* code by name; a mention in a `note` is not usage. They are all JSON (the files the `areas.*` settings name), which the script does not read.
+2. **Unused exports** — run `node .agents/skills/assess-feature-audit/scripts/find-unused-exports.mjs [pathPrefix]`, a wrapper over the kit's `check/unused-exports.mjs` that sweeps `areas.audit.unusedExports.roots`. It lists exports with no reference outside tests and barrels (an index file counts as a user in code of its own, not in what it only re-exports), and types used nowhere in a section of their own: file one only where a reading shows it misleads. Pass already-dead roots as `--exclude=dir,dir` so their usage doesn't keep other code alive (transitive death). The workspace registries never count as users — they *describe* code by name; a mention in a `note` is not usage. They are all JSON (the files the `areas.*` settings name), which the script does not read.
 3. **Orphan files** — files nothing imports by relative path (the script prints these too, with files of types alone apart), excluding entries (`unusedExports.entries`, default the kit's list: `main.*`, `index.html`, tool configs, test setup files), tests and barrels (`index.*`).
 4. **Unrouted / unlinked pages** — routes with no in-app link, nav items with no route, pages exported from a feature barrel but never routed.
 5. **Unreachable data** — users, roles or modes that can never be selected, scenarios never mapped, assets in `public/` never referenced, referenced assets missing from disk.
@@ -119,7 +119,7 @@ node .agents/skills/assess-feature-audit/scripts/check-features-registry.mjs
 | Writing a markdown report | Update the feature audit — it is the single source of truth |
 | Hand-editing JSON into an invalid file | Escape `"` and `\` inside strings, no trailing commas, no comments |
 | Counting a dead lib's imports as usage | Exclude dead roots and re-run the export script (transitive death) |
-| Calling a barrel re-export "usage" | Only non-`index.*`, non-test references count |
+| Calling a barrel re-export "usage" | Only a reference outside tests, and outside what an `index.*` file only re-exports, counts |
 | Treating exported component prop types as dead | Public API types of live components are not findings |
 | Recording a control built by hand as a finding | It is not dead: `assess-ui-gaps` keeps those, in its own register |
 | Mixing a dedicated group's findings into the general list | Use the group `REPOSITORY.md` assigns them |

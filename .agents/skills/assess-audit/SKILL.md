@@ -188,7 +188,7 @@ For each such review, read the document and decide where its future work belongs
 - **Small, undecided, or an idea** → add a `TODO.md` entry with the `todo` skill and name it.
 - **Shipped or dropped** → remove the `## Future content` section and `tracked` together.
 
-The `todo` and `roadmap` skills repair no `tracked` list, since they may run where there is no workspace: an item that is closed leaves its id here. This skill repoints it at what the work became (a promoted item's row in the log names it), or removes it with the `## Future content` section. The check script (`areas.about.checkScript`, default `workspace:check`) notes an unresolved token, and does not fail on it.
+The `todo` and `roadmap` skills repair no `tracked` list, since they may run where there is no workspace: an item that is closed leaves its id here. This skill repoints it at what the work became (a promoted item's row in the log names it), or removes it with the `## Future content` section. The workspace's check (`pnpm -C <workspace folder> check`) notes an unresolved token, and does not fail on it.
 
 ### 6. Update the reviews
 

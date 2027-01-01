@@ -222,7 +222,7 @@ exactly as the repository runs it. Where the README already gives a step in full
 
 They are not in the set, but the set is only used when they point to it. `AGENTS.md`, at the root, holds them: what the repository is in a line, links to the documents, and the rules that differ from the skills' own. A `CLAUDE.md` holds one line, `@AGENTS.md`. Where a repository has both with text of their own, or a `REPOSITORY.md` beside this skill, `todo`, `roadmap` or `spec-and-plan`, say so and propose the move; make it when the user agrees.
 
-A check of Workspace Wayfinder's own (`workspace:check`) is not added to a repository's CI unless its owner asks.
+Workspace Wayfinder's own check (`pnpm -C <workspace folder> check`) is not added to a repository's CI unless its owner asks.
 
 ## Common Mistakes
 

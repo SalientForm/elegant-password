@@ -42,7 +42,7 @@ When `areas.prescriptions.style` is `{ placeholder: { reason, toFill } }`, the r
    - **not applicable**: in `Not applicable`, with why in brackets (`CSS-15 (no library others use)`). "Applies to" in the standard says when;
    - **found against**: one finding per distinct problem, each with `Where` (the files, and what in each) and a `Prescription` (the change, in a sentence, in the repository's own terms).
 5. **Reconcile** with the register: keep each finding's id, update a finding rather than add a second, delete one that is fixed and move its rule to `Conforms`. A finding the repository has planned is `planned`, its text saying where.
-6. Bump `reviewedAt` in the config and `Reviewed:` in the register to today (the check fails while they differ); re-run the check; rebuild the About manifest (`node .agents/skills/assess-workspace/scripts/propose.mjs --write`: its row for the register counts the findings and carries the date); run the workspace's check script (`areas.about.checkScript`, default `workspace:check`); then open `/prescriptions/style` on the workspace dev server and read the page.
+6. Bump `reviewedAt` in the config and `Reviewed:` in the register to today (the check fails while they differ); re-run the check; rebuild the About manifest (`node .agents/skills/assess-workspace/scripts/propose.mjs --write`: its row for the register counts the findings and carries the date); run the workspace's check (`pnpm -C <workspace folder> check`); then open `/prescriptions/style` on the workspace dev server and read the page.
 
 **The intro** says what was read (the stacks and folders), that every finding is advice to take or leave, and that `standard.md` is the measure. Keep it to three sentences.
 

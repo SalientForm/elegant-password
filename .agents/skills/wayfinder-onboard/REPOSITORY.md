@@ -69,6 +69,9 @@ folder aside (`.git/wayfinder-removed/`), and `wayfinder init` made the companio
 b0efe43. (0.1.0 was installed on 2026-11-11, then upgraded to 0.3.0 on 2026-12-06, 0.4.0, 0.6.0 on 2026-12-15 and 0.7.0 on
 2026-12-21, and 0.8.0 installed afresh on 2026-12-29.)
 
+2027-01-01: upgraded in place to 0.9.0-rc.2, by the README's "Upgrading". No document changed. The sweep's exception for
+`src/lib/config/resolve.ts` is gone with the fault it was for.
+
 - **Kept and brought to this release's format:** the document set, the reviews (now in `workspace/reviews/`), the ten features, the
   four Platform Docs pages, the four CLI pages, and the hooks file, with `cliHelp` added. Every older setting still has a field.
 - **Built again:** the config, the route mirror, the feature audit, the About manifest.
