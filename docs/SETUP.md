@@ -1,6 +1,6 @@
 # Setup
 
-Reviewed: 2026-12-31
+Reviewed: 2027-01-01
 
 How to get Elegant Passwords running from a fresh clone, and how a version is released.
 
