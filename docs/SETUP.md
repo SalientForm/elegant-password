@@ -33,6 +33,11 @@ git -C workspace switch --no-overwrite-ignore main
 pnpm -C workspace install
 ```
 
+In a clone from before 2026-12-31, whose workspace was a plain folder, git leaves in `workspace/` what it ignored there and
+then refuses the first command. Move that aside first: download the release's tarball to `/tmp`, then
+`pnpm dlx --package=/tmp/salientform-workspace-wayfinder-<version>.tgz wayfinder remove`, which lists it and says how to go
+on. It deletes nothing: the folder goes to `.git/wayfinder-removed/`.
+
 Its Workspace Wayfinder tarball is committed under `workspace/vendor/`, so the install needs no registry token.
 
 ## Configure
@@ -126,8 +131,9 @@ with its own. After a change in the folder:
 `pnpm -C workspace exec wayfinder latest` says whether a newer release is out. To upgrade: download its tarball into
 `workspace/vendor/`, `git -C workspace rm` the old one, then
 `pnpm dlx --package="$PWD/workspace/vendor/salientform-workspace-wayfinder-<new>.tgz" wayfinder sync` (the folder's
-install files, the workspace app and the kit's skills as the new version ships them), `pnpm -C workspace install` and
-`pnpm -C workspace check`. Review the diff and commit it as above: the skills here, the rest in the folder (the kit's README,
+install files, the workspace app and the kit's skills as the new version ships them), `pnpm -C workspace install`,
+`node .agents/skills/assess-workspace/scripts/propose.mjs --write` (the list of what is installed, which names the release)
+and `pnpm -C workspace check`. Review the diff and commit it as above: the skills here, the rest in the folder (the kit's README,
 "Upgrading", which also says what each release needs beyond this). Do it in the main checkout, or in a worktree made with
 `WAYFINDER_KEEP_WORKSPACE=1` and its submodule checked out as in "Install": other new worktrees leave the workspace out.
 The workspace app's files are rendered by `pnpm -C workspace sync`: change the config, not them.

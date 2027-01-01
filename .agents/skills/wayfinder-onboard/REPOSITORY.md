@@ -67,10 +67,9 @@ its two steps out. Run `pnpm -C workspace check` where the folder is.
 2026-12-31: the candidate 0.9.0-rc.1 installed afresh, at the user's word, in place of 0.8.0. `wayfinder remove` moved the older
 folder aside (`.git/wayfinder-removed/`), and `wayfinder init` made the companion. The older answers were read from commit
 b0efe43. (0.1.0 was installed on 2026-11-11, then upgraded to 0.3.0 on 2026-12-06, 0.4.0, 0.6.0 on 2026-12-15 and 0.7.0 on
-2026-12-21, and 0.8.0 installed afresh on 2026-12-29.)
-
-2027-01-01: upgraded in place to 0.9.0-rc.2, by the README's "Upgrading". No document changed. The sweep's exception for
-`src/lib/config/resolve.ts` is gone with the fault it was for.
+2026-12-21, and 0.8.0 installed afresh on 2026-12-29, at the user's word: the 0.7.0 workspace folder, the kit's skills and
+their links were removed then, `wayfinder init` ran from the release tarball, and the rules above were carried over and
+corrected where the release or the repository had changed.)
 
 - **Kept and brought to this release's format:** the document set, the reviews (now in `workspace/reviews/`), the ten features, the
   four Platform Docs pages, the four CLI pages, and the hooks file, with `cliHelp` added. Every older setting still has a field.
@@ -78,10 +77,15 @@ b0efe43. (0.1.0 was installed on 2026-11-11, then upgraded to 0.3.0 on 2026-12-0
 - **New:** the CLI, Skills and Tools areas; the exported pages in `workspace/generated/`.
 - **Of the install of 2026-12-29, and still so:** the first feature audit, `docs/COMPLETED.md`, `origins.product` (4270), so
   Features' routes link into the app, and `packages/core`'s README on the Readme Index. That install kept the document set, the
-  reviews, the ten features, the four Platform Docs pages and the hooks file too.
+  reviews, the ten features, the four Platform Docs pages and the hooks file (unchanged) too, and built the config, the route
+  mirror and the About manifest again.
 - **Placeholders:** Prescriptions' Style, since the CSS is not assessed until the user asks for it (`assess-css`); Audit's UI gaps,
   likewise (`assess-ui-gaps`); the Features area's coverage, since no test config writes a `json-summary` report; its test
   results, since none are recorded from CI; and the four Platform Docs pages, until a person has read them.
 - **Exclusions:** nothing to add. Vitest already leaves `workspace/**` out, there is no root linter or formatter, and no
   image is built.
 - **Git hooks:** the worktree hook updated in place; the document check installed in four hooks.
+
+2027-01-01: upgraded in place to 0.9.0-rc.2, by the README's "Upgrading". What changed in the documents: the sweep's exception for
+`src/lib/config/resolve.ts` is gone with the fault it was for (`assess-feature-audit`'s record), and
+`docs/SETUP.md` names one more command of an upgrade and what an older clone does first.
