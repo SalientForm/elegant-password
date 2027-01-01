@@ -1,6 +1,5 @@
-# The checks, once: types, the unit tests, the workspace's registries (pnpm workspace:check), both builds and the
-# browser smoke tests. Called by ci.yml on every branch push and pull request, and by pages.yml before a deploy.
-# Callers own the triggers and the concurrency.
+# The checks, once: types, the unit tests, both builds and the browser smoke tests. Called by ci.yml on every
+# branch push and pull request, and by pages.yml before a deploy. Callers own the triggers and the concurrency.
 name: Check
 
 on:
@@ -22,8 +21,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm workspace:install # the workspace folder is an install of its own
-      - run: pnpm workspace:check # Workspace Wayfinder's registries, the app's typecheck and its tests (reads git's file list)
       - run: pnpm build:cli
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e # builds the app itself and serves it on this project's ports

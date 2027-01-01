@@ -27,12 +27,7 @@
     "stats": "node scripts/devStats.mjs",
     "measure:modes": "MEASURE_MODES=1 vitest run src/lib/modeProfiles.test.ts --reporter=verbose --silent=false",
     "measure:wizard": "MEASURE_WIZARD=1 vitest run src/cli/walk.test.ts -t 'times every question' --reporter=verbose --silent=false",
-    "common:passwords": "node scripts/commonPasswords.mjs",
-    "workspace:install": "node workspace/run.mjs install",
-    "workspace:sync": "node workspace/run.mjs sync",
-    "workspace:dev": "node workspace/run.mjs dev",
-    "workspace:build": "node workspace/run.mjs build",
-    "workspace:check": "node workspace/run.mjs check"
+    "common:passwords": "node scripts/commonPasswords.mjs"
   },
   "dependencies": {
     "@clack/prompts": "^1.8.1",
@@ -62,9 +57,5 @@
   },
   "bin": {
     "tep": "dist-cli/tep.mjs"
-  },
-  "wayfinder": {
-    "config": "workspace/src/workspace.config.mts",
-    "hooks": "workspace/src/workspace.hooks.mjs"
   }
 }
