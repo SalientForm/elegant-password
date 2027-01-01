@@ -89,3 +89,6 @@ corrected where the release or the repository had changed.)
 2027-01-01: upgraded in place to 0.9.0-rc.2, by the README's "Upgrading". What changed in the documents: the sweep's exception for
 `src/lib/config/resolve.ts` is gone with the fault it was for (`assess-feature-audit`'s record), and
 `docs/SETUP.md` names one more command of an upgrade and what an older clone does first.
+
+2027-01-01: moved from that candidate to the release, 0.9.0, by the same commands. Nothing differs between the two but the version, so no
+skill, setting or other document changed.
